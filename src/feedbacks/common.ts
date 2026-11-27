@@ -80,7 +80,7 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 					val = val == 0 ? 1 : 0
 				}
 				const currentValue = StateUtil.getNumberFromState(cmd, state)
-				return typeof currentValue === 'number' && currentValue != val
+				return typeof currentValue === 'number' && currentValue == val
 			},
 		}),
 		[FeedbackId.Solo]: createFeedback(ctx, {
