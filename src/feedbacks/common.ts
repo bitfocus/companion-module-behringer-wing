@@ -1,13 +1,71 @@
-import type { CompanionFeedbackDefinitions } from '@companion-module/base'
+import type { CompanionFeedbackDefinitions, CompanionFeedbackInfo } from '@companion-module/base'
 import { combineRgb } from '@companion-module/base'
 import type { InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
-import { GetDropdown, GetMuteDropdown, GetSendSourceDestinationFields } from '../choices/common.js'
+import { GetDropdown, GetMuteDropdown, GetNumberField, GetSendSourceDestinationFields } from '../choices/common.js'
 import { getIdLabelPair } from '../choices/utils.js'
+import { getMonitorOptions } from '../choices/config.js'
 import { getNodeNumber } from '../actions/utils.js'
 import * as ActionUtil from '../actions/utils.js'
+import { MatrixCommands } from '../commands/matrix.js'
+import { ConfigurationCommands } from '../commands/config.js'
 import { StateUtil } from '../state/index.js'
 import { createFeedback, FeedbackId, getFeedbackContext, stateMatchesNumberOption } from './utils.js'
+
+// Matches the console's 0.1 dB display step, so a level shown as "-10.0" counts as equal to -10
+const LEVEL_TOLERANCE_DB = 0.05
+// The console reports a fully closed fader as -oo, and the state stores it as -140
+const FADER_DOWN_DB = -140
+
+function compareLevel(level: number, comparison: string, threshold: number): boolean {
+	const down = level <= FADER_DOWN_DB
+	const thresholdDown = threshold <= FADER_DOWN_DB
+	const equal = down || thresholdDown ? down && thresholdDown : Math.abs(level - threshold) <= LEVEL_TOLERANCE_DB
+	const below = down ? !thresholdDown : !thresholdDown && level < threshold
+	switch (comparison) {
+		case 'eq':
+			return equal
+		case 'ne':
+			return !equal
+		case 'gt':
+			return !equal && !below
+		case 'ge':
+			return equal || !below
+		case 'lt':
+			return !equal && below
+		case 'le':
+			return equal || below
+		default:
+			return false
+	}
+}
+
+const levelComparisonOptions = [
+	GetDropdown(
+		'Comparison',
+		'comparison',
+		[
+			getIdLabelPair('eq', 'Equal'),
+			getIdLabelPair('ne', 'Not equal'),
+			getIdLabelPair('gt', 'Greater than'),
+			getIdLabelPair('ge', 'Greater or equal'),
+			getIdLabelPair('lt', 'Less than'),
+			getIdLabelPair('le', 'Less or equal'),
+		],
+		'gt',
+		'Equal allows a difference of up to 0.05 dB',
+	),
+	GetNumberField('Level (dB)', 'level', -144, 10, 0.1, 0, true, '-144 dB means the fader is fully down'),
+]
+
+/** Level path for a Fader Level selection: a strip, a matrix direct input or a monitor. */
+function getFaderLevelCommand(sel: string): string {
+	const directInput = /^\/mtx\/(\d+)\/dir$/.exec(sel)
+	if (directInput) return MatrixCommands.DirectInputLevel(Number(directInput[1]))
+	const monitor = /^\/cfg\/mon\/(\d+)$/.exec(sel)
+	if (monitor) return ConfigurationCommands.MonitorLevel(Number(monitor[1]))
+	return ActionUtil.getFaderCommand(sel, ActionUtil.getNodeNumberFromID(sel))
+}
 
 export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): CompanionFeedbackDefinitions {
 	const ctx = getFeedbackContext(self)
@@ -34,6 +92,21 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 
 	// Warn once per feedback, not on every check
 	const loggedSendWarnings = new Map<string, string>()
+
+	const faderLevelChoices = [
+		...allChannelsAndDcas,
+		...state.namedChoices.matrices.map((m) => getIdLabelPair(`${m.id}/dir`, `${m.label} Direct Input`)),
+		...getMonitorOptions().map((m) => getIdLabelPair(`/cfg/mon/${m.id}`, m.label)),
+	]
+
+	const stateMatchesLevelOptions = (event: CompanionFeedbackInfo, cmd: string | undefined): boolean => {
+		if (!cmd) return false
+		const level = StateUtil.getNumberFromState(cmd, state)
+		if (level === undefined) return false
+		const threshold = ActionUtil.getNumberWithVariables(event, 'level', NaN)
+		if (isNaN(threshold)) return false
+		return compareLevel(level, ActionUtil.getStringWithVariables(event, 'comparison'), threshold)
+	}
 
 	return {
 		[FeedbackId.Mute]: createFeedback(ctx, {
@@ -81,6 +154,41 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 				}
 				const currentValue = StateUtil.getNumberFromState(cmd, state)
 				return typeof currentValue === 'number' && currentValue != val
+			},
+		}),
+		[FeedbackId.FaderLevel]: createFeedback(ctx, {
+			type: 'boolean',
+			name: 'Fader Level',
+			description: 'React to a strip, matrix direct input or monitor level compared to a level in dB',
+			options: [GetDropdown('Selection', 'sel', faderLevelChoices), ...levelComparisonOptions],
+			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
+			paths: (event) => {
+				const cmd = getFaderLevelCommand(ActionUtil.getStringWithVariables(event, 'sel'))
+				return cmd ? [cmd] : []
+			},
+			callback: (event, [cmd]) => stateMatchesLevelOptions(event, cmd),
+		}),
+		[FeedbackId.SendLevel]: createFeedback(ctx, {
+			type: 'boolean',
+			name: 'Send Level',
+			description: "React to a send's level compared to a level in dB",
+			options: [...GetSendSourceDestinationFields(allSendSources, sendDestinations), ...levelComparisonOptions],
+			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
+			paths: (event) => {
+				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
+				if (ActionUtil.getInvalidSendWarning(src, dest)) return []
+				return [ActionUtil.getSendLevelCommand(src, dest)]
+			},
+			callback: (event, [cmd]) => {
+				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
+				const warning = ActionUtil.getInvalidSendWarning(src, dest)
+				if (warning) {
+					if (loggedSendWarnings.get(event.id) !== warning) self.logger?.warn(warning)
+					loggedSendWarnings.set(event.id, warning)
+					return false
+				}
+				loggedSendWarnings.delete(event.id)
+				return stateMatchesLevelOptions(event, cmd)
 			},
 		}),
 		[FeedbackId.Solo]: createFeedback(ctx, {

@@ -8,6 +8,8 @@ import * as ActionUtil from '../actions/utils.js'
 export enum FeedbackId {
 	Mute = 'mute',
 	SendMute = 'send-mute',
+	FaderLevel = 'fader-level',
+	SendLevel = 'send-level',
 	AesStatus = 'aes-status',
 	RecorderState = 'recorder-state',
 	PlayerState = 'player-state',
