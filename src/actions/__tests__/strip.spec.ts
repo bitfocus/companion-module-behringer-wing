@@ -61,8 +61,7 @@ describe('Strip actions', () => {
 			expect(h.fake.sent).toEqual([{ path: '/ch/3/name', value: 'Kick In' }])
 		})
 
-		// The mute group prefix check looks for '/mute' instead of the '/mgrp' node
-		it.fails('sets a mute group name', async () => {
+		it('sets a mute group name', async () => {
 			await h.run(CommonActions.SetName, { sel: '/mgrp/2', name: 'Band' })
 			expect(h.fake.sent).toEqual([{ path: '/mgrp/2/name', value: 'Band' }])
 		})

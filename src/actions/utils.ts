@@ -257,7 +257,7 @@ export function getNameCommand(sel: string, val: number): string {
 		cmd = MainCommands.Name(val)
 	} else if (sel.startsWith('/dca')) {
 		cmd = DcaCommands.Name(val)
-	} else if (sel.startsWith('/mute')) {
+	} else if (sel.startsWith('/mgrp')) {
 		cmd = MuteGroupCommands.Name(val)
 	}
 	return cmd
