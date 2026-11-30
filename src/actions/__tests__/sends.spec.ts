@@ -1,0 +1,117 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { CommonActions } from '../common.js'
+import { instant, setupActions, type ActionHarness } from './helpers.js'
+
+describe('Send actions', () => {
+	let h: ActionHarness
+
+	beforeEach(() => {
+		h = setupActions()
+	})
+
+	describe('Set Send Level', () => {
+		it.each([
+			['/ch/1', '/bus/2', '/ch/1/send/2/lvl'],
+			['/ch/1', '/mtx/3', '/ch/1/send/MX3/lvl'],
+			['/ch/1', '/main/1', '/ch/1/main/1/lvl'],
+			['/aux/4', '/bus/16', '/aux/4/send/16/lvl'],
+			['/aux/4', '/main/2', '/aux/4/main/2/lvl'],
+			['/bus/5', '/bus/6', '/bus/5/send/6/lvl'],
+			['/bus/5', '/mtx/1', '/bus/5/send/MX1/lvl'],
+			['/bus/5', '/main/4', '/bus/5/main/4/lvl'],
+			['/main/1', '/mtx/8', '/main/1/send/MX8/lvl'],
+		])('sends from %s to %s', async (src, dest, path) => {
+			await h.run(CommonActions.SetSendFader, { src, dest, level: -6, ...instant })
+			expect(h.fake.sent).toEqual([{ path, value: -6 }])
+		})
+
+		it.each([
+			['/main/1', '/bus/1'],
+			['/main/2', '/main/1'],
+		])('warns and sends nothing for the invalid send %s → %s', async (src, dest) => {
+			await h.run(CommonActions.SetSendFader, { src, dest, level: -6, ...instant })
+			expect(h.fake.sent).toEqual([])
+			expect(h.fake.logger.warn).toHaveBeenCalledTimes(1)
+			expect(h.fake.logger.warn.mock.calls[0][0]).toContain('Main sources can only send to Matrices')
+		})
+
+		it('does not request an invalid send from the desk when subscribed', async () => {
+			await h.subscribe(CommonActions.SetSendFader, { src: '/main/1', dest: '/bus/1' })
+			expect(h.fake.ensureLoaded).not.toHaveBeenCalled()
+		})
+	})
+
+	describe('Set Send Mute', () => {
+		it('inverts mute into the send on switch', async () => {
+			await h.run(CommonActions.SetSendMute, { src: '/ch/1', dest: '/bus/1', mute: '1' })
+			await h.run(CommonActions.SetSendMute, { src: '/ch/1', dest: '/bus/1', mute: '0' })
+			expect(h.fake.sent).toEqual([
+				{ path: '/ch/1/send/1/on', value: 0 },
+				{ path: '/ch/1/send/1/on', value: 1 },
+			])
+		})
+
+		it('passes toggle through unchanged', async () => {
+			await h.run(CommonActions.SetSendMute, { src: '/bus/2', dest: '/main/1', mute: '-1' })
+			expect(h.fake.sent).toEqual([{ path: '/bus/2/main/1/on', value: -1 }])
+		})
+
+		it('mutes a main to matrix send', async () => {
+			await h.run(CommonActions.SetSendMute, { src: '/main/1', dest: '/mtx/2', mute: '1' })
+			expect(h.fake.sent).toEqual([{ path: '/main/1/send/MX2/on', value: 0 }])
+		})
+
+		it('warns and sends nothing for a main to bus send', async () => {
+			await h.run(CommonActions.SetSendMute, { src: '/main/1', dest: '/bus/2', mute: '1' })
+			expect(h.fake.sent).toEqual([])
+			expect(h.fake.logger.warn).toHaveBeenCalledTimes(1)
+		})
+	})
+
+	describe('Adjust, store and restore send level', () => {
+		it('adjusts from -90 dB when the send is at -oo', async () => {
+			h.fake.setDesk('/ch/1/main/1/lvl', -144)
+			await h.run(CommonActions.DeltaSendFader, { src: '/ch/1', dest: '/main/1', delta: 6, ...instant })
+			expect(h.fake.sent).toEqual([{ path: '/ch/1/main/1/lvl', value: -84 }])
+		})
+
+		it('undoes the last send adjustment', async () => {
+			h.fake.setDesk('/ch/1/send/1/lvl', -10)
+			await h.run(CommonActions.DeltaSendFader, { src: '/ch/1', dest: '/bus/1', delta: -5, ...instant })
+			await h.run(CommonActions.UndoDeltaSendFader, { src: '/ch/1', dest: '/bus/1', ...instant })
+			expect(h.fake.sent.map((s) => s.value)).toEqual([-15, -10])
+		})
+
+		it('restores a stored send level', async () => {
+			h.fake.setDesk('/aux/1/send/MX2/lvl', -3)
+			await h.run(CommonActions.StoreSendFader, { src: '/aux/1', dest: '/mtx/2' })
+			h.fake.setDesk('/aux/1/send/MX2/lvl', -40)
+			await h.run(CommonActions.RestoreSendFader, { src: '/aux/1', dest: '/mtx/2', ...instant })
+			expect(h.fake.sent).toEqual([{ path: '/aux/1/send/MX2/lvl', value: -3 }])
+		})
+
+		it.each([CommonActions.DeltaSendFader, CommonActions.UndoDeltaSendFader, CommonActions.RestoreSendFader])(
+			'%s skips a main to bus send',
+			async (id) => {
+				h.fake.setDesk('/main/1/send/1/lvl', -10)
+				await h.run(id, { src: '/main/1', dest: '/bus/1', delta: 3, ...instant })
+				expect(h.fake.sent).toEqual([])
+				expect(h.fake.logger.warn).toHaveBeenCalledTimes(1)
+			},
+		)
+	})
+
+	describe('Send panorama', () => {
+		it('sets the panorama of a channel to bus send', async () => {
+			await h.run(CommonActions.SetSendPanorama, { src: '/ch/2', dest: '/bus/3', pan: -25, ...instant })
+			expect(h.fake.sent).toEqual([{ path: '/ch/2/send/3/pan', value: -25 }])
+		})
+
+		it('adjusts and undoes the send panorama', async () => {
+			h.fake.setDesk('/aux/1/send/2/pan', 10)
+			await h.run(CommonActions.DeltaSendPanorama, { src: '/aux/1', dest: '/bus/2', delta: 20, ...instant })
+			await h.run(CommonActions.UndoDeltaSendPanorama, { src: '/aux/1', dest: '/bus/2', ...instant })
+			expect(h.fake.sent.map((s) => s.value)).toEqual([30, 10])
+		})
+	})
+})

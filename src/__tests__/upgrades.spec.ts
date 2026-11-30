@@ -1,0 +1,164 @@
+import { describe, expect, it } from 'vitest'
+import type {
+	CompanionMigrationAction,
+	CompanionMigrationFeedback,
+	CompanionMigrationOptionValues,
+	CompanionStaticUpgradeProps,
+} from '@companion-module/base'
+import { UpgradeScripts } from '../upgrades.js'
+import type { WingConfig } from '../config.js'
+
+const [recorderStateScript, legacyVariablesScript, mainDestScript] = UpgradeScripts
+
+const context = { currentConfig: {} as WingConfig }
+
+function value<T>(v: T) {
+	return { isExpression: false as const, value: v }
+}
+
+function action(actionId: string, options: CompanionMigrationOptionValues): CompanionMigrationAction {
+	return { id: 'a1', controlId: 'bank:1', actionId, options }
+}
+
+function feedback(feedbackId: string, options: CompanionMigrationOptionValues): CompanionMigrationFeedback {
+	return { id: 'f1', controlId: 'bank:1', feedbackId, options }
+}
+
+function props(
+	partial: Partial<CompanionStaticUpgradeProps<WingConfig, undefined>>,
+): CompanionStaticUpgradeProps<WingConfig, undefined> {
+	return { config: null, secrets: null, actions: [], feedbacks: [], ...partial }
+}
+
+describe('upgrade scripts', () => {
+	it('keeps every script in place, since Companion tracks them by index', () => {
+		expect(UpgradeScripts).toHaveLength(3)
+	})
+
+	describe('v2.2.0 recorder state', () => {
+		it('replaces the old stateText option with state REC', () => {
+			const result = recorderStateScript(
+				context,
+				props({ feedbacks: [feedback('recorder-state', { stateText: value('Recording') })] }),
+			)
+			expect(result.updatedFeedbacks).toHaveLength(1)
+			expect(result.updatedFeedbacks[0].options).toEqual({ state: value('REC') })
+		})
+
+		it('fills config defaults without overwriting existing values', () => {
+			const result = recorderStateScript(context, props({ config: { fadeUpdateRate: 25 } }))
+			expect(result.updatedConfig).toMatchObject({
+				fadeUpdateRate: 25,
+				statusPollUpdateRate: 3000,
+				prefetchVariablesOnStartup: true,
+				subscriptionInterval: 9000,
+			})
+		})
+	})
+
+	describe('v3.0.0 legacy "Use Variables" options', () => {
+		it('turns set-sof into a toggle so it keeps its old behaviour', () => {
+			const result = legacyVariablesScript(context, props({ actions: [action('set-sof', {})] }))
+			expect(result.updatedActions[0].options.toggle).toEqual(value(true))
+		})
+
+		it('converts a variable text field into an expression on the matching option', () => {
+			const result = legacyVariablesScript(
+				context,
+				props({
+					actions: [
+						action('set-fader', {
+							fader: value(0),
+							fader_use_variables: value(true),
+							fader_variables: value('$(internal:custom_level)'),
+						}),
+					],
+				}),
+			)
+			const options = result.updatedActions[0].options
+			expect(options.fader?.isExpression).toBe(true)
+			expect(options.fader_use_variables).toBeUndefined()
+			expect(options.fader_variables).toBeUndefined()
+		})
+
+		it('drops the variable fields but keeps the static value when variables were off', () => {
+			const result = legacyVariablesScript(
+				context,
+				props({
+					actions: [
+						action('set-fader', {
+							fader: value(-10),
+							fader_use_variables: value(false),
+							fader_variables: value('$(internal:custom_level)'),
+						}),
+					],
+				}),
+			)
+			expect(result.updatedActions[0].options).toEqual({ fader: value(-10) })
+		})
+
+		it('maps the legacy -oo text to -144 dB', () => {
+			const result = legacyVariablesScript(context, props({ actions: [action('set-gain', { gain: value('-oo') })] }))
+			expect(result.updatedActions[0].options.gain).toEqual(value(-144))
+		})
+
+		it('converts fader delta percentages to a dB fraction', () => {
+			const result = legacyVariablesScript(
+				context,
+				props({
+					actions: [
+						action('fader-delta', {
+							delta_use_percentage: value(true),
+							delta_percent: value(50),
+						}),
+					],
+				}),
+			)
+			expect(result.updatedActions[0].options).toEqual({ delta: value(0.5) })
+		})
+
+		it('only converts dim to a number on actions where it was a number', () => {
+			const result = legacyVariablesScript(
+				context,
+				props({
+					actions: [action('talkback-monitor-dim', { dim: value('6') }), action('other-action', { dim: value('6') })],
+				}),
+			)
+			expect(result.updatedActions).toHaveLength(1)
+			expect(result.updatedActions[0].actionId).toBe('talkback-monitor-dim')
+			expect(result.updatedActions[0].options.dim).toEqual(value(6))
+		})
+
+		it('leaves untouched actions out of the result', () => {
+			const result = legacyVariablesScript(context, props({ actions: [action('set-mute', { mute: value(1) })] }))
+			expect(result.updatedActions).toEqual([])
+		})
+	})
+
+	describe('v3.0.0 single send destination', () => {
+		it('moves mainDest into dest for plain Main sources', () => {
+			const result = mainDestScript(
+				context,
+				props({
+					actions: [action('send-level', { src: value('/main/1'), dest: value('/bus/1'), mainDest: value('/mtx/2') })],
+				}),
+			)
+			expect(result.updatedActions[0].options).toEqual({ src: value('/main/1'), dest: value('/mtx/2') })
+		})
+
+		it('keeps dest for other sources and still drops mainDest', () => {
+			const result = mainDestScript(
+				context,
+				props({
+					feedbacks: [feedback('send-mute', { src: value('/ch/1'), dest: value('/bus/1'), mainDest: value('/mtx/2') })],
+				}),
+			)
+			expect(result.updatedFeedbacks[0].options).toEqual({ src: value('/ch/1'), dest: value('/bus/1') })
+		})
+
+		it('does not report options without mainDest as changed', () => {
+			const result = mainDestScript(context, props({ actions: [action('send-level', { src: value('/ch/1') })] }))
+			expect(result.updatedActions).toEqual([])
+		})
+	})
+})
