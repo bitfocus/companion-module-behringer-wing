@@ -6,6 +6,7 @@ import type { InstanceBaseExt } from './types.js'
 
 export const fadeUpdateRateDefault = 50
 export const variableUpdateRateDefault = 100
+export const consolePortDefault = 2223
 
 export const DeskTypes = [
 	{ id: 'wing', label: 'Wing' },
@@ -27,6 +28,7 @@ export type WingConfig = {
 	requestTimeout?: number
 	panicOnLostRequest?: boolean
 	subscriptionInterval?: number
+	consolePort?: number
 
 	enableOscForwarding?: boolean
 	oscForwardingHost?: string
@@ -36,6 +38,10 @@ export type WingConfig = {
 	debugMode?: boolean
 	/** @deprecated kept because the v2.2.0 upgrade script writes it */
 	statusPollUpdateRate?: number
+}
+
+export function consolePort(config: WingConfig): number {
+	return config.consolePort ?? consolePortDefault
 }
 
 export function GetConfigFields(_self: InstanceBaseExt<WingConfig>): SomeCompanionConfigField[] {
@@ -190,6 +196,18 @@ export function GetConfigFields(_self: InstanceBaseExt<WingConfig>): SomeCompani
 			min: 100,
 			max: 9999,
 			default: 9000,
+			isVisibleExpression: `$(options:show-advanced-options) == true`,
+		},
+		{
+			type: 'number',
+			id: 'consolePort',
+			label: 'Console Port',
+			tooltip:
+				'The WING always uses port 2223. Only change this to connect to the WING Emulator. Console discovery always uses 2223.',
+			width: 6,
+			min: 1,
+			max: 65535,
+			default: consolePortDefault,
 			isVisibleExpression: `$(options:show-advanced-options) == true`,
 		},
 		{

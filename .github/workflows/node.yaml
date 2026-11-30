@@ -45,6 +45,11 @@ jobs:
           yarn build
         env:
           CI: true
+      - name: Check types of the module and the Emulator
+        run: |
+          yarn typecheck
+        env:
+          CI: true
       - name: Run lint
         run: |
           yarn lint

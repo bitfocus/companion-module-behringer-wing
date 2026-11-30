@@ -8,7 +8,7 @@ import type {
 import { UpgradeScripts } from '../upgrades.js'
 import type { WingConfig } from '../config.js'
 
-const [recorderStateScript, legacyVariablesScript, mainDestScript] = UpgradeScripts
+const [recorderStateScript, legacyVariablesScript, mainDestScript, consolePortScript] = UpgradeScripts
 
 const context = { currentConfig: {} as WingConfig }
 
@@ -32,7 +32,7 @@ function props(
 
 describe('upgrade scripts', () => {
 	it('keeps every script in place, since Companion tracks them by index', () => {
-		expect(UpgradeScripts).toHaveLength(3)
+		expect(UpgradeScripts).toHaveLength(4)
 	})
 
 	describe('v2.2.0 recorder state', () => {
@@ -159,6 +159,22 @@ describe('upgrade scripts', () => {
 		it('does not report options without mainDest as changed', () => {
 			const result = mainDestScript(context, props({ actions: [action('send-level', { src: value('/ch/1') })] }))
 			expect(result.updatedActions).toEqual([])
+		})
+	})
+
+	describe('console port', () => {
+		it('sets 2223 on configs without a console port', () => {
+			const result = consolePortScript(context, props({ config: { host: '10.0.0.5' } }))
+			expect(result.updatedConfig).toEqual({ host: '10.0.0.5', consolePort: 2223 })
+		})
+
+		it('leaves a set console port alone', () => {
+			const result = consolePortScript(context, props({ config: { host: '10.0.0.5', consolePort: 4000 } }))
+			expect(result.updatedConfig).toBeNull()
+		})
+
+		it('leaves a missing config alone', () => {
+			expect(consolePortScript(context, props({})).updatedConfig).toBeNull()
 		})
 	})
 })

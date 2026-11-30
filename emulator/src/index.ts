@@ -1,0 +1,276 @@
+import { eventArgs, formatAscii, getReplyArgs, rawValue, reported } from './format.ts'
+import { createMessageLog, type LogEntry, type LogMatch, type Problem, type WaitOptions } from './log.ts'
+import { respondToNode } from './nodes.ts'
+import { applyConsoleValue, applySet } from './set-rules.ts'
+import { loadTree } from './schema-tree.ts'
+import { resolveState, type StartupState } from './state.ts'
+import { createSubscription, SUBSCRIBE_ADDRESSES } from './subscription.ts'
+import { decodeMessage, openTransport, peerLabel, samePeer, type Message, type Peer } from './transport.ts'
+import type { Definition, Tree, Value } from './tree.ts'
+import { createValueStore } from './values.ts'
+
+export { readStateFile, type StartupState } from './state.ts'
+export type { LogEntry, Problem } from './log.ts'
+
+export type Model = 'full' | 'rack' | 'compact'
+
+export interface StartOptions {
+	model?: Model
+	/** Laid over the baseline values; together they are the startup state that `reset` returns to. */
+	state?: StartupState
+	host?: string
+	/** 0 picks a free port. */
+	port?: number
+}
+
+export interface ValueReading {
+	ascii: string
+	/** The value scaled to 0..1, as in the second field of a numeric Get reply. */
+	raw: number
+	/** In Set terms, so it differs from `ascii` on the params a Get reads off by one. */
+	value: Value
+}
+
+export interface EditOutcome {
+	/** The stored value as the console's ascii text, which shows any snapping to the step. */
+	ascii: string
+	problem?: 'clamped'
+}
+
+export interface EmulatorStatus {
+	model: Model
+	/** The bind address. */
+	host: string
+	port: number
+	holder?: {
+		/** `ip:port` of the Subscription holder. */
+		peer: string
+		/** Milliseconds since the epoch of its last renewal. */
+		renewedAt: number
+	}
+}
+
+export interface Emulator {
+	port: number
+	/** Throws on a path that is not in the tree. */
+	get(path: string): ValueReading
+	/**
+	 * A change at the console surface, typed as the console's ascii text.
+	 * Throws with the reason on a path that is not in the tree or a value the parameter does not accept.
+	 */
+	edit(path: string, ascii: string): EditOutcome
+	/** The names directly under a node, in tree order, with `/` as the root; undefined for a leaf or an unknown path. */
+	children(path: string): string[] | undefined
+	/** Returns every value to the startup state. */
+	reset(): void
+	/** The current values that differ from the baseline, in the state-file format, so they load back through `state`. */
+	state(): StartupState
+	status(): EmulatorStatus
+	/** Oldest first; a snapshot taken when read. */
+	readonly log: LogEntry[]
+	/** Calls `listener` with every message logged from now on; returns the call that stops it. */
+	onLog(listener: (entry: LogEntry) => void): () => void
+	clearLog(): void
+	/** Resolves with the first matching message in the log, or with the next one to arrive; rejects on timeout. */
+	waitFor(match: LogMatch, options?: WaitOptions): Promise<LogEntry>
+	/** Test-only: while on, nothing goes out; incoming messages are still logged. */
+	silence(on: boolean): void
+	/** Test-only: a Rival takes the Subscription, so its holder gets no events until it renews. */
+	stealSubscription(): void
+	/** Test-only: silent for `ms`, then answers again with the values kept and no Subscription holder. */
+	restart(ms: number): void
+	/** Closes the socket and clears all timers. */
+	stop(): Promise<void>
+}
+
+const MODEL_NAMES: Record<Model, string> = {
+	full: 'WING',
+	rack: 'WING-RACK',
+	compact: 'WING-COMPACT',
+}
+
+export const MODELS = Object.keys(MODEL_NAMES) as Model[]
+
+const CONSOLE_NAME = 'WING-EMU'
+const SERIAL = 'EMU-0000001'
+const FIRMWARE = '3.0.5'
+
+/** The discard port, so events to the Rival land nowhere. */
+const RIVAL_PORT = 9
+
+/** Starts an Emulator that answers like a WING console until `stop` is called. */
+export async function startEmulator(options: StartOptions = {}): Promise<Emulator> {
+	const model = options.model ?? 'compact'
+	const host = options.host ?? '127.0.0.1'
+
+	const identity = ['WING', host, CONSOLE_NAME, MODEL_NAMES[model], SERIAL, FIRMWARE].join(',')
+	const tree = loadTree()
+	const values = createValueStore(tree, resolveState(tree, options.state ?? {}))
+
+	const find = (path: string): { definition: Definition; value: Value } | undefined => {
+		const definition = tree.lookup(path)
+		const value = values.get(path)
+		return definition && value !== undefined ? { definition, value } : undefined
+	}
+	const leaf = (path: string): { definition: Definition; value: Value } => {
+		const found = find(path)
+		if (!found) throw new Error(`Unknown path ${path}`)
+		return found
+	}
+
+	const log = createMessageLog()
+	const subscription = createSubscription()
+	let silenced = false
+	let restarting: ReturnType<typeof setTimeout> | undefined
+	const rival: Peer = { address: host, port: RIVAL_PORT }
+
+	const logLabel = (peer: Peer): string =>
+		subscription.is(peer) && !samePeer(peer, rival) ? 'module' : peerLabel(peer)
+
+	/** Tells the holder about a change, unless the holder made it. */
+	const notify = (path: string, origin?: Peer): void => {
+		const holder = subscription.holder
+		if (!holder || (origin && subscription.is(origin))) return
+		const { definition, value } = leaf(path)
+		send(holder, { address: path, args: eventArgs(definition, value) })
+		const twin = twinPath(path)
+		const twinDefinition = twin && tree.lookup(twin)
+		if (twinDefinition) send(holder, { address: twin, args: eventArgs(twinDefinition, value) })
+	}
+
+	/** The single way out: every outgoing message is logged. */
+	const send = (peer: Peer, message: Message): void => {
+		// A message without arguments crashes the module's message handler.
+		if (message.args.length === 0) throw new Error(`Refusing to send ${message.address} without arguments`)
+		if (silenced || restarting) return
+		log.add({ direction: 'out', peer: logLabel(peer), address: message.address, args: message.args })
+		transport.send(peer, message)
+	}
+
+	const respond = (message: Message, peer: Peer): Response => {
+		if (message.address === '/?') {
+			return { reply: { address: '/?', args: [{ type: 's', value: identity }] } }
+		}
+		if (SUBSCRIBE_ADDRESSES.has(message.address)) {
+			subscription.take(peer)
+			return {}
+		}
+		const children = tree.children(message.address)
+		if (children) return respondToNode(tree, values, message, children)
+		const found = find(message.address)
+		if (!found) return { problem: 'unknown' }
+		const { definition, value } = found
+		if (message.args.length === 0) {
+			return { reply: { address: message.address, args: getReplyArgs(definition, value) } }
+		}
+		if (definition.readOnly) return { problem: 'read-only' }
+		const outcome = applySet(definition, message.args[0], value)
+		if (outcome.value === undefined) return { problem: outcome.problem }
+		values.set(message.address, outcome.value)
+		return { problem: outcome.problem, changed: message.address }
+	}
+
+	const receive = (message: Message, peer: Peer): void => {
+		// A restarting console acts on nothing, so a renewal during the restart does not count.
+		const { reply, problem, changed }: Response = restarting ? {} : respond(message, peer)
+		log.add({
+			direction: 'in',
+			peer: logLabel(peer),
+			address: message.address,
+			args: message.args,
+			...(problem && { problem }),
+		})
+		if (reply) send(peer, reply)
+		if (changed) notify(changed, peer)
+	}
+
+	const transport = await openTransport(host, options.port ?? 0, (data, peer) => {
+		const message = decodeMessage(data)
+		if (message) receive(message, peer)
+	})
+
+	let stopped: Promise<void> | undefined
+
+	return {
+		port: transport.port,
+		get log() {
+			return log.entries()
+		},
+		onLog: (listener) => log.subscribe(listener),
+		clearLog: () => {
+			log.clear()
+		},
+		waitFor: async (match, waitOptions) => log.waitFor(match, waitOptions),
+		get: (path) => {
+			const { definition, value } = leaf(path)
+			return { ascii: formatAscii(definition, value), raw: rawValue(definition, value), value }
+		},
+		edit: (path, ascii) => {
+			const { definition } = leaf(path)
+			const outcome = applyConsoleValue(definition, { type: 's', value: ascii })
+			if (outcome.value === undefined) throw new Error(`${path} does not accept ${JSON.stringify(ascii)}`)
+			values.set(path, outcome.value)
+			notify(path)
+			const stored = formatAscii(definition, outcome.value)
+			return outcome.problem === 'clamped' ? { ascii: stored, problem: 'clamped' } : { ascii: stored }
+		},
+		silence: (on) => {
+			silenced = on
+		},
+		stealSubscription: () => {
+			subscription.take(rival)
+		},
+		restart: (ms) => {
+			clearTimeout(restarting)
+			subscription.drop()
+			restarting = setTimeout(() => {
+				restarting = undefined
+			}, ms)
+		},
+		children: (path) => (path === '/' ? topLevelNames(tree) : tree.children(path)),
+		reset: () => {
+			values.reset()
+		},
+		state: () =>
+			Object.fromEntries([...values.changed()].map(([path, value]) => [path, reported(leaf(path).definition, value)])),
+		status: () => {
+			const { holder, renewedAt } = subscription
+			return {
+				model,
+				host,
+				port: transport.port,
+				...(holder && renewedAt !== undefined && { holder: { peer: peerLabel(holder), renewedAt } }),
+			}
+		},
+		stop: async () => {
+			stopped ??= (async () => {
+				clearTimeout(restarting)
+				subscription.drop()
+				log.dispose()
+				await transport.close()
+			})()
+			return stopped
+		},
+	}
+}
+
+interface Response {
+	reply?: Message
+	problem?: Problem
+	/** The path a successful Set wrote. */
+	changed?: string
+}
+
+/** The `$` sibling whose event follows a change to `path`; none when `path` is itself a twin. */
+function twinPath(path: string): string | undefined {
+	const slash = path.lastIndexOf('/')
+	const name = path.slice(slash + 1)
+	return name.startsWith('$') ? undefined : `${path.slice(0, slash)}/$${name}`
+}
+
+/** The first path segments in tree order; the root is not a node in the tree, as the console does not answer it. */
+function topLevelNames(tree: Tree): string[] {
+	const names = new Set<string>()
+	for (const path of tree.paths()) names.add(path.split('/')[1])
+	return [...names]
+}

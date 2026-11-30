@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createFakeInstance } from './mock/instance.js'
-import { GetConfigFields } from '../config.js'
+import { GetConfigFields, consolePort } from '../config.js'
 import { getDeskModel } from '../models/index.js'
 import { WingFull } from '../models/full.js'
 import type { WingModel } from '../models/types.js'
@@ -52,5 +52,40 @@ describe('config fields', () => {
 	])('shows a fader update rate of %s ms as %s', (rate, expected) => {
 		const field = fields({ fadeUpdateRate: rate }).find((f) => f.id === 'fadeUpdateRate')
 		expect(field?.label).toContain(expected)
+	})
+
+	describe('console port', () => {
+		const field = all.find((f) => f.id === 'consolePort')
+
+		it('is an advanced number field from 1 to 65535 defaulting to 2223', () => {
+			expect(field).toMatchObject({
+				type: 'number',
+				label: 'Console Port',
+				min: 1,
+				max: 65535,
+				default: 2223,
+				isVisibleExpression: `$(options:show-advanced-options) == true`,
+			})
+		})
+
+		it('sits right after Subscription Interval', () => {
+			const ids = all.map((f) => f.id)
+			expect(ids.indexOf('consolePort')).toBe(ids.indexOf('subscriptionInterval') + 1)
+		})
+
+		it('explains that the WING always uses 2223 and the setting is for the Emulator', () => {
+			expect(field?.tooltip).toMatch(/2223/)
+			expect(field?.tooltip).toMatch(/Emulator/)
+		})
+	})
+})
+
+describe('consolePort', () => {
+	it('uses the configured port', () => {
+		expect(consolePort({ consolePort: 45678 })).toBe(45678)
+	})
+
+	it('falls back to 2223 when unset', () => {
+		expect(consolePort({})).toBe(2223)
 	})
 })
