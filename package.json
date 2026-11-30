@@ -11,9 +11,11 @@
 		"build:main": "tsc -p tsconfig.build.json",
 		"dev": "tsc -p tsconfig.build.json --watch",
 		"docs": "node scripts/update-actions-md.js && prettier -w companion/HELP.md",
+		"emulator": "node emulator/cli.ts",
 		"lint:raw": "eslint",
 		"lint": "run lint:raw .",
-		"test": "vitest run"
+		"test": "vitest run",
+		"typecheck": "tsc --noEmit -p tsconfig.json && tsc -p emulator/tsconfig.json && tsc -p schema/tsconfig.json && tsc -p test/tsconfig.json"
 	},
 	"engines": {
 		"node": "^26",

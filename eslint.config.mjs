@@ -8,7 +8,7 @@ export default [
 	...baseConfig,
 	{
 		// Test-only dependencies are not part of the published package
-		files: ['**/__tests__/**/*'],
+		files: ['**/__tests__/**/*', 'test/**/*'],
 		rules: {
 			'n/no-unpublished-import': 'off',
 		},

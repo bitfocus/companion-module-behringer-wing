@@ -47,6 +47,14 @@ declare module 'osc' {
 	// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 	export interface OscBundle {}
 
+	export interface PacketOptions {
+		metadata?: boolean
+		unpackSingleArgs?: boolean
+	}
+
+	export function readPacket(data: Uint8Array, options?: PacketOptions): OscMessage | OscBundle
+	export function writePacket(packet: OscMessage | OscBundle, options?: PacketOptions): Uint8Array
+
 	export interface SenderInfo {
 		address: string
 		port: number
