@@ -2,7 +2,7 @@ import type { SomeCompanionConfigField, CompanionVariableValues, ModuleLogger } 
 import { InstanceBase, InstanceStatus, Regex, createModuleLogger } from '@companion-module/base'
 import type { InstanceBaseExt, WingTypes } from './types.js'
 import type { WingConfig } from './config.js'
-import { GetConfigFields } from './config.js'
+import { GetConfigFields, consolePort } from './config.js'
 import { createActions } from './actions/index.js'
 import { GetFeedbacksList } from './feedbacks/index.js'
 import type { OscMessage } from 'osc'
@@ -65,6 +65,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 	async destroy(): Promise<void> {
 		this.deviceDetector?.unsubscribe(this.id)
 		this.transitions.stopAll()
+		this.stop()
 	}
 
 	private start(config: WingConfig): void {
@@ -132,7 +133,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 			this.updateStatus(InstanceStatus.BadConfig, 'No host configured')
 		}
 
-		this.connection.open('0.0.0.0', 0, this.config.host!, 2223)
+		this.connection.open('0.0.0.0', 0, this.config.host!, consolePort(this.config))
 		this.connection.setSubscriptionInterval(this.config.subscriptionInterval ?? 9000)
 		this.connection.startSubscription()
 

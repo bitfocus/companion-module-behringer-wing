@@ -7,7 +7,7 @@ import {
 	type ExpressionOrValue,
 	type JsonValue,
 } from '@companion-module/base'
-import type { WingConfig } from './config.js'
+import { consolePortDefault, type WingConfig } from './config.js'
 
 type OptionValue = ExpressionOrValue<JsonValue | undefined> | undefined
 
@@ -204,6 +204,17 @@ export const UpgradeScripts: CompanionStaticUpgradeScript<WingConfig>[] = [
 			updatedConfig: null,
 			updatedActions: props.actions.filter((action) => foldLegacyMainDestOption(action.options)),
 			updatedFeedbacks: props.feedbacks.filter((feedback) => foldLegacyMainDestOption(feedback.options)),
+		}
+	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
+	// Configurable console port (v3.0.0)
+	((_context, props): CompanionStaticUpgradeResult<WingConfig, undefined> => {
+		return {
+			updatedConfig:
+				props.config && props.config.consolePort === undefined
+					? { ...props.config, consolePort: consolePortDefault }
+					: null,
+			updatedActions: [],
+			updatedFeedbacks: [],
 		}
 	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
 ]
