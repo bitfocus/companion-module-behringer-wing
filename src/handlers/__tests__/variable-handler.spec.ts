@@ -1,0 +1,165 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { CompanionVariableDefinitions, CompanionVariableValues } from '@companion-module/base'
+import { VariableHandler } from '../variable-handler.js'
+import { getDeskModel } from '../../models/index.js'
+import { oscMsg } from './helpers.js'
+
+describe('VariableHandler', () => {
+	let handler: VariableHandler
+	let updates: CompanionVariableValues[]
+
+	const receive = (...msgs: ReturnType<typeof oscMsg>[]) => handler.processMessage(new Set(msgs))
+
+	function create(updateRate?: number): void {
+		handler = new VariableHandler(getDeskModel(), updateRate)
+		updates = []
+		handler.on('update-variables', (values: CompanionVariableValues) => updates.push(values))
+	}
+
+	/** Variable values from a single message, after the update interval */
+	async function valuesFor(...msgs: ReturnType<typeof oscMsg>[]): Promise<CompanionVariableValues> {
+		receive(...msgs)
+		await vi.advanceTimersByTimeAsync(100)
+		expect(updates).toHaveLength(1)
+		return updates[0]
+	}
+
+	beforeEach(() => {
+		vi.useFakeTimers({ now: new Date('2026-01-01T12:00:00Z') })
+		create(100)
+	})
+
+	afterEach(() => {
+		vi.clearAllTimers()
+		vi.useRealTimers()
+	})
+
+	describe('update timing', () => {
+		it('waits one second by default before updating', async () => {
+			create()
+			receive(oscMsg('/ch/1/fdr', -10))
+			await vi.advanceTimersByTimeAsync(999)
+			expect(updates).toHaveLength(0)
+
+			await vi.advanceTimersByTimeAsync(1)
+			expect(updates).toHaveLength(1)
+		})
+
+		it('batches all messages of the interval into one update, latest value winning', async () => {
+			receive(oscMsg('/ch/1/fdr', -10))
+			await vi.advanceTimersByTimeAsync(50)
+			receive(oscMsg('/ch/2/mute', 1), oscMsg('/ch/1/fdr', -12))
+			await vi.advanceTimersByTimeAsync(100)
+
+			expect(updates).toHaveLength(1)
+			expect(updates[0]).toMatchObject({ ch1_level: -12, ch2_mute: 1 })
+		})
+
+		it('emits nothing for an interval without messages', async () => {
+			receive(oscMsg('/ch/1/fdr', -10))
+			await vi.advanceTimersByTimeAsync(100)
+			await vi.advanceTimersByTimeAsync(1000)
+			expect(updates).toHaveLength(1)
+		})
+
+		// without a maxWait the debounce postpones every update while messages keep arriving
+		it.fails('updates at least once per interval during continuous traffic', async () => {
+			for (let t = 0; t < 1000; t += 50) {
+				receive(oscMsg('/rec/$time', t))
+				await vi.advanceTimersByTimeAsync(50)
+			}
+			expect(updates.length).toBeGreaterThanOrEqual(5)
+		})
+	})
+
+	it('reports the last received message in the status variables', async () => {
+		const values = await valuesFor(oscMsg('/ch/1/mute', 1), oscMsg('/ch/3/$name', 'Vox'))
+		expect(values).toMatchObject({
+			last_msg_received_timestamp: new Date('2026-01-01T12:00:00.100Z').getTime(),
+			last_msg_path: '/ch/3/$name',
+			last_msg_value: 'Vox',
+		})
+	})
+
+	describe('strip variables', () => {
+		it('rounds fader levels to 0.1 dB and shows -oo below -140 dB', async () => {
+			const values = await valuesFor(oscMsg('/ch/1/fdr', -3.456), oscMsg('/bus/2/fdr', -144))
+			expect(values).toMatchObject({ ch1_level: -3.5, bus2_level: '-oo' })
+		})
+
+		it('names send levels after their destination', async () => {
+			const values = await valuesFor(oscMsg('/ch/1/send/3/lvl', -6), oscMsg('/ch/1/send/MX2/lvl', -9))
+			expect(values).toMatchObject({ ch1_bus3_level: -6, ch1_mtx2_level: -9 })
+		})
+
+		it('inverts send on switches into mute values', async () => {
+			const values = await valuesFor(oscMsg('/ch/1/send/3/on', 1), oscMsg('/aux/2/send/MX1/on', 0))
+			expect(values).toMatchObject({ ch1_bus3_mute: 0, aux2_mtx1_mute: 1 })
+		})
+
+		it('maps names, gain, pan and colour', async () => {
+			const values = await valuesFor(
+				oscMsg('/ch/4/$name', 'Snare'),
+				oscMsg('/ch/4/in/set/$g', 12.34),
+				oscMsg('/ch/4/pan', -33.6),
+				oscMsg('/ch/4/col', '3'),
+			)
+			expect(values).toMatchObject({ ch4_name: 'Snare', ch4_gain: 12.3, ch4_pan: -34, ch4_color: '3' })
+		})
+	})
+
+	describe('transport and control variables', () => {
+		it('formats the USB recorder time', async () => {
+			const values = await valuesFor(oscMsg('/rec/$time', 3725))
+			expect(values).toMatchObject({
+				usb_record_time_ss: '3725',
+				usb_record_time_mm_ss: '062:05',
+				usb_record_time_hh_mm_ss: '01:02:05',
+			})
+		})
+
+		it('formats WING Live elapsed time from milliseconds and normalises PPAUSE', async () => {
+			const values = await valuesFor(
+				oscMsg('/cards/wlive/1/$stat/etime', 61500),
+				oscMsg('/cards/wlive/1/$stat/state', 'PPAUSE'),
+			)
+			expect(values).toMatchObject({
+				wlive_1_elapsed_time_ss: '61',
+				wlive_1_elapsed_time_mm_ss: '001:01',
+				wlive_1_state: 'PAUSE',
+			})
+		})
+
+		it('derives the show name and scene numbers from the library', async () => {
+			const values = await valuesFor(
+				oscMsg('/$ctl/lib/$actshow', 'shows/Summer Tour.show'),
+				oscMsg('/$ctl/lib/$actidx', 4),
+			)
+			expect(values).toMatchObject({
+				active_show_name: 'Summer Tour',
+				active_show_index: 4,
+				previous_scene_number: 3,
+				active_scene_number: 4,
+				next_scene_number: 5,
+			})
+		})
+
+		it('shifts integer strip indexes to the string-based numbering', async () => {
+			const values = await valuesFor(oscMsg('/$ctl/$stat/selidx', 0), oscMsg('/$ctl/$stat/sof', 0))
+			expect(values).toMatchObject({ sel_index: 1, sof_mode_index: -1 })
+		})
+
+		it('reports the main/alt switch', async () => {
+			expect(await valuesFor(oscMsg('/io/altsw', 1))).toMatchObject({ main_alt_status: 'Alt' })
+		})
+	})
+
+	it('defines a variable for every variable the model provides', () => {
+		let definitions: CompanionVariableDefinitions = {}
+		handler.on('create-variables', (defs: CompanionVariableDefinitions) => (definitions = defs))
+		handler.setupVariables()
+
+		expect(definitions['ch1_level']).toEqual({ name: expect.any(String) })
+		expect(definitions['last_msg_path']).toEqual({ name: expect.any(String) })
+	})
+})

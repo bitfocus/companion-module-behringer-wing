@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest'
+import { getAllVariables, type VariableDefinition } from '../index.js'
+import { getChannelVariables } from '../channel.js'
+import { getBusVariables } from '../bus.js'
+import { getGpioVariables } from '../gpio.js'
+import { getTalkbackVariables } from '../talkback.js'
+import { getDeskModel } from '../../models/index.js'
+import { WingModel } from '../../models/types.js'
+import type { ModelSpec } from '../../models/types.js'
+
+const models = [WingModel.Full, WingModel.Compact, WingModel.Rack].map((id) => getDeskModel(id))
+
+const byId = (vars: VariableDefinition[]): Map<string, VariableDefinition> =>
+	new Map(vars.map((v) => [v.variableId, v]))
+
+describe.each(models)('variables for the $label', (model: ModelSpec) => {
+	const vars = getAllVariables(model)
+	const ids = byId(vars)
+
+	it('has unique variable ids', () => {
+		expect(ids.size).toBe(vars.length)
+	})
+
+	it('uses only lowercase ids that Companion accepts', () => {
+		for (const v of vars) expect(v.variableId).toMatch(/^[a-z0-9_]+$/)
+	})
+
+	it('covers the last strip of every kind and nothing beyond', () => {
+		const last: [string, number][] = [
+			['ch', model.channels],
+			['aux', model.auxes],
+			['bus', model.busses],
+			['mtx', model.matrices],
+			['main', model.mains],
+			['dca', model.dcas],
+			['mgrp', model.mutegroups],
+		]
+		for (const [prefix, count] of last) {
+			expect(ids.has(`${prefix}${count}_name`)).toBe(true)
+			expect(ids.has(`${prefix}${count + 1}_name`)).toBe(false)
+		}
+	})
+
+	it('has one GPIO variable per desk GPIO', () => {
+		expect(getGpioVariables(model).map((v) => v.variableId)).toEqual(
+			Array.from({ length: model.gpio }, (_, i) => `gpio${i + 1}`),
+		)
+	})
+})
+
+describe('variable definitions', () => {
+	const full = getDeskModel(WingModel.Full)
+	const ids = byId(getAllVariables(full))
+
+	it('only differs between models in the GPIO count', () => {
+		const compact = getAllVariables(getDeskModel(WingModel.Compact)).map((v) => v.variableId)
+		const fullIds = [...ids.keys()]
+		expect(fullIds.filter((id) => !compact.includes(id))).toEqual(['gpio3', 'gpio4'])
+		expect(compact.filter((id) => !ids.has(id))).toEqual([])
+	})
+
+	it('defines channel send variables for every bus, main and matrix', () => {
+		const perChannel = 6 + full.busses * 3 + full.mains * 2 + full.matrices * 3
+		expect(getChannelVariables(full)).toHaveLength(full.channels * perChannel)
+	})
+
+	it.each([
+		['ch1_name', 'Channel 1 Name', '/ch/1/name'],
+		['ch40_bus16_level', 'Channel 40 to Bus 16 Level', '/ch/40/send/16/lvl'],
+		['ch3_mtx2_pan', 'Channel 3 to Matrix 2 Pan', '/ch/3/send/MX2/pan'],
+		['ch2_main4_mute', 'Channel 2 to Main 4 Mute', '/ch/2/main/4/on'],
+		['aux8_mute', 'Aux 8 Mute', '/aux/8/mute'],
+		['main1_mtx8_level', 'Main 1 to Matrix 8 Level', '/main/1/send/MX8/lvl'],
+		['mtx8_level', 'Matrix 8 Level', '/mtx/8/fdr'],
+		['dca16_mute', 'DCA 16 Mute', '/dca/16/mute'],
+		['mgrp8_mute', 'Mutegroup 8 Mute', '/mgrp/8/mute'],
+		['gpio4', 'GPIO 4 state (true = pressed/connected)', '/$ctl/gpio/4/$state'],
+		['wlive_2_sdstate', 'Wing Live Card 2 SD State', '/cards/wlive/2/$stat/sdstate'],
+	])('%s is named "%s" and requested from %s', (id, name, path) => {
+		expect(ids.get(id)).toEqual({ variableId: id, name, path })
+	})
+
+	it('skips bus sends to the bus itself', () => {
+		const busIds = getBusVariables(full).map((v) => v.variableId)
+		expect(busIds).not.toContain('bus3_bus3_level')
+		expect(busIds).toContain('bus3_bus4_level')
+		expect(busIds.filter((id) => /^bus1_bus\d+_mute$/.test(id))).toHaveLength(full.busses - 1)
+	})
+
+	it('defines talkback assigns for both talkbacks to every bus, matrix and main', () => {
+		const tb = byId(getTalkbackVariables(full))
+		expect(tb.size).toBe(2 * (full.busses + full.matrices + full.mains))
+		expect(tb.get('talkback_a_bus16_assign')?.path).toBe('/cfg/talk/A/B16')
+		expect(tb.get('talkback_b_mtx1_assign')?.path).toBe('/cfg/talk/B/MX1')
+		expect(tb.get('talkback_b_main4_assign')?.path).toBe('/cfg/talk/B/M4')
+	})
+
+	it.each([
+		'usb_record_state',
+		'usb_play_pos_mm_ss',
+		'wlive_link_status',
+		'wlive_1_session_len_hh_mm_ss',
+		'active_scene_name',
+		'sof_mode_index',
+		'main_alt_status',
+		'last_msg_path',
+	])('defines the desk-wide variable %s', (id) => {
+		expect(ids.has(id)).toBe(true)
+	})
+
+	// Without a path these values are never requested at startup and stay empty until changed on the desk
+	it.fails('gives bus variables a desk path like the other strips', () => {
+		expect(ids.get('bus1_mute')?.path).toBe('/bus/1/mute')
+	})
+})

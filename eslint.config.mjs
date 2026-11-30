@@ -1,5 +1,16 @@
 import { generateEslintConfig } from '@companion-module/tools/eslint/config.mjs'
 
-export default generateEslintConfig({
+const baseConfig = await generateEslintConfig({
 	enableTypescript: true,
 })
+
+export default [
+	...baseConfig,
+	{
+		// Test-only dependencies are not part of the published package
+		files: ['**/__tests__/**/*'],
+		rules: {
+			'n/no-unpublished-import': 'off',
+		},
+	},
+]

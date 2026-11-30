@@ -1,0 +1,64 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { WingState } from '../state.js'
+import * as StateUtil from '../utils.js'
+import { getDeskModel } from '../../models/index.js'
+
+describe('state utils', () => {
+	let state: WingState
+
+	beforeEach(() => {
+		state = new WingState(getDeskModel())
+	})
+
+	describe('getNumberFromState', () => {
+		it('reads float and int values', () => {
+			state.set('/ch/1/fdr', [{ type: 'f', value: -3.5 }])
+			state.set('/ch/1/mute', [{ type: 'i', value: 1 }])
+			expect(StateUtil.getNumberFromState('/ch/1/fdr', state)).toBe(-3.5)
+			expect(StateUtil.getNumberFromState('/ch/1/mute', state)).toBe(1)
+		})
+
+		it('parses numeric strings and rejects other strings', () => {
+			state.set('/a', [{ type: 's', value: '12.5' }])
+			state.set('/b', [{ type: 's', value: 'ON' }])
+			expect(StateUtil.getNumberFromState('/a', state)).toBe(12.5)
+			expect(StateUtil.getNumberFromState('/b', state)).toBeUndefined()
+		})
+
+		it('returns undefined for unknown paths', () => {
+			expect(StateUtil.getNumberFromState('/nothing', state)).toBeUndefined()
+		})
+
+		it('stores -oo as the fader floor', () => {
+			state.set('/ch/1/fdr', [{ type: 's', value: '-oo' }])
+			expect(StateUtil.getNumberFromState('/ch/1/fdr', state)).toBe(-140)
+		})
+	})
+
+	describe('getBooleanFromState', () => {
+		it('maps 0 and 1 to booleans and anything else to undefined', () => {
+			state.set('/on', [{ type: 'i', value: 1 }])
+			state.set('/off', [{ type: 'i', value: 0 }])
+			state.set('/other', [{ type: 'i', value: 2 }])
+			expect(StateUtil.getBooleanFromState('/on', state)).toBe(true)
+			expect(StateUtil.getBooleanFromState('/off', state)).toBe(false)
+			expect(StateUtil.getBooleanFromState('/other', state)).toBeUndefined()
+		})
+	})
+
+	describe('store and restore', () => {
+		it('restores a stored value once', () => {
+			state.set('/ch/1/fdr', [{ type: 'f', value: -10 }])
+			StateUtil.storeValueForCommand('/ch/1/fdr', state)
+			state.set('/ch/1/fdr', [{ type: 'f', value: 0 }])
+
+			expect(StateUtil.restoreValueForCommand('/ch/1/fdr', state)).toBe(-10)
+			expect(StateUtil.restoreValueForCommand('/ch/1/fdr', state)).toBeUndefined()
+		})
+
+		it('stores nothing when the path has no numeric value', () => {
+			StateUtil.storeValueForCommand('/unknown', state)
+			expect(StateUtil.restoreValueForCommand('/unknown', state)).toBeUndefined()
+		})
+	})
+})
