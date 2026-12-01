@@ -217,4 +217,16 @@ export const UpgradeScripts: CompanionStaticUpgradeScript<WingConfig>[] = [
 			updatedFeedbacks: [],
 		}
 	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
+	// Send Mute feedback reported the opposite state before v3.0.0. Swapping Mute and Unmute keeps existing buttons
+	// as they were, including those where users ticked Invert as a workaround.
+	((_context, props): CompanionStaticUpgradeResult<WingConfig, undefined> => {
+		const updatedFeedbacks = props.feedbacks.filter((feedback) => feedback.feedbackId === 'send-mute')
+		for (const feedback of updatedFeedbacks) {
+			const mute = feedback.options.mute
+			feedback.options.mute = mute?.isExpression
+				? { isExpression: true, value: `1 - (${String(mute.value)})` }
+				: { isExpression: false, value: mute?.value === '0' || mute?.value === 0 ? '1' : '0' }
+		}
+		return { updatedConfig: null, updatedActions: [], updatedFeedbacks }
+	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
 ]
