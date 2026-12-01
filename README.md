@@ -20,6 +20,8 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 
 ### Added
 
+- "Fader Level" and "Send Level" feedbacks are true when a fader or send is above, below or at a level in dB (#205)
+- "Console Port" advanced option, to connect to the WING Emulator instead of a console
 - Status variables `last_msg_received_timestamp`, `last_msg_path` and `last_msg_value` for the last message received from the console
 - Dropdowns list their valid values when switched to expression mode. Numbered ids are shortened to ranges (e.g. `/ch/1 to /ch/40`)
 
@@ -38,6 +40,9 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 
 ### Fixed
 
+- Bus variables (name, mute, level, pan, sends, color) are filled on startup instead of staying empty until a value changes (#202)
+- "Set Name" works for mute groups (#212)
+- The "Send Mute" feedback matches the send's mute state (#227). Buttons where "Invert" was ticked to work around this now show the opposite state: untick "Invert" on those
 - Feedbacks and push/poll updates now update reliably
 - The connection status no longer stays at "Connecting" when the console is off or the IP is wrong. The module checks continuously that the console answers: after 5 s without an answer the status changes to "Disconnected" ("No answer from console at <host>"). When the console answers again, the status returns to OK and the variables update
 - After an OSC connection error, the status returns to OK with the next message from the console instead of staying at "Connection Failure"
