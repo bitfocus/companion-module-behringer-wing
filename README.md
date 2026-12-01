@@ -27,6 +27,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 
 ### Changed
 
+- Existing "Send Mute" feedbacks are switched between Mute and Unmute by an upgrade script, so buttons keep showing the same state after the Send Mute fix (#227)
 - The send actions (Set/Store/Restore/Adjust/Undo Send Level, Set Send Mute) and the Send Mute feedback have a single "To" dropdown that lists Buses, Mains and Matrices. Main sources can only send to Matrices: any other destination does nothing and logs a warning. Existing actions and feedbacks are converted by an upgrade script
 - Presets are grouped by section (Mute, Solo, Sends on Fader, Boost & Center, Control) and strip type. Channel presets are plain presets, one per strip, so buttons made from them use normal dropdowns and the selected strip can be changed directly
 - The module runs on Node 26 (Companion module runtime `node26`)
@@ -42,7 +43,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 
 - Bus variables (name, mute, level, pan, sends, color) are filled on startup instead of staying empty until a value changes (#202)
 - "Set Name" works for mute groups (#212)
-- The "Send Mute" feedback matches the send's mute state (#227). Buttons where "Invert" was ticked to work around this now show the opposite state: untick "Invert" on those
+- The "Send Mute" feedback matches the send's mute state (#227)
 - Feedbacks and push/poll updates now update reliably
 - The connection status no longer stays at "Connecting" when the console is off or the IP is wrong. The module checks continuously that the console answers: after 5 s without an answer the status changes to "Disconnected" ("No answer from console at <host>"). When the console answers again, the status returns to OK and the variables update
 - After an OSC connection error, the status returns to OK with the next message from the console instead of staying at "Connection Failure"

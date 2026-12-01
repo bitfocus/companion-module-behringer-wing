@@ -8,7 +8,7 @@ import type {
 import { UpgradeScripts } from '../upgrades.js'
 import type { WingConfig } from '../config.js'
 
-const [recorderStateScript, legacyVariablesScript, mainDestScript, consolePortScript] = UpgradeScripts
+const [recorderStateScript, legacyVariablesScript, mainDestScript, consolePortScript, sendMuteScript] = UpgradeScripts
 
 const context = { currentConfig: {} as WingConfig }
 
@@ -32,7 +32,7 @@ function props(
 
 describe('upgrade scripts', () => {
 	it('keeps every script in place, since Companion tracks them by index', () => {
-		expect(UpgradeScripts).toHaveLength(4)
+		expect(UpgradeScripts).toHaveLength(5)
 	})
 
 	describe('v2.2.0 recorder state', () => {
@@ -175,6 +175,49 @@ describe('upgrade scripts', () => {
 
 		it('leaves a missing config alone', () => {
 			expect(consolePortScript(context, props({})).updatedConfig).toBeNull()
+		})
+	})
+
+	describe('send mute feedback fix', () => {
+		const sendMute = (mute?: CompanionMigrationOptionValues[string]) =>
+			feedback('send-mute', { src: value('/ch/1'), dest: value('/bus/2'), ...(mute ? { mute } : {}) })
+
+		it.each([
+			['1', '0'],
+			['0', '1'],
+			[1, '0'],
+			[0, '1'],
+		])('swaps Mute and Unmute so the button keeps its state (%s -> %s)', (before, after) => {
+			const result = sendMuteScript(context, props({ feedbacks: [sendMute(value(before))] }))
+			expect(result.updatedFeedbacks[0].options.mute).toEqual(value(after))
+		})
+
+		it('treats a missing option as the old default Mute', () => {
+			const result = sendMuteScript(context, props({ feedbacks: [sendMute()] }))
+			expect(result.updatedFeedbacks[0].options.mute).toEqual(value('0'))
+		})
+
+		it('inverts an expression', () => {
+			const result = sendMuteScript(
+				context,
+				props({ feedbacks: [sendMute({ isExpression: true, value: '$(internal:custom_m)' })] }),
+			)
+			expect(result.updatedFeedbacks[0].options.mute).toEqual({
+				isExpression: true,
+				value: '1 - ($(internal:custom_m))',
+			})
+		})
+
+		it('leaves other feedbacks and actions alone', () => {
+			const result = sendMuteScript(
+				context,
+				props({
+					feedbacks: [feedback('mute', { sel: value('/ch/1'), mute: value('1') })],
+					actions: [action('send-mute', { src: value('/ch/1'), dest: value('/bus/2'), mute: value('1') })],
+				}),
+			)
+			expect(result.updatedFeedbacks).toEqual([])
+			expect(result.updatedActions).toEqual([])
 		})
 	})
 })
