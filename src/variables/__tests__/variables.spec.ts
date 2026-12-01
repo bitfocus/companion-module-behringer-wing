@@ -108,8 +108,7 @@ describe('variable definitions', () => {
 		expect(ids.has(id)).toBe(true)
 	})
 
-	// Without a path these values are never requested at startup and stay empty until changed on the desk
-	it.fails('gives bus variables a desk path like the other strips', () => {
+	it('gives bus variables a desk path like the other strips', () => {
 		expect(ids.get('bus1_mute')?.path).toBe('/bus/1/mute')
 	})
 })
