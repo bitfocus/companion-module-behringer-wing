@@ -26,6 +26,9 @@ export interface Transport {
 	close(): Promise<void>
 }
 
+/** Smallest receive buffer the Emulator asks the OS for, which may cap it. */
+const MIN_RECEIVE_BUFFER_BYTES = 768 * 1024
+
 /** Binds a UDP socket and hands every datagram from a client to `onPacket`. */
 export async function openTransport(
 	host: string,
@@ -41,6 +44,10 @@ export async function openTransport(
 			resolve()
 		})
 	})
+	// In tests the module's startup burst arrives before the Emulator can read any of it, because both share
+	// one event loop. Linux's default buffer drops the burst's tail, which holds the Liveness probe and the first
+	// Subscription request. Only raise it: a buffer larger than macOS's default makes loopback sends slow.
+	if (socket.getRecvBufferSize() < MIN_RECEIVE_BUFFER_BYTES) socket.setRecvBufferSize(MIN_RECEIVE_BUFFER_BYTES)
 
 	return {
 		port: socket.address().port,
