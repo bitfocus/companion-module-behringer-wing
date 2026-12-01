@@ -37,7 +37,7 @@ describe('Send Mute feedback', () => {
 	})
 
 	// The desk reports send "on", so a muted send is on = 0
-	it.fails('is true for "Mute" when the desk reports the send off', async () => {
+	it('is true for "Mute" when the desk reports the send off', async () => {
 		fake.state.set('/ch/1/send/2/on', [{ type: 'i', value: 0 }])
 		expect(await fb.run({ src: '/ch/1', dest: '/bus/2', mute: 1 })).toBe(true)
 		expect(await fb.run({ src: '/ch/1', dest: '/bus/2', mute: 0 })).toBe(false)
