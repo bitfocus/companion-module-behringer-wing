@@ -39,6 +39,7 @@ These fields are shown when **Show advanced options** is enabled. There is no gu
 - **Panic on lost request**: If enabled, a lost request sets the connection status to Connection Failure.
 - **Variable Request Chunk** and **Variable Request Wait Time (ms)**: When the module fetches all variables on startup, it requests them in chunks of this size and waits this long between chunks.
 - **Subscription Interval (ms)**: How often the module renews its subscription. The console drops a subscription that is not renewed within 10 seconds.
+- **Console Port**: The UDP port the module sends to. A WING always uses 2223, so only change this to connect to the WING Emulator. Console discovery always uses 2223.
 - **Enable OSC Forwarding**, **OSC Forwarding Host** and **OSC Forwarding Port**: Forward every OSC message received from the console to another host and port, for example to another application that needs the subscription data.
 
 ## Subscription
@@ -171,26 +172,28 @@ If you continue to experience issues, you can open an issue on the [GitHub repos
 
 All feedbacks are boolean feedbacks: they change the button style while their condition is true.
 
-| Category      | Name                  | Description                                                             |
-| ------------- | --------------------- | ----------------------------------------------------------------------- |
-| Cards         | WLive SD State        | React to the state of the WLive SD Cards.                               |
-| Cards         | WLive Playback State  | React to the playback state of a WLive Card.                            |
-| Common        | Mute                  | React to a change in a channel's mute state.                            |
-| Common        | Send Mute             | React to a change in a channel's send mute state.                       |
-| Common        | Solo                  | React to a change in a channel's solo state.                            |
-| Common        | Insert On             | React to a change for an insert on a channel, aux, bus, matrix or main. |
-| Configuration | Solo Dim              | React to the dim state of the solo output.                              |
-| Configuration | Solo Mono             | React to the mono state of the solo output.                             |
-| Configuration | Solo LR Swap          | React to the left-right channel swap state of the solo output.          |
-| Configuration | Talkback              | React to the status of a talkback channel.                              |
-| Configuration | Talkback Assign       | React to the assignment of a talkback channel to a bus, matrix or main. |
-| Control       | GPIO State            | React to a change in a GPIO's state.                                    |
-| Control       | Active Scene          | React to the currently active scene.                                    |
-| Control       | SOF Active            | React to the Sends on Fader mode.                                       |
-| IO            | Main/Alt Input Source | React to the selected input source group (Main or Alt).                 |
-| IO            | AES Status            | Status of an AES connection.                                            |
-| USB Player    | USB Recorder State    | React to the current state of the USB Recorder.                         |
-| USB Player    | USB Player State      | React to the current state of the USB Player.                           |
+| Category      | Name                  | Description                                                                       |
+| ------------- | --------------------- | --------------------------------------------------------------------------------- |
+| Cards         | WLive SD State        | React to the state of the WLive SD Cards.                                         |
+| Cards         | WLive Playback State  | React to the playback state of a WLive Card.                                      |
+| Common        | Mute                  | React to a change in a channel's mute state.                                      |
+| Common        | Send Mute             | React to a change in a channel's send mute state.                                 |
+| Common        | Fader Level           | React to a strip, matrix direct input or monitor level compared to a level in dB. |
+| Common        | Send Level            | React to a send's level compared to a level in dB.                                |
+| Common        | Solo                  | React to a change in a channel's solo state.                                      |
+| Common        | Insert On             | React to a change for an insert on a channel, aux, bus, matrix or main.           |
+| Configuration | Solo Dim              | React to the dim state of the solo output.                                        |
+| Configuration | Solo Mono             | React to the mono state of the solo output.                                       |
+| Configuration | Solo LR Swap          | React to the left-right channel swap state of the solo output.                    |
+| Configuration | Talkback              | React to the status of a talkback channel.                                        |
+| Configuration | Talkback Assign       | React to the assignment of a talkback channel to a bus, matrix or main.           |
+| Control       | GPIO State            | React to a change in a GPIO's state.                                              |
+| Control       | Active Scene          | React to the currently active scene.                                              |
+| Control       | SOF Active            | React to the Sends on Fader mode.                                                 |
+| IO            | Main/Alt Input Source | React to the selected input source group (Main or Alt).                           |
+| IO            | AES Status            | Status of an AES connection.                                                      |
+| USB Player    | USB Recorder State    | React to the current state of the USB Recorder.                                   |
+| USB Player    | USB Player State      | React to the current state of the USB Player.                                     |
 
 ### Presets
 
