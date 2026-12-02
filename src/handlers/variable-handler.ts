@@ -23,6 +23,8 @@ const RE_TALKBACK = /^\/cfg\/talk\/(A|B)\/(B|MX|M)(\d+)$/
 const RE_GPIO = /^\/\$ctl\/gpio\/(\d+)\/\$state$/
 const RE_CONTROL = /^\/\$ctl\/(lib|\$stat)\/(\$?\w+)/
 const RE_COLOR = /\/(\w+)\/(\d+)\/\$?col/
+// The console answers on /*; /? is accepted too in case a firmware echoes the query's address
+const IDENTITY_ADDRESSES = new Set(['/*', '/?'])
 
 export type VariableUpdate = { name: string; value: string | number }
 export class VariableHandler extends EventEmitter {
@@ -88,7 +90,8 @@ export class VariableHandler extends EventEmitter {
 				this.updateGpioVariables(path, args[0]?.value as number) ??
 				this.updateControlVariables(path, args[0]) ??
 				this.updateIoVariables(path, args[0]) ??
-				this.updateColorVariables(path, args[0]?.value as string)
+				this.updateColorVariables(path, args[0]?.value as string) ??
+				this.updateDeskVariables(path, args[0]?.value)
 
 			if (result) {
 				updates.push(...result)
@@ -614,6 +617,15 @@ export class VariableHandler extends EventEmitter {
 		const base = match[1]
 		const num = match[2]
 		return [{ name: `${base}${num}_color`, value }]
+	}
+
+	private updateDeskVariables(path: string, value: unknown): VariableUpdate[] | undefined {
+		if (!IDENTITY_ADDRESSES.has(path) || typeof value !== 'string' || !value.startsWith('WING,')) return
+		const [, ip, name] = value.split(',')
+		return [
+			{ name: 'desk_ip', value: ip },
+			{ name: 'desk_name', value: name },
+		]
 	}
 
 	private updateStatusVariables(path: string, arg: osc.MetaArgument | undefined): VariableUpdate[] {

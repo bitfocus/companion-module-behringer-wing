@@ -14,7 +14,6 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - The "Use Variables" checkboxes and their separate variable text fields were removed. Every option can now be switched to expression mode in Companion to use variables or expressions instead. Existing actions and feedbacks are converted by an upgrade script
 - The percentage mode of "Adjust Fader Level" and "Adjust Direct Input Level" was removed. Existing percentage adjustments are converted to the equivalent dB value (percent / 100), which is how they were applied before
 - Number options that used to be text fields are now number fields. Existing values and variables are converted automatically
-- Removed the unused variables `desk_ip` and `desk_name` (they were never populated)
 - Removed the "Debug Mode" configuration option. Use Companion's log level to see debug output instead
 - Removed the "Status Poll Rate" configuration option. It has had no effect since v2.2.4: the scene list for "Recall Scene by Name" is fetched once per connection, and the USB player state arrives as console events
 
@@ -63,6 +62,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - The `main_alt_status` variable is listed in Companion again
 - All three layout gaps on the configuration page show again. They shared one field id, and Companion 5 drops duplicate ids
 - Fades no longer report a false "Illegal value for fader" error for normal dB values. A fade to a value outside -144 to +10 dB is logged as a warning in the Companion log
+- The `desk_ip` and `desk_name` variables are filled with the console's IP address and name (#185)
 
 ### Known issues
 
