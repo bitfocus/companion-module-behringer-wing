@@ -1,5 +1,6 @@
 import type { DropdownChoice, SomeCompanionActionInputField } from '@companion-module/base'
 import { getIdLabelPair } from '../choices/utils.js'
+import { GetNumberField } from './common.js'
 
 export const EqTypes = {
 	Standard: { id: 'STD', label: 'Standard EQ' },
@@ -94,3 +95,63 @@ function StdEqBandChoices(bus?: boolean): DropdownChoice[] {
 // function Even84EqBandChoices(): DropdownChoice[] {
 // 	return [getIdLabelPair('l', 'Low'), getIdLabelPair('m', 'Mid'), getIdLabelPair('h', 'High')]
 // }
+
+/** The bands of the WING EQ model; channels and auxes have four parametric bands, the other strips six */
+export const EqBandChoices: DropdownChoice[] = [
+	getIdLabelPair('l', 'Low'),
+	getIdLabelPair('1', '1'),
+	getIdLabelPair('2', '2'),
+	getIdLabelPair('3', '3'),
+	getIdLabelPair('4', '4'),
+	getIdLabelPair('5', '5 (bus, matrix, main)'),
+	getIdLabelPair('6', '6 (bus, matrix, main)'),
+	getIdLabelPair('h', 'High'),
+]
+
+export type EqBandParameter = 'gain' | 'frequency' | 'q'
+
+export const EqBandParameterChoices: DropdownChoice[] = [
+	getIdLabelPair('gain', 'Gain'),
+	getIdLabelPair('frequency', 'Frequency'),
+	getIdLabelPair('q', 'Q'),
+]
+
+export const EqBandRanges: Record<EqBandParameter, { min: number; max: number }> = {
+	gain: { min: -15, max: 15 },
+	frequency: { min: 20, max: 20000 },
+	q: { min: 0.44, max: 10 },
+}
+
+function visibleFor(parameterId: string, parameter: EqBandParameter): string {
+	return `$(options:${parameterId}) == "${parameter}"`
+}
+
+/**
+ * One number field per band parameter, each shown only while that parameter is selected.
+ * @param parameterId id of the parameter dropdown the fields follow
+ */
+export function EqBandValueFields(parameterId: string): SomeCompanionActionInputField[] {
+	return [
+		{ ...GetNumberField('Gain (dB)', 'gain', -15, 15, 0.1, 0), isVisibleExpression: visibleFor(parameterId, 'gain') },
+		{
+			...GetNumberField('Frequency (Hz)', 'frequency', 20, 20000, 1, 1000),
+			isVisibleExpression: visibleFor(parameterId, 'frequency'),
+		},
+		{ ...GetNumberField('Q', 'q', 0.44, 10, 0.01, 1), isVisibleExpression: visibleFor(parameterId, 'q') },
+	]
+}
+
+/**
+ * Adjustment fields per band parameter; frequency moves in octaves so a step changes the sound alike across the range.
+ * @param parameterId id of the parameter dropdown the fields follow
+ */
+export function EqBandDeltaFields(parameterId: string): SomeCompanionActionInputField[] {
+	return [
+		{ ...GetNumberField('Gain (dB)', 'gain', -30, 30, 0.1, 1), isVisibleExpression: visibleFor(parameterId, 'gain') },
+		{
+			...GetNumberField('Frequency (octaves)', 'frequency', -10, 10, 0.01, 0.1),
+			isVisibleExpression: visibleFor(parameterId, 'frequency'),
+		},
+		{ ...GetNumberField('Q', 'q', -10, 10, 0.01, 0.1), isVisibleExpression: visibleFor(parameterId, 'q') },
+	]
+}

@@ -25,6 +25,13 @@ describe('state utils', () => {
 			expect(StateUtil.getNumberFromState('/b', state)).toBeUndefined()
 		})
 
+		it('parses frequencies the console writes with k notation', () => {
+			state.set('/main/1/eq/hf', [{ type: 's', value: '12k00' }])
+			state.set('/main/1/eq/lf', [{ type: 's', value: '60.1' }])
+			expect(StateUtil.getNumberFromState('/main/1/eq/hf', state)).toBe(12000)
+			expect(StateUtil.getNumberFromState('/main/1/eq/lf', state)).toBe(60.1)
+		})
+
 		it('returns undefined for unknown paths', () => {
 			expect(StateUtil.getNumberFromState('/nothing', state)).toBeUndefined()
 		})

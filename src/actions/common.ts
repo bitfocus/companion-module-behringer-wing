@@ -3,7 +3,7 @@ import type { SetRequired } from 'type-fest' // eslint-disable-line n/no-missing
 
 export type CompanionActionWithCallback = SetRequired<CompanionActionDefinition, 'callback'>
 
-import type { CompanionActionDefinitions } from '@companion-module/base'
+import type { CompanionActionDefinitions, CompanionActionInfo } from '@companion-module/base'
 import {
 	GetDropdown,
 	GetColorDropdown,
@@ -27,6 +27,14 @@ import { StateUtil } from '../state/index.js'
 import { FadeDurationChoice } from '../choices/fades.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import { getSourceGroupChoices } from '../choices/common.js'
+import {
+	EqBandChoices,
+	EqBandDeltaFields,
+	EqBandParameterChoices,
+	EqBandRanges,
+	EqBandValueFields,
+	type EqBandParameter,
+} from '../choices/eq.js'
 
 export enum CommonActions {
 	// Setup
@@ -68,6 +76,8 @@ export enum CommonActions {
 	SetGateOn = 'set-gate-on',
 	// EQ
 	SetEqOn = 'set-eq-on',
+	SetEqBand = 'set-eq-band',
+	DeltaEqBand = 'delta-eq-band',
 	// Dynamics
 	SetDynamicsOn = 'set-dynamics-on',
 
@@ -122,6 +132,26 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		const warning = ActionUtil.getInvalidSendWarning(src, dest)
 		if (warning) logger?.warn(warning)
 		return warning !== undefined
+	}
+
+	const eqBandTarget = (event: CompanionActionInfo): { cmd: string; parameter: EqBandParameter } | undefined => {
+		const sel = ActionUtil.getStringWithVariables(event, 'sel')
+		const band = ActionUtil.getStringWithVariables(event, 'band')
+		const parameter = ActionUtil.getStringWithVariables(event, 'parameter') as EqBandParameter
+		const cmd = ActionUtil.getEqBandCommand(sel, band, parameter)
+		if (!cmd) {
+			logger?.warn(`EQ band ${band} skipped: ${sel} has no such band`)
+			return undefined
+		}
+		return { cmd, parameter }
+	}
+
+	// Held in state as well, so quick repeated adjustments build on each other before the console answers.
+	const sendEqBand = async (target: { cmd: string; parameter: EqBandParameter }, value: number): Promise<void> => {
+		const { min, max } = EqBandRanges[target.parameter]
+		const clamped = Math.min(Math.max(value, min), max)
+		state.set(target.cmd, [{ type: 'f', value: clamped }])
+		await send(target.cmd, clamped)
 	}
 
 	const actions: { [id in CommonActions]: CompanionActionWithCallback | undefined } = {
@@ -729,6 +759,56 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 				const enable = ActionUtil.getNumberWithVariables(event, 'enable')
 				await send(cmd, enable)
 			},
+		},
+		[CommonActions.SetEqBand]: {
+			name: 'Set EQ Band',
+			description: 'Set the gain, frequency or Q of a WING EQ band on a channel, aux, bus, matrix or main.',
+			options: [
+				GetDropdown('Selection', 'sel', allChannels),
+				GetDropdown('Band', 'band', EqBandChoices),
+				GetDropdown('Parameter', 'parameter', EqBandParameterChoices),
+				...EqBandValueFields('parameter'),
+			],
+			callback: async (event) => {
+				const target = eqBandTarget(event)
+				if (!target) return
+				const value = ActionUtil.getNumberWithVariables(event, target.parameter)
+				await sendEqBand(target, value)
+			},
+			subscribe: (event) => {
+				const target = eqBandTarget(event)
+				if (target) ensureLoaded(target.cmd)
+			},
+			optionsToMonitorForSubscribe: ['sel', 'band', 'parameter'],
+			learn: async (event) => {
+				const target = eqBandTarget(event)
+				if (!target) return undefined
+				return { [target.parameter]: StateUtil.getNumberFromState(target.cmd, state) }
+			},
+		},
+		[CommonActions.DeltaEqBand]: {
+			name: 'Adjust EQ Band',
+			description: 'Adjust gain, frequency (octaves) or Q of a WING EQ band of a channel, aux, bus, matrix or main.',
+			options: [
+				GetDropdown('Selection', 'sel', allChannels),
+				GetDropdown('Band', 'band', EqBandChoices),
+				GetDropdown('Parameter', 'parameter', EqBandParameterChoices),
+				...EqBandDeltaFields('parameter'),
+			],
+			callback: async (event) => {
+				const target = eqBandTarget(event)
+				if (!target) return
+				const current = StateUtil.getNumberFromState(target.cmd, state)
+				if (current === undefined) return
+				const delta = ActionUtil.getNumberWithVariables(event, target.parameter)
+				const value = target.parameter === 'frequency' ? current * 2 ** delta : current + delta
+				await sendEqBand(target, value)
+			},
+			subscribe: (event) => {
+				const target = eqBandTarget(event)
+				if (target) ensureLoaded(target.cmd)
+			},
+			optionsToMonitorForSubscribe: ['sel', 'band', 'parameter'],
 		},
 		////////////////////////////////////////////////////////////////
 		// Dynamics

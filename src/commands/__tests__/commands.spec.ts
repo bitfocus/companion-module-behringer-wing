@@ -31,6 +31,7 @@ describe('strip paths', () => {
 		[Channel.AltInputConnectionIndex(9), '/ch/9/in/conn/altin'],
 		[Channel.LowCutFrequency(10), '/ch/10/flt/lcf'],
 		[Channel.EqModel(11), '/ch/11/eq/mdl'],
+		[Channel.EqBand(11, '4', 'q'), '/ch/11/eq/4q'],
 		[Channel.DynamicsOn(12), '/ch/12/dyn/on'],
 		[Aux.Mute(8), '/aux/8/mute'],
 		[Aux.RealName(1), '/aux/1/$name'],

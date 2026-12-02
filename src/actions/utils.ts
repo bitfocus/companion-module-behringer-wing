@@ -11,6 +11,7 @@ import { MainCommands } from '../commands/main.js'
 import { DcaCommands } from '../commands/dca.js'
 import { MuteGroupCommands } from '../commands/mutegroup.js'
 import { ConfigurationCommands } from '../commands/config.js'
+import type { EqBandParameter } from '../choices/eq.js'
 
 /**
  * Converts an option value to a string
@@ -584,6 +585,29 @@ export function getEqEnableCommand(sel: string, val: number): string {
 		cmd = MainCommands.EqOn(val)
 	}
 	return cmd
+}
+
+const EQ_BAND_SUFFIX: Record<EqBandParameter, string> = { gain: 'g', frequency: 'f', q: 'q' }
+
+/**
+ * The path of one parameter of a WING EQ band on a strip.
+ * @param sel strip id, such as `/mtx/1`
+ * @param band `l`, `1` to `6` or `h`
+ * @param parameter which value of the band
+ * @returns the path, or undefined when the strip has no such band (channels and auxes stop at band 4) or is no strip
+ */
+export function getEqBandCommand(sel: string, band: string, parameter: EqBandParameter): string | undefined {
+	const num = getNodeNumberFromID(sel)
+	const suffix = EQ_BAND_SUFFIX[parameter]
+	const sixBands = ['1', '2', '3', '4', '5', '6', 'l', 'h']
+	const fourBands = ['1', '2', '3', '4', 'l', 'h']
+	if (sel.startsWith('/ch') && fourBands.includes(band)) return ChannelCommands.EqBand(num, band, suffix)
+	if (sel.startsWith('/aux') && fourBands.includes(band)) return AuxCommands.EqBand(num, band, suffix)
+	if (!sixBands.includes(band)) return undefined
+	if (sel.startsWith('/bus')) return BusCommands.EqBand(num, band, suffix)
+	if (sel.startsWith('/mtx')) return MatrixCommands.EqBand(num, band, suffix)
+	if (sel.startsWith('/main')) return MainCommands.EqBand(num, band, suffix)
+	return undefined
 }
 
 export function getDynamicsEnableCommand(sel: string, val: number): string {

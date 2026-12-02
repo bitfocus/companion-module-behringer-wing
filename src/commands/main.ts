@@ -124,6 +124,10 @@ export namespace MainCommands {
 		return `${EqNode(main)}/on`
 	}
 
+	export function EqBand(main: number, band: string, parameter: string): string {
+		return `${EqNode(main)}/${band}${parameter}`
+	}
+
 	export function DynamicsNode(main: number): string {
 		return `${Node(main)}/dyn`
 	}
