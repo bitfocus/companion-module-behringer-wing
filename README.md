@@ -27,7 +27,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - Variables `chN_phantom` and `auxN_phantom` show whether phantom power (48 V) is on (`1`) or off (`0`) for a channel's or aux's input (#234)
 - "Include DCA and mute group mutes" option on the "Mute" feedback, so a strip also counts as muted while a DCA or mute group mutes it (#285)
 - "Set EQ Band" and "Adjust EQ Band" actions set or adjust the gain, frequency or Q of a WING EQ band on channels, auxes, buses, matrices and mains. Frequency adjusts in octaves, so a rotary encoder can sweep e.g. a matrix low-pass or high-pass. Mains, matrices and buses have no separate low-cut/high-cut filter; their low and high EQ bands do that job (#250)
-- "FX Tap Tempo" action sets the delay time of an FX slot from the interval between button presses, averaged over the last four presses. Works with the Stereo Delay, Ultratap Delay, Tape Delay and Delay/Reverb models (#244)
+- "FX Tap Tempo" action sets the delay time of an FX slot from the interval between button presses, averaged over the last four presses. Works with the Stereo Delay, Ultratap Delay, Tape Delay and Delay/Reverb models. The "FX Tempo" feedback blinks in the slot's delay time, and an FX preset per slot combines both on one button (#244)
 
 ### Changed
 

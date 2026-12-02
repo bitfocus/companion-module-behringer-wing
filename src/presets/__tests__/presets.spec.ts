@@ -156,3 +156,20 @@ describe('control presets', () => {
 		}
 	})
 })
+
+describe('FX presets (#244)', () => {
+	const { groups, presets } = load(WingModel.Full)
+
+	it('offer a tap tempo button for each of the 16 FX slots', () => {
+		expect(groups.find((g) => g.id === 'fx-tap-tempo')?.presets).toEqual(
+			Array.from({ length: 16 }, (_, i) => `fx${i + 1}-tap-tempo`),
+		)
+	})
+
+	it('tap the slot and blink in its tempo on the same button', () => {
+		const preset = presets['fx12-tap-tempo']
+		expect(preset.style.text).toBe('TAP FX 12')
+		expect(preset.steps).toEqual([{ down: [{ actionId: 'fx-tap-tempo', options: { fx: '12' } }], up: [] }])
+		expect(preset.feedbacks.map((f) => [f.feedbackId, f.options])).toEqual([['fx-tempo', { fx: '12' }]])
+	})
+})

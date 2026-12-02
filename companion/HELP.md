@@ -193,6 +193,7 @@ All feedbacks are boolean feedbacks: they change the button style while their co
 | Control       | GPIO State            | React to a change in a GPIO's state.                                                        |
 | Control       | Active Scene          | React to the currently active scene.                                                        |
 | Control       | SOF Active            | React to the Sends on Fader mode.                                                           |
+| FX            | FX Tempo              | Blink in the tempo of the delay time of an FX slot.                                         |
 | IO            | Main/Alt Input Source | React to the selected input source group (Main or Alt).                                     |
 | IO            | AES Status            | Status of an AES connection.                                                                |
 | USB Player    | USB Recorder State    | React to the current state of the USB Recorder.                                             |
@@ -204,6 +205,7 @@ All feedbacks are boolean feedbacks: they change the button style while their co
 - **Sends on Fader**: A button for every channel, aux, bus, matrix and main.
 - **Boost & Center**: A button for every channel and aux.
 - **Control**: Talkback A and B, and Lights (Bright and Dark).
+- **FX**: A Tap Tempo button for every FX slot, which blinks in the slot's delay time.
 
 The strip buttons show the console's name for the strip, or "Mute CH 1" style text while the name is empty.
 
