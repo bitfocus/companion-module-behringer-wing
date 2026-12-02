@@ -1,5 +1,6 @@
 import dgram from 'node:dgram'
 import osc from 'osc'
+import type { Emulator } from '../index.ts'
 
 export interface ReceivedMessage {
 	address: string
@@ -63,4 +64,16 @@ export async function connectClient(emulatorPort: number): Promise<TestClient> {
 		},
 		close: async () => new Promise<void>((resolve) => socket.close(() => resolve())),
 	}
+}
+
+/** Sends a message from `client` and resolves once `emulator` has acted on it, for checks on its state right after. */
+export async function sendApplied(
+	emulator: Emulator,
+	client: TestClient,
+	address: string,
+	...args: osc.MetaArgument[]
+): Promise<void> {
+	const applied = emulator.waitFor({ address, direction: 'in' }, { newOnly: true })
+	client.send(address, ...args)
+	await applied
 }

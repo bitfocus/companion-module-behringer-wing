@@ -5,7 +5,7 @@ import { afterEach, describe, expect, test } from 'vitest'
 import { loadTree } from '../schema-tree.ts'
 import { readStateFile } from '../state.ts'
 import { startEmulator, type Emulator, type StartOptions } from '../index.ts'
-import { connectClient, type TestClient } from './client.ts'
+import { connectClient, sendApplied, type TestClient } from './client.ts'
 
 let emulator: Emulator | undefined
 let client: TestClient | undefined
@@ -108,8 +108,7 @@ describe('startup state', () => {
 		const { emulator, client } = await start({ state: { '/ch/1/fdr': -20 } })
 		emulator.edit('/ch/1/fdr', '5')
 		emulator.edit('/ch/1/name', 'Vox')
-		client.send('/ch/3/mute', { type: 'i', value: 1 })
-		await client.quiet(50)
+		await sendApplied(emulator, client, '/ch/3/mute', { type: 'i', value: 1 })
 
 		emulator.reset()
 
