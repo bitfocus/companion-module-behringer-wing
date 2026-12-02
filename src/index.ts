@@ -19,13 +19,13 @@ import { StateHandler } from './handlers/state-handler.js'
 import { FeedbackHandler } from './handlers/feedback-handler.js'
 import { VariableHandler } from './handlers/variable-handler.js'
 import { OscForwarder } from './handlers/osc-forwarder.js'
-import debounceFn from 'debounce-fn'
+import debounceFn, { type DebouncedFunction } from 'debounce-fn'
 import { UpgradeScripts } from './upgrades.js'
 
 export { UpgradeScripts }
 
 export default class WingInstance extends InstanceBase<WingTypes> implements InstanceBaseExt<WingConfig> {
-	private readonly debounceHandleMessages: () => void
+	private readonly debounceHandleMessages: DebouncedFunction<[], void>
 	private readonly messages = new Set<OscMessage>()
 
 	config!: WingConfig
@@ -85,6 +85,8 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 	}
 
 	private stop(): void {
+		this.debounceHandleMessages.cancel()
+		this.messages.clear()
 		this.connection?.close()
 		this.stateHandler?.clearState()
 		this.oscForwarder?.close()

@@ -145,6 +145,34 @@ describe('StateHandler', () => {
 			await vi.advanceTimersByTimeAsync(1)
 			expect(failed).toEqual(['/ch/1/fdr'])
 		})
+
+		it('clearState settles the requests in flight without a failure and allows a new request', async () => {
+			handler.ensureLoaded('/ch/1/fdr')
+			await vi.advanceTimersByTimeAsync(50)
+
+			handler.clearState()
+			await vi.advanceTimersByTimeAsync(1000)
+			expect(failed).toEqual([])
+			expect(logger.warn).not.toHaveBeenCalled()
+
+			handler.ensureLoaded('/ch/1/fdr')
+			await vi.advanceTimersByTimeAsync(0)
+			expect(requests).toHaveLength(2)
+		})
+
+		it('clearState drops the queued requests', async () => {
+			const queued = Array.from({ length: 150 }, (_, i) => `/ch/${i + 1}/fdr`)
+			queued.forEach((path) => handler.ensureLoaded(path))
+			await vi.advanceTimersByTimeAsync(0)
+			const sentBeforeClear = requests.length
+
+			handler.clearState()
+			await vi.advanceTimersByTimeAsync(1000)
+
+			expect(sentBeforeClear).toBeLessThan(queued.length)
+			expect(requests).toHaveLength(sentBeforeClear)
+			expect(failed).toEqual([])
+		})
 	})
 
 	describe('effective-value events', () => {

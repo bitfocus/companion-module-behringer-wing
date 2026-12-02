@@ -104,3 +104,18 @@ it('sends nothing once the module stops in the middle of the variable prefetch',
 
 	expect(send).toHaveBeenCalledTimes(sentBeforeStop)
 })
+
+it('processes no message still waiting in the debounce once the module stops', async () => {
+	useIntegrationTimers()
+	const emulator = await startEmulator()
+	const host = await startFakeHost({ consolePort: emulator.port })
+	await host.until(() => host.status.status === InstanceStatus.Ok)
+	const process = vi.spyOn(host.instance.stateHandler!, 'processMessage')
+
+	host.instance.connection!.emit('message', { address: '/ch/1/fdr', args: [{ type: 'f', value: -10 }] })
+	await host.stop()
+	await emulator.stop()
+	await vi.advanceTimersByTimeAsync(1000)
+
+	expect(process).not.toHaveBeenCalled()
+})
