@@ -154,6 +154,7 @@ If you continue to experience issues, you can open an issue on the [GitHub repos
 | Control       | Set Light Intensities              | Set the intensities of console lights. (leave empty for no change)                              |
 | Control       | Set Selected                       | Set Selected Channel Strip                                                                      |
 | Control       | Set SOF                            | Set Sends on Fader                                                                              |
+| FX            | FX Tap Tempo                       | Set the delay time of a delay FX by tapping the button in tempo                                 |
 | IO            | Set Main/Alt Switch                | Sets the desk to use the configured main/alt input sources.                                     |
 | Matrix        | Adjust Direct Input Level          | Adjust the level of a direct input on a matrix                                                  |
 | Matrix        | Invert Direct Input                | Invert the polarity of a direct input on a matrix                                               |
@@ -192,6 +193,7 @@ All feedbacks are boolean feedbacks: they change the button style while their co
 | Control       | GPIO State            | React to a change in a GPIO's state.                                                        |
 | Control       | Active Scene          | React to the currently active scene.                                                        |
 | Control       | SOF Active            | React to the Sends on Fader mode.                                                           |
+| FX            | FX Tempo              | Blink in the tempo of the delay time of an FX slot.                                         |
 | IO            | Main/Alt Input Source | React to the selected input source group (Main or Alt).                                     |
 | IO            | AES Status            | Status of an AES connection.                                                                |
 | USB Player    | USB Recorder State    | React to the current state of the USB Recorder.                                             |
@@ -203,6 +205,7 @@ All feedbacks are boolean feedbacks: they change the button style while their co
 - **Sends on Fader**: A button for every channel, aux, bus, matrix and main.
 - **Boost & Center**: A button for every channel and aux.
 - **Control**: Talkback A and B, and Lights (Bright and Dark).
+- **FX**: A Tap Tempo button for every FX slot, which blinks in the slot's delay time.
 
 The strip buttons show the console's name for the strip, or "Mute CH 1" style text while the name is empty.
 

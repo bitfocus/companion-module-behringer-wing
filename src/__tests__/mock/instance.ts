@@ -2,6 +2,7 @@ import { vi, type Mock } from 'vitest'
 import type { CompanionActionEvent, CompanionFeedbackInfo, CompanionOptionValues } from '@companion-module/base'
 import { WingState, WingSubscriptions } from '../../state/index.js'
 import { WingTransitions } from '../../handlers/transitions.js'
+import { TapTempo } from '../../handlers/tap-tempo.js'
 import { getDeskModel } from '../../models/index.js'
 import type { ModelSpec, WingModel } from '../../models/types.js'
 import type { InstanceBaseExt } from '../../types.js'
@@ -52,10 +53,12 @@ export function createFakeInstance(modelId?: WingModel): FakeInstance {
 		stateHandler: { state, ensureLoaded },
 		feedbackHandler: { subscriptions },
 		checkFeedbacks: vi.fn(),
+		checkFeedbacksById: vi.fn(),
 		setVariableValues: vi.fn(),
 		log: vi.fn(),
 	} as unknown as InstanceBaseExt<WingConfig>
 	self.transitions = new WingTransitions(self)
+	self.tapTempo = new TapTempo((ids) => self.checkFeedbacksById(...ids))
 
 	function setDesk(path: string, value: number | string): void {
 		state.set(path, [typeof value === 'number' ? { type: 'f', value } : { type: 's', value }])
