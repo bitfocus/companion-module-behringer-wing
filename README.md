@@ -69,6 +69,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - The `desk_ip` and `desk_name` variables are filled with the console's IP address and name (#185)
 - Channel, aux, matrix and main color variables no longer jump between the strip's own color and its input source's color. Like the name variables, they hold the color the console shows (#285)
 - Fader and mute changes made by other OSC clients (or by the module itself) now reach the `_level` and `_mute` variables and the feedbacks that read them, such as "Mute" and "Fader Level" (#285)
+- "Set Channel EQ Model" with Mach EQ4 sets the model. Existing actions are updated by an upgrade script
 
 ### Known issues
 
