@@ -2,12 +2,20 @@ import type { SomeCompanionConfigField } from '@companion-module/base'
 import { WingDeviceDetectorInstance } from './handlers/device-detector.js'
 import { ModelChoices, WingModel } from './models/types.js'
 import type { InstanceBaseExt } from './types.js'
-import { AllVariableGroups, VariableGroups, type VariableGroup } from './variables/index.js'
+import {
+	DefaultVariableGroups,
+	MeterGroups,
+	VariableGroups,
+	type MeterGroup,
+	type VariableGroup,
+} from './variables/index.js'
 // import { ModelChoices, WingModel } from './models/types.js'
 
 export const fadeUpdateRateDefault = 50
 export const variableUpdateRateDefault = 100
 export const consolePortDefault = 2223
+export const meterUpdateRateDefault = 100
+export const meterPortDefault = 2222
 
 export const DeskTypes = [
 	{ id: 'wing', label: 'Wing' },
@@ -24,14 +32,18 @@ export type WingConfig = {
 	prefetchVariablesOnStartup?: boolean
 	startupVariableRequestChunkSize?: number
 	startupVariableRequestChunkWait?: number
-	/** Variable groups to leave out; unset means none */
+	/** Variable groups to leave out; unset means none. Opt-in groups are not listed here. */
 	skippedVariableGroups?: VariableGroup[]
+	/** Opt-in meter groups to load; unset means none, and then the module opens no Meter Stream */
+	meterGroups?: MeterGroup[]
+	meterUpdateRate?: number
 
 	// Advanced Option
 	requestTimeout?: number
 	panicOnLostRequest?: boolean
 	subscriptionInterval?: number
 	consolePort?: number
+	meterPort?: number
 
 	enableOscForwarding?: boolean
 	oscForwardingHost?: string
@@ -47,13 +59,22 @@ export function consolePort(config: WingConfig): number {
 	return config.consolePort ?? consolePortDefault
 }
 
+export function meterPort(config: WingConfig): number {
+	return config.meterPort ?? meterPortDefault
+}
+
 /**
  * Variable groups the module defines, fetches and updates.
- * @returns every group not skipped; a missing skip list skips nothing, so groups added later load without an upgrade
+ * @returns every group not skipped, then the opt-in groups listed in `meterGroups`. Missing lists skip nothing and
+ *   opt in to nothing, so groups added later load without an upgrade.
  */
 export function loadedVariableGroups(config: WingConfig): VariableGroup[] {
-	const skipped = config.skippedVariableGroups ?? []
-	return AllVariableGroups.filter((g) => !skipped.includes(g))
+	const skipped: readonly string[] = config.skippedVariableGroups ?? []
+	const optedIn: readonly string[] = config.meterGroups ?? []
+	return [
+		...DefaultVariableGroups.filter((g) => !skipped.includes(g)),
+		...MeterGroups.map((g) => g.id).filter((g) => optedIn.includes(g)),
+	]
 }
 
 export function GetConfigFields(_self: InstanceBaseExt<WingConfig>): SomeCompanionConfigField[] {
@@ -147,6 +168,27 @@ export function GetConfigFields(_self: InstanceBaseExt<WingConfig>): SomeCompani
 			default: true,
 		},
 		{
+			type: 'multidropdown',
+			id: 'meterGroups',
+			label: 'Meters',
+			tooltip:
+				'Live meter levels to create variables for. Meters use one extra network connection to the console, besides the OSC connection.',
+			width: 6,
+			choices: MeterGroups.map((g) => ({ id: g.id, label: g.label })),
+			default: [],
+		},
+		{
+			type: 'number',
+			id: 'meterUpdateRate',
+			label: `Meter Update Rate (${calcUpdateRate(_self.config?.meterUpdateRate ?? meterUpdateRateDefault)} updates/sec)`,
+			tooltip:
+				'The shortest time in milliseconds between two meter variable updates. A lower value makes meters smoother but increases system load.',
+			width: 6,
+			min: 50,
+			max: 1000,
+			default: meterUpdateRateDefault,
+		},
+		{
 			type: 'checkbox',
 			id: 'show-advanced-options',
 			label: 'Show advanced options',
@@ -206,7 +248,7 @@ export function GetConfigFields(_self: InstanceBaseExt<WingConfig>): SomeCompani
 			tooltip:
 				'Groups of variables the module does not create, fetch or update. Skipping groups you do not use makes the variable list faster and reduces traffic with the console. Leave empty to load all variables. Names, levels, mutes and the other basic strip variables are always created.',
 			width: 12,
-			choices: VariableGroups.map((g) => ({ id: g.id, label: g.label })),
+			choices: VariableGroups.filter((g) => !g.optIn).map((g) => ({ id: g.id, label: g.label })),
 			default: [],
 			isVisibleExpression: `$(options:show-advanced-options) == true`,
 		},
@@ -231,6 +273,17 @@ export function GetConfigFields(_self: InstanceBaseExt<WingConfig>): SomeCompani
 			min: 1,
 			max: 65535,
 			default: consolePortDefault,
+			isVisibleExpression: `$(options:show-advanced-options) == true`,
+		},
+		{
+			type: 'number',
+			id: 'meterPort',
+			label: 'Console Meter Port',
+			tooltip: 'The WING always serves meters on port 2222. Only change this to connect to the WING Emulator.',
+			width: 6,
+			min: 1,
+			max: 65535,
+			default: meterPortDefault,
 			isVisibleExpression: `$(options:show-advanced-options) == true`,
 		},
 		{

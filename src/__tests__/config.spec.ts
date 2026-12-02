@@ -140,9 +140,63 @@ describe('loadedVariableGroups', () => {
 		).toEqual([])
 	})
 
+	it('loads an opt-in meter group only when it is listed in the meter groups', () => {
+		expect(loadedVariableGroups({})).not.toContain('meters-ch')
+		expect(loadedVariableGroups({ meterGroups: [] })).not.toContain('meters-ch')
+		expect(loadedVariableGroups({ meterGroups: ['meters-ch'] })).toContain('meters-ch')
+		expect(loadedVariableGroups({ meterGroups: ['meters-ch'], skippedVariableGroups: ['gpio'] })).toEqual([
+			'channel-sends',
+			'aux-sends',
+			'bus-sends',
+			'main-sends',
+			'talkback',
+			'usb',
+			'wlive',
+			'show-control',
+			'meters-ch',
+		])
+	})
+
 	it('loads every group when the value is missing, so configs need no upgrade', () => {
 		expect(loadedVariableGroups({})).toHaveLength(9)
 		expect(loadedVariableGroups({ skippedVariableGroups: [] })).toHaveLength(9)
+	})
+})
+
+describe('meter fields', () => {
+	const all = fields()
+	const ids = all.map((f) => f.id)
+	const field = (id: string) => all.find((f) => f.id === id)
+
+	it('offers the meter groups in the main section, none selected by default', () => {
+		const meters = field('meterGroups')
+		expect(meters).toMatchObject({ type: 'multidropdown', label: 'Meters', default: [] })
+		expect(meters?.isVisibleExpression).toBeUndefined()
+		expect(meters?.type === 'multidropdown' && meters.choices).toEqual([{ id: 'meters-ch', label: 'Channel meters' }])
+		expect(meters?.tooltip).toMatch(/extra network connection/)
+		expect(ids.indexOf('meterGroups')).toBe(ids.indexOf('prefetchVariablesOnStartup') + 1)
+	})
+
+	it('has a meter update rate from 50 to 1000 ms, 10 updates/sec by default', () => {
+		expect(field('meterUpdateRate')).toMatchObject({ type: 'number', min: 50, max: 1000, default: 100 })
+		expect(field('meterUpdateRate')?.label).toBe('Meter Update Rate (10 updates/sec)')
+		expect(fields({ meterUpdateRate: 250 }).find((f) => f.id === 'meterUpdateRate')?.label).toContain('4 updates/sec')
+		expect(ids.indexOf('meterUpdateRate')).toBe(ids.indexOf('meterGroups') + 1)
+	})
+
+	it('has an advanced meter port next to the console port, defaulting to 2222', () => {
+		const port = field('meterPort')
+		expect(port).toMatchObject({
+			type: 'number',
+			label: 'Console Meter Port',
+			min: 1,
+			max: 65535,
+			default: 2222,
+			isVisibleExpression: `$(options:show-advanced-options) == true`,
+		})
+		expect(port?.tooltip).toMatch(/2222/)
+		expect(port?.tooltip).toMatch(/Emulator/)
+		expect(ids.indexOf('meterPort')).toBe(ids.indexOf('consolePort') + 1)
 	})
 })
 

@@ -146,14 +146,19 @@ describe('variable groups', () => {
 	const idsFor = (groups: string[]) => getAllVariables(full, groups).map((v) => v.variableId)
 	const always = idsFor([])
 
-	it('defines every group by default', () => {
+	it('defines every group that is not opt-in by default', () => {
 		expect(getAllVariables(full)).toEqual(
 			getAllVariables(
 				full,
-				VariableGroups.map((g) => g.id),
+				VariableGroups.filter((g) => !g.optIn).map((g) => g.id),
 			),
 		)
 		expect(getAllVariables(full)).toHaveLength(5772)
+	})
+
+	it('leaves the opt-in meter groups out by default', () => {
+		expect(getAllVariables(full).some((v) => v.variableId.includes('_meter_'))).toBe(false)
+		expect(VariableGroups.filter((g) => g.optIn).map((g) => g.id)).toEqual(['meters-ch'])
 	})
 
 	it('always defines the strip basics and the status variables', () => {
@@ -174,6 +179,7 @@ describe('variable groups', () => {
 		['wlive', 35, 'wlive_2_sdfree_ss'],
 		['show-control', 13, 'active_scene_name'],
 		['gpio', 4, 'gpio4'],
+		['meters-ch', 160, 'ch40_meter_out_r'],
 	])('the %s group adds %i variables such as %s', (group, count, sample) => {
 		const ids = idsFor([group])
 		expect(ids).toHaveLength(always.length + count)
@@ -183,5 +189,30 @@ describe('variable groups', () => {
 
 	it('ignores unknown group ids', () => {
 		expect(idsFor(['no-such-group'])).toEqual(always)
+	})
+})
+
+describe('meter variables', () => {
+	const full = getDeskModel(WingModel.Full)
+	const meters = byId(getAllVariables(full, ['meters-ch']).filter((v) => v.variableId.includes('_meter_')))
+
+	it('gives every channel input and output meters for left and right', () => {
+		expect([...meters.keys()].slice(0, 4)).toEqual([
+			'ch1_meter_in_l',
+			'ch1_meter_in_r',
+			'ch1_meter_out_l',
+			'ch1_meter_out_r',
+		])
+		expect(meters.size).toBe(full.channels * 4)
+		expect(meters.has('ch41_meter_in_l')).toBe(false)
+	})
+
+	it.each([
+		['ch1_meter_in_l', 'Channel 1 Meter Input Left'],
+		['ch1_meter_in_r', 'Channel 1 Meter Input Right'],
+		['ch40_meter_out_l', 'Channel 40 Meter Output Left'],
+		['ch40_meter_out_r', 'Channel 40 Meter Output Right'],
+	])('names %s "%s" and requests no OSC path for it', (id, name) => {
+		expect(meters.get(id)).toEqual({ variableId: id, name })
 	})
 })
