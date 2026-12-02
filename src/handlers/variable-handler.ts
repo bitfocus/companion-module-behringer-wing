@@ -84,23 +84,26 @@ export class VariableHandler extends EventEmitter {
 		for (const message of messages) {
 			const path = message.address
 			const args = message.args as osc.MetaArgument[]
+			// The last argument has the native type in Get replies and events alike, so numbers stay numbers
+			const native = args[args.length - 1]
+			const value = native?.value
 
 			const result =
-				this.updateNameVariables(path, args[0]?.value as string) ??
-				this.updateGainVariables(path, args[0]?.value as number) ??
-				this.updatePhantomVariables(path, args[0]?.value as number) ??
-				this.updateMuteVariables(path, args[0]?.value as number) ??
-				this.updateFaderVariables(path, args[0]?.value as number) ??
-				this.updateEffectiveFaderVariables(path, args[0]?.value as number) ??
-				this.updatePanoramaVariables(path, args[0]?.value as number) ??
-				this.updateUsbVariables(path, args[0]) ??
-				this.updateSdVariables(path, args[0]) ??
-				this.updateTalkbackVariables(path, args[0]) ??
-				this.updateGpioVariables(path, args[0]?.value as number) ??
-				this.updateControlVariables(path, args[0]) ??
-				this.updateIoVariables(path, args[0]) ??
-				this.updateColorVariables(path, args[0]?.value as string) ??
-				this.updateDeskVariables(path, args[0]?.value)
+				this.updateNameVariables(path, value as string) ??
+				this.updateGainVariables(path, value as number) ??
+				this.updatePhantomVariables(path, value as number) ??
+				this.updateMuteVariables(path, value as number) ??
+				this.updateFaderVariables(path, value as number) ??
+				this.updateEffectiveFaderVariables(path, value as number) ??
+				this.updatePanoramaVariables(path, value as number) ??
+				this.updateUsbVariables(path, native) ??
+				this.updateSdVariables(path, native) ??
+				this.updateTalkbackVariables(path, native) ??
+				this.updateGpioVariables(path, value as number) ??
+				this.updateControlVariables(path, native) ??
+				this.updateIoVariables(path, native) ??
+				this.updateColorVariables(path, value as number) ??
+				this.updateDeskVariables(path, value)
 
 			if (result) {
 				updates.push(...result)
@@ -620,7 +623,7 @@ export class VariableHandler extends EventEmitter {
 		return [{ name: 'main_alt_status', value: isMain ? 'Main' : 'Alt' }]
 	}
 
-	private updateColorVariables(path: string, value: string): VariableUpdate[] | undefined {
+	private updateColorVariables(path: string, value: number): VariableUpdate[] | undefined {
 		const match = path.match(RE_COLOR)
 		if (!match) {
 			return
@@ -633,7 +636,8 @@ export class VariableHandler extends EventEmitter {
 			this.emit('send', `/${base}/${num}/$col`)
 			return []
 		}
-		return [{ name: `${base}${num}_color`, value }]
+		// The console's int counts from 0, its display and the colour choices of the actions from 1
+		return [{ name: `${base}${num}_color`, value: value + 1 }]
 	}
 
 	private updateDeskVariables(path: string, value: unknown): VariableUpdate[] | undefined {

@@ -79,8 +79,7 @@ it("another OSC client's mute reaches the mute variable and the Mute feedback", 
 		await expect(event).resolves.toMatchObject({ peer: 'module', args: [{ type: 'i', value: 1 }] })
 		expect(eventsToModule('/ch/1/mute')).toBe(0)
 
-		// A Get reply carries the value as text, an event as a number
-		await host.until(() => muted.value === true && [1, '1'].includes(host.variables['ch1_mute'] as number | string))
+		await host.until(() => muted.value === true && host.variables['ch1_mute'] === 1)
 	} finally {
 		await other.close()
 	}
