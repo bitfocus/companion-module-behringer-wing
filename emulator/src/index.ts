@@ -1,3 +1,4 @@
+import { networkInterfaces } from 'node:os'
 import { eventArgs, formatAscii, getReplyArgs, rawValue, reported } from './format.ts'
 import { createMessageLog, type LogEntry, type LogMatch, type Problem, type WaitOptions } from './log.ts'
 import { respondToNode } from './nodes.ts'
@@ -83,10 +84,11 @@ export interface Emulator {
 	stop(): Promise<void>
 }
 
+/** `wing-compact` is what a WING Compact reports; the other two follow its pattern unconfirmed. */
 const MODEL_NAMES: Record<Model, string> = {
-	full: 'WING',
-	rack: 'WING-RACK',
-	compact: 'WING-COMPACT',
+	full: 'wing',
+	rack: 'wing-rack',
+	compact: 'wing-compact',
 }
 
 export const MODELS = Object.keys(MODEL_NAMES) as Model[]
@@ -103,7 +105,7 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 	const model = options.model ?? 'compact'
 	const host = options.host ?? '127.0.0.1'
 
-	const identity = ['WING', host, CONSOLE_NAME, MODEL_NAMES[model], SERIAL, FIRMWARE].join(',')
+	const identity = ['WING', reportedAddress(host), CONSOLE_NAME, MODEL_NAMES[model], SERIAL, FIRMWARE].join(',')
 	const tree = loadTree()
 	const values = createValueStore(tree, resolveState(tree, options.state ?? {}))
 
@@ -127,12 +129,16 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 	const logLabel = (peer: Peer): string =>
 		subscription.is(peer) && !samePeer(peer, rival) ? 'module' : peerLabel(peer)
 
-	/** Tells the holder about a change, unless the holder made it. */
-	const notify = (path: string, origin?: Peer): void => {
+	/**
+	 * Tells the holder about a change: one at the console on the path and its `$`-twin, a client's Set on the twin only.
+	 * Unlike a real console, it never drops a twin event, and a twin carries the parent's value instead of the effective
+	 * one after DCAs, mute groups and linked sources.
+	 */
+	const notify = (path: string, fromClient: boolean): void => {
 		const holder = subscription.holder
-		if (!holder || (origin && subscription.is(origin))) return
+		if (!holder) return
 		const { definition, value } = leaf(path)
-		send(holder, { address: path, args: eventArgs(definition, value) })
+		if (!fromClient) send(holder, { address: path, args: eventArgs(definition, value) })
 		const twin = twinPath(path)
 		const twinDefinition = twin && tree.lookup(twin)
 		if (twinDefinition) send(holder, { address: twin, args: eventArgs(twinDefinition, value) })
@@ -149,7 +155,7 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 
 	const respond = (message: Message, peer: Peer): Response => {
 		if (message.address === '/?') {
-			return { reply: { address: '/?', args: [{ type: 's', value: identity }] } }
+			return { reply: { address: '/*', args: [{ type: 's', value: identity }] } }
 		}
 		if (SUBSCRIBE_ADDRESSES.has(message.address)) {
 			subscription.take(peer)
@@ -163,7 +169,9 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 		if (message.args.length === 0) {
 			return { reply: { address: message.address, args: getReplyArgs(definition, value) } }
 		}
-		if (definition.readOnly) return { problem: 'read-only' }
+		if (definition.readOnly) {
+			return { reply: { address: message.address, args: eventArgs(definition, value) }, problem: 'read-only' }
+		}
 		const outcome = applySet(definition, message.args[0], value)
 		if (outcome.value === undefined) return { problem: outcome.problem }
 		values.set(message.address, outcome.value)
@@ -181,7 +189,7 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 			...(problem && { problem }),
 		})
 		if (reply) send(peer, reply)
-		if (changed) notify(changed, peer)
+		if (changed) notify(changed, true)
 	}
 
 	const transport = await openTransport(host, options.port ?? 0, (data, peer) => {
@@ -210,7 +218,7 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 			const outcome = applyConsoleValue(definition, { type: 's', value: ascii })
 			if (outcome.value === undefined) throw new Error(`${path} does not accept ${JSON.stringify(ascii)}`)
 			values.set(path, outcome.value)
-			notify(path)
+			notify(path, false)
 			const stored = formatAscii(definition, outcome.value)
 			return outcome.problem === 'clamped' ? { ascii: stored, problem: 'clamped' } : { ascii: stored }
 		},
@@ -266,6 +274,14 @@ function twinPath(path: string): string | undefined {
 	const slash = path.lastIndexOf('/')
 	const name = path.slice(slash + 1)
 	return name.startsWith('$') ? undefined : `${path.slice(0, slash)}/$${name}`
+}
+
+/** The address the `/?` reply names: the bind address, or this machine's first IPv4 address when bound to all. */
+function reportedAddress(host: string): string {
+	if (host !== '0.0.0.0') return host
+	const addresses = Object.values(networkInterfaces()).flatMap((entries) => entries ?? [])
+	const external = addresses.find((entry) => entry.family === 'IPv4' && !entry.internal)
+	return external?.address ?? '127.0.0.1'
 }
 
 /** The first path segments in tree order; the root is not a node in the tree, as the console does not answer it. */

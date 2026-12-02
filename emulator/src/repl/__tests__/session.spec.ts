@@ -164,10 +164,10 @@ describe('live print', () => {
 		expect(printed.map(brief)).toEqual([`← 127.0.0.1:${client.port} /ch/1/fdr`, `→ 127.0.0.1:${client.port} /ch/1/fdr`])
 
 		run('log all')
-		const logged = emulator.waitFor({ address: '/?', direction: 'out' })
+		const logged = emulator.waitFor({ address: '/*', direction: 'out' })
 		client.send('/?')
 		await logged
-		expect(printed.map(brief)).toEqual([`← 127.0.0.1:${client.port} /?`, `→ 127.0.0.1:${client.port} /?`])
+		expect(printed.map(brief)).toEqual([`← 127.0.0.1:${client.port} /?`, `→ 127.0.0.1:${client.port} /*`])
 		await client.close()
 	})
 

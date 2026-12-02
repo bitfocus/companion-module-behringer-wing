@@ -131,9 +131,9 @@ describe('startup state', () => {
 
 describe('model', () => {
 	test.each([
-		['full', 'WING'],
-		['rack', 'WING-RACK'],
-		['compact', 'WING-COMPACT'],
+		['full', 'wing'],
+		['rack', 'wing-rack'],
+		['compact', 'wing-compact'],
 	] as const)('%s answers /? as %s on the same tree', async (model, name) => {
 		const { client } = await start({ model })
 		client.send('/?')

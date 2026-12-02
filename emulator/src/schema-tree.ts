@@ -4,9 +4,21 @@ import { treeFromRecord, type Definition, type NodeEntry, type Tree } from './tr
 /** The dump gives faders no range; the console reports -oo as -144 dB and tops out at +10 dB. */
 export const FADER_MIN = -144
 export const FADER_MAX = 10
+/** A fader set at or below this level drops to -oo. */
+export const FADER_FLOOR = -90
 
-/** Params whose Get reports one less than their Set takes. `chsetuptab` is a guess awaiting the console probe. */
+/** Params whose Get int is one less than their Set and their ascii text, as a WING Compact on FW 3.1.1 showed. */
 const READ_OFFSET_PATHS = new Set(['/$ctl/$stat/selidx', '/$ctl/$stat/chsetuptab'])
+
+/**
+ * Params whose int differs from the ascii text, which is what the definitions' range is in: a colour int 0 shows "1",
+ * a sends-on-fader int 0 shows "-1". Probed on a WING Compact, FW 3.1.1.
+ */
+function displayOffset(path: string, min: number | undefined): number | undefined {
+	if (path === '/$ctl/$stat/sof') return -1
+	if ((path.endsWith('/col') || path.endsWith('/$col')) && min === 1) return 1
+	return undefined
+}
 
 let cached: Tree | undefined
 
@@ -21,10 +33,26 @@ function build(options?: LoadSchemaOptions): Tree {
 	const record: Record<string, Definition | NodeEntry> = {}
 	for (const [path, definition] of loadSchema(options).definitions) {
 		const converted = convert(definition)
-		if (converted.type === 'int' && READ_OFFSET_PATHS.has(path)) converted.readOffset = -1
+		if (converted.type === 'int') {
+			if (READ_OFFSET_PATHS.has(path)) converted.readOffset = -1
+			const offset = displayOffset(path, definition.min)
+			if (offset !== undefined) {
+				converted.displayOffset = offset
+				converted.min -= offset
+				converted.max -= offset
+			}
+		}
 		record[path] = converted
 	}
 	return treeFromRecord(record)
+}
+
+/**
+ * The definitions give 960 for the EQ frequencies, but a WING Compact on FW 3.1.1 reports their raw value in 960ths,
+ * so they have 961 positions.
+ */
+function positions(source: SchemaDefinition): number | undefined {
+	return source.unit === 'Hz' && source.type === 'log' && source.steps === 960 ? 961 : source.steps
 }
 
 function convert(source: SchemaDefinition): Definition | NodeEntry {
@@ -43,7 +71,7 @@ function convert(source: SchemaDefinition): Definition | NodeEntry {
 				type: 'float',
 				min: source.min ?? 0,
 				max: source.max ?? 0,
-				...(source.steps !== undefined && { steps: source.steps }),
+				...(source.steps !== undefined && { steps: positions(source) }),
 				...(source.type === 'log' && { scale: 'log' as const }),
 				...flags,
 			}
