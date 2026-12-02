@@ -131,3 +131,26 @@ it('closes the meter connection when the module stops and asks for nothing after
 	expect(logged('meters:connect')).toBe(1)
 	expect(emu.status().meters).toEqual([])
 })
+
+it('streams aux, bus, main and matrix meters into their variables from one request', async () => {
+	const [emu, fake] = await start({
+		meterGroups: ['meters-ch', 'meters-aux', 'meters-bus', 'meters-main', 'meters-mtx'],
+	})
+	emu.setMeter('aux', 8, { outputRight: -3 })
+	emu.setMeter('bus', 16, { inputLeft: -6 })
+	emu.setMeter('main', 4, { outputLeft: -9.2 })
+	emu.setMeter('mtx', 8, { inputRight: -12 })
+	await fake.until(
+		() =>
+			fake.variables.aux8_meter_out_r === -3 &&
+			fake.variables.bus16_meter_in_l === -6 &&
+			fake.variables.main4_meter_out_l === -9 &&
+			fake.variables.mtx8_meter_in_r === -12,
+	)
+	expect(fake.variables.aux8_meter_out_l).toBe(-90)
+	expect(fake.variables.bus15_meter_in_l).toBe(-90)
+	expect(fake.variables.main3_meter_out_l).toBe(-90)
+	expect(fake.variables.mtx7_meter_in_r).toBe(-90)
+	expect(fake.variableDefinitions.mtx8_meter_in_r).toEqual({ name: 'Matrix 8 Meter Input Right' })
+	expect(logged('meters:request')).toBe(1)
+})

@@ -55,7 +55,7 @@ Don't point two subscribing clients (for example two Companion connections, or C
 
 ## Meters
 
-When you select strip types under **Meters**, the module creates meter variables for every strip of those types: the input and output level of the left and right side, in dB. Values are rounded to 0.5 dB, and anything at or below -90 dB shows as -90. The variables stay empty until the first meter values arrive.
+When you select strip types under **Meters**, the module creates meter variables for every strip of those types: the input and output level of the left and right side, in dB. Channels, auxes, buses, mains and matrices have meters. Values are rounded to 0.5 dB, and anything at or below -90 dB shows as -90. The variables stay empty until the first meter values arrive.
 
 Meters use **one extra network connection** to the console, besides the OSC connection: a TCP connection that asks for the meters, and UDP packets that carry them. The console allows a limited number of these connections, shared with WING Edit and other apps. If the meters stop, the module sets them to -90 and reconnects on its own. Meter problems never change the connection status, since OSC control keeps working without meters.
 
