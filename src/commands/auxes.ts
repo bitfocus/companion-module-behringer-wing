@@ -188,6 +188,10 @@ export namespace AuxCommands {
 		return `${EqNode(aux)}/on`
 	}
 
+	export function EqBand(aux: number, band: string, parameter: string): string {
+		return `${EqNode(aux)}/${band}${parameter}`
+	}
+
 	export function DynamicsNode(aux: number): string {
 		return `${Node(aux)}/dyn`
 	}

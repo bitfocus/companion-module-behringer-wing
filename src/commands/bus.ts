@@ -152,6 +152,10 @@ export namespace BusCommands {
 		return `${EqNode(bus)}/on`
 	}
 
+	export function EqBand(bus: number, band: string, parameter: string): string {
+		return `${EqNode(bus)}/${band}${parameter}`
+	}
+
 	export function DynamicsNode(bus: number): string {
 		return `${Node(bus)}/dyn`
 	}

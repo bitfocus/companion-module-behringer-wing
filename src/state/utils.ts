@@ -41,6 +41,8 @@ export function getNumberFromState(cmd: string, state: WingState): number | unde
 	}
 
 	if (firstState.type === 's') {
+		const kilo = /^(\d+)k(\d+)$/.exec(firstState.value)
+		if (kilo) return parseFloat(`${kilo[1]}.${kilo[2]}`) * 1000
 		const numericValue = parseFloat(firstState.value)
 		return isNaN(numericValue) ? undefined : numericValue
 	}

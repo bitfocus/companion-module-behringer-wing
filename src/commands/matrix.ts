@@ -136,6 +136,10 @@ export namespace MatrixCommands {
 		return `${EqNode(matrix)}/on`
 	}
 
+	export function EqBand(matrix: number, band: string, parameter: string): string {
+		return `${EqNode(matrix)}/${band}${parameter}`
+	}
+
 	export function DynamicsNode(matrix: number): string {
 		return `${Node(matrix)}/dyn`
 	}

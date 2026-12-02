@@ -283,6 +283,10 @@ export namespace ChannelCommands {
 		return `${EqNode(channel)}/on`
 	}
 
+	export function EqBand(channel: number, band: string, parameter: string): string {
+		return `${EqNode(channel)}/${band}${parameter}`
+	}
+
 	export function EqModel(channel: number): string {
 		return `${EqNode(channel)}/mdl`
 	}

@@ -1,3 +1,160 @@
 {
-	"definitions": []
+	"definitions": [
+		{
+			"path": "/main/{1..4}/eq/lg",
+			"type": "linear",
+			"min": -15,
+			"max": 15,
+			"steps": 301,
+			"unit": "dB",
+			"source": "Listed under /main/1/eq and /mtx/1/eq on a WING Compact FW 3.1.1 with the WING EQ model; ranges as the /cfg/mon/1/eq bands"
+		},
+		{
+			"path": "/main/{1..4}/eq/lf",
+			"type": "log",
+			"min": 20,
+			"max": 20000.002,
+			"steps": 961,
+			"unit": "Hz",
+			"source": "Listed under /main/1/eq and /mtx/1/eq on a WING Compact FW 3.1.1 with the WING EQ model; ranges as the /cfg/mon/1/eq bands"
+		},
+		{
+			"path": "/main/{1..4}/eq/lq",
+			"type": "log",
+			"min": 0.442,
+			"max": 10,
+			"steps": 181,
+			"source": "Listed under /main/1/eq and /mtx/1/eq on a WING Compact FW 3.1.1 with the WING EQ model; ranges as the /cfg/mon/1/eq bands"
+		},
+		{
+			"path": "/main/{1..4}/eq/{1..6}g",
+			"type": "linear",
+			"min": -15,
+			"max": 15,
+			"steps": 301,
+			"unit": "dB",
+			"source": "Listed under /main/1/eq and /mtx/1/eq on a WING Compact FW 3.1.1 with the WING EQ model; ranges as the /cfg/mon/1/eq bands"
+		},
+		{
+			"path": "/main/{1..4}/eq/{1..6}f",
+			"type": "log",
+			"min": 20,
+			"max": 20000.002,
+			"steps": 961,
+			"unit": "Hz",
+			"source": "Listed under /main/1/eq and /mtx/1/eq on a WING Compact FW 3.1.1 with the WING EQ model; ranges as the /cfg/mon/1/eq bands"
+		},
+		{
+			"path": "/main/{1..4}/eq/{1..6}q",
+			"type": "log",
+			"min": 0.442,
+			"max": 10,
+			"steps": 181,
+			"source": "Listed under /main/1/eq and /mtx/1/eq on a WING Compact FW 3.1.1 with the WING EQ model; ranges as the /cfg/mon/1/eq bands"
+		},
+		{
+			"path": "/main/{1..4}/eq/hg",
+			"type": "linear",
+			"min": -15,
+			"max": 15,
+			"steps": 301,
+			"unit": "dB",
+			"source": "Listed under /main/1/eq and /mtx/1/eq on a WING Compact FW 3.1.1 with the WING EQ model; ranges as the /cfg/mon/1/eq bands"
+		},
+		{
+			"path": "/main/{1..4}/eq/hf",
+			"type": "log",
+			"min": 20,
+			"max": 20000.002,
+			"steps": 961,
+			"unit": "Hz",
+			"source": "Listed under /main/1/eq and /mtx/1/eq on a WING Compact FW 3.1.1 with the WING EQ model; ranges as the /cfg/mon/1/eq bands"
+		},
+		{
+			"path": "/main/{1..4}/eq/hq",
+			"type": "log",
+			"min": 0.442,
+			"max": 10,
+			"steps": 181,
+			"source": "Listed under /main/1/eq and /mtx/1/eq on a WING Compact FW 3.1.1 with the WING EQ model; ranges as the /cfg/mon/1/eq bands"
+		},
+		{
+			"path": "/mtx/{1..8}/eq/lg",
+			"type": "linear",
+			"min": -15,
+			"max": 15,
+			"steps": 301,
+			"unit": "dB",
+			"source": "Listed under /main/1/eq and /mtx/1/eq on a WING Compact FW 3.1.1 with the WING EQ model; ranges as the /cfg/mon/1/eq bands"
+		},
+		{
+			"path": "/mtx/{1..8}/eq/lf",
+			"type": "log",
+			"min": 20,
+			"max": 20000.002,
+			"steps": 961,
+			"unit": "Hz",
+			"source": "Listed under /main/1/eq and /mtx/1/eq on a WING Compact FW 3.1.1 with the WING EQ model; ranges as the /cfg/mon/1/eq bands"
+		},
+		{
+			"path": "/mtx/{1..8}/eq/lq",
+			"type": "log",
+			"min": 0.442,
+			"max": 10,
+			"steps": 181,
+			"source": "Listed under /main/1/eq and /mtx/1/eq on a WING Compact FW 3.1.1 with the WING EQ model; ranges as the /cfg/mon/1/eq bands"
+		},
+		{
+			"path": "/mtx/{1..8}/eq/{1..6}g",
+			"type": "linear",
+			"min": -15,
+			"max": 15,
+			"steps": 301,
+			"unit": "dB",
+			"source": "Listed under /main/1/eq and /mtx/1/eq on a WING Compact FW 3.1.1 with the WING EQ model; ranges as the /cfg/mon/1/eq bands"
+		},
+		{
+			"path": "/mtx/{1..8}/eq/{1..6}f",
+			"type": "log",
+			"min": 20,
+			"max": 20000.002,
+			"steps": 961,
+			"unit": "Hz",
+			"source": "Listed under /main/1/eq and /mtx/1/eq on a WING Compact FW 3.1.1 with the WING EQ model; ranges as the /cfg/mon/1/eq bands"
+		},
+		{
+			"path": "/mtx/{1..8}/eq/{1..6}q",
+			"type": "log",
+			"min": 0.442,
+			"max": 10,
+			"steps": 181,
+			"source": "Listed under /main/1/eq and /mtx/1/eq on a WING Compact FW 3.1.1 with the WING EQ model; ranges as the /cfg/mon/1/eq bands"
+		},
+		{
+			"path": "/mtx/{1..8}/eq/hg",
+			"type": "linear",
+			"min": -15,
+			"max": 15,
+			"steps": 301,
+			"unit": "dB",
+			"source": "Listed under /main/1/eq and /mtx/1/eq on a WING Compact FW 3.1.1 with the WING EQ model; ranges as the /cfg/mon/1/eq bands"
+		},
+		{
+			"path": "/mtx/{1..8}/eq/hf",
+			"type": "log",
+			"min": 20,
+			"max": 20000.002,
+			"steps": 961,
+			"unit": "Hz",
+			"source": "Listed under /main/1/eq and /mtx/1/eq on a WING Compact FW 3.1.1 with the WING EQ model; ranges as the /cfg/mon/1/eq bands"
+		},
+		{
+			"path": "/mtx/{1..8}/eq/hq",
+			"type": "log",
+			"min": 0.442,
+			"max": 10,
+			"steps": 181,
+			"source": "Listed under /main/1/eq and /mtx/1/eq on a WING Compact FW 3.1.1 with the WING EQ model; ranges as the /cfg/mon/1/eq bands"
+		}
+	]
 }
