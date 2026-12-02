@@ -172,28 +172,28 @@ If you continue to experience issues, you can open an issue on the [GitHub repos
 
 All feedbacks are boolean feedbacks: they change the button style while their condition is true.
 
-| Category      | Name                  | Description                                                                       |
-| ------------- | --------------------- | --------------------------------------------------------------------------------- |
-| Cards         | WLive SD State        | React to the state of the WLive SD Cards.                                         |
-| Cards         | WLive Playback State  | React to the playback state of a WLive Card.                                      |
-| Common        | Mute                  | React to a change in a channel's mute state.                                      |
-| Common        | Send Mute             | React to a change in a channel's send mute state.                                 |
-| Common        | Fader Level           | React to a strip, matrix direct input or monitor level compared to a level in dB. |
-| Common        | Send Level            | React to a send's level compared to a level in dB.                                |
-| Common        | Solo                  | React to a change in a channel's solo state.                                      |
-| Common        | Insert On             | React to a change for an insert on a channel, aux, bus, matrix or main.           |
-| Configuration | Solo Dim              | React to the dim state of the solo output.                                        |
-| Configuration | Solo Mono             | React to the mono state of the solo output.                                       |
-| Configuration | Solo LR Swap          | React to the left-right channel swap state of the solo output.                    |
-| Configuration | Talkback              | React to the status of a talkback channel.                                        |
-| Configuration | Talkback Assign       | React to the assignment of a talkback channel to a bus, matrix or main.           |
-| Control       | GPIO State            | React to a change in a GPIO's state.                                              |
-| Control       | Active Scene          | React to the currently active scene.                                              |
-| Control       | SOF Active            | React to the Sends on Fader mode.                                                 |
-| IO            | Main/Alt Input Source | React to the selected input source group (Main or Alt).                           |
-| IO            | AES Status            | Status of an AES connection.                                                      |
-| USB Player    | USB Recorder State    | React to the current state of the USB Recorder.                                   |
-| USB Player    | USB Player State      | React to the current state of the USB Player.                                     |
+| Category      | Name                  | Description                                                                                 |
+| ------------- | --------------------- | ------------------------------------------------------------------------------------------- |
+| Cards         | WLive SD State        | React to the state of the WLive SD Cards.                                                   |
+| Cards         | WLive Playback State  | React to the playback state of a WLive Card.                                                |
+| Common        | Mute                  | React to a change in a channel's mute state, optionally including DCA and mute group mutes. |
+| Common        | Send Mute             | React to a change in a channel's send mute state.                                           |
+| Common        | Fader Level           | React to a strip, matrix direct input or monitor level compared to a level in dB.           |
+| Common        | Send Level            | React to a send's level compared to a level in dB.                                          |
+| Common        | Solo                  | React to a change in a channel's solo state.                                                |
+| Common        | Insert On             | React to a change for an insert on a channel, aux, bus, matrix or main.                     |
+| Configuration | Solo Dim              | React to the dim state of the solo output.                                                  |
+| Configuration | Solo Mono             | React to the mono state of the solo output.                                                 |
+| Configuration | Solo LR Swap          | React to the left-right channel swap state of the solo output.                              |
+| Configuration | Talkback              | React to the status of a talkback channel.                                                  |
+| Configuration | Talkback Assign       | React to the assignment of a talkback channel to a bus, matrix or main.                     |
+| Control       | GPIO State            | React to a change in a GPIO's state.                                                        |
+| Control       | Active Scene          | React to the currently active scene.                                                        |
+| Control       | SOF Active            | React to the Sends on Fader mode.                                                           |
+| IO            | Main/Alt Input Source | React to the selected input source group (Main or Alt).                                     |
+| IO            | AES Status            | Status of an AES connection.                                                                |
+| USB Player    | USB Recorder State    | React to the current state of the USB Recorder.                                             |
+| USB Player    | USB Player State      | React to the current state of the USB Player.                                               |
 
 ### Presets
 

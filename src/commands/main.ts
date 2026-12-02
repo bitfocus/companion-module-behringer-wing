@@ -52,6 +52,10 @@ export namespace MainCommands {
 		return `${Node(main)}/mute`
 	}
 
+	export function EffectiveMute(main: number): string {
+		return `${Node(main)}/$mute`
+	}
+
 	export function Fader(main: number): string {
 		return `${Node(main)}/fdr`
 	}

@@ -88,6 +88,10 @@ export namespace AuxCommands {
 		return `${Node(aux)}/mute`
 	}
 
+	export function EffectiveMute(aux: number): string {
+		return `${Node(aux)}/$mute`
+	}
+
 	export function Fader(aux: number): string {
 		return `${Node(aux)}/fdr`
 	}

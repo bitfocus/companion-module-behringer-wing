@@ -76,6 +76,10 @@ export namespace MatrixCommands {
 		return `${Node(matrix)}/mute`
 	}
 
+	export function EffectiveMute(matrix: number): string {
+		return `${Node(matrix)}/$mute`
+	}
+
 	export function Fader(matrix: number): string {
 		return `${Node(matrix)}/fdr`
 	}

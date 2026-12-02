@@ -49,3 +49,17 @@ it('change events keep arriving after 30 s because the module renews the Subscri
 	expect(eventsToModule('/ch/1/mute')).toBe(1)
 	expect(emulator.log.filter((entry) => entry.address === '/*S').length).toBeGreaterThanOrEqual(4)
 })
+
+it('a DCA or mute group mute turns the Mute feedback on only when it includes them', async () => {
+	const own = host.placeFeedback('mute', { sel: '/ch/1', mute: '1' })
+	const any = host.placeFeedback('mute', { sel: '/ch/1', mute: '1', include_dca_mgrp: true })
+	await host.until(() => own.value === false && any.value === false)
+
+	await host.until(() => emulator.log.some((entry) => entry.peer === 'module'))
+	const event = emulator.waitFor({ address: '/ch/1/$mute', direction: 'out' }, { newOnly: true })
+	emulator.edit('/ch/1/$mute', '2')
+
+	await host.until(() => any.value === true)
+	await expect(event).resolves.toMatchObject({ peer: 'module', args: [{ type: 'i', value: 2 }] })
+	expect(own.value).toBe(false)
+})
