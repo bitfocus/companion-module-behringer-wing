@@ -57,7 +57,7 @@ export function getBusVariables(model: ModelSpec): VariableDefinition[] {
 				name: `Bus ${bus} to Bus ${send} Level`,
 				path: Commands.Bus.SendLevel(bus, send),
 			})
-			// No path: WRP p.57 lists bus-to-bus sends as on/lvl/pre only, so there is nothing to prefetch.
+			// No path: bus-to-bus sends only have on, lvl and pre, so there is nothing to prefetch.
 			variables.push({
 				variableId: `bus${bus}_bus${send}_pan`,
 				name: `Bus ${bus} to Bus ${send} Pan`,
