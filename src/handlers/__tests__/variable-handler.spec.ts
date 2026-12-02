@@ -62,6 +62,18 @@ describe('VariableHandler', () => {
 			expect(updates).toHaveLength(1)
 		})
 
+		it('neither updates nor sends for messages still pending when it is destroyed', async () => {
+			const sent: string[] = []
+			handler.on('send', (cmd: string) => sent.push(cmd))
+			receive(oscMsg('/ch/1/fdr', -10), oscMsg('/ch/2/name', 'Kick'))
+
+			handler.destroy()
+			await vi.advanceTimersByTimeAsync(1000)
+
+			expect(updates).toHaveLength(0)
+			expect(sent).toHaveLength(0)
+		})
+
 		// without a maxWait the debounce postpones every update while messages keep arriving
 		it.fails('updates at least once per interval during continuous traffic', async () => {
 			for (let t = 0; t < 1000; t += 50) {

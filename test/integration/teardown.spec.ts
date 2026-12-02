@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { InstanceStatus } from '@companion-module/base'
 import { startEmulator } from '../../emulator/src/index.ts'
 import { startFakeHost, useIntegrationTimers } from './fake-host.ts'
+import { ConnectionHandler } from '../../src/handlers/connection-handler.ts'
 
 interface Refable {
 	hasRef?: () => boolean
@@ -41,6 +42,7 @@ const watchHandles = () => {
 
 afterEach(() => {
 	vi.useRealTimers()
+	vi.restoreAllMocks()
 })
 
 it('leaves no open sockets or timers once the module and the Emulator stop', async () => {
@@ -67,8 +69,7 @@ it('leaves no open sockets or timers once the module and the Emulator stop', asy
 it('stops the FX Tempo blink timer once the module stops (#244)', async () => {
 	useIntegrationTimers()
 	const emulator = await startEmulator()
-	// The variable prefetch leaves its own timers behind, which would fire into the closed socket
-	const host = await startFakeHost({ consolePort: emulator.port, config: { prefetchVariablesOnStartup: false } })
+	const host = await startFakeHost({ consolePort: emulator.port })
 	await host.until(() => host.status.status === InstanceStatus.Ok)
 	emulator.edit('/fx/1/mdl', 'ST-DL')
 	emulator.edit('/fx/1/time', '500')
@@ -82,4 +83,24 @@ it('stops the FX Tempo blink timer once the module stops (#244)', async () => {
 	const recheck = vi.spyOn(host.instance, 'checkFeedbacksById').mockImplementation(() => {})
 	vi.advanceTimersByTime(1000)
 	expect(recheck).not.toHaveBeenCalled()
+})
+
+// The prefetch binds the send function when it starts, so the spy has to be in place before the module starts.
+it('sends nothing once the module stops in the middle of the variable prefetch', async () => {
+	const send = vi.spyOn(ConnectionHandler.prototype, 'sendCommand')
+	useIntegrationTimers()
+	const emulator = await startEmulator()
+	const chunkWait = 1000
+	const host = await startFakeHost({
+		consolePort: emulator.port,
+		config: { prefetchVariablesOnStartup: true, startupVariableRequestChunkWait: chunkWait },
+	})
+	await host.until(() => host.status.status === InstanceStatus.Ok)
+
+	await host.stop()
+	await emulator.stop()
+	const sentBeforeStop = send.mock.calls.length
+	await vi.advanceTimersByTimeAsync(100 * chunkWait)
+
+	expect(send).toHaveBeenCalledTimes(sentBeforeStop)
 })
