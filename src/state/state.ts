@@ -6,6 +6,10 @@ import type { ModelSpec } from '../models/types.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import * as Commands from '../commands/index.js'
 import { getAllVariables } from '../variables/index.js'
+import { loadedVariableGroups } from '../config.js'
+import type { ConnectionHandler } from '../handlers/connection-handler.js'
+
+type SendCommand = ConnectionHandler['sendCommand']
 
 type NameChoices = {
 	channels: DropdownChoice[]
@@ -232,11 +236,16 @@ export class WingState implements IStoredChannelSubject {
 		}
 	}
 
+	/**
+	 * Request the values of the variables in the groups not skipped from the console, in timed chunks.
+	 * Also requests the desk status and the scene list, which the module needs regardless of the groups.
+	 */
 	public async requestAllVariables(self: WingInstance): Promise<void> {
 		const model = self.model
 		const sendCommand = self.connection!.sendCommand.bind(self.connection)
 
-		const vars = getAllVariables(model)
+		const groups = loadedVariableGroups(self.config)
+		const vars = getAllVariables(model, groups)
 
 		const chunkSize = self.config.startupVariableRequestChunkSize ?? 500
 		const chunkWait = self.config.startupVariableRequestChunkWait ?? 100
@@ -257,18 +266,25 @@ export class WingState implements IStoredChannelSubject {
 		// Desk/system status
 		void sendCommand(Commands.Io.MainAltSwitch())
 
-		// Control Status: Sends on Fader mode and Selected strip
-		void sendCommand(`${Commands.Control.StatusNode()}/sof`)
-		void sendCommand(`${Commands.Control.StatusNode()}/selidx`)
-
-		// Control Library: Active show/scene and scene list
-		void sendCommand(Commands.Control.LibraryActiveShowName())
-		void sendCommand(Commands.Control.LibraryActiveSceneIndex())
-		void sendCommand(Commands.Control.LibraryActiveSceneName())
 		// Trigger library content listing (includes $scenes list)
 		void sendCommand(Commands.Control.LibraryNode(), '?')
 
-		// USB Player/Recorder
+		if (groups.includes('show-control')) {
+			// Control Status: Sends on Fader mode and Selected strip
+			void sendCommand(`${Commands.Control.StatusNode()}/sof`)
+			void sendCommand(`${Commands.Control.StatusNode()}/selidx`)
+
+			// Control Library: Active show/scene
+			void sendCommand(Commands.Control.LibraryActiveShowName())
+			void sendCommand(Commands.Control.LibraryActiveSceneIndex())
+			void sendCommand(Commands.Control.LibraryActiveSceneName())
+		}
+
+		if (groups.includes('usb')) this.requestUsbVariables(sendCommand)
+		if (groups.includes('wlive')) this.requestWliveVariables(sendCommand)
+	}
+
+	private requestUsbVariables(sendCommand: SendCommand): void {
 		void sendCommand(Commands.UsbPlayer.PlayerActiveState())
 		void sendCommand(Commands.UsbPlayer.PlayerActiveFile())
 		void sendCommand(Commands.UsbPlayer.PlayerPosition())
@@ -278,8 +294,9 @@ export class WingState implements IStoredChannelSubject {
 		void sendCommand(Commands.UsbPlayer.RecorderActiveState())
 		void sendCommand(Commands.UsbPlayer.RecorderActiveFile())
 		void sendCommand(Commands.UsbPlayer.RecorderTime())
+	}
 
-		// Wing Live SD Cards general link status
+	private requestWliveVariables(sendCommand: SendCommand): void {
 		void sendCommand(Commands.Cards.WLiveActLink())
 		void sendCommand(Commands.Cards.WLiveSDLink())
 

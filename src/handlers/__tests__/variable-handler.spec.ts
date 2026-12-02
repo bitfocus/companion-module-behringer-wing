@@ -269,4 +269,46 @@ describe('VariableHandler', () => {
 		expect(definitions['ch1_level']).toEqual({ name: expect.any(String) })
 		expect(definitions['last_msg_path']).toEqual({ name: expect.any(String) })
 	})
+
+	describe('variable groups', () => {
+		function definedWith(groups?: string[]): CompanionVariableDefinitions {
+			let definitions: CompanionVariableDefinitions = {}
+			handler.on('create-variables', (defs: CompanionVariableDefinitions) => (definitions = defs))
+			handler.setupVariables(groups)
+			return definitions
+		}
+
+		it('defines every group when none are given', () => {
+			const definitions = definedWith()
+			expect(definitions).toHaveProperty('ch1_bus1_level')
+			expect(definitions).toHaveProperty('usb_play_state')
+		})
+
+		it('defines only the selected groups besides the strip basics', () => {
+			const definitions = definedWith(['usb'])
+			expect(definitions).toHaveProperty('ch1_level')
+			expect(definitions).toHaveProperty('usb_play_state')
+			expect(definitions).not.toHaveProperty('ch1_bus1_level')
+			expect(definitions).not.toHaveProperty('wlive_link_status')
+		})
+
+		it('sets no values for variables of groups left out', async () => {
+			definedWith(['usb'])
+			const values = await valuesFor(
+				oscMsg('/ch/1/fdr', -10),
+				oscMsg('/ch/1/send/1/lvl', -5),
+				oscMsg('/play/$actstate', 'PLAY'),
+				oscMsg('/cards/wlive/$actlink', 'LINKED'),
+			)
+			expect(values).toMatchObject({ ch1_level: -10, usb_play_state: 'PLAY', last_msg_path: '/cards/wlive/$actlink' })
+			expect(values).not.toHaveProperty('ch1_bus1_level')
+			expect(values).not.toHaveProperty('wlive_link_status')
+		})
+
+		it('sets values for every group after redefining with all groups', async () => {
+			definedWith([])
+			definedWith()
+			expect(await valuesFor(oscMsg('/ch/1/send/1/lvl', -5))).toMatchObject({ ch1_bus1_level: -5 })
+		})
+	})
 })

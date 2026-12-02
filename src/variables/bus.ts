@@ -31,6 +31,20 @@ export function getBusVariables(model: ModelSpec): VariableDefinition[] {
 			name: `Bus ${bus} Pan`,
 			path: Commands.Bus.Pan(bus),
 		})
+		variables.push({
+			variableId: `bus${bus}_color`,
+			name: `Bus ${bus} Color`,
+			path: Commands.Bus.Color(bus),
+		})
+	}
+
+	return variables
+}
+
+export function getBusSendVariables(model: ModelSpec): VariableDefinition[] {
+	const variables: VariableDefinition[] = []
+
+	for (let bus = 1; bus <= model.busses; bus++) {
 		for (let main = 1; main <= model.mains; main++) {
 			variables.push({
 				variableId: `bus${bus}_main${main}_mute`,
@@ -75,12 +89,6 @@ export function getBusVariables(model: ModelSpec): VariableDefinition[] {
 				path: Commands.Bus.MatrixSendLevel(bus, mtx),
 			})
 		}
-
-		variables.push({
-			variableId: `bus${bus}_color`,
-			name: `Bus ${bus} Color`,
-			path: Commands.Bus.Color(bus),
-		})
 	}
 
 	return variables

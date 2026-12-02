@@ -41,6 +41,20 @@ export function getChannelVariables(model: ModelSpec): VariableDefinition[] {
 			name: `Channel ${ch} Pan`,
 			path: Commands.Channel.Pan(ch),
 		})
+		variables.push({
+			variableId: `ch${ch}_color`,
+			name: `Channel ${ch} Color`,
+			path: Commands.Channel.RealColor(ch),
+		})
+	}
+
+	return variables
+}
+
+export function getChannelSendVariables(model: ModelSpec): VariableDefinition[] {
+	const variables: VariableDefinition[] = []
+
+	for (let ch = 1; ch <= model.channels; ch++) {
 		for (let bus = 1; bus <= model.busses; bus++) {
 			variables.push({
 				variableId: `ch${ch}_bus${bus}_mute`,
@@ -87,12 +101,6 @@ export function getChannelVariables(model: ModelSpec): VariableDefinition[] {
 				path: Commands.Channel.MatrixSendPan(ch, mtx),
 			})
 		}
-
-		variables.push({
-			variableId: `ch${ch}_color`,
-			name: `Channel ${ch} Color`,
-			path: Commands.Channel.RealColor(ch),
-		})
 	}
 
 	return variables

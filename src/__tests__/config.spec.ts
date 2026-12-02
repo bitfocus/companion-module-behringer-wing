@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createFakeInstance } from './mock/instance.js'
-import { GetConfigFields, consolePort } from '../config.js'
+import { GetConfigFields, consolePort, loadedVariableGroups } from '../config.js'
 import { getDeskModel } from '../models/index.js'
 import { WingFull } from '../models/full.js'
 import type { WingModel } from '../models/types.js'
@@ -77,6 +77,72 @@ describe('config fields', () => {
 			expect(field?.tooltip).toMatch(/2223/)
 			expect(field?.tooltip).toMatch(/Emulator/)
 		})
+	})
+
+	describe('variable groups to skip', () => {
+		const field = all.find((f) => f.id === 'skippedVariableGroups')
+		const allGroups = [
+			'channel-sends',
+			'aux-sends',
+			'bus-sends',
+			'main-sends',
+			'talkback',
+			'usb',
+			'wlive',
+			'show-control',
+			'gpio',
+		]
+
+		it('is an advanced multi-select of every group, none selected by default', () => {
+			expect(field).toMatchObject({
+				type: 'multidropdown',
+				label: 'Variable groups to skip',
+				default: [],
+				isVisibleExpression: `$(options:show-advanced-options) == true`,
+			})
+			expect(field?.type === 'multidropdown' && field.choices.map((c) => c.id)).toEqual(allGroups)
+		})
+
+		it('sits right after the variable request fields', () => {
+			const ids = all.map((f) => f.id)
+			expect(ids.indexOf('skippedVariableGroups')).toBe(ids.indexOf('startupVariableRequestChunkWait') + 1)
+		})
+	})
+})
+
+describe('loadedVariableGroups', () => {
+	it('loads every group except the skipped ones', () => {
+		expect(loadedVariableGroups({ skippedVariableGroups: ['channel-sends', 'usb', 'gpio'] })).toEqual([
+			'aux-sends',
+			'bus-sends',
+			'main-sends',
+			'talkback',
+			'wlive',
+			'show-control',
+		])
+	})
+
+	it('loads nothing optional when every group is skipped', () => {
+		expect(
+			loadedVariableGroups({
+				skippedVariableGroups: [
+					'channel-sends',
+					'aux-sends',
+					'bus-sends',
+					'main-sends',
+					'talkback',
+					'usb',
+					'wlive',
+					'show-control',
+					'gpio',
+				],
+			}),
+		).toEqual([])
+	})
+
+	it('loads every group when the value is missing, so configs need no upgrade', () => {
+		expect(loadedVariableGroups({})).toHaveLength(9)
+		expect(loadedVariableGroups({ skippedVariableGroups: [] })).toHaveLength(9)
 	})
 })
 
