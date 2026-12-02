@@ -52,7 +52,7 @@ describe('meter presets', () => {
 		const preset = definitions['ch3-meter'] as CompanionLayeredButtonPresetDefinition
 		expect(preset.type).toBe('layered')
 		expect(preset.name).toBe('Meter CH 3')
-		expect(preset.steps).toEqual([])
+		expect(preset.steps).toEqual([{ down: [], up: [] }])
 		expect(preset.feedbacks).toEqual([])
 
 		const text = preset.elements.find((e) => e.type === 'text')

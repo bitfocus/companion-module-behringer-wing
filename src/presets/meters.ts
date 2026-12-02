@@ -74,7 +74,7 @@ export function createMeterPresets(context: WingPresetsContext, model: ModelSpec
 					type: 'layered',
 					name: `Meter ${label} ${index}`,
 					elements: meterElements(kind, index, `${label} ${index}`),
-					steps: [],
+					steps: [{ down: [], up: [] }],
 					feedbacks: [],
 				}
 				presets.push(presetId)
