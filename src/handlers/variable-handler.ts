@@ -9,7 +9,7 @@ import debounceFn, { type DebouncedFunction } from 'debounce-fn'
 import type { ModuleLogger } from '@companion-module/base'
 import { AllVariableGroups, getAllVariables } from '../variables/index.js'
 
-const RE_NAME = /\/(\w+)\/(\d+)\/\$?name/
+const RE_NAME = /^\/(ch|aux|bus|mtx|main|dca|mgrp)\/(\d+)\/\$?name$/
 const STRIPS_WITH_SHOWN_VALUES = new Set(['ch', 'aux', 'mtx', 'main'])
 const RE_GAIN = /\/(\w+)\/(\d+)\/in\/set\/\$g/
 const RE_PHANTOM = /^\/(ch|aux)\/(\d+)\/in\/set\/\$vph$/
@@ -184,6 +184,8 @@ export class VariableHandler extends EventEmitter {
 			} else if (dest === 'MX') {
 				dest = 'mtx'
 			}
+			// The console lists a send from each bus to itself, which does nothing
+			if (`${dest}${destnum}` === `${source}${srcnum}`) return []
 			const varName = `${source}${srcnum}_${dest}${destnum}_mute`
 			return [{ name: varName, value }]
 		}
@@ -208,6 +210,7 @@ export class VariableHandler extends EventEmitter {
 				destination = destination.replace(/^sendMX(\d+)$/, 'mtx$1')
 			}
 		}
+		if (destination === source) return []
 		let varName: string | null
 		if (destination) {
 			varName = `${source}_${destination}_level`
@@ -419,10 +422,10 @@ export class VariableHandler extends EventEmitter {
 					.padStart(2, '0')
 				const secondsWithinMinute = (seconds % 60).toString().padStart(2, '0')
 				return [
-					{ name: `wlive_${card}_elapsed_time_ss`, value: totalSeconds },
-					{ name: `wlive_${card}_elapsed_time_mm_ss`, value: `${totalMinutes}:${remainderSeconds}` },
+					{ name: `wlive_${card}_pos_ss`, value: totalSeconds },
+					{ name: `wlive_${card}_pos_mm_ss`, value: `${totalMinutes}:${remainderSeconds}` },
 					{
-						name: `wlive_${card}_elapsed_time_hh_mm_ss`,
+						name: `wlive_${card}_pos_hh_mm_ss`,
 						value: `${hours}:${minutesWithinHour}:${secondsWithinMinute}`,
 					},
 				]
@@ -525,7 +528,7 @@ export class VariableHandler extends EventEmitter {
 				]
 			} else if (subcommand === '$actidx') {
 				const index = Number(args.value)
-				return [{ name: 'active_show_index', value: index }, ...this.updateShowControlVariables(index)]
+				return this.updateShowControlVariables(index)
 			} else if (subcommand === '$active') {
 				const fullScenePath = String(args.value)
 				const sceneMatch = fullScenePath.match(/([^/\\]+)[/\\]([^/\\]+)\..*$/)

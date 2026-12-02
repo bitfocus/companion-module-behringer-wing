@@ -3,6 +3,24 @@ import type { CompanionVariableDefinitions, CompanionVariableValues } from '@com
 import { VariableHandler } from '../variable-handler.js'
 import { getDeskModel } from '../../models/index.js'
 import { oscMsg } from './helpers.js'
+import { readFileSync } from 'node:fs'
+import { getAllVariables } from '../../variables/index.js'
+
+const SCHEMA_FILE = new URL('../../../schema/wing-definitions.json', import.meta.url)
+
+interface SchemaEntry {
+	path: string
+	type: string
+	min?: number
+	items?: (string | number)[]
+}
+
+/** A change event for a console parameter, with an argument of the parameter's native type */
+function eventFor({ path, type, min, items }: SchemaEntry): ReturnType<typeof oscMsg> {
+	if (type === 'integer') return oscMsg(path, min ?? 0)
+	if (type === 'enum' || type === 'string') return oscMsg(path, String(items?.[0] ?? 'x'))
+	return { address: path, args: [{ type: 'f', value: min ?? 0 }] }
+}
 
 describe('VariableHandler', () => {
 	let handler: VariableHandler
@@ -213,14 +231,15 @@ describe('VariableHandler', () => {
 			})
 		})
 
-		it('formats WING Live elapsed time from milliseconds and normalises PPAUSE', async () => {
+		it('formats the WING Live position from milliseconds and normalises PPAUSE', async () => {
 			const values = await valuesFor(
 				oscMsg('/cards/wlive/1/$stat/etime', 61500),
 				oscMsg('/cards/wlive/1/$stat/state', 'PPAUSE'),
 			)
 			expect(values).toMatchObject({
-				wlive_1_elapsed_time_ss: '61',
-				wlive_1_elapsed_time_mm_ss: '001:01',
+				wlive_1_pos_ss: '61',
+				wlive_1_pos_mm_ss: '001:01',
+				wlive_1_pos_hh_mm_ss: '00:01:01',
 				wlive_1_state: 'PAUSE',
 			})
 		})
@@ -231,8 +250,8 @@ describe('VariableHandler', () => {
 				oscMsg('/$ctl/lib/$actidx', 4),
 			)
 			expect(values).toMatchObject({
+				active_show_path: 'shows/Summer Tour.show',
 				active_show_name: 'Summer Tour',
-				active_show_index: 4,
 				previous_scene_number: 3,
 				active_scene_number: 4,
 				next_scene_number: 5,
@@ -271,6 +290,18 @@ describe('VariableHandler', () => {
 			expect(values).not.toHaveProperty('desk_ip')
 			expect(values).not.toHaveProperty('desk_name')
 		})
+	})
+
+	// Companion drops values of undefined variables, so an id without a definition never reaches the user
+	it('only sets variables that are defined, for every console parameter', async () => {
+		const schema = JSON.parse(readFileSync(SCHEMA_FILE, 'utf8')) as { definitions: SchemaEntry[] }
+		const messages = schema.definitions.filter((d) => d.type !== 'node').map(eventFor)
+		messages.push(oscMsg('/*', 'WING,192.168.1.10,WING-1,wing,0,3.1.1'))
+
+		const defined = new Set(getAllVariables(getDeskModel()).map((v) => v.variableId))
+		const values = await valuesFor(...messages)
+
+		expect(Object.keys(values).filter((id) => !defined.has(id))).toEqual([])
 	})
 
 	it('defines a variable for every variable the model provides', () => {
