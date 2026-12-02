@@ -7,6 +7,7 @@ import { getGpioVariables } from './gpio.js'
 import { getMainSendVariables, getMainVariables } from './main.js'
 import { getMatrixVariables } from './matrix.js'
 import { meterVariables } from './meters.js'
+import type { MeterKind } from '../meters/plan.js'
 import { getMuteGroupVariables } from './mutegroup.js'
 import { getShowControlVariables } from './showcontrol.js'
 import { getStatusVariables } from './status.js'
@@ -38,8 +39,15 @@ export const VariableGroups = [
 	{ id: 'wlive', label: 'WING Live cards', source: getWliveVariables, optIn: false },
 	{ id: 'show-control', label: 'Show control', source: getShowControlVariables, optIn: false },
 	{ id: 'gpio', label: 'GPIO', source: getGpioVariables, optIn: false },
-	{ id: 'meters-ch', label: 'Channel meters', source: meterVariables('ch'), optIn: true },
-] as const satisfies readonly { id: string; label: string; source: VariableSource; optIn: boolean }[]
+	{ id: 'meters-ch', label: 'Channel meters', source: meterVariables('ch'), optIn: true, meterKind: 'ch' },
+] as const satisfies readonly {
+	id: string
+	label: string
+	source: VariableSource
+	optIn: boolean
+	/** Opt-in groups only: the strips whose meters the group holds. */
+	meterKind?: MeterKind
+}[]
 
 export type VariableGroup = (typeof VariableGroups)[number]['id']
 /** The opt-in groups, which hold the meter variables. */

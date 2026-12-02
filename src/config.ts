@@ -1,5 +1,6 @@
 import type { SomeCompanionConfigField } from '@companion-module/base'
 import { WingDeviceDetectorInstance } from './handlers/device-detector.js'
+import type { MeterKind } from './meters/plan.js'
 import { ModelChoices, WingModel } from './models/types.js'
 import type { InstanceBaseExt } from './types.js'
 import {
@@ -61,6 +62,12 @@ export function consolePort(config: WingConfig): number {
 
 export function meterPort(config: WingConfig): number {
 	return config.meterPort ?? meterPortDefault
+}
+
+/** The strip kinds whose meters the Meter Stream asks for, in group order; none means no Meter Stream. */
+export function meterKinds(config: WingConfig): MeterKind[] {
+	const enabled: readonly string[] = config.meterGroups ?? []
+	return MeterGroups.filter((g) => enabled.includes(g.id)).map((g) => g.meterKind)
 }
 
 /**

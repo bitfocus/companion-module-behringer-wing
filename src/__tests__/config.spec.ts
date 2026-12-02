@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createFakeInstance } from './mock/instance.js'
-import { GetConfigFields, consolePort, loadedVariableGroups } from '../config.js'
+import { GetConfigFields, consolePort, loadedVariableGroups, meterKinds, meterPort } from '../config.js'
 import { getDeskModel } from '../models/index.js'
 import { WingFull } from '../models/full.js'
 import type { WingModel } from '../models/types.js'
@@ -197,6 +197,24 @@ describe('meter fields', () => {
 		expect(port?.tooltip).toMatch(/2222/)
 		expect(port?.tooltip).toMatch(/Emulator/)
 		expect(ids.indexOf('meterPort')).toBe(ids.indexOf('consolePort') + 1)
+	})
+})
+
+describe('meterKinds', () => {
+	it('gives the strip kinds of the enabled meter groups', () => {
+		expect(meterKinds({ meterGroups: ['meters-ch'] })).toEqual(['ch'])
+	})
+
+	it('gives none when no meter group is enabled or the value is missing', () => {
+		expect(meterKinds({ meterGroups: [] })).toEqual([])
+		expect(meterKinds({})).toEqual([])
+	})
+})
+
+describe('meterPort', () => {
+	it('uses the configured port and falls back to 2222', () => {
+		expect(meterPort({ meterPort: 45678 })).toBe(45678)
+		expect(meterPort({})).toBe(2222)
 	})
 })
 

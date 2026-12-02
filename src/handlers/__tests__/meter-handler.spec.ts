@@ -72,7 +72,7 @@ async function startTestConsole(): Promise<TestConsole> {
 			socket.destroy()
 			return
 		}
-		socket.on('data', (data) => {
+		socket.on('data', (data: Buffer) => {
 			connection.bytes = Buffer.concat([connection.bytes, data])
 			const unescaped = Buffer.from(connection.bytes.toString('hex').replaceAll('dfde', 'df'), 'hex')
 			const at = unescaped.indexOf(Buffer.from([0xdf, 0xd3, 0xd3]))
