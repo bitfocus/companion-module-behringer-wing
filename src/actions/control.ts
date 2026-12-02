@@ -3,7 +3,7 @@ import { Regex } from '@companion-module/base'
 import type { CompanionActionWithCallback } from './common.js'
 import type { InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
-import { ControlCommands } from '../commands/control.js'
+import { ControlCommands, Desk, Library, Lights } from '../commands/control.js'
 import { StateUtil } from '../state/index.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import { getGpioModes } from '../choices/control.js'
@@ -12,7 +12,6 @@ import { FadeDurationChoice } from '../choices/fades.js'
 import * as ActionUtil from './utils.js'
 import { num, setter, str } from './factories.js'
 import { GetDropdown, GetNumberField, GetOnOffToggleDropdown } from '../choices/common.js'
-import { Fixed } from '../commands/fixed.js'
 
 export enum OtherActionId {
 	RecallSceneByName = 'recall-scene-by-name',
@@ -44,17 +43,17 @@ export function createControlActions(self: InstanceBaseExt<WingConfig>): Compani
 			callback: async (event) => {
 				const sceneName = ActionUtil.getStringWithVariables(event, 'sceneName')
 				const sceneId = state.sceneNameToIdMap.get(sceneName) ?? 0
-				await send(Fixed.librarySceneSelectionIndex, sceneId)
-				await send(Fixed.libraryAction, 'GO')
+				await send(Library.sceneSelectionIndex, sceneId)
+				await send(Library.action, 'GO')
 			},
 			subscribe: () => {
-				subscriptions.subscribePoll(Fixed.libraryScenes)
-				ensureLoaded(Fixed.libraryActiveSceneIndex)
-				ensureLoaded(Fixed.libraryNode, '?')
+				subscriptions.subscribePoll(Library.scenes)
+				ensureLoaded(Library.activeSceneIndex)
+				ensureLoaded(Library.node, '?')
 			},
 			optionsToMonitorForSubscribe: [],
 			unsubscribe: () => {
-				subscriptions.unsubscribePoll(Fixed.libraryScenes)
+				subscriptions.unsubscribePoll(Library.scenes)
 			},
 		},
 		[OtherActionId.RecallSceneByNumber]: {
@@ -63,16 +62,16 @@ export function createControlActions(self: InstanceBaseExt<WingConfig>): Compani
 			options: [GetNumberField('Scene Number', 'sceneId', 1, 16384)],
 			callback: async (event) => {
 				const sceneId = ActionUtil.getNumberWithVariables(event, 'sceneId')
-				await send(Fixed.librarySceneSelectionIndex, sceneId)
-				await send(Fixed.libraryAction, 'GO')
+				await send(Library.sceneSelectionIndex, sceneId)
+				await send(Library.action, 'GO')
 			},
 			subscribe: () => {
-				ensureLoaded(Fixed.libraryActiveSceneIndex)
-				ensureLoaded(Fixed.libraryNode, '?')
+				ensureLoaded(Library.activeSceneIndex)
+				ensureLoaded(Library.node, '?')
 			},
 			optionsToMonitorForSubscribe: [],
 			learn: () => {
-				const cmd = Fixed.libraryActiveSceneIndex
+				const cmd = Library.activeSceneIndex
 				const sceneId = StateUtil.getNumberFromState(cmd, state)
 				return { sceneId: sceneId }
 			},
@@ -98,9 +97,9 @@ export function createControlActions(self: InstanceBaseExt<WingConfig>): Compani
 			callback: async (event) => {
 				const act = ActionUtil.getStringWithVariables(event, 'act')
 				if (act === 'GO') {
-					await send(Fixed.librarySceneSelectionIndex, 0) // required for 'GO' with PREV/NEXT
+					await send(Library.sceneSelectionIndex, 0) // required for 'GO' with PREV/NEXT
 				}
-				const cmd = Fixed.libraryAction
+				const cmd = Library.action
 				await send(cmd, act)
 			},
 		},
@@ -130,7 +129,7 @@ export function createControlActions(self: InstanceBaseExt<WingConfig>): Compani
 				'Save console data to internal flash. CAUTION: excessive writes to the internal flash memory can cause it to wear out.',
 			options: [],
 			callback: async () => {
-				await send(Fixed.saveNow, 1)
+				await send(Desk.saveNow, 1)
 			},
 		},
 		[OtherActionId.SetSOF]: {
@@ -160,7 +159,7 @@ export function createControlActions(self: InstanceBaseExt<WingConfig>): Compani
 				),
 			],
 			callback: async (event) => {
-				const cmd = Fixed.setSof
+				const cmd = Desk.sendsOnFader
 				const toggle = event.options.toggle as boolean
 				const channel = ActionUtil.getStringWithVariables(event, 'channel')
 				const channelIndex = ActionUtil.getStripIndexFromString(channel)
@@ -200,7 +199,7 @@ export function createControlActions(self: InstanceBaseExt<WingConfig>): Compani
 				// convert channel to index
 				const channelIndex = ActionUtil.getStripIndexFromString(channel)
 				// send the SOF command with the channel index
-				await send(Fixed.setSelect, channelIndex)
+				await send(Desk.selectedIndex, channelIndex)
 			},
 		},
 		////////////////////////////////////////////////////////////////
@@ -313,17 +312,17 @@ export function createControlActions(self: InstanceBaseExt<WingConfig>): Compani
 			],
 			callback: async (event) => {
 				const lightControls = [
-					{ id: 'btns', cmd: Fixed.buttonsBacklightIntensity },
-					{ id: 'leds', cmd: Fixed.buttonsLEDIntensity },
-					{ id: 'meters', cmd: Fixed.metersIntensity },
-					{ id: 'rgbleds', cmd: Fixed.colorLEDIntensity },
-					{ id: 'chlcds', cmd: Fixed.channelLCDIntensity },
-					{ id: 'chlcdctr', cmd: Fixed.channelLCDContrast },
-					{ id: 'chedit', cmd: Fixed.channelStripIntensity },
-					{ id: 'main', cmd: Fixed.touchscreenIntensity },
-					{ id: 'glow', cmd: Fixed.underConsoleLightIntensity },
-					{ id: 'patch', cmd: Fixed.patchPanelLightIntensity },
-					{ id: 'lamp', cmd: Fixed.lampLightIntensity },
+					{ id: 'btns', cmd: Lights.buttons },
+					{ id: 'leds', cmd: Lights.leds },
+					{ id: 'meters', cmd: Lights.meters },
+					{ id: 'rgbleds', cmd: Lights.colorLeds },
+					{ id: 'chlcds', cmd: Lights.channelLcds },
+					{ id: 'chlcdctr', cmd: Lights.channelLcdContrast },
+					{ id: 'chedit', cmd: Lights.channelStrip },
+					{ id: 'main', cmd: Lights.touchscreen },
+					{ id: 'glow', cmd: Lights.underConsole },
+					{ id: 'patch', cmd: Lights.patchPanel },
+					{ id: 'lamp', cmd: Lights.lamp },
 				]
 
 				for (const control of lightControls) {
@@ -338,17 +337,17 @@ export function createControlActions(self: InstanceBaseExt<WingConfig>): Compani
 				}
 			},
 			subscribe: () => {
-				ensureLoaded(Fixed.buttonsBacklightIntensity)
-				ensureLoaded(Fixed.buttonsLEDIntensity)
-				ensureLoaded(Fixed.metersIntensity)
-				ensureLoaded(Fixed.colorLEDIntensity)
-				ensureLoaded(Fixed.channelLCDIntensity)
-				ensureLoaded(Fixed.channelLCDContrast)
-				ensureLoaded(Fixed.channelStripIntensity)
-				ensureLoaded(Fixed.touchscreenIntensity)
-				ensureLoaded(Fixed.underConsoleLightIntensity)
-				ensureLoaded(Fixed.patchPanelLightIntensity)
-				ensureLoaded(Fixed.lampLightIntensity)
+				ensureLoaded(Lights.buttons)
+				ensureLoaded(Lights.leds)
+				ensureLoaded(Lights.meters)
+				ensureLoaded(Lights.colorLeds)
+				ensureLoaded(Lights.channelLcds)
+				ensureLoaded(Lights.channelLcdContrast)
+				ensureLoaded(Lights.channelStrip)
+				ensureLoaded(Lights.touchscreen)
+				ensureLoaded(Lights.underConsole)
+				ensureLoaded(Lights.patchPanel)
+				ensureLoaded(Lights.lamp)
 			},
 			optionsToMonitorForSubscribe: [],
 		},

@@ -5,11 +5,10 @@ export type CompanionActionWithCallback = SetRequired<CompanionActionDefinition,
 
 import type { CompanionActionDefinitions } from '@companion-module/base'
 import type { InstanceBaseExt } from '../types.js'
-import { Fixed } from '../commands/fixed.js'
 import type { WingConfig } from '../config.js'
 import * as ActionUtil from './utils.js'
 import { num, setter, str } from './factories.js'
-import { ConfigurationCommands } from '../commands/config.js'
+import { ConfigurationCommands, Solo } from '../commands/config.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import {
 	getTalkbackOptions,
@@ -62,21 +61,21 @@ export function createConfigurationActions(self: InstanceBaseExt<WingConfig>): C
 			name: 'Set Solo Mute',
 			description: 'Set or toggle the mute state of the solo output.',
 			options: [GetMuteDropdown('mute', 'Mute', true)],
-			path: () => Fixed.soloMute,
+			path: () => Solo.mute,
 			value: num('mute'),
 		}),
 		[ConfigActions.SetSoloDim]: setter(send, {
 			name: 'Set Solo Dim',
 			description: 'Set or toggle the dim state of the solo output.',
 			options: [GetOnOffToggleDropdown('dim', 'Dim', true)],
-			path: () => Fixed.soloDim,
+			path: () => Solo.dim,
 			value: num('dim'),
 		}),
 		[ConfigActions.SetSoloMono]: setter(send, {
 			name: 'Set Solo Mono',
 			description: 'Set or toggle the mono state of the solo output.',
 			options: [GetOnOffToggleDropdown('mono', 'Mono', true)],
-			path: () => Fixed.soloMono,
+			path: () => Solo.mono,
 			value: num('mono'),
 		}),
 		[ConfigActions.SetSoloLRSwap]: setter(send, {
@@ -90,7 +89,7 @@ export function createConfigurationActions(self: InstanceBaseExt<WingConfig>): C
 					'1',
 				),
 			],
-			path: () => Fixed.soloLRSwap,
+			path: () => Solo.swap,
 			value: num('swap'),
 		}),
 		[ConfigActions.SetMonitorLevel]:

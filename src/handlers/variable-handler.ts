@@ -7,7 +7,7 @@ import * as ActionUtil from '../actions/utils.js'
 import debounceFn, { type DebouncedFunction } from 'debounce-fn'
 import type { ModuleLogger } from '@companion-module/base'
 import { AllVariableGroups, getAllVariables } from '../variables/index.js'
-import { Fixed } from '../commands/fixed.js'
+import { IO } from '../commands/io.js'
 import { match, resolve, type PathMatch, type Strip } from '../paths/index.js'
 
 const RE_USB = /^\/(rec|play)\/(\$?\w+)$/
@@ -516,7 +516,7 @@ export class VariableHandler extends EventEmitter {
 	}
 
 	private updateIoVariables(path: string, arg: OSCMetaArgument): VariableUpdate[] | undefined {
-		const altsw = Fixed.mainAltSwitch
+		const altsw = IO.altSwitch
 		if (path !== altsw) return
 
 		let isMain = false

@@ -1,7 +1,7 @@
 import type { CompanionActionDefinitions } from '@companion-module/base'
 import type { CompanionActionWithCallback } from './common.js'
 import type { InstanceBaseExt } from '../types.js'
-import { Fixed } from '../commands/fixed.js'
+import { IO } from '../commands/io.js'
 import type { WingConfig } from '../config.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import { num, setter } from './factories.js'
@@ -25,7 +25,7 @@ export function createIoActions(self: InstanceBaseExt<WingConfig>): CompanionAct
 					getIdLabelPair('-1', 'Toggle'),
 				]),
 			],
-			path: () => Fixed.mainAltSwitch,
+			path: () => IO.altSwitch,
 			value: num('sel'),
 		}),
 	}

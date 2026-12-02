@@ -1,7 +1,7 @@
 import type { CompanionActionDefinitions } from '@companion-module/base'
 import type { CompanionActionWithCallback } from './common.js'
 import type { InstanceBaseExt } from '../types.js'
-import { Fixed } from '../commands/fixed.js'
+import { Player, Recorder } from '../commands/usbplayer.js'
 import type { WingConfig } from '../config.js'
 import { getUsbPlayerActionChoices, getUsbRecorderActionChoices } from '../choices/usbplayer.js'
 import { getNumberWithVariables } from './utils.js'
@@ -22,7 +22,7 @@ export function createUsbPlayerActions(self: InstanceBaseExt<WingConfig>): Compa
 			name: 'USB: Playback Action',
 			description: 'Start, stop, pause, jump to previous or next in the USB player.',
 			options: [GetDropdown('Action', 'action', getUsbPlayerActionChoices())],
-			path: () => Fixed.playerAction,
+			path: () => Player.action,
 			value: str('action'),
 		}),
 		[UsbPlayerActionId.SetRepeat]: {
@@ -31,7 +31,7 @@ export function createUsbPlayerActions(self: InstanceBaseExt<WingConfig>): Compa
 			options: [GetCheckbox('Repeat', 'repeat', false, 'Enable or disable repeat functionality')],
 			callback: async (event) => {
 				const repeat = getNumberWithVariables(event, 'repeat')
-				const cmd = Fixed.playerRepeat
+				const cmd = Player.repeat
 				await send(cmd, repeat == 1 ? 1 : 0)
 			},
 		},
@@ -39,7 +39,7 @@ export function createUsbPlayerActions(self: InstanceBaseExt<WingConfig>): Compa
 			name: 'USB: Record Action',
 			description: 'Start, stop, pause or create a new file in the USB recorder.',
 			options: [GetDropdown('Action', 'action', getUsbRecorderActionChoices())],
-			path: () => Fixed.recorderAction,
+			path: () => Recorder.action,
 			value: str('action'),
 		}),
 	}

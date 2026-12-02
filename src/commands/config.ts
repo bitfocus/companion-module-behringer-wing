@@ -144,3 +144,10 @@ export namespace ConfigurationCommands {
 		return `${TalkbackNode(talkback)}/M${main}`
 	}
 }
+
+export const Solo = {
+	mute: '/cfg/solo/mute',
+	dim: '/cfg/solo/$dim',
+	mono: '/cfg/solo/$mono',
+	swap: '/cfg/solo/$flip',
+} as const

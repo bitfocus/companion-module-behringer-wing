@@ -96,3 +96,12 @@ export namespace CardsCommands {
 		return `${WLiveCardStatusNode(card)}/markerpos`
 	}
 }
+
+export const WLive = {
+	sdLink: '/cards/wlive/sdlink',
+	actLink: '/cards/wlive/$actlink',
+	autoIn: '/cards/wlive/autoin',
+	autoStop: '/cards/wlive/auto_stop',
+	autoPlay: '/cards/wlive/auto_play',
+	autoRecord: '/cards/wlive/auto_rec',
+} as const

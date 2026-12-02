@@ -7,7 +7,7 @@ import { getIdLabelPair } from '../choices/utils.js'
 import * as ActionUtil from '../actions/utils.js'
 import { StateUtil } from '../state/index.js'
 import { createFeedback, FeedbackId, getFeedbackContext } from './utils.js'
-import { Fixed } from '../commands/fixed.js'
+import { Player, Recorder } from '../commands/usbplayer.js'
 
 export function createUsbPlayerFeedbacks(self: InstanceBaseExt<WingConfig>): CompanionFeedbackDefinitions {
 	const ctx = getFeedbackContext(self)
@@ -26,7 +26,7 @@ export function createUsbPlayerFeedbacks(self: InstanceBaseExt<WingConfig>): Com
 				]),
 			],
 			defaultStyle: { bgcolor: combineRgb(255, 0, 0), color: combineRgb(255, 255, 255) },
-			paths: () => [Fixed.recorderActiveState],
+			paths: () => [Recorder.activeState],
 			callback: (event, [cmd]) =>
 				StateUtil.getStringFromState(cmd, state) === ActionUtil.getStringWithVariables(event, 'state'),
 		}),
@@ -42,7 +42,7 @@ export function createUsbPlayerFeedbacks(self: InstanceBaseExt<WingConfig>): Com
 				]),
 			],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: () => [Fixed.playerActiveState],
+			paths: () => [Player.activeState],
 			callback: (event, [cmd]) =>
 				StateUtil.getStringFromState(cmd, state) === ActionUtil.getStringWithVariables(event, 'state'),
 		}),

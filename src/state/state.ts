@@ -9,7 +9,10 @@ import { stripId, stripPath } from '../paths/index.js'
 import { getAllVariables } from '../variables/index.js'
 import { loadedVariableGroups } from '../config.js'
 import type { ConnectionHandler } from '../handlers/connection-handler.js'
-import { Fixed } from '../commands/fixed.js'
+import { WLive } from '../commands/cards.js'
+import { Desk, Library } from '../commands/control.js'
+import { IO } from '../commands/io.js'
+import { Player, Recorder } from '../commands/usbplayer.js'
 
 type SendCommand = ConnectionHandler['sendCommand']
 
@@ -318,20 +321,20 @@ export class WingState implements IStoredChannelSubject {
 		// Separate Stuff
 		// TODO: eventually this should be unified in the main variable definitions
 		// Desk/system status
-		void sendCommand(Fixed.mainAltSwitch)
+		void sendCommand(IO.altSwitch)
 
 		// Trigger library content listing (includes $scenes list)
-		void sendCommand(Fixed.libraryNode, '?')
+		void sendCommand(Library.node, '?')
 
 		if (groups.includes('show-control')) {
 			// Control Status: Sends on Fader mode and Selected strip
-			void sendCommand(Fixed.setSof)
-			void sendCommand(Fixed.setSelect)
+			void sendCommand(Desk.sendsOnFader)
+			void sendCommand(Desk.selectedIndex)
 
 			// Control Library: Active show/scene
-			void sendCommand(Fixed.libraryActiveShowName)
-			void sendCommand(Fixed.libraryActiveSceneIndex)
-			void sendCommand(Fixed.libraryActiveSceneName)
+			void sendCommand(Library.activeShowName)
+			void sendCommand(Library.activeSceneIndex)
+			void sendCommand(Library.activeSceneName)
 		}
 
 		if (groups.includes('usb')) this.requestUsbVariables(sendCommand)
@@ -339,20 +342,20 @@ export class WingState implements IStoredChannelSubject {
 	}
 
 	private requestUsbVariables(sendCommand: SendCommand): void {
-		void sendCommand(Fixed.playerActiveState)
-		void sendCommand(Fixed.playerActiveFile)
-		void sendCommand(Fixed.playerPosition)
-		void sendCommand(Fixed.playerTotalTime)
-		void sendCommand(Fixed.playerRepeat)
+		void sendCommand(Player.activeState)
+		void sendCommand(Player.activeFile)
+		void sendCommand(Player.position)
+		void sendCommand(Player.totalTime)
+		void sendCommand(Player.repeat)
 
-		void sendCommand(Fixed.recorderActiveState)
-		void sendCommand(Fixed.recorderActiveFile)
-		void sendCommand(Fixed.recorderTime)
+		void sendCommand(Recorder.activeState)
+		void sendCommand(Recorder.activeFile)
+		void sendCommand(Recorder.time)
 	}
 
 	private requestWliveVariables(sendCommand: SendCommand): void {
-		void sendCommand(Fixed.wliveActLink)
-		void sendCommand(Fixed.wliveSDLink)
+		void sendCommand(WLive.actLink)
+		void sendCommand(WLive.sdLink)
 
 		for (let card = 1; card <= 2; card++) {
 			void sendCommand(Commands.Cards.WLiveCardState(card))

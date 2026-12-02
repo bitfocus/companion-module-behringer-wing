@@ -1,8 +1,7 @@
 import type { CompanionActionDefinitions } from '@companion-module/base'
 import type { CompanionActionWithCallback } from './common.js'
-import { CardsCommands as Commands } from '../commands/cards.js'
+import { CardsCommands as Commands, WLive } from '../commands/cards.js'
 import type { InstanceBaseExt } from '../types.js'
-import { Fixed } from '../commands/fixed.js'
 import type { WingConfig } from '../config.js'
 import {
 	getCardsLinkChoices,
@@ -42,35 +41,35 @@ export function createCardsActions(self: InstanceBaseExt<WingConfig>): Companion
 			name: 'WLive: Set Link',
 			description: 'Set whether the USB cards should be linked or unlinked.',
 			options: [GetDropdown('Link', 'link', getCardsLinkChoices())],
-			path: () => Fixed.wliveSDLink,
+			path: () => WLive.sdLink,
 			value: str('link'),
 		}),
 		[CardsActionId.SetAutoInput]: setter(send, {
 			name: 'WLive: Set Auto Input',
 			description: 'Set which cards should be used for auto input selection.',
 			options: [GetDropdown('Selection', 'selection', getCardsAutoInChoices())],
-			path: () => Fixed.wliveAutoIn,
+			path: () => WLive.autoIn,
 			value: str('selection'),
 		}),
 		[CardsActionId.SetAutoStop]: setter(send, {
 			name: 'WLive: Set Auto Stop',
 			description: 'Set input actions on stop',
 			options: [GetDropdown('Selection', 'selection', getCardsAutoRoutingChoices())],
-			path: () => Fixed.wliveAutoStop,
+			path: () => WLive.autoStop,
 			value: str('selection'),
 		}),
 		[CardsActionId.SetAutoPlay]: setter(send, {
 			name: 'WLive: Set Auto Play',
 			description: 'Set input actions on play',
 			options: [GetDropdown('Selection', 'selection', getCardsAutoRoutingChoices())],
-			path: () => Fixed.wliveAutoPlay,
+			path: () => WLive.autoPlay,
 			value: str('selection'),
 		}),
 		[CardsActionId.SetAutoRecord]: setter(send, {
 			name: 'WLive: Set Auto Record',
 			description: 'Set input actions on record',
 			options: [GetDropdown('Selection', 'selection', getCardsAutoRoutingChoices())],
-			path: () => Fixed.wliveAutoRecord,
+			path: () => WLive.autoRecord,
 			value: str('selection'),
 		}),
 		[CardsActionId.CardAction]: setter(send, {
