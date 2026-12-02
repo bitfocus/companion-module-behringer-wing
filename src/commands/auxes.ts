@@ -92,6 +92,10 @@ export namespace AuxCommands {
 		return `${Node(aux)}/fdr`
 	}
 
+	export function EffectiveFader(aux: number): string {
+		return `${Node(aux)}/$fdr`
+	}
+
 	export function Pan(aux: number): string {
 		return `${Node(aux)}/pan`
 	}

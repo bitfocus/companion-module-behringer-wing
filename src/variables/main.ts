@@ -22,6 +22,11 @@ export function getMainVariables(model: ModelSpec): VariableDefinition[] {
 			path: Commands.Main.Fader(main),
 		})
 		variables.push({
+			variableId: `main${main}_effective_level`,
+			name: `Main ${main} Effective Level`,
+			path: Commands.Main.EffectiveFader(main),
+		})
+		variables.push({
 			variableId: `main${main}_pan`,
 			name: `Main ${main} Pan`,
 			path: Commands.Main.Pan(main),

@@ -140,6 +140,10 @@ export namespace ChannelCommands {
 		return `${Node(channel)}/fdr`
 	}
 
+	export function EffectiveFader(channel: number): string {
+		return `${Node(channel)}/$fdr`
+	}
+
 	export function Pan(channel: number): string {
 		return `${Node(channel)}/pan`
 	}

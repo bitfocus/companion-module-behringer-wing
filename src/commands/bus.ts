@@ -52,6 +52,10 @@ export namespace BusCommands {
 		return `${Node(bus)}/fdr`
 	}
 
+	export function EffectiveFader(bus: number): string {
+		return `${Node(bus)}/$fdr`
+	}
+
 	export function Pan(bus: number): string {
 		return `${Node(bus)}/pan`
 	}

@@ -60,7 +60,7 @@ describe('variable definitions', () => {
 	})
 
 	it('defines channel send variables for every bus, main and matrix', () => {
-		const perChannel = 7 + full.busses * 3 + full.mains * 2 + full.matrices * 3
+		const perChannel = 8 + full.busses * 3 + full.mains * 2 + full.matrices * 3
 		expect(getChannelVariables(full)).toHaveLength(full.channels * perChannel)
 	})
 
@@ -78,12 +78,24 @@ describe('variable definitions', () => {
 		['aux8_phantom', 'Aux 8 Phantom Power', '/aux/8/in/set/$vph'],
 		['main1_mtx8_level', 'Main 1 to Matrix 8 Level', '/main/1/send/MX8/lvl'],
 		['mtx8_level', 'Matrix 8 Level', '/mtx/8/fdr'],
+		['ch40_effective_level', 'Channel 40 Effective Level', '/ch/40/$fdr'],
+		['aux8_effective_level', 'Aux 8 Effective Level', '/aux/8/$fdr'],
+		['bus16_effective_level', 'Bus 16 Effective Level', '/bus/16/$fdr'],
+		['mtx8_effective_level', 'Matrix 8 Effective Level', '/mtx/8/$fdr'],
+		['main4_effective_level', 'Main 4 Effective Level', '/main/4/$fdr'],
 		['dca16_mute', 'DCA 16 Mute', '/dca/16/mute'],
 		['mgrp8_mute', 'Mutegroup 8 Mute', '/mgrp/8/mute'],
 		['gpio4', 'GPIO 4 state (true = pressed/connected)', '/$ctl/gpio/4/$state'],
 		['wlive_2_sdstate', 'Wing Live Card 2 SD State', '/cards/wlive/2/$stat/sdstate'],
 	])('%s is named "%s" and requested from %s', (id, name, path) => {
 		expect(ids.get(id)).toEqual({ variableId: id, name, path })
+	})
+
+	// The console reports no DCA-affected level for DCAs themselves or for sends
+	it('defines effective levels only for strips with a $fdr', () => {
+		expect([...ids.keys()].filter((id) => id.endsWith('_effective_level'))).toHaveLength(
+			full.channels + full.auxes + full.busses + full.matrices + full.mains,
+		)
 	})
 
 	it('skips bus sends to the bus itself', () => {

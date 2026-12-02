@@ -87,6 +87,16 @@ describe('VariableHandler', () => {
 			expect(values).toMatchObject({ ch1_level: -3.5, bus2_level: '-oo' })
 		})
 
+		// #274: with Main Link, main 2's DCA-affected level differs from its fader by main 1's level
+		it('keeps the fader position and the effective level in separate variables', async () => {
+			const values = await valuesFor(oscMsg('/main/2/fdr', 3), oscMsg('/main/2/$fdr', -7.456))
+			expect(values).toMatchObject({ main2_level: 3, main2_effective_level: -7.5 })
+		})
+
+		it('shows -oo for an effective level below -140 dB', async () => {
+			expect(await valuesFor(oscMsg('/ch/1/$fdr', -144))).toMatchObject({ ch1_effective_level: '-oo' })
+		})
+
 		it('names send levels after their destination', async () => {
 			const values = await valuesFor(oscMsg('/ch/1/send/3/lvl', -6), oscMsg('/ch/1/send/MX2/lvl', -9))
 			expect(values).toMatchObject({ ch1_bus3_level: -6, ch1_mtx2_level: -9 })

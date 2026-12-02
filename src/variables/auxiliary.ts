@@ -32,6 +32,11 @@ export function getAuxVariables(model: ModelSpec): VariableDefinition[] {
 			path: Commands.Aux.Fader(aux),
 		})
 		variables.push({
+			variableId: `aux${aux}_effective_level`,
+			name: `Aux ${aux} Effective Level`,
+			path: Commands.Aux.EffectiveFader(aux),
+		})
+		variables.push({
 			variableId: `aux${aux}_pan`,
 			name: `Aux ${aux} Pan`,
 			path: Commands.Aux.Pan(aux),

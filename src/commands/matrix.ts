@@ -80,6 +80,10 @@ export namespace MatrixCommands {
 		return `${Node(matrix)}/fdr`
 	}
 
+	export function EffectiveFader(matrix: number): string {
+		return `${Node(matrix)}/$fdr`
+	}
+
 	export function Pan(matrix: number): string {
 		return `${Node(matrix)}/pan`
 	}

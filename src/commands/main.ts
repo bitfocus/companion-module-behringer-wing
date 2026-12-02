@@ -56,6 +56,10 @@ export namespace MainCommands {
 		return `${Node(main)}/fdr`
 	}
 
+	export function EffectiveFader(main: number): string {
+		return `${Node(main)}/$fdr`
+	}
+
 	export function Pan(main: number): string {
 		return `${Node(main)}/pan`
 	}
