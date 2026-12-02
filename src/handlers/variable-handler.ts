@@ -8,21 +8,30 @@ import debounceFn, { type DebouncedFunction } from 'debounce-fn'
 import type { ModuleLogger } from '@companion-module/base'
 import { AllVariableGroups, getAllVariables } from '../variables/index.js'
 import { Fixed } from '../commands/fixed.js'
+import { match, resolve, type PathMatch, type Strip } from '../paths/index.js'
 
-const RE_NAME = /^\/(ch|aux|bus|mtx|main|dca|mgrp)\/(\d+)\/\$?name$/
-const STRIPS_WITH_SHOWN_VALUES = new Set(['ch', 'aux', 'mtx', 'main'])
-const RE_GAIN = /\/(\w+)\/(\d+)\/in\/set\/\$g/
-const RE_PHANTOM = /^\/(ch|aux)\/(\d+)\/in\/set\/\$vph$/
-const RE_MUTE = /^\/(ch|aux|bus|mtx|main|dca|mgrp)\/(\d+)(?:\/(send|main)\/(?:(MX)(\d+)|(\d+))\/(mute|on)|\/(mute))$/
-const RE_FADER = /^\/(\w+)\/(\w+)(?:\/(\w+)\/(\w+))?\/(fdr|lvl)$/
-const RE_EFFECTIVE_FADER = /^\/(ch|aux|bus|mtx|main)\/(\d+)\/\$fdr$/
-const RE_PAN = /^\/(\w+)\/(\w+)(?:\/(\w+)\/(\w+))?\/pan$/
 const RE_USB = /^\/(rec|play)\/(\$?\w+)$/
 const RE_SD = /^\/cards\/wlive\/(\d)\/(\$?\w+)\/(\$?\w+)$/
 const RE_TALKBACK = /^\/cfg\/talk\/(A|B)\/(B|MX|M)(\d+)$/
 const RE_GPIO = /^\/\$ctl\/gpio\/(\d+)\/\$state$/
 const RE_CONTROL = /^\/\$ctl\/(lib|\$stat)\/(\$?\w+)/
-const RE_COLOR = /^\/(\w+)\/(\d+)\/\$?col$/
+/** Variable id prefix of a strip, such as `ch1` */
+function stripVariablePrefix(strip: Strip): string {
+	return `${strip.kind}${strip.index}`
+}
+
+/**
+ * Buses have $name and $col on the console, outside the table since they are unchecked there. Their values count as
+ * the bus name and colour.
+ */
+function matchBusShownValue(path: string): PathMatch | undefined {
+	if (!path.startsWith('/bus/')) return undefined
+	const shown = path.lastIndexOf('/$')
+	if (shown < 0) return undefined
+	const hit = match(`${path.slice(0, shown)}/${path.slice(shown + 2)}`)
+	return hit?.type === 'strip' && (hit.param === 'name' || hit.param === 'color') ? hit : undefined
+}
+
 // The console answers on /*; /? is accepted too in case a firmware echoes the query's address
 const IDENTITY_ADDRESSES = new Set(['/*', '/?'])
 
@@ -89,20 +98,13 @@ export class VariableHandler extends EventEmitter {
 			const value = native?.value
 
 			const result =
-				this.updateNameVariables(path, value as string) ??
-				this.updateGainVariables(path, value as number) ??
-				this.updatePhantomVariables(path, value as number) ??
-				this.updateMuteVariables(path, value as number) ??
-				this.updateFaderVariables(path, value as number) ??
-				this.updateEffectiveFaderVariables(path, value as number) ??
-				this.updatePanoramaVariables(path, value as number) ??
+				this.updateStripVariables(path, value as number | string) ??
 				this.updateUsbVariables(path, native) ??
 				this.updateSdVariables(path, native) ??
 				this.updateTalkbackVariables(path, native) ??
 				this.updateGpioVariables(path, value as number) ??
 				this.updateControlVariables(path, native) ??
 				this.updateIoVariables(path, native) ??
-				this.updateColorVariables(path, value as number) ??
 				this.updateDeskVariables(path, value)
 
 			if (result) {
@@ -119,152 +121,66 @@ export class VariableHandler extends EventEmitter {
 		this.emit('update-variables', variables)
 	}
 
-	private updateNameVariables(path: string, value: string): VariableUpdate[] | undefined {
-		const match = path.match(RE_NAME)
-		if (!match) {
-			return
-		}
-
-		const base = match[1]
-		const num = match[2]
-		// Only $name holds the name of a strip linked to its source. Re-get it because the console's $name event after an OSC Set is unreliable.
-		if (STRIPS_WITH_SHOWN_VALUES.has(base) && !path.endsWith('/$name')) {
-			this.emit('send', `/${base}/${num}/$name`)
-			return []
-		}
-		return [{ name: `${base}${num}_name`, value }]
-	}
-
-	private updateGainVariables(path: string, value: number): VariableUpdate[] | undefined {
-		const match = path.match(RE_GAIN)
-		if (!match) {
-			return
-		}
-
-		const base = match[1]
-		const num = match[2]
-		value = this.round(value, 1)
-		return [{ name: `${base}${num}_gain`, value }]
-	}
-
-	private updatePhantomVariables(path: string, value: number): VariableUpdate[] | undefined {
-		const match = path.match(RE_PHANTOM)
-		if (!match) {
-			return
-		}
-
-		return [{ name: `${match[1]}${match[2]}_phantom`, value }]
-	}
-
-	private updateMuteVariables(path: string, value: number): VariableUpdate[] | undefined {
-		const match = path.match(RE_MUTE)
-
-		if (!match) return
-
-		const source = match[1]
-		const srcnum = parseInt(match[2])
-		const section = match[3] ?? null
-		let dest: string | null = null
-		let destnum: number | null = null
-		if (match[4] === 'MX') {
-			dest = 'MX'
-			destnum = parseInt(match[5])
-		} else if (match[6]) {
-			dest = section
-			destnum = parseInt(match[6])
-		}
-		const action = match[7] ?? match[8]
-
-		// Invert to get mute
-		if (action === 'on') value = Number(!(value == 1))
-
-		if (dest == null) {
-			const varName = `${source}${srcnum}_mute`
-			return [{ name: varName, value }]
-		} else {
-			if (dest === 'send') {
-				dest = 'bus'
-			} else if (dest === 'MX') {
-				dest = 'mtx'
-			}
+	private updateStripVariables(path: string, value: number | string): VariableUpdate[] | undefined {
+		const hit = match(path) ?? matchBusShownValue(path)
+		if (hit?.type === 'send') {
+			const src = stripVariablePrefix(hit.src)
+			const dest = stripVariablePrefix(hit.dest)
 			// The console lists a send from each bus to itself, which does nothing
-			if (`${dest}${destnum}` === `${source}${srcnum}`) return []
-			const varName = `${source}${srcnum}_${dest}${destnum}_mute`
-			return [{ name: varName, value }]
+			if (src === dest) return []
+			const name = `${src}_${dest}`
+			if (hit.leaf === 'on') return [{ name: `${name}_mute`, value: Number(!(value == 1)) }]
+			if (hit.leaf === 'lvl') return [{ name: `${name}_level`, value: this.formatLevel(value as number) }]
+			return [{ name: `${name}_pan`, value: Math.round(this.round(value as number, 0)) }]
 		}
-	}
+		if (hit?.type !== 'strip') return
 
-	private updateFaderVariables(path: string, value: number): VariableUpdate[] | undefined {
-		const match = path.match(RE_FADER)
-
-		if (!match) {
-			return
-		}
-		const source = `${match[1]}${match[2]}`
-		let destination = null
-		if (match[3] && match[4]) {
-			destination = `${match[3]}${match[4]}`
-		}
-
-		if (destination) {
-			if (/^send(\d+)$/.test(destination)) {
-				destination = destination.replace(/^send(\d+)$/, 'bus$1')
-			} else if (/^sendMX(\d+)$/.test(destination)) {
-				destination = destination.replace(/^sendMX(\d+)$/, 'mtx$1')
+		const { strip } = hit
+		const id = stripVariablePrefix(strip)
+		switch (hit.param) {
+			case 'name':
+			case 'color': {
+				// Only $name and $col hold the values of a strip linked to its source. Re-get them, because the console's
+				// event for them after an OSC Set is unreliable.
+				const shown = resolve(strip, hit.param === 'name' ? 'shownName' : 'shownColor')
+				if (shown !== undefined) {
+					this.emit('send', shown)
+					return []
+				}
+				return hit.param === 'name' ? this.nameUpdate(id, value) : this.colorUpdate(id, value)
 			}
+			case 'shownName':
+				return this.nameUpdate(id, value)
+			case 'shownColor':
+				return this.colorUpdate(id, value)
+			case 'gain':
+				return [{ name: `${id}_gain`, value: this.round(value as number, 1) }]
+			case 'phantom':
+				return [{ name: `${id}_phantom`, value }]
+			case 'mute':
+				return [{ name: `${id}_mute`, value }]
+			case 'fader':
+				return [{ name: `${id}_level`, value: this.formatLevel(value as number) }]
+			case 'effectiveFader':
+				return [{ name: `${id}_effective_level`, value: this.formatLevel(value as number) }]
+			case 'pan':
+				return [{ name: `${id}_pan`, value: Math.round(this.round(value as number, 0)) }]
 		}
-		if (destination === source) return []
-		let varName: string | null
-		if (destination) {
-			varName = `${source}_${destination}_level`
-		} else {
-			varName = `${source}_level`
-		}
-
-		return [{ name: varName, value: this.formatLevel(value) }]
+		return
 	}
 
-	private updateEffectiveFaderVariables(path: string, value: number): VariableUpdate[] | undefined {
-		const match = path.match(RE_EFFECTIVE_FADER)
-		if (!match) {
-			return
-		}
-		return [{ name: `${match[1]}${match[2]}_effective_level`, value: this.formatLevel(value) }]
+	private nameUpdate(id: string, value: number | string): VariableUpdate[] {
+		return [{ name: `${id}_name`, value }]
+	}
+
+	private colorUpdate(id: string, value: number | string): VariableUpdate[] {
+		// The console's int counts from 0, its display and the colour choices of the actions from 1
+		return [{ name: `${id}_color`, value: (value as number) + 1 }]
 	}
 
 	private formatLevel(value: number): number | string {
 		const rounded = this.round(value, 1)
 		return rounded > -140 ? rounded : '-oo'
-	}
-
-	private updatePanoramaVariables(path: string, value: number): VariableUpdate[] | undefined {
-		const match = path.match(RE_PAN)
-
-		if (!match) {
-			return
-		}
-		const source = `${match[1]}${match[2]}`
-		let destination = null
-		if (match[3] && match[4]) {
-			destination = `${match[3]}${match[4]}`
-		}
-
-		if (destination) {
-			if (/^send(\d+)$/.test(destination)) {
-				destination = destination.replace(/^send(\d+)$/, 'bus$1')
-			} else if (/^sendMX(\d+)$/.test(destination)) {
-				destination = destination.replace(/^sendMX(\d+)$/, 'mtx$1')
-			}
-		}
-
-		let varName
-		if (destination) {
-			varName = `${source}_${destination}_pan`
-		} else {
-			varName = `${source}_pan`
-		}
-		value = this.round(value, 0)
-		return [{ name: varName, value: Math.round(value) }]
 	}
 
 	private updateUsbVariables(path: string, args: OSCMetaArgument): VariableUpdate[] | undefined {
@@ -621,23 +537,6 @@ export class VariableHandler extends EventEmitter {
 		}
 
 		return [{ name: 'main_alt_status', value: isMain ? 'Main' : 'Alt' }]
-	}
-
-	private updateColorVariables(path: string, value: number): VariableUpdate[] | undefined {
-		const match = path.match(RE_COLOR)
-		if (!match) {
-			return
-		}
-
-		const base = match[1]
-		const num = match[2]
-		// Only $col holds the colour of a strip linked to its source. Re-get it for the same reason as $name.
-		if (STRIPS_WITH_SHOWN_VALUES.has(base) && !path.endsWith('/$col')) {
-			this.emit('send', `/${base}/${num}/$col`)
-			return []
-		}
-		// The console's int counts from 0, its display and the colour choices of the actions from 1
-		return [{ name: `${base}${num}_color`, value: value + 1 }]
 	}
 
 	private updateDeskVariables(path: string, value: unknown): VariableUpdate[] | undefined {

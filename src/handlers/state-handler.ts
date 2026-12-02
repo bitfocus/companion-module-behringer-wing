@@ -6,8 +6,9 @@ import type { OscMessage } from 'osc'
 import type osc from 'osc'
 import debounceFn from 'debounce-fn'
 import type { ModuleLogger } from '@companion-module/base'
+import { match, resolve, type StripParam } from '../paths/index.js'
 
-const RE_EFFECTIVE_TWIN = /^(\/(?:ch|aux|bus|mtx|main)\/\d+)\/\$(fdr|mute)$/
+const PLAIN_TWIN: Partial<Record<StripParam, StripParam>> = { effectiveFader: 'fader', effectiveMute: 'mute' }
 
 /**
  * Shortest time between two Gets of the same plain value prompted by its `$` twin, in ms.
@@ -149,9 +150,11 @@ export class StateHandler extends EventEmitter {
 			const reget = this.regets.get(address)
 			if (reget) reget.pending = false
 
-			const match = address.match(RE_EFFECTIVE_TWIN)
-			if (!match) return
-			const plain = `${match[1]}/${match[2]}`
+			const hit = match(address)
+			if (hit?.type !== 'strip') return
+			const twin = PLAIN_TWIN[hit.param]
+			const plain = twin && resolve(hit.strip, twin)
+			if (plain === undefined) return
 			if (addresses[i - 1] === plain || (lastIndex.get(plain) ?? -1) > i) return
 
 			const running = this.regets.get(plain)
