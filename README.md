@@ -26,6 +26,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - Effective level variables (`ch1_effective_level`, and the same for auxes, buses, matrices and mains) hold a strip's level as affected by DCAs and, for a linked main, by Main Link. The `_level` variables hold the fader position
 - Dropdowns list their valid values when switched to expression mode. Numbered ids are shortened to ranges (e.g. `/ch/1 to /ch/40`)
 - Variables `chN_phantom` and `auxN_phantom` show whether phantom power (48 V) is on (`1`) or off (`0`) for a channel's or aux's input (#234)
+- "Include DCA and mute group mutes" option on the "Mute" feedback, so a strip also counts as muted while a DCA or mute group mutes it (#285)
 
 ### Changed
 

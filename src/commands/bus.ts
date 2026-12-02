@@ -48,6 +48,10 @@ export namespace BusCommands {
 		return `${Node(bus)}/mute`
 	}
 
+	export function EffectiveMute(bus: number): string {
+		return `${Node(bus)}/$mute`
+	}
+
 	export function Fader(bus: number): string {
 		return `${Node(bus)}/fdr`
 	}

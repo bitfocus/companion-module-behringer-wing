@@ -136,6 +136,10 @@ export namespace ChannelCommands {
 		return `${Node(channel)}/mute`
 	}
 
+	export function EffectiveMute(channel: number): string {
+		return `${Node(channel)}/$mute`
+	}
+
 	export function Fader(channel: number): string {
 		return `${Node(channel)}/fdr`
 	}

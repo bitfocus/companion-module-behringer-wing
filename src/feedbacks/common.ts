@@ -2,7 +2,13 @@ import type { CompanionFeedbackDefinitions, CompanionFeedbackInfo } from '@compa
 import { combineRgb } from '@companion-module/base'
 import type { InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
-import { GetDropdown, GetMuteDropdown, GetNumberField, GetSendSourceDestinationFields } from '../choices/common.js'
+import {
+	GetCheckbox,
+	GetDropdown,
+	GetMuteDropdown,
+	GetNumberField,
+	GetSendSourceDestinationFields,
+} from '../choices/common.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import { getMonitorOptions } from '../choices/config.js'
 import { getNodeNumber } from '../actions/utils.js'
@@ -112,17 +118,30 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 		[FeedbackId.Mute]: createFeedback(ctx, {
 			type: 'boolean',
 			name: 'Mute',
-			description: "React to a change in a channel's mute state",
+			description: "React to a change in a channel's mute state, optionally including DCA and mute group mutes",
 			options: [
 				GetDropdown('Selection', 'sel', [...allChannelsAndDcas, ...state.namedChoices.mutegroups]),
 				GetMuteDropdown('mute', 'State', false),
+				GetCheckbox(
+					'Include DCA and mute group mutes',
+					'include_dca_mgrp',
+					false,
+					'Also count the strip as muted while a DCA or mute group mutes it. Has no effect on DCAs and mute groups.',
+				),
 			],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			paths: (event) => {
 				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				return [ActionUtil.getMuteCommand(sel, ActionUtil.getNodeNumberFromID(sel))]
+				const num = ActionUtil.getNodeNumberFromID(sel)
+				const effective = event.options.include_dca_mgrp === true && ActionUtil.getEffectiveMuteCommand(sel, num)
+				return [effective || ActionUtil.getMuteCommand(sel, num)]
 			},
-			callback: (event, [cmd]) => stateMatchesNumberOption(state, event, cmd, 'mute'),
+			callback: (event, [cmd]) => {
+				if (!cmd.endsWith('/$mute')) return stateMatchesNumberOption(state, event, cmd, 'mute')
+				const muted = StateUtil.getNumberFromState(cmd, state)
+				if (muted === undefined) return false
+				return (muted > 0 ? 1 : 0) === ActionUtil.getNumberWithVariables(event, 'mute')
+			},
 		}),
 		[FeedbackId.SendMute]: createFeedback(ctx, {
 			type: 'boolean',

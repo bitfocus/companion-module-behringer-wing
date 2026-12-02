@@ -311,6 +311,22 @@ export function getMuteCommand(sel: string, val: number): string {
 	return cmd
 }
 
+/**
+ * Path of the read-only mute state that also reflects DCA and mute group mutes.
+ *
+ * @param sel - The selected strip, such as `/ch/1`
+ * @param val - The strip number
+ * @returns The path, or an empty string for selections without one, such as DCAs and mute groups
+ */
+export function getEffectiveMuteCommand(sel: string, val: number): string {
+	if (sel.startsWith('/ch')) return ChannelCommands.EffectiveMute(val)
+	if (sel.startsWith('/aux')) return AuxCommands.EffectiveMute(val)
+	if (sel.startsWith('/bus')) return BusCommands.EffectiveMute(val)
+	if (sel.startsWith('/mtx')) return MatrixCommands.EffectiveMute(val)
+	if (sel.startsWith('/main')) return MainCommands.EffectiveMute(val)
+	return ''
+}
+
 export function getSoloCommand(sel: string, val: number): string {
 	let cmd = ''
 	if (sel.startsWith('/ch')) {
