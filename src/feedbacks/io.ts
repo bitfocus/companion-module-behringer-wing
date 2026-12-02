@@ -4,11 +4,11 @@ import type { InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import { GetDropdown } from '../choices/common.js'
 import { getIdLabelPair } from '../choices/utils.js'
-import { IoCommands } from '../commands/io.js'
 import { StatusCommands } from '../commands/status.js'
 import * as ActionUtil from '../actions/utils.js'
 import { StateUtil } from '../state/index.js'
 import { createFeedback, FeedbackId, getFeedbackContext } from './utils.js'
+import { Fixed } from '../commands/fixed.js'
 
 export function createIoFeedbacks(self: InstanceBaseExt<WingConfig>): CompanionFeedbackDefinitions {
 	const ctx = getFeedbackContext(self)
@@ -21,7 +21,7 @@ export function createIoFeedbacks(self: InstanceBaseExt<WingConfig>): CompanionF
 			description: 'React to the selected input source group (Main or Alt).',
 			options: [GetDropdown('Selected', 'sel', [getIdLabelPair('1', 'Main'), getIdLabelPair('0', 'Alt')])],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: () => [IoCommands.MainAltSwitch()],
+			paths: () => [Fixed.mainAltSwitch],
 			callback: (event, [cmd]) => {
 				const sel = ActionUtil.getStringWithVariables(event, 'sel')
 				const currentValue = StateUtil.getNumberFromState(cmd, state)

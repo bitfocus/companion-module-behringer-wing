@@ -31,12 +31,4 @@ export namespace DcaCommands {
 	export function Solo(dca: number): string {
 		return `${Node(dca)}/$solo`
 	}
-
-	export function SoloLed(dca: number): string {
-		return `${Node(dca)}/$sololed`
-	}
-
-	export function MonitorMode(dca: number): string {
-		return `${Node(dca)}/mon`
-	}
 }

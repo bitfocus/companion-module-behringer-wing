@@ -3,9 +3,6 @@ import { generateDropdownChoices } from './utils.js'
 
 // eslint-disable-next-line @typescript-eslint/no-namespace
 export namespace ConfigurationCommands {
-	////////////////////////////////////////////////
-	// Types
-	////////////////////////////////////////////////
 	export const CLOCK_RATES = [44100, 48000] as const
 	export type ClockRates = (typeof CLOCK_RATES)[number]
 
@@ -71,9 +68,6 @@ export namespace ConfigurationCommands {
 	] as const
 	export type MonitorSource = (typeof MONITOR_SOURCE_OPTIONS)[number]
 
-	////////////////////////////////////////////////
-	// Dropdown
-	////////////////////////////////////////////////
 	export function getClockRateOptions(): DropdownChoice[] {
 		return generateDropdownChoices(CLOCK_RATES)
 	}
@@ -98,132 +92,24 @@ export namespace ConfigurationCommands {
 		return generateDropdownChoices(MONITOR_NODES)
 	}
 
-	////////////////////////////////////////////////
-	// Commands
-	////////////////////////////////////////////////
-
-	export function ConfigNode(): string {
-		return `/cfg`
-	}
-
-	export function ClockRate(): string {
-		return `${ConfigNode()}/clkrate`
-	}
-
-	export function ClockSource(): string {
-		return `${ConfigNode()}/clksrc`
-	}
-
-	export function MainLink(): string {
-		return `${ConfigNode()}/mainlink`
-	}
-
-	export function DcaGroup(): string {
-		return `${ConfigNode()}/dcamgrp`
-	}
-
-	export function MuteOverride(): string {
-		return `${ConfigNode()}/muteovr`
-	}
-
-	export function StartMute(): string {
-		return `${ConfigNode()}/startmute`
-	}
-
-	export function UsbConfig(): string {
-		return `${ConfigNode()}/usbacfg`
-	}
-
-	export function ScConfig(): string {
-		return `${ConfigNode()}/sccfg`
-	}
-
 	export function MonitorNode(node: number): string {
-		return `${ConfigNode()}/mon/${node}`
+		return `/cfg/mon/${node}`
 	}
 
 	export function MonitorLevel(node: number): string {
 		return `${MonitorNode(node)}/lvl`
 	}
 
-	export function MonitorEqGain(node: number, band: MonitorEqBand): string {
-		return `${MonitorNode(node)}/eq/${band}g`
-	}
-
-	export function MonitorEqFrequency(node: number, band: MonitorEqBand): string {
-		return `${MonitorNode(node)}/eq/${band}f`
-	}
-
-	export function MonitorEqQ(node: number, band: MonitorEqBand): string {
-		return `${MonitorNode(node)}/eq/${band}q`
-	}
-
-	export function MonitorEqHighShelfGain(node: number): string {
-		return `${MonitorNode(node)}/eq/hsg`
-	}
-
-	export function MonitorEqHighShelfFrequency(node: number): string {
-		return `${MonitorNode(node)}/eq/hsf`
-	}
-
-	export function MonitorLimiterLevel(node: number): string {
-		return `${MonitorNode(node)}/lim`
-	}
-
-	export function MonitorDelayOn(node: number): string {
-		return `${MonitorNode(node)}/dly/on`
-	}
-
-	export function MonitorDelayMeters(node: number): string {
-		return `${MonitorNode(node)}/dly/m`
-	}
-
-	export function MonitorDelayDimLevel(node: number): string {
-		return `${MonitorNode(node)}/dim`
-	}
-
 	export function MonitorPflDim(node: number): string {
 		return `${MonitorNode(node)}/pfldim`
-	}
-
-	export function MonitorEqBandSoloTrim(node: number): string {
-		return `${MonitorNode(node)}/eqbdtrim`
 	}
 
 	export function MonitorSourceLevel(node: number): string {
 		return `${MonitorNode(node)}/srclvl`
 	}
 
-	export function MonitorSourceMix(node: number): string {
-		return `${MonitorNode(node)}/srcmix`
-	}
-
-	export function MonitorSource(node: number): string {
-		return `${MonitorNode(node)}/src`
-	}
-
-	export function SoloNode(): string {
-		return `${ConfigNode()}/solo`
-	}
-
-	export function SoloMute(): string {
-		return `${SoloNode()}/mute`
-	}
-
-	export function SoloDim(): string {
-		return `${SoloNode()}/$dim`
-	}
-
-	export function SoloMono(): string {
-		return `${SoloNode()}/$mono`
-	}
-
-	export function SoloLRSwap(): string {
-		return `${SoloNode()}/$flip`
-	}
-
 	export function TalkbackNode(talkback: string): string {
-		return `${ConfigNode()}/talk/${talkback}`
+		return `/cfg/talk/${talkback}`
 	}
 
 	export function TalkbackOn(talkback: string): string {

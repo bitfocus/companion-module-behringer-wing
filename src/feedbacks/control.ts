@@ -9,6 +9,7 @@ import { ControlCommands } from '../commands/control.js'
 import * as ActionUtil from '../actions/utils.js'
 import { StateUtil } from '../state/index.js'
 import { createFeedback, FeedbackId, getFeedbackContext, stateMatchesNumberOption } from './utils.js'
+import { Fixed } from '../commands/fixed.js'
 
 export function createControlFeedbacks(self: InstanceBaseExt<WingConfig>): CompanionFeedbackDefinitions {
 	const ctx = getFeedbackContext(self)
@@ -33,7 +34,7 @@ export function createControlFeedbacks(self: InstanceBaseExt<WingConfig>): Compa
 			description: 'React to the currently active scene',
 			options: [GetDropdown('Scene', 'scene', state.namedChoices.scenes)],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: () => [ControlCommands.LibraryActiveSceneIndex()],
+			paths: () => [Fixed.libraryActiveSceneIndex],
 			callback: (event, [cmd]) => {
 				const sceneName = ActionUtil.getStringWithVariables(event, 'scene')
 				const sceneNumber = state.sceneNameToIdMap.get(sceneName) ?? 0
@@ -61,7 +62,7 @@ export function createControlFeedbacks(self: InstanceBaseExt<WingConfig>): Compa
 				),
 			],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: () => [ControlCommands.SetSof()],
+			paths: () => [Fixed.setSof],
 			callback: (event, [cmd]) => {
 				const channel = ActionUtil.getStringWithVariables(event, 'channel')
 				const channelIndex = ActionUtil.getStripIndexFromString(channel)

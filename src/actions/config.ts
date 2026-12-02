@@ -5,6 +5,7 @@ export type CompanionActionWithCallback = SetRequired<CompanionActionDefinition,
 
 import type { CompanionActionDefinitions } from '@companion-module/base'
 import type { InstanceBaseExt } from '../types.js'
+import { Fixed } from '../commands/fixed.js'
 import type { WingConfig } from '../config.js'
 import * as ActionUtil from './utils.js'
 import { num, setter, str } from './factories.js'
@@ -61,21 +62,21 @@ export function createConfigurationActions(self: InstanceBaseExt<WingConfig>): C
 			name: 'Set Solo Mute',
 			description: 'Set or toggle the mute state of the solo output.',
 			options: [GetMuteDropdown('mute', 'Mute', true)],
-			path: () => ConfigurationCommands.SoloMute(),
+			path: () => Fixed.soloMute,
 			value: num('mute'),
 		}),
 		[ConfigActions.SetSoloDim]: setter(send, {
 			name: 'Set Solo Dim',
 			description: 'Set or toggle the dim state of the solo output.',
 			options: [GetOnOffToggleDropdown('dim', 'Dim', true)],
-			path: () => ConfigurationCommands.SoloDim(),
+			path: () => Fixed.soloDim,
 			value: num('dim'),
 		}),
 		[ConfigActions.SetSoloMono]: setter(send, {
 			name: 'Set Solo Mono',
 			description: 'Set or toggle the mono state of the solo output.',
 			options: [GetOnOffToggleDropdown('mono', 'Mono', true)],
-			path: () => ConfigurationCommands.SoloMono(),
+			path: () => Fixed.soloMono,
 			value: num('mono'),
 		}),
 		[ConfigActions.SetSoloLRSwap]: setter(send, {
@@ -89,7 +90,7 @@ export function createConfigurationActions(self: InstanceBaseExt<WingConfig>): C
 					'1',
 				),
 			],
-			path: () => ConfigurationCommands.SoloLRSwap(),
+			path: () => Fixed.soloLRSwap,
 			value: num('swap'),
 		}),
 		[ConfigActions.SetMonitorLevel]:

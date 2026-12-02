@@ -4,26 +4,6 @@ export namespace MatrixCommands {
 		return `/mtx/${matrix}`
 	}
 
-	export function InputNode(matrix: number): string {
-		return `${Node(matrix)}/in`
-	}
-
-	export function InputSetNode(matrix: number): string {
-		return `${InputNode(matrix)}/set`
-	}
-
-	export function InputInvert(matrix: number): string {
-		return `${InputSetNode(matrix)}/inv`
-	}
-
-	export function InputTrim(matrix: number): string {
-		return `${InputSetNode(matrix)}/trim`
-	}
-
-	export function InputBalance(matrix: number): string {
-		return `${InputSetNode(matrix)}/bal`
-	}
-
 	export function DirectInputNode(matrix: number): string {
 		return `${Node(matrix)}/dir`
 	}
@@ -38,10 +18,6 @@ export namespace MatrixCommands {
 
 	export function DirectInputInvert(matrix: number): string {
 		return `${DirectInputNode(matrix)}/inv`
-	}
-
-	export function DirectInputTap(matrix: number): string {
-		return `${DirectInputNode(matrix)}/tap`
 	}
 
 	export function DirectInputIn(matrix: number): string {
@@ -72,10 +48,6 @@ export namespace MatrixCommands {
 		return `${Node(matrix)}/led`
 	}
 
-	export function MonoSwitch(matrix: number): string {
-		return `${Node(matrix)}/busmono`
-	}
-
 	export function Mute(matrix: number): string {
 		return `${Node(matrix)}/mute`
 	}
@@ -96,20 +68,8 @@ export namespace MatrixCommands {
 		return `${Node(matrix)}/pan`
 	}
 
-	export function Width(matrix: number): string {
-		return `${Node(matrix)}/wid`
-	}
-
 	export function Solo(matrix: number): string {
 		return `${Node(matrix)}/$solo`
-	}
-
-	export function SoloLed(matrix: number): string {
-		return `${Node(matrix)}/$sololed`
-	}
-
-	export function MonitorMode(matrix: number): string {
-		return `${Node(matrix)}/mon`
 	}
 
 	export function DelayNode(matrix: number): string {

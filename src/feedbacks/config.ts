@@ -8,6 +8,7 @@ import { getTalkbackOptions } from '../choices/config.js'
 import { ConfigurationCommands } from '../commands/config.js'
 import * as ActionUtil from '../actions/utils.js'
 import { createFeedback, FeedbackId, getFeedbackContext, stateMatchesNumberOption } from './utils.js'
+import { Fixed } from '../commands/fixed.js'
 
 export function createConfigurationFeedbacks(self: InstanceBaseExt<WingConfig>): CompanionFeedbackDefinitions {
 	const ctx = getFeedbackContext(self)
@@ -20,7 +21,7 @@ export function createConfigurationFeedbacks(self: InstanceBaseExt<WingConfig>):
 			description: 'React to the dim state of the solo output.',
 			options: [GetDropdown('Dim', 'dim', [getIdLabelPair('1', 'On'), getIdLabelPair('0', 'Off')])],
 			defaultStyle: { bgcolor: combineRgb(255, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: () => [ConfigurationCommands.SoloDim()],
+			paths: () => [Fixed.soloDim],
 			callback: (event, [cmd]) => stateMatchesNumberOption(state, event, cmd, 'dim'),
 		}),
 		[FeedbackId.SoloMono]: createFeedback(ctx, {
@@ -29,7 +30,7 @@ export function createConfigurationFeedbacks(self: InstanceBaseExt<WingConfig>):
 			description: 'React to the mono state of the solo output.',
 			options: [GetDropdown('Mono', 'mono', [getIdLabelPair('1', 'On'), getIdLabelPair('0', 'Off')])],
 			defaultStyle: { bgcolor: combineRgb(255, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: () => [ConfigurationCommands.SoloMono()],
+			paths: () => [Fixed.soloMono],
 			callback: (event, [cmd]) => stateMatchesNumberOption(state, event, cmd, 'mono'),
 		}),
 		[FeedbackId.SoloLRSwap]: createFeedback(ctx, {
@@ -38,7 +39,7 @@ export function createConfigurationFeedbacks(self: InstanceBaseExt<WingConfig>):
 			description: 'React to the left-right channel swap state of the solo output.',
 			options: [GetDropdown('Swap', 'swap', [getIdLabelPair('1', 'On'), getIdLabelPair('0', 'Off')])],
 			defaultStyle: { bgcolor: combineRgb(255, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: () => [ConfigurationCommands.SoloLRSwap()],
+			paths: () => [Fixed.soloLRSwap],
 			callback: (event, [cmd]) => stateMatchesNumberOption(state, event, cmd, 'swap'),
 		}),
 		[FeedbackId.Talkback]: createFeedback(ctx, {
