@@ -214,8 +214,6 @@ The name variables of channels, auxes, matrices and mains hold the name the cons
 
 The property names are constructed in a way that they are similar to the action names. For example, the fader level of channel 1 is available in the variable `ch1_level`.
 
-Whether phantom power (48 V) is on for the input a channel or aux is patched to is available in `ch1_phantom` or `aux1_phantom`: `1` when it is on, `0` when it is off.
-
 If a variable relates to a property that is specific for one strip to another, the variable name starts with the source and destination identifiers. For example, the send level from channel 1 to bus 1 is available in the variable `ch1_to_bus1_send_level`.
 
 To use a variable in a text field, use the following syntax: `$(<connection_label>:<variable_name>)`. For example, to use the fader level of channel 1 when your connection is labelled `wing`, use `$(wing:ch1_level)`.
