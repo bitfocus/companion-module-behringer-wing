@@ -10,8 +10,8 @@ import {
 	getCardsActionChoices,
 	getCardsChoices,
 } from '../choices/cards.js'
-import { getStringWithVariables, getNumberWithVariables } from './utils.js'
 import { GetDropdown, GetNumberField, getTextField } from '../choices/common.js'
+import { num, setter, str } from './factories.js'
 
 export enum CardsActionId {
 	SetLink = 'set-link',
@@ -33,195 +33,122 @@ export enum CardsActionId {
 
 export function createCardsActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions {
 	const send = self.connection!.sendCommand.bind(self.connection)
+	const card = num('card')
+	const cardField = () => GetDropdown('Card', 'card', getCardsChoices())
 
 	const actions: { [id in CardsActionId]: CompanionActionWithCallback | undefined } = {
-		[CardsActionId.SetLink]: {
+		[CardsActionId.SetLink]: setter(send, {
 			name: 'WLive: Set Link',
 			description: 'Set whether the USB cards should be linked or unlinked.',
 			options: [GetDropdown('Link', 'link', getCardsLinkChoices())],
-			callback: async (event) => {
-				const cmd = Commands.WLiveSDLink()
-				const link = getStringWithVariables(event, 'link')
-				await send(cmd, link)
-			},
-		},
-		[CardsActionId.SetAutoInput]: {
+			path: () => Commands.WLiveSDLink(),
+			value: str('link'),
+		}),
+		[CardsActionId.SetAutoInput]: setter(send, {
 			name: 'WLive: Set Auto Input',
 			description: 'Set which cards should be used for auto input selection.',
 			options: [GetDropdown('Selection', 'selection', getCardsAutoInChoices())],
-			callback: async (event) => {
-				const cmd = Commands.WLiveAutoIn()
-				const selection = getStringWithVariables(event, 'selection')
-				await send(cmd, selection)
-			},
-		},
-		[CardsActionId.SetAutoStop]: {
+			path: () => Commands.WLiveAutoIn(),
+			value: str('selection'),
+		}),
+		[CardsActionId.SetAutoStop]: setter(send, {
 			name: 'WLive: Set Auto Stop',
 			description: 'Set input actions on stop',
 			options: [GetDropdown('Selection', 'selection', getCardsAutoRoutingChoices())],
-			callback: async (event) => {
-				const cmd = Commands.WLiveAutoStop()
-				const selection = getStringWithVariables(event, 'selection')
-				await send(cmd, selection)
-			},
-		},
-		[CardsActionId.SetAutoPlay]: {
+			path: () => Commands.WLiveAutoStop(),
+			value: str('selection'),
+		}),
+		[CardsActionId.SetAutoPlay]: setter(send, {
 			name: 'WLive: Set Auto Play',
 			description: 'Set input actions on play',
 			options: [GetDropdown('Selection', 'selection', getCardsAutoRoutingChoices())],
-			callback: async (event) => {
-				const cmd = Commands.WLiveAutoPlay()
-				const selection = getStringWithVariables(event, 'selection')
-				await send(cmd, selection)
-			},
-		},
-		[CardsActionId.SetAutoRecord]: {
+			path: () => Commands.WLiveAutoPlay(),
+			value: str('selection'),
+		}),
+		[CardsActionId.SetAutoRecord]: setter(send, {
 			name: 'WLive: Set Auto Record',
 			description: 'Set input actions on record',
 			options: [GetDropdown('Selection', 'selection', getCardsAutoRoutingChoices())],
-			callback: async (event) => {
-				const cmd = Commands.WLiveAutoRecord()
-				const selection = getStringWithVariables(event, 'selection')
-				await send(cmd, selection)
-			},
-		},
-		[CardsActionId.CardAction]: {
+			path: () => Commands.WLiveAutoRecord(),
+			value: str('selection'),
+		}),
+		[CardsActionId.CardAction]: setter(send, {
 			name: 'WLive: Card Action',
 			description: 'Start, stop, pause or record on a card.',
-			options: [
-				GetDropdown('Card', 'card', getCardsChoices()),
-				GetDropdown('Action', 'action', getCardsActionChoices()),
-			],
-			callback: async (event) => {
-				const card = getNumberWithVariables(event, 'card')
-				const cmd = Commands.WLiveCardControl(card)
-				const action = getStringWithVariables(event, 'action')
-				await send(cmd, action)
-			},
-		},
-		[CardsActionId.OpenSession]: {
+			options: [cardField(), GetDropdown('Action', 'action', getCardsActionChoices())],
+			path: (event) => Commands.WLiveCardControl(card(event)),
+			value: str('action'),
+		}),
+		[CardsActionId.OpenSession]: setter(send, {
 			name: 'WLive: Open Session',
 			description: 'Open a session on a card.',
-			options: [
-				GetDropdown('Card', 'card', getCardsChoices()),
-				GetNumberField('Session Number', 'session', 1, 100, 1, 1),
-			],
-			callback: async (event) => {
-				const card = getNumberWithVariables(event, 'card')
-				const session = getNumberWithVariables(event, 'session')
-				const cmd = Commands.WLiveCardOpenSession(card)
-				await send(cmd, session)
-			},
-		},
-		[CardsActionId.DeleteSession]: {
+			options: [cardField(), GetNumberField('Session Number', 'session', 1, 100, 1, 1)],
+			path: (event) => Commands.WLiveCardOpenSession(card(event)),
+			value: num('session'),
+		}),
+		[CardsActionId.DeleteSession]: setter(send, {
 			name: 'WLive: Delete Session',
 			description: 'Delete a session on a card.',
-			options: [
-				GetDropdown('Card', 'card', getCardsChoices()),
-				GetNumberField('Session Number', 'session', 1, 100, 1, 1),
-			],
-			callback: async (event) => {
-				const card = getNumberWithVariables(event, 'card')
-				const session = getNumberWithVariables(event, 'session')
-				const cmd = Commands.WLiveCardDeleteSession(card)
-				await send(cmd, session)
-			},
-		},
-		[CardsActionId.NameSession]: {
+			options: [cardField(), GetNumberField('Session Number', 'session', 1, 100, 1, 1)],
+			path: (event) => Commands.WLiveCardDeleteSession(card(event)),
+			value: num('session'),
+		}),
+		[CardsActionId.NameSession]: setter(send, {
 			name: 'WLive: Name Session',
 			description: 'Name the current session on a card.',
 			options: [
-				GetDropdown('Card', 'card', getCardsChoices()),
+				cardField(),
 				getTextField('Session Name', 'name', '', 'The name to set for the current session on the card.'),
 			],
-			callback: async (event) => {
-				const card = getNumberWithVariables(event, 'card')
-				const name = getStringWithVariables(event, 'name')
-				const cmd = Commands.WLiveCardNameSession(card)
-				await send(cmd, name)
-			},
-		},
+			path: (event) => Commands.WLiveCardNameSession(card(event)),
+			value: str('name'),
+		}),
 		[CardsActionId.SetPosition]: {
 			name: 'WLive: Set Position',
 			description: 'Set the position of a recording on a card.',
-			options: [
-				GetDropdown('Card', 'card', getCardsChoices()),
-				GetNumberField('Position (ms)', 'position', 0, 36000000, 1, 0),
-			],
+			options: [cardField(), GetNumberField('Position (ms)', 'position', 0, 36000000, 1, 0)],
 			callback: async (event) => {
-				const card = getNumberWithVariables(event, 'card')
-				const position = getNumberWithVariables(event, 'position')
-				const cmd = Commands.WLiveCardTime(card)
-				await send(cmd, position, true)
-				const cmd2 = Commands.WLiveCardGotoMarker(card)
-				await send(cmd2, 101)
+				const index = card(event)
+				const position = num('position')(event)
+				await send(Commands.WLiveCardTime(index), position, true)
+				await send(Commands.WLiveCardGotoMarker(index), 101)
 			},
 		},
-		[CardsActionId.AddMarker]: {
+		[CardsActionId.AddMarker]: setter(send, {
 			name: 'WLive: Add Marker',
 			description: 'Add a marker to a recording on a card.',
-			options: [GetDropdown('Card', 'card', getCardsChoices())],
-			callback: async (event) => {
-				const card = getNumberWithVariables(event, 'card')
-				const cmd = Commands.WLiveCardSetMarker(card)
-				await send(cmd, 1)
-			},
-		},
-		[CardsActionId.EditMarker]: {
+			options: [cardField()],
+			path: (event) => Commands.WLiveCardSetMarker(card(event)),
+			value: () => 1,
+		}),
+		[CardsActionId.EditMarker]: setter(send, {
 			name: 'WLive: Edit Marker',
 			description: 'Edit a marker in a recording on a card. Sets the marker number to the current position.',
-			options: [
-				GetDropdown('Card', 'card', getCardsChoices()),
-				GetNumberField('Marker Number', 'marker', 1, 100, 1, 1),
-			],
-
-			callback: async (event) => {
-				const card = getNumberWithVariables(event, 'card')
-				const marker = getNumberWithVariables(event, 'marker')
-				const cmd = Commands.WLiveCardEditMarker(card)
-				await send(cmd, marker)
-			},
-		},
-		[CardsActionId.GotoMarker]: {
+			options: [cardField(), GetNumberField('Marker Number', 'marker', 1, 100, 1, 1)],
+			path: (event) => Commands.WLiveCardEditMarker(card(event)),
+			value: num('marker'),
+		}),
+		[CardsActionId.GotoMarker]: setter(send, {
 			name: 'WLive: Goto Marker',
 			description: 'Go to a marker in a recording on a card.',
-			options: [
-				GetDropdown('Card', 'card', getCardsChoices()),
-				GetNumberField('Marker Number', 'marker', 1, 100, 1, 1),
-			],
-
-			callback: async (event) => {
-				const card = getNumberWithVariables(event, 'card')
-				const marker = getNumberWithVariables(event, 'marker')
-				const cmd = Commands.WLiveCardGotoMarker(card)
-				await send(cmd, marker)
-			},
-		},
-		[CardsActionId.DeleteMarker]: {
+			options: [cardField(), GetNumberField('Marker Number', 'marker', 1, 100, 1, 1)],
+			path: (event) => Commands.WLiveCardGotoMarker(card(event)),
+			value: num('marker'),
+		}),
+		[CardsActionId.DeleteMarker]: setter(send, {
 			name: 'WLive: Delete Marker',
 			description: 'Delete a marker from a recording on a card.',
-			options: [
-				GetDropdown('Card', 'card', getCardsChoices()),
-				GetNumberField('Marker Number', 'marker', 1, 100, 1, 1),
-			],
-
-			callback: async (event) => {
-				const card = getNumberWithVariables(event, 'card')
-				const marker = getNumberWithVariables(event, 'marker')
-				const cmd = Commands.WLiveCardDeleteMarker(card)
-				await send(cmd, marker)
-			},
-		},
-		[CardsActionId.FormatCard]: {
+			options: [cardField(), GetNumberField('Marker Number', 'marker', 1, 100, 1, 1)],
+			path: (event) => Commands.WLiveCardDeleteMarker(card(event)),
+			value: num('marker'),
+		}),
+		[CardsActionId.FormatCard]: setter(send, {
 			name: 'WLive: Format Card',
 			description: 'Format (delete all contents) of a card.',
-			options: [GetDropdown('Card', 'card', getCardsChoices())],
-			callback: async (event) => {
-				const card = getNumberWithVariables(event, 'card')
-				const cmd = Commands.WLiveCardFormat(card)
-				await send(cmd, 1)
-			},
-		},
+			options: [cardField()],
+			path: (event) => Commands.WLiveCardFormat(card(event)),
+			value: () => 1,
+		}),
 	}
 
 	return actions

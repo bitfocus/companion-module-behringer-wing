@@ -4,7 +4,8 @@ import { UsbPlayerCommands as Commands } from '../commands/usbplayer.js'
 import type { InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import { getUsbPlayerActionChoices, getUsbRecorderActionChoices } from '../choices/usbplayer.js'
-import { getStringWithVariables, getNumberWithVariables } from './utils.js'
+import { getNumberWithVariables } from './utils.js'
+import { setter, str } from './factories.js'
 import { GetCheckbox, GetDropdown } from '../choices/common.js'
 
 export enum UsbPlayerActionId {
@@ -17,16 +18,13 @@ export function createUsbPlayerActions(self: InstanceBaseExt<WingConfig>): Compa
 	const send = self.connection!.sendCommand.bind(self.connection)
 
 	const actions: { [id in UsbPlayerActionId]: CompanionActionWithCallback | undefined } = {
-		[UsbPlayerActionId.PlaybackAction]: {
+		[UsbPlayerActionId.PlaybackAction]: setter(send, {
 			name: 'USB: Playback Action',
 			description: 'Start, stop, pause, jump to previous or next in the USB player.',
 			options: [GetDropdown('Action', 'action', getUsbPlayerActionChoices())],
-			callback: async (event) => {
-				const action = getStringWithVariables(event, 'action')
-				const cmd = Commands.PlayerAction()
-				await send(cmd, action)
-			},
-		},
+			path: () => Commands.PlayerAction(),
+			value: str('action'),
+		}),
 		[UsbPlayerActionId.SetRepeat]: {
 			name: 'USB: Set Repeat',
 			description: 'Enable the repeat functionality of the USB player',
@@ -37,16 +35,13 @@ export function createUsbPlayerActions(self: InstanceBaseExt<WingConfig>): Compa
 				await send(cmd, repeat == 1 ? 1 : 0)
 			},
 		},
-		[UsbPlayerActionId.RecordAction]: {
+		[UsbPlayerActionId.RecordAction]: setter(send, {
 			name: 'USB: Record Action',
 			description: 'Start, stop, pause or create a new file in the USB recorder.',
 			options: [GetDropdown('Action', 'action', getUsbRecorderActionChoices())],
-			callback: async (event) => {
-				const action = getStringWithVariables(event, 'action')
-				const cmd = Commands.RecorderAction()
-				await send(cmd, action)
-			},
-		},
+			path: () => Commands.RecorderAction(),
+			value: str('action'),
+		}),
 	}
 
 	return actions

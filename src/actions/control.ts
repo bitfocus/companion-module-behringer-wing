@@ -10,6 +10,7 @@ import { getGpioModes } from '../choices/control.js'
 import { getGpios } from '../choices/control.js'
 import { FadeDurationChoice } from '../choices/fades.js'
 import * as ActionUtil from './utils.js'
+import { num, setter, str } from './factories.js'
 import { GetDropdown, GetNumberField, GetOnOffToggleDropdown } from '../choices/common.js'
 
 export enum OtherActionId {
@@ -102,35 +103,26 @@ export function createControlActions(self: InstanceBaseExt<WingConfig>): Compani
 				await send(cmd, act)
 			},
 		},
-		[OtherActionId.SetGpioMode]: {
+		[OtherActionId.SetGpioMode]: setter(send, {
 			name: 'Set GPIO Mode',
 			description: 'Configure the mode of a GPIO',
 			options: [
 				GetDropdown('Mode', 'mode', getGpioModes(), 'TGLNO'),
 				GetDropdown('GPIO', 'gpio', getGpios(model.gpio), '1'),
 			],
-			callback: async (event) => {
-				const gpio = ActionUtil.getNumberWithVariables(event, 'gpio')
-				const val = ActionUtil.getStringWithVariables(event, 'mode')
-				const cmd = ControlCommands.GpioMode(gpio)
-				await send(cmd, val)
-			},
-		},
-		[OtherActionId.SetGpioState]: {
+			path: (event) => ControlCommands.GpioMode(num('gpio')(event)),
+			value: str('mode'),
+		}),
+		[OtherActionId.SetGpioState]: setter(send, {
 			name: 'Set GPIO State',
 			description: 'Set the state of a GPIO',
 			options: [
 				GetDropdown('Selection', 'sel', getGpios(model.gpio), '1'),
 				GetOnOffToggleDropdown('state', 'State', true),
 			],
-			callback: async (event) => {
-				const sel = ActionUtil.getNumberWithVariables(event, 'sel')
-				const gpioState = ActionUtil.getNumberWithVariables(event, 'state')
-				const cmd = ControlCommands.GpioState(sel)
-
-				await send(cmd, gpioState)
-			},
-		},
+			path: (event) => ControlCommands.GpioState(num('sel')(event)),
+			value: num('state'),
+		}),
 		[OtherActionId.SaveNow]: {
 			name: 'Save',
 			description:
