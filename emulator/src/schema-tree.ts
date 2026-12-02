@@ -79,7 +79,7 @@ function convert(source: SchemaDefinition): Definition | NodeEntry {
 			return { type: 'int', min: source.min ?? 0, max: source.max ?? 0, ...flags }
 		case 'enum':
 		case 'floatEnum':
-			// An enum without items is a name list the console fills at runtime; WRP types `$scenes` as a string.
+			// An enum without items is a name list the console fills at runtime; the console reports `$scenes` as a string.
 			if (!source.items?.length) return { type: 'string', list: true, ...flags }
 			return { type: 'enum', items: (source.items ?? []).map(String), ...flags }
 		case 'string':
