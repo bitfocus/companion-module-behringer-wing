@@ -94,11 +94,17 @@ describe('the overlay', () => {
 		).toThrow(/ch\/1\/fdr/)
 	})
 
-	it('adds only the WING EQ band paths of mains and matrices in the repo', () => {
+	it('adds only the main and matrix EQ bands and the FX delay times in the repo', () => {
 		const schema = loadSchema()
 		const overlaid = [...schema.definitions.values()].filter((definition) => definition.source !== undefined)
-		expect(schema.definitions.size).toBe(32852 + 4 * 24 + 8 * 24)
-		expect(overlaid.every((definition) => /^\/(main|mtx)\/\d+\/eq\/[l1-6h][gfq]$/.test(definition.path))).toBe(true)
+		expect(schema.definitions.size).toBe(32852 + 4 * 24 + 8 * 24 + 16)
+		expect(
+			overlaid.every(
+				(definition) =>
+					/^\/(main|mtx)\/\d+\/eq\/[l1-6h][gfq]$/.test(definition.path) || /^\/fx\/\d+\/time$/.test(definition.path),
+			),
+		).toBe(true)
 		expect(schema.definitions.get('/mtx/8/eq/hf')).toMatchObject({ type: 'log', min: 20, unit: 'Hz' })
+		expect(schema.definitions.get('/fx/16/time')).toMatchObject({ type: 'linear', min: 1, max: 3000, unit: 'ms' })
 	})
 })

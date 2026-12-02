@@ -71,7 +71,7 @@ it('stops the FX Tempo blink timer once the module stops (#244)', async () => {
 	const host = await startFakeHost({ consolePort: emulator.port, config: { prefetchVariablesOnStartup: false } })
 	await host.until(() => host.status.status === InstanceStatus.Ok)
 	emulator.edit('/fx/1/mdl', 'ST-DL')
-	host.instance.stateHandler!.state!.set('/fx/1/time', [{ type: 'f', value: 500 }])
+	emulator.edit('/fx/1/time', '500')
 	const tempo = host.placeFeedback('fx-tempo', { fx: '1' })
 	await host.until(() => tempo.value === true)
 	await host.advance(200)
