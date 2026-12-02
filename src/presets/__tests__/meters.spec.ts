@@ -37,6 +37,16 @@ describe('meter presets', () => {
 		expect(groups[0].presets[39]).toBe('ch40-meter')
 	})
 
+	it('add a group per enabled meter group, in group order, and none for the others', () => {
+		const { sections } = presetsFor(['meters-mtx', 'meters-ch', 'meters-main'])
+		const groups = sections.find((s) => s.id === 'meters')?.definitions as { id: string; presets: string[] }[]
+		expect(groups.map((g) => [g.id, g.presets.length])).toEqual([
+			['ch-meter', 40],
+			['main-meter', 4],
+			['mtx-meter', 8],
+		])
+	})
+
 	it('show the strip name and output L and R gauges from -60 to 0 dB', () => {
 		const { definitions } = presetsFor(['meters-ch'])
 		const preset = definitions['ch3-meter'] as CompanionLayeredButtonPresetDefinition
