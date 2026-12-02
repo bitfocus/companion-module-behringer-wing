@@ -7,6 +7,7 @@ import type { CompanionActionDefinitions } from '@companion-module/base'
 import type { InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import * as ActionUtil from './utils.js'
+import { num, setter, str } from './factories.js'
 import { ConfigurationCommands } from '../commands/config.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import {
@@ -56,37 +57,28 @@ export function createConfigurationActions(self: InstanceBaseExt<WingConfig>): C
 		////////////////////////////////////////////////////////////////
 		// Solo
 		////////////////////////////////////////////////////////////////
-		[ConfigActions.SetSoloMute]: {
+		[ConfigActions.SetSoloMute]: setter(send, {
 			name: 'Set Solo Mute',
 			description: 'Set or toggle the mute state of the solo output.',
 			options: [GetMuteDropdown('mute', 'Mute', true)],
-			callback: async (event) => {
-				const mute = ActionUtil.getNumberWithVariables(event, 'mute')
-				const cmd = ConfigurationCommands.SoloMute()
-				await send(cmd, mute)
-			},
-		},
-		[ConfigActions.SetSoloDim]: {
+			path: () => ConfigurationCommands.SoloMute(),
+			value: num('mute'),
+		}),
+		[ConfigActions.SetSoloDim]: setter(send, {
 			name: 'Set Solo Dim',
 			description: 'Set or toggle the dim state of the solo output.',
 			options: [GetOnOffToggleDropdown('dim', 'Dim', true)],
-			callback: async (event) => {
-				const cmd = ConfigurationCommands.SoloDim()
-				const val = ActionUtil.getNumberWithVariables(event, 'dim')
-				await send(cmd, val)
-			},
-		},
-		[ConfigActions.SetSoloMono]: {
+			path: () => ConfigurationCommands.SoloDim(),
+			value: num('dim'),
+		}),
+		[ConfigActions.SetSoloMono]: setter(send, {
 			name: 'Set Solo Mono',
 			description: 'Set or toggle the mono state of the solo output.',
 			options: [GetOnOffToggleDropdown('mono', 'Mono', true)],
-			callback: async (event) => {
-				const cmd = ConfigurationCommands.SoloMono()
-				const val = ActionUtil.getNumberWithVariables(event, 'mono')
-				await send(cmd, val)
-			},
-		},
-		[ConfigActions.SetSoloLRSwap]: {
+			path: () => ConfigurationCommands.SoloMono(),
+			value: num('mono'),
+		}),
+		[ConfigActions.SetSoloLRSwap]: setter(send, {
 			name: 'Set Solo LR Swap',
 			description: 'Set the left-right channel swap of the solo channel.',
 			options: [
@@ -97,12 +89,9 @@ export function createConfigurationActions(self: InstanceBaseExt<WingConfig>): C
 					'1',
 				),
 			],
-			callback: async (event) => {
-				const cmd = ConfigurationCommands.SoloLRSwap()
-				const val = ActionUtil.getNumberWithVariables(event, 'swap')
-				await send(cmd, val)
-			},
-		},
+			path: () => ConfigurationCommands.SoloLRSwap(),
+			value: num('swap'),
+		}),
 		[ConfigActions.SetMonitorLevel]:
 			model == WingRack
 				? {
@@ -129,71 +118,55 @@ export function createConfigurationActions(self: InstanceBaseExt<WingConfig>): C
 				ActionUtil.runTransition(cmd, 'level', event, state, transitions, level)
 			},
 		},
-		[ConfigActions.SetMonitorPflDim]: {
+		[ConfigActions.SetMonitorPflDim]: setter(send, {
 			name: 'Set Monitor PFL Dim',
 			description: 'Set the PFL dim amount of a monitor channel (0 to 40 dB).',
 			options: [
 				GetDropdown('Monitor', 'mon', getMonitorOptions(), '1'),
 				GetNumberField('Dim [dB]', 'dim', 0, 40, 1, 10),
 			],
-			callback: async (event) => {
-				const monitor = ActionUtil.getNumberWithVariables(event, 'mon')
-				const dim = ActionUtil.getNumberWithVariables(event, 'dim')
-				const cmd = ConfigurationCommands.MonitorPflDim(monitor)
-				await send(cmd, dim, true)
-			},
-		},
+			path: (event) => ConfigurationCommands.MonitorPflDim(num('mon')(event)),
+			value: num('dim'),
+			preferFloat: true,
+		}),
 
 		////////////////////////////////////////////////////////////////
 		// Talkback
 		////////////////////////////////////////////////////////////////
-		[ConfigActions.TalkbackOn]: {
+		[ConfigActions.TalkbackOn]: setter(send, {
 			name: 'Talkback On',
 			description: 'Enable or disable the on state of a talkback.',
 			options: [GetDropdown('Talkback', 'tb', getTalkbackOptions()), GetOnOffToggleDropdown('solo', 'Solo', true)],
-			callback: async (event) => {
-				const cmd = ConfigurationCommands.TalkbackOn(ActionUtil.getStringWithVariables(event, 'tb'))
-				const val = ActionUtil.getNumberWithVariables(event, 'solo')
-				await send(cmd, val)
-			},
-		},
-		[ConfigActions.TalkbackMode]: {
+			path: (event) => ConfigurationCommands.TalkbackOn(str('tb')(event)),
+			value: num('solo'),
+		}),
+		[ConfigActions.TalkbackMode]: setter(send, {
 			name: 'Talkback Mode',
 			description: 'Set the mode of a talkback channel.',
 			options: [
 				GetDropdown('Talkback', 'tb', getTalkbackOptions()),
 				GetDropdown('Mode', 'mode', getTalkbackModeOptions()),
 			],
-			callback: async (event) => {
-				const tb = ActionUtil.getStringWithVariables(event, 'tb')
-				const cmd = ConfigurationCommands.TalkbackMode(tb)
-				const val = ActionUtil.getStringWithVariables(event, 'mode')
-				await send(cmd, val)
-			},
-		},
-		[ConfigActions.TalkbackMonitorDim]: {
+			path: (event) => ConfigurationCommands.TalkbackMode(str('tb')(event)),
+			value: str('mode'),
+		}),
+		[ConfigActions.TalkbackMonitorDim]: setter(send, {
 			name: 'Talkback Monitor Dim',
 			description: 'Set the the monitor dim amount of a talkback channel.',
 			options: [GetDropdown('Talkback', 'tb', getTalkbackOptions()), GetNumberField('Dim [dB]', 'dim', 0, 40, 1, 10)],
-			callback: async (event) => {
-				const tb = ActionUtil.getStringWithVariables(event, 'tb')
-				const cmd = ConfigurationCommands.TalkbackMonitorDim(tb)
-				const val = ActionUtil.getNumberWithVariables(event, 'dim')
-				await send(cmd, val, true)
-			},
-		},
-		[ConfigActions.TalkbackBusDim]: {
+			path: (event) => ConfigurationCommands.TalkbackMonitorDim(str('tb')(event)),
+			value: num('dim'),
+			preferFloat: true,
+		}),
+		[ConfigActions.TalkbackBusDim]: setter(send, {
 			name: 'Talkback Bus Dim',
 			description: 'Set the the bus dim amount of a talkback channel.',
 			options: [GetDropdown('Talkback', 'tb', getTalkbackOptions()), GetNumberField('Dim [dB]', 'dim', 0, 40, 1, 10)],
-			callback: async (event) => {
-				const tb = ActionUtil.getStringWithVariables(event, 'tb')
-				const cmd = ConfigurationCommands.TalkbackBusDim(tb)
-				const val = ActionUtil.getNumberWithVariables(event, 'dim')
-				await send(cmd, val, true)
-			},
-		},
-		[ConfigActions.TalkbackAssign]: {
+			path: (event) => ConfigurationCommands.TalkbackBusDim(str('tb')(event)),
+			value: num('dim'),
+			preferFloat: true,
+		}),
+		[ConfigActions.TalkbackAssign]: setter(send, {
 			name: 'Talkback Assign',
 			description: 'Enable, disable or toggle the assignment of a talkback to a bus, matrix or main.',
 			options: [
@@ -209,28 +182,19 @@ export function createConfigurationActions(self: InstanceBaseExt<WingConfig>): C
 					getIdLabelPair('-1', 'Toggle'),
 				]),
 			],
-			callback: async (event) => {
-				const talkback = ActionUtil.getStringWithVariables(event, 'tb')
-				const destination = ActionUtil.getStringWithVariables(event, 'dest')
-				const cmd = ActionUtil.getTalkbackAssignCommand(talkback, destination)
-				const val = ActionUtil.getNumberWithVariables(event, 'assign')
-				await send(cmd, val)
-			},
-		},
-		[ConfigActions.TalkbackIndividualLevels]: {
+			path: (event) => ActionUtil.getTalkbackAssignCommand(str('tb')(event), str('dest')(event)),
+			value: num('assign'),
+		}),
+		[ConfigActions.TalkbackIndividualLevels]: setter(send, {
 			name: 'Talkback Individual Levels',
 			description: 'Enable or disable individual bus and main talkback levels.',
 			options: [
 				GetDropdown('Talkback', 'tb', getTalkbackOptions()),
 				GetDropdown('Mode', 'mode', getTalkbackIndividualOptions()),
 			],
-			callback: async (event) => {
-				const tb = ActionUtil.getStringWithVariables(event, 'tb')
-				const cmd = ConfigurationCommands.TalkbackIndividual(tb)
-				const val = ActionUtil.getNumberWithVariables(event, 'mode')
-				await send(cmd, val)
-			},
-		},
+			path: (event) => ConfigurationCommands.TalkbackIndividual(str('tb')(event)),
+			value: num('mode'),
+		}),
 	}
 	return actions
 }
