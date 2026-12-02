@@ -7,67 +7,48 @@ import { GetDropdown } from '../choices/common.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import { StateUtil } from '../state/index.js'
 import * as ActionUtil from './utils.js'
+import { DELAY_TIME_RANGES } from '../handlers/tap-tempo.js'
 
 export enum FxActionId {
 	TapTempo = 'fx-tap-tempo',
 }
 
-const FX_SLOTS = 16
-const MAX_INTERVALS = 4
-// The longest delay time any FX model accepts; a longer pause means the user started over
-const RESET_GAP_MS = 3000
+export const FX_SLOTS = 16
 
-/** Range in milliseconds of the TIME parameter, for each FX model that has one */
-const DELAY_TIME_RANGES = new Map<string, { min: number; max: number }>([
-	['ST-DL', { min: 1, max: 3000 }],
-	['DEL/REV', { min: 1, max: 3000 }],
-	['TAP-DL', { min: 1, max: 2000 }],
-	['TAPE-DL', { min: 60, max: 650 }],
-])
-
-// Outlives the action definitions, which the module rebuilds whenever desk state changes
-const tapsByInstance = new WeakMap<object, Map<number, number[]>>()
+/** The "FX Slot" dropdown (option id `fx`), shared by the FX actions and feedbacks. */
+export function fxSlotDropdown(): ReturnType<typeof GetDropdown> {
+	return GetDropdown(
+		'FX Slot',
+		'fx',
+		Array.from({ length: FX_SLOTS }, (_, i) => getIdLabelPair(`${i + 1}`, `FX ${i + 1}`)),
+		'1',
+	)
+}
 
 /**
  * Build the FX actions.
  *
- * @param self Module instance; its connection sends commands and its state handler supplies the loaded FX models.
+ * @param self Module instance; its connection sends commands, its state handler supplies the loaded FX models and its tap tempo keeps the tap times.
  * @returns The action definitions, keyed by {@link FxActionId}.
  * @throws If the instance has no state yet.
  *
- * Tap tempo timestamps are kept per instance and FX slot across calls, so rebuilding the actions keeps a measurement going.
+ * Tap times live on the instance, so rebuilding the actions keeps a measurement going.
  */
 export function createFxActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions {
 	const send = self.connection!.sendCommand.bind(self.connection)
 	const state = self.stateHandler?.state
 	if (!state) throw new Error('State handler or state is not available')
 	const ensureLoaded = self.stateHandler!.ensureLoaded.bind(self.stateHandler)
-	let tapsBySlot = tapsByInstance.get(self)
-	if (!tapsBySlot) {
-		tapsBySlot = new Map()
-		tapsByInstance.set(self, tapsBySlot)
-	}
 
 	const actions: { [id in FxActionId]: CompanionActionWithCallback | undefined } = {
 		[FxActionId.TapTempo]: {
 			name: 'FX Tap Tempo',
 			description: 'Set the delay time of a delay FX by tapping the button in tempo',
-			options: [
-				GetDropdown(
-					'FX Slot',
-					'fx',
-					Array.from({ length: FX_SLOTS }, (_, i) => getIdLabelPair(`${i + 1}`, `FX ${i + 1}`)),
-					'1',
-				),
-			],
+			options: [fxSlotDropdown()],
 			callback: async (event) => {
 				const fx = ActionUtil.getNumberWithVariables(event, 'fx')
-				const now = Date.now()
-				const previous = tapsBySlot.get(fx) ?? []
-				const isNewMeasurement = previous.length === 0 || now - previous[previous.length - 1] > RESET_GAP_MS
-				const taps = [...(isNewMeasurement ? [] : previous), now].slice(-(MAX_INTERVALS + 1))
-				tapsBySlot.set(fx, taps)
-				if (taps.length < 2) return
+				const average = self.tapTempo.tap(fx)
+				if (average === undefined) return
 
 				const model = StateUtil.getStringFromState(FxCommands.Model(fx), state)
 				if (model === undefined) {
@@ -80,7 +61,6 @@ export function createFxActions(self: InstanceBaseExt<WingConfig>): CompanionAct
 					self.logger?.warn(`Tap tempo: FX ${fx} holds ${model}, which has no delay time`)
 					return
 				}
-				const average = (taps[taps.length - 1] - taps[0]) / (taps.length - 1)
 				const time = Math.min(range.max, Math.max(range.min, Math.round(average)))
 				await send(FxCommands.Time(fx), time, true)
 			},

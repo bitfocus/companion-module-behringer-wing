@@ -26,6 +26,7 @@ export enum FeedbackId {
 	MainAltSwitch = 'main-alt-switch',
 	ActiveScene = 'active-scene',
 	SofActive = 'sof-active',
+	FxTempo = 'fx-tempo',
 }
 
 export interface FeedbackContext {

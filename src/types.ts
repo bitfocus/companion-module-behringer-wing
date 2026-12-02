@@ -1,6 +1,7 @@
 import type { InstanceBase, InstanceTypes } from '@companion-module/base'
 import type { WingConfig } from './config.js'
 import type { WingTransitions } from './handlers/transitions.js'
+import type { TapTempo } from './handlers/tap-tempo.js'
 import type { ModelSpec } from './models/types.js'
 import type { ModuleLogger } from '@companion-module/base'
 
@@ -12,6 +13,7 @@ export interface WingTypes extends InstanceTypes {
 export interface InstanceBaseExt<TConfig> extends InstanceBase<WingTypes> {
 	config: TConfig
 	transitions: WingTransitions
+	tapTempo: TapTempo
 	// subscriptions: WingSubscriptions
 	model: ModelSpec
 	logger?: ModuleLogger

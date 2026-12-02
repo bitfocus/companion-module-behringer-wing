@@ -61,3 +61,25 @@ it('leaves no open sockets or timers once the module and the Emulator stop', asy
 		handles.stop()
 	}
 })
+
+// The Emulator has no per-model FX parameters, so the delay time is seeded into the module's state.
+// Fake timers are no handles, so the watcher above cannot see a blink timer left running.
+it('stops the FX Tempo blink timer once the module stops (#244)', async () => {
+	useIntegrationTimers()
+	const emulator = await startEmulator()
+	// The variable prefetch leaves its own timers behind, which would fire into the closed socket
+	const host = await startFakeHost({ consolePort: emulator.port, config: { prefetchVariablesOnStartup: false } })
+	await host.until(() => host.status.status === InstanceStatus.Ok)
+	emulator.edit('/fx/1/mdl', 'ST-DL')
+	host.instance.stateHandler!.state!.set('/fx/1/time', [{ type: 'f', value: 500 }])
+	const tempo = host.placeFeedback('fx-tempo', { fx: '1' })
+	await host.until(() => tempo.value === true)
+	await host.advance(200)
+	expect(tempo.value).toBe(false)
+
+	await host.stop()
+	await emulator.stop()
+	const recheck = vi.spyOn(host.instance, 'checkFeedbacksById').mockImplementation(() => {})
+	vi.advanceTimersByTime(1000)
+	expect(recheck).not.toHaveBeenCalled()
+})

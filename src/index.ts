@@ -7,6 +7,7 @@ import { createActions } from './actions/index.js'
 import { GetFeedbacksList } from './feedbacks/index.js'
 import type { OscMessage } from 'osc'
 import { WingTransitions } from './handlers/transitions.js'
+import { TapTempo } from './handlers/tap-tempo.js'
 import type { WingDeviceDetectorInterface } from './handlers/device-detector.js'
 import { WingDeviceDetectorInstance } from './handlers/device-detector.js'
 import type { ModelSpec } from './models/types.js'
@@ -36,6 +37,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 	feedbackHandler: FeedbackHandler | undefined
 	variableHandler: VariableHandler | undefined
 	transitions: WingTransitions
+	tapTempo: TapTempo
 	oscForwarder: OscForwarder | undefined
 	logger: ModuleLogger | undefined
 
@@ -43,6 +45,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 		super(internal)
 		this.model = getDeskModel(WingModel.Full) // later populated correctly
 		this.transitions = new WingTransitions(this)
+		this.tapTempo = new TapTempo((ids) => this.checkFeedbacksById(...ids))
 		this.debounceHandleMessages = debounceFn(
 			() => {
 				this.handleMessages()
@@ -65,6 +68,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 	async destroy(): Promise<void> {
 		this.deviceDetector?.unsubscribe(this.id)
 		this.transitions.stopAll()
+		this.tapTempo.stopAll()
 		this.stop()
 	}
 
