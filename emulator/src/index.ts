@@ -1,5 +1,7 @@
 import { networkInterfaces } from 'node:os'
 import { eventArgs, formatAscii, getReplyArgs, rawValue, reported } from './format.ts'
+import { createMeterStore, type MeterStrip } from './meters.ts'
+import { openNativeServer, type MeterFault, type MeterReport } from './native-server.ts'
 import { createMessageLog, type LogEntry, type LogMatch, type Problem, type WaitOptions } from './log.ts'
 import { respondToNode } from './nodes.ts'
 import { applyConsoleValue, applySet } from './set-rules.ts'
@@ -12,6 +14,8 @@ import { createValueStore } from './values.ts'
 
 export { readStateFile, type StartupState } from './state.ts'
 export type { LogEntry, Problem } from './log.ts'
+export { METER_STRIPS, type MeterStrip } from './meters.ts'
+export type { MeterFault, MeterReport } from './native-server.ts'
 
 export type Model = 'full' | 'rack' | 'compact'
 
@@ -22,6 +26,8 @@ export interface StartOptions {
 	host?: string
 	/** 0 picks a free port. */
 	port?: number
+	/** The native protocol's TCP port, which serves meters; 0 picks a free port. */
+	nativePort?: number
 }
 
 export interface ValueReading {
@@ -43,6 +49,9 @@ export interface EmulatorStatus {
 	/** The bind address. */
 	host: string
 	port: number
+	nativePort: number
+	/** The live meter reports, one per connection and report id. */
+	meters: MeterReport[]
 	holder?: {
 		/** `ip:port` of the Subscription holder. */
 		peer: string
@@ -53,6 +62,8 @@ export interface EmulatorStatus {
 
 export interface Emulator {
 	port: number
+	/** The native protocol's TCP port. */
+	nativePort: number
 	/** Throws on a path that is not in the tree. */
 	get(path: string): ValueReading
 	/**
@@ -74,13 +85,27 @@ export interface Emulator {
 	clearLog(): void
 	/** Resolves with the first matching message in the log, or with the next one to arrive; rejects on timeout. */
 	waitFor(match: LogMatch, options?: WaitOptions): Promise<LogEntry>
-	/** Test-only: while on, nothing goes out; incoming messages are still logged. */
+	/**
+	 * Sets the meters of one strip, as every report that includes it sends them from the next packet on. A number is
+	 * a level in dB for the strip's inputs and outputs (DCA pre and post, monitor buses, RTA bands); an object sets
+	 * named words, such as `{ outputLeft: -6, gateLed: 1 }`. `-Infinity` is silence, where all levels start.
+	 * Throws on an unknown strip, index or word.
+	 */
+	setMeter(strip: MeterStrip, index: number, values: number | Record<string, number>): void
+	/** While on, every level that is not silent drops by up to 3 dB at random in each packet. */
+	meterNoise(on: boolean): void
+	/** Test-only: see `MeterFault`. Resolves once the native port listens again after `refuse`. */
+	meterFault(fault: MeterFault): Promise<void>
+	/** Test-only: while on, nothing goes out, meter packets included; incoming messages are still logged. */
 	silence(on: boolean): void
 	/** Test-only: a Rival takes the Subscription, so its holder gets no events until it renews. */
 	stealSubscription(): void
-	/** Test-only: silent for `ms`, then answers again with the values kept and no Subscription holder. */
+	/**
+	 * Test-only: silent for `ms`, then answers again with the values kept and no Subscription holder. Native connections
+	 * are closed, and new ones are closed at once until the restart ends.
+	 */
 	restart(ms: number): void
-	/** Closes the socket and clears all timers. */
+	/** Closes the sockets and clears all timers. */
 	stop(): Promise<void>
 }
 
@@ -197,10 +222,26 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 		if (message) receive(message, peer)
 	})
 
+	const meters = createMeterStore()
+	let native: Awaited<ReturnType<typeof openNativeServer>>
+	try {
+		native = await openNativeServer({
+			host,
+			port: options.nativePort ?? 0,
+			meters,
+			log,
+			silenced: () => silenced || restarting !== undefined,
+		})
+	} catch (error) {
+		await transport.close()
+		throw error
+	}
+
 	let stopped: Promise<void> | undefined
 
 	return {
 		port: transport.port,
+		nativePort: native.port,
 		get log() {
 			return log.entries()
 		},
@@ -225,14 +266,24 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 		silence: (on) => {
 			silenced = on
 		},
+		setMeter: (strip, index, input) => {
+			meters.set(strip, index, input)
+		},
+		meterNoise: (on) => {
+			meters.noise(on)
+		},
+		meterFault: async (fault) => native.fault(fault),
 		stealSubscription: () => {
 			subscription.take(rival)
 		},
 		restart: (ms) => {
 			clearTimeout(restarting)
 			subscription.drop()
+			native.disconnectAll()
+			native.booting(true)
 			restarting = setTimeout(() => {
 				restarting = undefined
+				native.booting(false)
 			}, ms)
 		},
 		children: (path) => (path === '/' ? topLevelNames(tree) : tree.children(path)),
@@ -247,6 +298,8 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 				model,
 				host,
 				port: transport.port,
+				nativePort: native.port,
+				meters: native.reports(),
 				...(holder && renewedAt !== undefined && { holder: { peer: peerLabel(holder), renewedAt } }),
 			}
 		},
@@ -255,7 +308,7 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 				clearTimeout(restarting)
 				subscription.drop()
 				log.dispose()
-				await transport.close()
+				await Promise.all([transport.close(), native.close()])
 			})()
 			return stopped
 		},

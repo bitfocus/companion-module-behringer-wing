@@ -11,17 +11,20 @@ export interface Session {
 }
 
 const HELP = [
-	'get <path>           the value as ascii text plus the raw value',
-	'set <path> <value>   a change at the console surface, typed as ascii text (-6.0, -oo, 1, an enum name)',
-	'ls [node]            the children of a node, or the top level',
-	'reset                every value back to the startup state',
-	'save <file>          the values that differ from the baseline, as a state file for --state',
-	'log <glob>           live-print only matching addresses; * matches anything, ? one character',
-	'log all              live-print everything, including /? and /*S',
-	'log show [n]         reprint the last n matching log entries (default 50)',
-	'pause / resume       stop and restart the live print; logging goes on',
-	'clear                empty the log',
-	'status               model, bind address, Subscription holder and its last renewal',
+	'get <path>                    the value as ascii text plus the raw value',
+	'set <path> <value>            a change at the console surface, typed as ascii text (-6.0, -oo, 1, an enum name)',
+	'ls [node]                     the children of a node, or the top level',
+	'reset                         every value back to the startup state',
+	'save <file>                   the values that differ from the baseline, as a state file for --state',
+	'log <glob>                    live-print only matching addresses; * matches anything, ? one character',
+	'log all                       live-print everything, including /?, /*S and meter renewals',
+	'log show [n]                  reprint the last n matching log entries (default 50)',
+	'meter <strip> <n> <dB>        meter levels of one strip (ch, aux, bus, main, mtx, dca, fx, mon, rta); -oo is silence',
+	'meter <strip> <n> <word> <v>  one meter word, e.g. meter ch 1 gateLed 1',
+	'meter noise on|off            levels jitter by up to 3 dB in each packet',
+	'pause / resume                stop and restart the live print; logging goes on',
+	'clear                         empty the log',
+	'status                        model, bind address, Subscription holder, native port and meter reports',
 	'help / quit',
 ]
 
@@ -79,6 +82,21 @@ export function createSession(emulator: Emulator, print: (line: string) => void,
 				for (const entry of lines) print(formatEntry(entry))
 				return
 			}
+			case 'meter': {
+				const { strip, index, values } = command
+				const done = tryRead(() => {
+					emulator.setMeter(strip, index, values)
+					return true
+				})
+				if (!done) return
+				if (typeof values === 'number') print(`${strip} ${index} meters at ${formatDb(values)}`)
+				else for (const [word, value] of Object.entries(values)) print(`${strip} ${index} ${word} = ${formatDb(value)}`)
+				return
+			}
+			case 'meter noise':
+				emulator.meterNoise(command.on)
+				print(`Meter noise ${command.on ? 'on' : 'off'}`)
+				return
 			case 'pause':
 				paused = true
 				print('Live print paused')
@@ -139,4 +157,8 @@ export function createSession(emulator: Emulator, print: (line: string) => void,
 		},
 		dispose: unsubscribe,
 	}
+}
+
+function formatDb(value: number): string {
+	return value === -Infinity ? '-oo' : String(value)
 }

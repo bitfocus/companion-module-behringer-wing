@@ -13,11 +13,14 @@ async function main(): Promise<void> {
 			model: flags.model,
 			host: flags.host,
 			port: flags.port,
+			nativePort: flags.nativePort,
 			...(flags.stateFile !== undefined && { state: readStateFile(flags.stateFile) }),
 		})
 	} catch (error) {
 		console.error((error as Error).message)
-		console.error(`Usage: yarn emulator [--model ${MODELS.join('|')}] [--state <file>] [--host <ip>] [--port <n>]`)
+		console.error(
+			`Usage: yarn emulator [--model ${MODELS.join('|')}] [--state <file>] [--host <ip>] [--port <n>] [--native-port <n>]`,
+		)
 		process.exitCode = 1
 		return
 	}
@@ -57,8 +60,10 @@ async function main(): Promise<void> {
 		void emulator.stop()
 	})
 
-	const { host, port } = emulator.status()
-	console.log(`WING Emulator (${flags.model}) listening on ${host}:${port}. Type help for the commands.`)
+	const { host, port, nativePort } = emulator.status()
+	console.log(
+		`WING Emulator (${flags.model}) listening on ${host}:${port}, meters on TCP ${nativePort}. Type help for the commands.`,
+	)
 	rl.prompt()
 }
 

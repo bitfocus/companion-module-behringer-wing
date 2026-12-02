@@ -204,19 +204,47 @@ describe('log show and clear', () => {
 	})
 })
 
+describe('meter', () => {
+	test('sets a strip level or one word and says so', () => {
+		expect(run('meter ch 1 -10')).toEqual(['ch 1 meters at -10'])
+		expect(run('meter bus 2 -oo')).toEqual(['bus 2 meters at -oo'])
+		expect(run('meter ch 1 gateLed 1')).toEqual(['ch 1 gateLed = 1'])
+		expect(run('meter noise on')).toEqual(['Meter noise on'])
+	})
+
+	test('prints why a meter cannot be set', () => {
+		expect(run('meter ch 41 -10')).toEqual(['ch meters go from 1 to 40'])
+	})
+})
+
 describe('status, help and quit', () => {
 	test('status shows the model, bind address and holder', () => {
 		expect(run('status')).toEqual([
 			'Model         compact',
 			`Bind address  127.0.0.1:${emulator.port}`,
 			'Subscription  none',
+			`Native port   127.0.0.1:${emulator.nativePort}`,
+			'Meters        none',
 		])
 	})
 
 	test('help names every command', () => {
 		const help = run('help').join('\n')
 
-		for (const command of ['get', 'set', 'ls', 'reset', 'save', 'log', 'pause', 'resume', 'clear', 'status', 'quit']) {
+		for (const command of [
+			'get',
+			'set',
+			'ls',
+			'reset',
+			'save',
+			'log',
+			'pause',
+			'resume',
+			'clear',
+			'status',
+			'meter',
+			'quit',
+		]) {
 			expect(help).toContain(command)
 		}
 	})

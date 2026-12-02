@@ -55,7 +55,13 @@ describe('status', () => {
 	test('shows the model and bind address with no holder before any /*S', async () => {
 		emulator = await startEmulator({ model: 'rack' })
 
-		expect(emulator.status()).toEqual({ model: 'rack', host: '127.0.0.1', port: emulator.port })
+		expect(emulator.status()).toEqual({
+			model: 'rack',
+			host: '127.0.0.1',
+			port: emulator.port,
+			nativePort: emulator.nativePort,
+			meters: [],
+		})
 	})
 
 	test('shows the holder and when it last renewed', async () => {

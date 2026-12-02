@@ -85,6 +85,8 @@ describe('formatStatus', () => {
 			model: 'compact' as const,
 			host: '127.0.0.1',
 			port: 2223,
+			nativePort: 2222,
+			meters: [],
 			holder: { peer: '127.0.0.1:53012', renewedAt: 1_000_000 },
 		}
 
@@ -92,10 +94,32 @@ describe('formatStatus', () => {
 			'Model         compact',
 			'Bind address  127.0.0.1:2223',
 			'Subscription  127.0.0.1:53012, renewed 3.3 s ago',
+			'Native port   127.0.0.1:2222',
+			'Meters        none',
+		])
+	})
+
+	test('lists each meter report on its own line', () => {
+		const status = {
+			model: 'compact' as const,
+			host: '127.0.0.1',
+			port: 2223,
+			nativePort: 2222,
+			meters: [
+				{ peer: '127.0.0.1:50000', udpPort: 14135, id: 2, meters: 40, renewedAt: 1_000_000 },
+				{ peer: '127.0.0.1:50001', id: 7, meters: 1, renewedAt: 1_002_000 },
+			],
+		}
+
+		expect(formatStatus(status, 1_003_250).slice(4)).toEqual([
+			'Meters        127.0.0.1:50000 id 2, 40 meters to UDP 14135, renewed 3.3 s ago',
+			'              127.0.0.1:50001 id 7, 1 meter to UDP (no port yet), renewed 1.3 s ago',
 		])
 	})
 
 	test('says when nobody holds the Subscription', () => {
-		expect(formatStatus({ model: 'full', host: '0.0.0.0', port: 3000 }, 0)[2]).toBe('Subscription  none')
+		expect(formatStatus({ model: 'full', host: '0.0.0.0', port: 3000, nativePort: 3001, meters: [] }, 0)[2]).toBe(
+			'Subscription  none',
+		)
 	})
 })
