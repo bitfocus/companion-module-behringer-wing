@@ -1,39 +1,7 @@
 // eslint-disable-next-line @typescript-eslint/no-namespace
 export namespace CardsCommands {
-	export function Node(): string {
-		return `/cards`
-	}
-
-	export function WLiveNode(): string {
-		return `${Node()}/wlive`
-	}
-
-	export function WLiveSDLink(): string {
-		return `${WLiveNode()}/sdlink`
-	}
-
-	export function WLiveActLink(): string {
-		return `${WLiveNode()}/$actlink`
-	}
-
-	export function WLiveAutoIn(): string {
-		return `${WLiveNode()}/autoin`
-	}
-
-	export function WLiveAutoStop(): string {
-		return `${WLiveNode()}/auto_stop`
-	}
-
-	export function WLiveAutoPlay(): string {
-		return `${WLiveNode()}/auto_play`
-	}
-
-	export function WLiveAutoRecord(): string {
-		return `${WLiveNode()}/auto_rec`
-	}
-
 	export function WLiveCardNode(card: number): string {
-		return `${WLiveNode()}/${card}`
+		return `/cards/wlive/${card}`
 	}
 
 	export function WLiveCardControlNode(card: number): string {

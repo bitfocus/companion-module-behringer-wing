@@ -12,6 +12,7 @@ import {
 } from '../choices/cards.js'
 import { getStringWithVariables, getNumberWithVariables } from './utils.js'
 import { GetDropdown, GetNumberField, getTextField } from '../choices/common.js'
+import { Fixed } from '../commands/fixed.js'
 
 export enum CardsActionId {
 	SetLink = 'set-link',
@@ -40,7 +41,7 @@ export function createCardsActions(self: InstanceBaseExt<WingConfig>): Companion
 			description: 'Set whether the USB cards should be linked or unlinked.',
 			options: [GetDropdown('Link', 'link', getCardsLinkChoices())],
 			callback: async (event) => {
-				const cmd = Commands.WLiveSDLink()
+				const cmd = Fixed.wliveSDLink
 				const link = getStringWithVariables(event, 'link')
 				await send(cmd, link)
 			},
@@ -50,7 +51,7 @@ export function createCardsActions(self: InstanceBaseExt<WingConfig>): Companion
 			description: 'Set which cards should be used for auto input selection.',
 			options: [GetDropdown('Selection', 'selection', getCardsAutoInChoices())],
 			callback: async (event) => {
-				const cmd = Commands.WLiveAutoIn()
+				const cmd = Fixed.wliveAutoIn
 				const selection = getStringWithVariables(event, 'selection')
 				await send(cmd, selection)
 			},
@@ -60,7 +61,7 @@ export function createCardsActions(self: InstanceBaseExt<WingConfig>): Companion
 			description: 'Set input actions on stop',
 			options: [GetDropdown('Selection', 'selection', getCardsAutoRoutingChoices())],
 			callback: async (event) => {
-				const cmd = Commands.WLiveAutoStop()
+				const cmd = Fixed.wliveAutoStop
 				const selection = getStringWithVariables(event, 'selection')
 				await send(cmd, selection)
 			},
@@ -70,7 +71,7 @@ export function createCardsActions(self: InstanceBaseExt<WingConfig>): Companion
 			description: 'Set input actions on play',
 			options: [GetDropdown('Selection', 'selection', getCardsAutoRoutingChoices())],
 			callback: async (event) => {
-				const cmd = Commands.WLiveAutoPlay()
+				const cmd = Fixed.wliveAutoPlay
 				const selection = getStringWithVariables(event, 'selection')
 				await send(cmd, selection)
 			},
@@ -80,7 +81,7 @@ export function createCardsActions(self: InstanceBaseExt<WingConfig>): Companion
 			description: 'Set input actions on record',
 			options: [GetDropdown('Selection', 'selection', getCardsAutoRoutingChoices())],
 			callback: async (event) => {
-				const cmd = Commands.WLiveAutoRecord()
+				const cmd = Fixed.wliveAutoRecord
 				const selection = getStringWithVariables(event, 'selection')
 				await send(cmd, selection)
 			},

@@ -1,11 +1,11 @@
 import type { CompanionActionDefinitions } from '@companion-module/base'
 import type { CompanionActionWithCallback } from './common.js'
-import { UsbPlayerCommands as Commands } from '../commands/usbplayer.js'
 import type { InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import { getUsbPlayerActionChoices, getUsbRecorderActionChoices } from '../choices/usbplayer.js'
 import { getStringWithVariables, getNumberWithVariables } from './utils.js'
 import { GetCheckbox, GetDropdown } from '../choices/common.js'
+import { Fixed } from '../commands/fixed.js'
 
 export enum UsbPlayerActionId {
 	PlaybackAction = 'playback-action',
@@ -23,7 +23,7 @@ export function createUsbPlayerActions(self: InstanceBaseExt<WingConfig>): Compa
 			options: [GetDropdown('Action', 'action', getUsbPlayerActionChoices())],
 			callback: async (event) => {
 				const action = getStringWithVariables(event, 'action')
-				const cmd = Commands.PlayerAction()
+				const cmd = Fixed.playerAction
 				await send(cmd, action)
 			},
 		},
@@ -33,7 +33,7 @@ export function createUsbPlayerActions(self: InstanceBaseExt<WingConfig>): Compa
 			options: [GetCheckbox('Repeat', 'repeat', false, 'Enable or disable repeat functionality')],
 			callback: async (event) => {
 				const repeat = getNumberWithVariables(event, 'repeat')
-				const cmd = Commands.PlayerRepeat()
+				const cmd = Fixed.playerRepeat
 				await send(cmd, repeat == 1 ? 1 : 0)
 			},
 		},
@@ -43,7 +43,7 @@ export function createUsbPlayerActions(self: InstanceBaseExt<WingConfig>): Compa
 			options: [GetDropdown('Action', 'action', getUsbRecorderActionChoices())],
 			callback: async (event) => {
 				const action = getStringWithVariables(event, 'action')
-				const cmd = Commands.RecorderAction()
+				const cmd = Fixed.recorderAction
 				await send(cmd, action)
 			},
 		},

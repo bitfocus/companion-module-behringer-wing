@@ -4,10 +4,10 @@ import type { OscMessage } from 'osc'
 import type osc from 'osc'
 import type { CompanionVariableDefinitions, CompanionVariableValues, OSCMetaArgument } from '@companion-module/base'
 import * as ActionUtil from '../actions/utils.js'
-import { IoCommands } from '../commands/io.js'
 import debounceFn, { type DebouncedFunction } from 'debounce-fn'
 import type { ModuleLogger } from '@companion-module/base'
 import { AllVariableGroups, getAllVariables } from '../variables/index.js'
+import { Fixed } from '../commands/fixed.js'
 
 const RE_NAME = /^\/(ch|aux|bus|mtx|main|dca|mgrp)\/(\d+)\/\$?name$/
 const STRIPS_WITH_SHOWN_VALUES = new Set(['ch', 'aux', 'mtx', 'main'])
@@ -600,7 +600,7 @@ export class VariableHandler extends EventEmitter {
 	}
 
 	private updateIoVariables(path: string, arg: OSCMetaArgument): VariableUpdate[] | undefined {
-		const altsw = IoCommands.MainAltSwitch()
+		const altsw = Fixed.mainAltSwitch
 		if (path !== altsw) return
 
 		let isMain = false

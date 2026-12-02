@@ -3,9 +3,6 @@ import { generateDropdownChoices } from './utils.js'
 
 // eslint-disable-next-line @typescript-eslint/no-namespace
 export namespace ConfigurationCommands {
-	////////////////////////////////////////////////
-	// Types
-	////////////////////////////////////////////////
 	export const CLOCK_RATES = [44100, 48000] as const
 	export type ClockRates = (typeof CLOCK_RATES)[number]
 
@@ -71,9 +68,6 @@ export namespace ConfigurationCommands {
 	] as const
 	export type MonitorSource = (typeof MONITOR_SOURCE_OPTIONS)[number]
 
-	////////////////////////////////////////////////
-	// Dropdown
-	////////////////////////////////////////////////
 	export function getClockRateOptions(): DropdownChoice[] {
 		return generateDropdownChoices(CLOCK_RATES)
 	}
@@ -98,16 +92,8 @@ export namespace ConfigurationCommands {
 		return generateDropdownChoices(MONITOR_NODES)
 	}
 
-	////////////////////////////////////////////////
-	// Commands
-	////////////////////////////////////////////////
-
-	export function ConfigNode(): string {
-		return `/cfg`
-	}
-
 	export function MonitorNode(node: number): string {
-		return `${ConfigNode()}/mon/${node}`
+		return `/cfg/mon/${node}`
 	}
 
 	export function MonitorLevel(node: number): string {
@@ -122,28 +108,8 @@ export namespace ConfigurationCommands {
 		return `${MonitorNode(node)}/srclvl`
 	}
 
-	export function SoloNode(): string {
-		return `${ConfigNode()}/solo`
-	}
-
-	export function SoloMute(): string {
-		return `${SoloNode()}/mute`
-	}
-
-	export function SoloDim(): string {
-		return `${SoloNode()}/$dim`
-	}
-
-	export function SoloMono(): string {
-		return `${SoloNode()}/$mono`
-	}
-
-	export function SoloLRSwap(): string {
-		return `${SoloNode()}/$flip`
-	}
-
 	export function TalkbackNode(talkback: string): string {
-		return `${ConfigNode()}/talk/${talkback}`
+		return `/cfg/talk/${talkback}`
 	}
 
 	export function TalkbackOn(talkback: string): string {

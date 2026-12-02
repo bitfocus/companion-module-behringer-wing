@@ -1,19 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-	Aux,
-	Bus,
-	Cards,
-	Channel,
-	Configuration,
-	Control,
-	Dca,
-	Io,
-	Main,
-	Matrix,
-	MuteGroup,
-	Status,
-	UsbPlayer,
-} from '../index.js'
+import { Aux, Bus, Cards, Channel, Configuration, Control, Dca, Main, Matrix, MuteGroup, Status } from '../index.js'
 import { floatToOsc, generateDropdownChoices, intToOsc, stringToOsc } from '../utils.js'
 
 describe('strip paths', () => {
@@ -66,23 +52,13 @@ describe('send paths', () => {
 
 describe('console paths', () => {
 	it.each([
-		[Control.SetSof(), '/$ctl/$stat/sof'],
-		[Control.SetSelect(), '/$ctl/$stat/selidx'],
-		[Control.LibraryAction(), '/$ctl/lib/$action'],
 		[Control.GpioState(2), '/$ctl/gpio/2/gpstate'],
-		[Control.LampLightIntensity(), '/$ctl/cfg/lights/lamp'],
-		[Control.SaveNow(), '/$ctl/cfg/$savenow'],
 		[Configuration.TalkbackOn('A'), '/cfg/talk/A/$on'],
 		[Configuration.TalkbackBusAssign('B', 3), '/cfg/talk/B/B3'],
 		[Configuration.TalkbackMatrixAssign('A', 2), '/cfg/talk/A/MX2'],
 		[Configuration.TalkbackMainAssign('A', 1), '/cfg/talk/A/M1'],
-		[Configuration.SoloDim(), '/cfg/solo/$dim'],
-		[UsbPlayer.PlayerAction(), '/play/$action'],
-		[UsbPlayer.RecorderActiveState(), '/rec/$actstate'],
 		[Cards.WLiveCardControl(2), '/cards/wlive/2/$ctl/control'],
-		[Cards.WLiveAutoIn(), '/cards/wlive/autoin'],
 		[Status.AesStatus('A'), '/$stat/A/stat'],
-		[Io.MainAltSwitch(), '/io/altsw'],
 	])('%s', (actual, expected) => {
 		expect(actual).toBe(expected)
 	})

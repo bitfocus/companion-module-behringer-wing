@@ -2,10 +2,10 @@ import type { CompanionActionDefinitions } from '@companion-module/base'
 import type { CompanionActionWithCallback } from './common.js'
 import type { InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
-import { IoCommands } from '../commands/io.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import * as ActionUtil from './utils.js'
 import { GetDropdown } from '../choices/common.js'
+import { Fixed } from '../commands/fixed.js'
 
 export enum IoActionId {
 	MainAltSwitch = 'main-alt-swtich',
@@ -26,7 +26,7 @@ export function createIoActions(self: InstanceBaseExt<WingConfig>): CompanionAct
 				]),
 			],
 			callback: async (event) => {
-				const cmd = IoCommands.MainAltSwitch()
+				const cmd = Fixed.mainAltSwitch
 				const val = ActionUtil.getNumberWithVariables(event, 'sel')
 				await send(cmd, val)
 			},

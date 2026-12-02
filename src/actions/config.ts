@@ -23,6 +23,7 @@ import {
 	GetOnOffToggleDropdown,
 	GetNumberField,
 } from '../choices/common.js'
+import { Fixed } from '../commands/fixed.js'
 
 export enum ConfigActions {
 	// Solo
@@ -62,7 +63,7 @@ export function createConfigurationActions(self: InstanceBaseExt<WingConfig>): C
 			options: [GetMuteDropdown('mute', 'Mute', true)],
 			callback: async (event) => {
 				const mute = ActionUtil.getNumberWithVariables(event, 'mute')
-				const cmd = ConfigurationCommands.SoloMute()
+				const cmd = Fixed.soloMute
 				await send(cmd, mute)
 			},
 		},
@@ -71,7 +72,7 @@ export function createConfigurationActions(self: InstanceBaseExt<WingConfig>): C
 			description: 'Set or toggle the dim state of the solo output.',
 			options: [GetOnOffToggleDropdown('dim', 'Dim', true)],
 			callback: async (event) => {
-				const cmd = ConfigurationCommands.SoloDim()
+				const cmd = Fixed.soloDim
 				const val = ActionUtil.getNumberWithVariables(event, 'dim')
 				await send(cmd, val)
 			},
@@ -81,7 +82,7 @@ export function createConfigurationActions(self: InstanceBaseExt<WingConfig>): C
 			description: 'Set or toggle the mono state of the solo output.',
 			options: [GetOnOffToggleDropdown('mono', 'Mono', true)],
 			callback: async (event) => {
-				const cmd = ConfigurationCommands.SoloMono()
+				const cmd = Fixed.soloMono
 				const val = ActionUtil.getNumberWithVariables(event, 'mono')
 				await send(cmd, val)
 			},
@@ -98,7 +99,7 @@ export function createConfigurationActions(self: InstanceBaseExt<WingConfig>): C
 				),
 			],
 			callback: async (event) => {
-				const cmd = ConfigurationCommands.SoloLRSwap()
+				const cmd = Fixed.soloLRSwap
 				const val = ActionUtil.getNumberWithVariables(event, 'swap')
 				await send(cmd, val)
 			},
