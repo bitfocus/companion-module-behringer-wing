@@ -20,22 +20,6 @@ export namespace ChannelCommands {
 		return `${InputSetNode(channel)}/altsrc`
 	}
 
-	export function InputInvert(channel: number): string {
-		return `${InputSetNode(channel)}/inv`
-	}
-
-	export function InputTrim(channel: number): string {
-		return `${InputSetNode(channel)}/trim`
-	}
-
-	export function InputBalance(channel: number): string {
-		return `${InputSetNode(channel)}/bal`
-	}
-
-	export function InputDelayMode(channel: number): string {
-		return `${InputSetNode(channel)}/dlymode`
-	}
-
 	export function InputGain(channel: number): string {
 		return `${InputSetNode(channel)}/$g`
 	}
@@ -80,36 +64,8 @@ export namespace ChannelCommands {
 		return `${Node(channel)}/flt`
 	}
 
-	export function LowCutSwitch(channel: number): string {
-		return `${FilterNode(channel)}/lc`
-	}
-
-	export function LowCutFrequency(channel: number): string {
-		return `${FilterNode(channel)}/lcf`
-	}
-
-	export function HighCutSwitch(channel: number): string {
-		return `${FilterNode(channel)}/hc`
-	}
-
-	export function HighCutFrequency(channel: number): string {
-		return `${FilterNode(channel)}/hcf`
-	}
-
-	export function FilterSwitch(channel: number): string {
-		return `${FilterNode(channel)}/tf`
-	}
-
 	export function FilterModel(channel: number): string {
 		return `${FilterNode(channel)}/mdl`
-	}
-
-	export function FilterTilt(channel: number): string {
-		return `${FilterNode(channel)}/tilt`
-	}
-
-	export function CustomLink(channel: number): string {
-		return `${Node(channel)}/clink`
 	}
 
 	export function Color(channel: number): string {
@@ -156,36 +112,12 @@ export namespace ChannelCommands {
 		return `${Node(channel)}/pan`
 	}
 
-	export function Width(channel: number): string {
-		return `${Node(channel)}/wid`
-	}
-
 	export function Solo(channel: number): string {
 		return `${Node(channel)}/$solo`
 	}
 
-	export function SoloLed(channel: number): string {
-		return `${Node(channel)}/$sololed`
-	}
-
-	export function SoloSafe(channel: number): string {
-		return `${Node(channel)}/solosafe`
-	}
-
-	export function MonitorMode(channel: number): string {
-		return `${Node(channel)}/mon`
-	}
-
 	export function ProcessOrder(channel: number): string {
 		return `${Node(channel)}/proc`
-	}
-
-	export function PreTap(channel: number): string {
-		return `${Node(channel)}/ptap`
-	}
-
-	export function PreSolo(channel: number): string {
-		return `${Node(channel)}/$presolo`
 	}
 
 	export function PreInsertNode(channel: number): string {
@@ -220,28 +152,8 @@ export namespace ChannelCommands {
 		return `${SendNode(channel, send)}/lvl`
 	}
 
-	export function SendPreAlwaysOn(channel: number, send: number): string {
-		return `${SendNode(channel, send)}/pon`
-	}
-
-	export function SendIndividualTap(channel: number, send: number): string {
-		return `${SendNode(channel, send)}/ind`
-	}
-
-	export function SendMode(channel: number, send: number): string {
-		return `${SendNode(channel, send)}/mode`
-	}
-
-	export function SendPanLink(channel: number, send: number): string {
-		return `${SendNode(channel, send)}/plink`
-	}
-
 	export function SendPan(channel: number, send: number): string {
 		return `${SendNode(channel, send)}/pan`
-	}
-
-	export function SendWidth(channel: number, send: number): string {
-		return `${SendNode(channel, send)}/wid`
 	}
 
 	export function MatrixSendNode(channel: number, mtx: number): string {

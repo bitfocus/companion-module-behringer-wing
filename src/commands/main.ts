@@ -4,26 +4,6 @@ export namespace MainCommands {
 		return `/main/${main}`
 	}
 
-	export function InputNode(main: number): string {
-		return `${Node(main)}/in`
-	}
-
-	export function InputSetNode(main: number): string {
-		return `${InputNode(main)}/set`
-	}
-
-	export function InputInvert(main: number): string {
-		return `${InputSetNode(main)}/inv`
-	}
-
-	export function InputTrim(main: number): string {
-		return `${InputSetNode(main)}/trim`
-	}
-
-	export function InputBalance(main: number): string {
-		return `${InputSetNode(main)}/bal`
-	}
-
 	export function Color(main: number): string {
 		return `${Node(main)}/col`
 	}
@@ -48,10 +28,6 @@ export namespace MainCommands {
 		return `${Node(main)}/led`
 	}
 
-	export function MonoSwitch(main: number): string {
-		return `${Node(main)}/busmono`
-	}
-
 	export function Mute(main: number): string {
 		return `${Node(main)}/mute`
 	}
@@ -72,20 +48,8 @@ export namespace MainCommands {
 		return `${Node(main)}/pan`
 	}
 
-	export function Width(main: number): string {
-		return `${Node(main)}/wid`
-	}
-
 	export function Solo(main: number): string {
 		return `${Node(main)}/$solo`
-	}
-
-	export function SoloLed(main: number): string {
-		return `${Node(main)}/$sololed`
-	}
-
-	export function MonitorMode(main: number): string {
-		return `${Node(main)}/mon`
 	}
 
 	export function MatrixSendNode(main: number, matrix: number): string {
@@ -98,10 +62,6 @@ export namespace MainCommands {
 
 	export function MatrixSendLevel(main: number, matrix: number): string {
 		return `${MatrixSendNode(main, matrix)}/lvl`
-	}
-
-	export function MatrixSendPan(main: number, matrix: number): string {
-		return `${MatrixSendNode(main, matrix)}/pan`
 	}
 
 	export function DelayNode(main: number): string {

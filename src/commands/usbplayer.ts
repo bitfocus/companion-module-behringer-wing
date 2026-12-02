@@ -16,40 +16,12 @@ export namespace UsbPlayerCommands {
 		return `${PlayerNode()}/$actfile`
 	}
 
-	export function PlayerSong(): string {
-		return `${PlayerNode()}/$song`
-	}
-
-	export function PlayerAlbum(): string {
-		return `${PlayerNode()}/$album`
-	}
-
-	export function PlayerArtist(): string {
-		return `${PlayerNode()}/$artist`
-	}
-
 	export function PlayerPosition(): string {
 		return `${PlayerNode()}/$pos`
 	}
 
 	export function PlayerTotalTime(): string {
 		return `${PlayerNode()}/$total`
-	}
-
-	export function PlayerResolution(): string {
-		return `${PlayerNode()}/$resolution`
-	}
-
-	export function PlayerChannels(): string {
-		return `${PlayerNode()}/$channels`
-	}
-
-	export function PlayerRate(): string {
-		return `${PlayerNode()}/$rate`
-	}
-
-	export function PlayerFormat(): string {
-		return `${PlayerNode()}/$format`
 	}
 
 	export function PlayerRepeat(): string {
@@ -70,18 +42,6 @@ export namespace UsbPlayerCommands {
 
 	export function RecorderAction(): string {
 		return `${RecorderNode()}/$action`
-	}
-
-	export function RecorderPath(): string {
-		return `${RecorderNode()}/path`
-	}
-
-	export function RecorderResolution(): string {
-		return `${RecorderNode()}/resolution`
-	}
-
-	export function RecorderChannels(): string {
-		return `${RecorderNode()}/channels`
 	}
 
 	export function RecorderTime(): string {

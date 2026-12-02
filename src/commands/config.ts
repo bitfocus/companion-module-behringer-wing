@@ -106,38 +106,6 @@ export namespace ConfigurationCommands {
 		return `/cfg`
 	}
 
-	export function ClockRate(): string {
-		return `${ConfigNode()}/clkrate`
-	}
-
-	export function ClockSource(): string {
-		return `${ConfigNode()}/clksrc`
-	}
-
-	export function MainLink(): string {
-		return `${ConfigNode()}/mainlink`
-	}
-
-	export function DcaGroup(): string {
-		return `${ConfigNode()}/dcamgrp`
-	}
-
-	export function MuteOverride(): string {
-		return `${ConfigNode()}/muteovr`
-	}
-
-	export function StartMute(): string {
-		return `${ConfigNode()}/startmute`
-	}
-
-	export function UsbConfig(): string {
-		return `${ConfigNode()}/usbacfg`
-	}
-
-	export function ScConfig(): string {
-		return `${ConfigNode()}/sccfg`
-	}
-
 	export function MonitorNode(node: number): string {
 		return `${ConfigNode()}/mon/${node}`
 	}
@@ -146,60 +114,12 @@ export namespace ConfigurationCommands {
 		return `${MonitorNode(node)}/lvl`
 	}
 
-	export function MonitorEqGain(node: number, band: MonitorEqBand): string {
-		return `${MonitorNode(node)}/eq/${band}g`
-	}
-
-	export function MonitorEqFrequency(node: number, band: MonitorEqBand): string {
-		return `${MonitorNode(node)}/eq/${band}f`
-	}
-
-	export function MonitorEqQ(node: number, band: MonitorEqBand): string {
-		return `${MonitorNode(node)}/eq/${band}q`
-	}
-
-	export function MonitorEqHighShelfGain(node: number): string {
-		return `${MonitorNode(node)}/eq/hsg`
-	}
-
-	export function MonitorEqHighShelfFrequency(node: number): string {
-		return `${MonitorNode(node)}/eq/hsf`
-	}
-
-	export function MonitorLimiterLevel(node: number): string {
-		return `${MonitorNode(node)}/lim`
-	}
-
-	export function MonitorDelayOn(node: number): string {
-		return `${MonitorNode(node)}/dly/on`
-	}
-
-	export function MonitorDelayMeters(node: number): string {
-		return `${MonitorNode(node)}/dly/m`
-	}
-
-	export function MonitorDelayDimLevel(node: number): string {
-		return `${MonitorNode(node)}/dim`
-	}
-
 	export function MonitorPflDim(node: number): string {
 		return `${MonitorNode(node)}/pfldim`
 	}
 
-	export function MonitorEqBandSoloTrim(node: number): string {
-		return `${MonitorNode(node)}/eqbdtrim`
-	}
-
 	export function MonitorSourceLevel(node: number): string {
 		return `${MonitorNode(node)}/srclvl`
-	}
-
-	export function MonitorSourceMix(node: number): string {
-		return `${MonitorNode(node)}/srcmix`
-	}
-
-	export function MonitorSource(node: number): string {
-		return `${MonitorNode(node)}/src`
 	}
 
 	export function SoloNode(): string {

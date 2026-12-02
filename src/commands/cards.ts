@@ -4,14 +4,6 @@ export namespace CardsCommands {
 		return `/cards`
 	}
 
-	export function Type(): string {
-		return `${Node()}/$type`
-	}
-
-	export function Version(): string {
-		return `${Node()}/$ver`
-	}
-
 	export function WLiveNode(): string {
 		return `${Node()}/wlive`
 	}
@@ -24,16 +16,8 @@ export namespace CardsCommands {
 		return `${WLiveNode()}/$actlink`
 	}
 
-	export function WLiveBatteryState(): string {
-		return `${WLiveNode()}/$battstate`
-	}
-
 	export function WLiveAutoIn(): string {
 		return `${WLiveNode()}/autoin`
-	}
-
-	export function ShowMeters(): string {
-		return `${WLiveNode()}/meters`
 	}
 
 	export function WLiveAutoStop(): string {
@@ -96,18 +80,6 @@ export namespace CardsCommands {
 		return `${WLiveCardControlNode(card)}/formatsdcard`
 	}
 
-	export function WLiveCardConfigNode(card: number): string {
-		return `${WLiveCardNode(card)}/cfg`
-	}
-
-	export function WLiveCardRecTracks(card: number): string {
-		return `${WLiveCardConfigNode(card)}/rectracks`
-	}
-
-	export function WLiveCardPlayMode(card: number): string {
-		return `${WLiveCardConfigNode(card)}/playmode`
-	}
-
 	export function WLiveCardStatusNode(card: number): string {
 		return `${WLiveCardNode(card)}/$stat`
 	}
@@ -132,16 +104,8 @@ export namespace CardsCommands {
 		return `${WLiveCardStatusNode(card)}/sdstate`
 	}
 
-	export function WLiveCardSessionList(card: number): string {
-		return `${WLiveCardStatusNode(card)}/sessionlist`
-	}
-
 	export function WLiveCardMarkerList(card: number): string {
 		return `${WLiveCardStatusNode(card)}/markerlist`
-	}
-
-	export function WLiveCardSessionNameList(card: number): string {
-		return `${WLiveCardStatusNode(card)}/snamelist`
 	}
 
 	export function WLiveCardSessions(card: number): string {
@@ -162,33 +126,5 @@ export namespace CardsCommands {
 
 	export function WLiveCardMarkerPosition(card: number): string {
 		return `${WLiveCardStatusNode(card)}/markerpos`
-	}
-
-	export function WLiveCardTracks(card: number): string {
-		return `${WLiveCardStatusNode(card)}/tracks`
-	}
-
-	export function WLiveCardRate(card: number): string {
-		return `${WLiveCardStatusNode(card)}/rate`
-	}
-
-	export function WLiveCardLinkID(card: number): string {
-		return `${WLiveCardStatusNode(card)}/linkid`
-	}
-
-	export function WLiveCardStart(card: number): string {
-		return `${WLiveCardStatusNode(card)}/start`
-	}
-
-	export function WLiveCardStop(card: number): string {
-		return `${WLiveCardStatusNode(card)}/stop`
-	}
-
-	export function WLiveCardErrorMessage(card: number): string {
-		return `${WLiveCardStatusNode(card)}/errormessage`
-	}
-
-	export function WLiveCardErrorCode(card: number): string {
-		return `${WLiveCardStatusNode(card)}/errorcode`
 	}
 }

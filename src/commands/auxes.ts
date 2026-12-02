@@ -20,18 +20,6 @@ export namespace AuxCommands {
 		return `${InputSetNode(aux)}/altsrc`
 	}
 
-	export function InputInvert(aux: number): string {
-		return `${InputSetNode(aux)}/inv`
-	}
-
-	export function InputTrim(aux: number): string {
-		return `${InputSetNode(aux)}/trim`
-	}
-
-	export function InputBalance(aux: number): string {
-		return `${InputSetNode(aux)}/bal`
-	}
-
 	export function InputGain(aux: number): string {
 		return `${InputSetNode(aux)}/$g`
 	}
@@ -58,10 +46,6 @@ export namespace AuxCommands {
 
 	export function AltInputConnectionIndex(aux: number): string {
 		return `${InputConnectionNode(aux)}/altin`
-	}
-
-	export function CustomLink(aux: number): string {
-		return `${Node(aux)}/clink`
 	}
 
 	export function Color(aux: number): string {
@@ -108,24 +92,8 @@ export namespace AuxCommands {
 		return `${Node(aux)}/pan`
 	}
 
-	export function Width(aux: number): string {
-		return `${Node(aux)}/wid`
-	}
-
 	export function Solo(aux: number): string {
 		return `${Node(aux)}/$solo`
-	}
-
-	export function SoloLed(aux: number): string {
-		return `${Node(aux)}/$sololed`
-	}
-
-	export function SoloSafe(aux: number): string {
-		return `${Node(aux)}/solosafe`
-	}
-
-	export function MonitorMode(aux: number): string {
-		return `${Node(aux)}/mon`
 	}
 
 	export function PreInsertNode(aux: number): string {

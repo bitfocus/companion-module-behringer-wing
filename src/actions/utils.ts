@@ -508,30 +508,6 @@ export function getSendPanoramaCommand(src: string, dest: string): string {
 	return cmd
 }
 
-export function getMainSendLevelCommand(sel: string, src: number, dest: number): string {
-	let cmd = ''
-	if (sel.startsWith('/ch')) {
-		cmd = ChannelCommands.MainSendLevel(src, dest)
-	} else if (sel.startsWith('/aux')) {
-		cmd = AuxCommands.MainSendLevel(src, dest)
-	} else if (sel.startsWith('/bus')) {
-		cmd = BusCommands.MainSendLevel(src, dest)
-	}
-	return cmd
-}
-
-export function getMainSendMuteCommand(sel: string, src: number, dest: number): string {
-	let cmd = ''
-	if (sel.startsWith('/ch')) {
-		cmd = ChannelCommands.MainSendOn(src, dest)
-	} else if (sel.startsWith('/aux')) {
-		cmd = AuxCommands.MainSendOn(src, dest)
-	} else if (sel.startsWith('/bus')) {
-		cmd = BusCommands.MainSendOn(src, dest)
-	}
-	return cmd
-}
-
 export function getScribblelightCommand(sel: string, val: number): string {
 	let cmd = ''
 	if (sel.startsWith('/ch')) {
@@ -622,34 +598,6 @@ export function getDynamicsEnableCommand(sel: string, val: number): string {
 		cmd = MatrixCommands.DynamicsOn(val)
 	} else if (sel.startsWith('/main')) {
 		cmd = MainCommands.DynamicsOn(val)
-	}
-	return cmd
-}
-
-export function getMatrixSendLevelCommand(sel: string, src: number, dest: number): string {
-	let cmd = ''
-	if (sel.startsWith('/ch')) {
-		cmd = ChannelCommands.MatrixSendLevel(src, dest)
-	} else if (sel.startsWith('/aux')) {
-		cmd = AuxCommands.MatrixSendLevel(src, dest)
-	} else if (sel.startsWith('/bus')) {
-		cmd = BusCommands.MatrixSendLevel(src, dest)
-	} else if (sel.startsWith('/main')) {
-		cmd = MainCommands.MatrixSendLevel(src, dest)
-	}
-	return cmd
-}
-
-export function getMatrixSendPanoramaCommand(sel: string, src: number, dest: number): string {
-	let cmd = ''
-	if (sel.startsWith('/ch')) {
-		cmd = ChannelCommands.MatrixSendPan(src, dest)
-	} else if (sel.startsWith('/aux')) {
-		cmd = AuxCommands.MatrixSendPan(src, dest)
-	} else if (sel.startsWith('/bus')) {
-		cmd = BusCommands.MatrixSendPan(src, dest)
-	} else if (sel.startsWith('/main')) {
-		cmd = MainCommands.MatrixSendPan(src, dest)
 	}
 	return cmd
 }
