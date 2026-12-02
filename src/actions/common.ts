@@ -19,7 +19,7 @@ import {
 	GetPanoramaDeltaSlider,
 	GetSendSourceDestinationFields,
 } from '../choices/common.js'
-import { runTransition } from './utils.js'
+import { num, numericFamily, setter, str, stripPath } from './factories.js'
 import type { InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import * as ActionUtil from './utils.js'
@@ -154,6 +154,164 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		await send(target.cmd, clamped)
 	}
 
+	const family = { state, transitions, ensureLoaded }
+	const strips = [...allChannels, ...state.namedChoices.dcas]
+	const inputs = [...state.namedChoices.channels, ...state.namedChoices.auxes]
+
+	const gain = numericFamily(family, {
+		text: {
+			set: { name: 'Set Gain', description: 'Set the input gain of a channel or aux.' },
+			store: { name: 'Store Gain', description: 'Store the gain of a channel or aux.' },
+			restore: { name: 'Restore Gain', description: 'Restore the gain of a channel or aux.' },
+			delta: { name: 'Adjust Gain', description: 'Adjust the input gain of a channel or aux.' },
+			undo: { name: 'Undo Gain Adjust', description: 'Undo the previous input gain adjustment on a channel or aux.' },
+		},
+		setTargetOptions: [GetDropdown('Channel', 'sel', inputs)],
+		targetOptions: [GetDropdown('Selection', 'sel', allChannels)],
+		optionsToMonitorForSubscribe: ['sel'],
+		path: stripPath(ActionUtil.getGainCommand),
+		valueId: 'gain',
+		setFields: [GetNumberField('Gain (dB)', 'gain', -3.0, 45.5, 0.5, 0), ...FadeDurationChoice()],
+		deltaFields: [GetNumberField('Gain (dB)', 'gain', -48.5, 48.5, 0.5, 0), ...FadeDurationChoice()],
+		deltaOptionId: 'gain',
+		mapLinearToDb: false,
+		learn: true,
+		restoreSubscribes: false,
+	})
+
+	const fader = numericFamily(family, {
+		text: {
+			set: {
+				name: 'Set Level',
+				description: 'Set the fader level of a channel, aux, bus, dca, matrix or main to a value.',
+			},
+			store: { name: 'Store Level', description: 'Store the fader level of a channel, aux, bus, dca, matrix or main.' },
+			restore: {
+				name: 'Restore Level',
+				description: 'Restore the fader level of a channel, aux, bus, dca, matrix or main.',
+			},
+			delta: {
+				name: 'Adjust Fader Level',
+				description: 'Adjust the level of a channel, aux, bus, dca, matrix or main.',
+			},
+			undo: {
+				name: 'Undo Level Adjust',
+				description: 'Undo the previous level adjustment on a channel, aux, bus, dca, matrix or main.',
+			},
+		},
+		targetOptions: [GetDropdown('Selection', 'sel', strips)],
+		optionsToMonitorForSubscribe: ['sel'],
+		path: stripPath(ActionUtil.getFaderCommand),
+		valueId: 'level',
+		setFields: GetFaderInputField('level'),
+		deltaFields: GetFaderDeltaInputField('delta', 'Adjust'),
+		deltaOptionId: 'delta',
+		mapLinearToDb: true,
+		floor: -90,
+		learn: true,
+		restoreSubscribes: false,
+	})
+
+	const pan = numericFamily(family, {
+		text: {
+			set: { name: 'Set Panorama', description: 'Set the panorama of a channel, aux, bus, matrix or main.' },
+			store: { name: 'Store Panorama', description: 'Store the panorama of a channel, aux, bus, matrix or main.' },
+			restore: {
+				name: 'Restore Panorama',
+				description: 'Restore the panorama of a channel, aux, bus, matrix or main.',
+			},
+			delta: { name: 'Adjust Panorama', description: 'Adjust the panorama of a channel, aux, bus, matrix or main.' },
+			undo: {
+				name: 'Undo Panorama Adjust',
+				description: 'Undo the previous adjustment on the panorama of a channel, aux, bus, matrix or main.',
+			},
+		},
+		targetOptions: [GetDropdown('Selection', 'sel', allChannels)],
+		optionsToMonitorForSubscribe: ['sel'],
+		path: stripPath(ActionUtil.getPanoramaCommand),
+		valueId: 'pan',
+		setFields: GetPanoramaSlider('pan'),
+		deltaFields: GetPanoramaDeltaSlider('pan', 'Panorama'),
+		deltaOptionId: 'pan',
+		mapLinearToDb: false,
+		learn: true,
+		restoreSubscribes: false,
+	})
+
+	const sendLevel = numericFamily(family, {
+		text: {
+			set: { name: 'Set Send Level', description: 'Set the send level from a destination channel strip to a source' },
+			store: {
+				name: 'Store Send Level',
+				description: 'Store the send level from a destination channel strip to a source',
+			},
+			restore: {
+				name: 'Restore Send Level',
+				description: 'Restore the send level from a destination channel strip to a source',
+			},
+			delta: {
+				name: 'Adjust Send Level',
+				description: 'Adjust the send level from a destination channel strip to a source',
+			},
+			undo: {
+				name: 'Undo Send Level Adjust',
+				description: 'Undo the previous send level adjustment from a destination channel strip to a source',
+			},
+		},
+		targetOptions: GetSendSourceDestinationFields(allSendSources, sendDestinations),
+		optionsToMonitorForSubscribe: ['src', 'dest'],
+		path: (event, log) => {
+			const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
+			const invalid = log ? skipInvalidSend(src, dest) : ActionUtil.getInvalidSendWarning(src, dest) !== undefined
+			return invalid ? undefined : ActionUtil.getSendLevelCommand(src, dest)
+		},
+		valueId: 'level',
+		setFields: GetFaderInputField('level'),
+		deltaFields: GetFaderDeltaInputField('delta', 'Adjust'),
+		deltaOptionId: 'delta',
+		mapLinearToDb: true,
+		floor: -90,
+		learn: false,
+		restoreSubscribes: false,
+	})
+
+	const sendPan = numericFamily(family, {
+		text: {
+			set: {
+				name: 'Set Send Panorama',
+				description: 'Set the panorama of a send from a channel or aux to a bus or matrix.',
+			},
+			store: {
+				name: 'Store Send Panorama',
+				description: 'Store the panorama of a send from a channel or aux to a bus or matrix.',
+			},
+			restore: {
+				name: 'Restore Send Panorama',
+				description: 'Restore the panorama of a send from a channel or aux to a bus or matrix.',
+			},
+			delta: {
+				name: 'Adjust Send Panorama',
+				description: 'Adjust the panorama of a send from a channel or aux to a bus or matrix.',
+			},
+			undo: {
+				name: 'Undo Send Panorama Adjust',
+				description: 'Undo the panorama adjustment of a send from a channel or aux to a bus or matrix.',
+			},
+		},
+		targetOptions: [
+			GetDropdown('From', 'src', inputs),
+			GetDropdown('To', 'dest', [...state.namedChoices.busses, ...state.namedChoices.matrices]),
+		],
+		optionsToMonitorForSubscribe: ['src', 'dest'],
+		path: (event) => ActionUtil.getSendPanoramaCommand(str('src')(event), str('dest')(event)),
+		valueId: 'pan',
+		setFields: GetPanoramaSlider('pan'),
+		deltaFields: GetPanoramaDeltaSlider('delta', 'Panorama'),
+		deltaOptionId: 'delta',
+		mapLinearToDb: false,
+		learn: true,
+		restoreSubscribes: false,
+	})
 	const actions: { [id in CommonActions]: CompanionActionWithCallback | undefined } = {
 		////////////////////////////////////////////////////////////////
 		// Setup
@@ -194,434 +352,113 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 				await send(cmd, index)
 			},
 		},
-		[CommonActions.SetAutoSourceSwitch]: {
+		[CommonActions.SetAutoSourceSwitch]: setter(send, {
 			name: 'Set Channel/Aux Auto Source Switch',
 			description: 'Enable or disable the global switching between main and alt inputs on a channel or aux',
 			options: [
-				GetDropdown('Channel', 'channel', [...state.namedChoices.channels, ...state.namedChoices.auxes]),
+				GetDropdown('Channel', 'channel', inputs),
 				GetDropdown('Auto Source Switch', 'auto_source', [
 					getIdLabelPair('0', 'Individual'),
 					getIdLabelPair('1', 'Global'),
 					getIdLabelPair('-1', 'Toggle'),
 				]),
 			],
-			callback: async (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'channel')
-				const autoSource = ActionUtil.getNumberWithVariables(event, 'auto_source')
-				const cmd = ActionUtil.getInputAutoSourceSwitchCommand(sel)
-				await send(cmd, autoSource)
-			},
-		},
-		[CommonActions.SetMainAlt]: {
+			path: (event) => ActionUtil.getInputAutoSourceSwitchCommand(str('channel')(event)),
+			value: num('auto_source'),
+		}),
+		[CommonActions.SetMainAlt]: setter(send, {
 			name: 'Set Channel/Aux Main/Alt',
 			description: 'Set whether a channel or aux is using the main or alt input',
 			options: [
-				GetDropdown('Channel', 'channel', [...state.namedChoices.channels, ...state.namedChoices.auxes]),
+				GetDropdown('Channel', 'channel', inputs),
 				GetDropdown('Source', 'main_alt', [
 					getIdLabelPair('0', 'Main'),
 					getIdLabelPair('1', 'Alt'),
 					getIdLabelPair('-1', 'Toggle'),
 				]),
 			],
-			callback: async (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'channel')
-				const mainAlt = ActionUtil.getNumberWithVariables(event, 'main_alt')
-				const cmd = ActionUtil.getInputAltSourceCommand(sel)
-				await send(cmd, mainAlt)
-			},
-		},
-		[CommonActions.SetScribbleLight]: {
+			path: (event) => ActionUtil.getInputAltSourceCommand(str('channel')(event)),
+			value: num('main_alt'),
+		}),
+		[CommonActions.SetScribbleLight]: setter(send, {
 			name: 'Set Scribble Light',
 			description: 'Set or toggle the scribble light state of a channel, aux, bus, dca, matrix, or main.',
-			options: [
-				GetDropdown('Selection', 'sel', [...allChannels, ...state.namedChoices.dcas]),
-				GetOnOffToggleDropdown('led', 'Scribble Light', true),
-			],
-			callback: async (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const led = ActionUtil.getNumberWithVariables(event, 'led')
-				const cmd = ActionUtil.getScribblelightCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				await send(cmd, led)
-			},
-		},
-		[CommonActions.SetScribbleLightColor]: {
+			options: [GetDropdown('Selection', 'sel', strips), GetOnOffToggleDropdown('led', 'Scribble Light', true)],
+			path: stripPath(ActionUtil.getScribblelightCommand),
+			value: num('led'),
+		}),
+		[CommonActions.SetScribbleLightColor]: setter(send, {
 			name: 'Set Scribble Light Color',
 			description: 'Set the scribble light color of a channel, aux, bus, dca, matrix, or main.',
-			options: [
-				GetDropdown('Selection', 'sel', [...allChannels, ...state.namedChoices.dcas]),
-				GetColorDropdown('color', 'Color'),
-			],
-			callback: async (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getColorCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				await send(cmd, ActionUtil.getNumber(event, 'color'))
-			},
-		},
-		[CommonActions.SetName]: {
+			options: [GetDropdown('Selection', 'sel', strips), GetColorDropdown('color', 'Color')],
+			path: stripPath(ActionUtil.getColorCommand),
+			value: (event) => ActionUtil.getNumber(event, 'color'),
+		}),
+		[CommonActions.SetName]: setter(send, {
 			name: 'Set Name',
 			description: 'Set the name of a channel, aux, bus, dca, matrix, main, or a mutegroup.',
 			options: [
-				GetDropdown('Selection', 'sel', [...allChannels, ...state.namedChoices.dcas, ...state.namedChoices.mutegroups]),
+				GetDropdown('Selection', 'sel', [...strips, ...state.namedChoices.mutegroups]),
 				getTextField('Name', 'name'),
 			],
-			callback: async (event) => {
-				const name = ActionUtil.getStringWithVariables(event, 'name')
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getNameCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				await send(cmd, name)
-			},
-		},
-		[CommonActions.SetIcon]: {
+			path: stripPath(ActionUtil.getNameCommand),
+			value: str('name'),
+		}),
+		[CommonActions.SetIcon]: setter(send, {
 			name: 'Set Channel Icon',
 			description: 'Set the icon displayed for a channel.',
-			options: [
-				GetDropdown('Selection', 'sel', [...allChannels, ...state.namedChoices.dcas]),
-				GetDropdown('Icon', 'icon', getIconChoices()),
-			],
-			callback: async (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const icon = ActionUtil.getNumberWithVariables(event, 'icon')
-				const cmd = ActionUtil.getIconCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				await send(cmd, icon)
-			},
-		},
+			options: [GetDropdown('Selection', 'sel', strips), GetDropdown('Icon', 'icon', getIconChoices())],
+			path: stripPath(ActionUtil.getIconCommand),
+			value: num('icon'),
+		}),
 		////////////////////////////////////////////////////////////////
 		// Gain
 		////////////////////////////////////////////////////////////////
-		[CommonActions.SetGain]: {
-			name: 'Set Gain',
-			description: 'Set the input gain of a channel or aux.',
-			options: [
-				GetDropdown('Channel', 'sel', [...state.namedChoices.channels, ...state.namedChoices.auxes]),
-				GetNumberField('Gain (dB)', 'gain', -3.0, 45.5, 0.5, 0),
-				...FadeDurationChoice(),
-			],
-			callback: async (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const gain = ActionUtil.getNumberWithVariables(event, 'gain')
-				const cmd = ActionUtil.getGainCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				ActionUtil.runTransition(cmd, 'gain', event, state, transitions, gain, false)
-			},
-			subscribe: (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getGainCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				ensureLoaded(cmd)
-			},
-			optionsToMonitorForSubscribe: ['sel'],
-			learn: async (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getGainCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				return { gain: StateUtil.getNumberFromState(cmd, state) }
-			},
-		},
-		[CommonActions.StoreGain]: {
-			name: 'Store Gain',
-			description: 'Store the gain of a channel or aux.',
-			options: [GetDropdown('Selection', 'sel', allChannels)],
-			callback: async (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getGainCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				StateUtil.storeValueForCommand(cmd, state)
-			},
-			subscribe: (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getGainCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				ensureLoaded(cmd)
-			},
-			optionsToMonitorForSubscribe: ['sel'],
-		},
-		[CommonActions.RestoreGain]: {
-			name: 'Restore Gain',
-			description: 'Restore the gain of a channel or aux.',
-			options: [GetDropdown('Selection', 'sel', allChannels), ...FadeDurationChoice()],
-			callback: async (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getGainCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				const restoreVal = StateUtil.getValueFromKey(cmd, state)
-				ActionUtil.runTransition(cmd, 'gain', event, state, transitions, restoreVal, false)
-			},
-		},
-		[CommonActions.DeltaGain]: {
-			name: 'Adjust Gain',
-			description: 'Adjust the input gain of a channel or aux.',
-			options: [
-				GetDropdown('Selection', 'sel', allChannels),
-				GetNumberField('Gain (dB)', 'gain', -48.5, 48.5, 0.5, 0),
-				...FadeDurationChoice(),
-			],
-			callback: async (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getGainCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				let targetValue = StateUtil.getNumberFromState(cmd, state)
-				const delta = ActionUtil.getNumberWithVariables(event, 'gain')
-				state.storeDelta(cmd, delta)
-				if (targetValue != undefined) {
-					targetValue += delta
-					ActionUtil.runTransition(cmd, 'gain', event, state, transitions, targetValue, false)
-				}
-			},
-			subscribe: (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getGainCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				ensureLoaded(cmd)
-			},
-			optionsToMonitorForSubscribe: ['sel'],
-		},
-		[CommonActions.UndoDeltaGain]: {
-			name: 'Undo Gain Adjust',
-			description: 'Undo the previous input gain adjustment on a channel or aux.',
-			options: [GetDropdown('Selection', 'sel', allChannels), ...FadeDurationChoice()],
-			callback: async (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getGainCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				let targetValue = StateUtil.getNumberFromState(cmd, state)
-				const delta = state.restoreDelta(cmd)
-				if (targetValue != undefined) {
-					targetValue -= delta
-					ActionUtil.runTransition(cmd, 'gain', event, state, transitions, targetValue, false)
-				}
-			},
-			subscribe: (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getGainCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				ensureLoaded(cmd)
-			},
-			optionsToMonitorForSubscribe: ['sel'],
-		},
+		[CommonActions.SetGain]: gain.set,
+		[CommonActions.StoreGain]: gain.store,
+		[CommonActions.RestoreGain]: gain.restore,
+		[CommonActions.DeltaGain]: gain.delta,
+		[CommonActions.UndoDeltaGain]: gain.undo,
 		////////////////////////////////////////////////////////////////
 		// NORMAL
 		////////////////////////////////////////////////////////////////
-		[CommonActions.SetMute]: {
+		[CommonActions.SetMute]: setter(send, {
 			name: 'Set Mute',
 			description: 'Set or toggle the mute state of a channel, aux, bus, dca, matrix or main.',
 			options: [
-				GetDropdown('Selection', 'sel', [...allChannels, ...state.namedChoices.dcas, ...state.namedChoices.mutegroups]),
+				GetDropdown('Selection', 'sel', [...strips, ...state.namedChoices.mutegroups]),
 				GetMuteDropdown('mute', 'Mute', true),
 			],
-			callback: async (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const mute = ActionUtil.getNumberWithVariables(event, 'mute')
-				const cmd = ActionUtil.getMuteCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				await send(cmd, mute)
-			},
-		},
+			path: stripPath(ActionUtil.getMuteCommand),
+			value: num('mute'),
+		}),
 		////////////////////////////////////////////////////////////////
 		// Fader
 		////////////////////////////////////////////////////////////////
-		[CommonActions.SetFader]: {
-			name: 'Set Level',
-			description: 'Set the fader level of a channel, aux, bus, dca, matrix or main to a value.',
-			options: [
-				GetDropdown('Selection', 'sel', [...allChannels, ...state.namedChoices.dcas]),
-				...GetFaderInputField('level'),
-			],
-			callback: async (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const level = ActionUtil.getNumberWithVariables(event, 'level')
-				const cmd = ActionUtil.getFaderCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				runTransition(cmd, 'level', event, state, transitions, level)
-			},
-			subscribe: (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getFaderCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				ensureLoaded(cmd)
-			},
-			optionsToMonitorForSubscribe: ['sel'],
-			learn: async (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getFaderCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				return { level: StateUtil.getNumberFromState(cmd, state) }
-			},
-		},
-		[CommonActions.StoreFader]: {
-			name: 'Store Level',
-			description: 'Store the fader level of a channel, aux, bus, dca, matrix or main.',
-			options: [GetDropdown('Selection', 'sel', [...allChannels, ...state.namedChoices.dcas])],
-			callback: async (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getFaderCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				StateUtil.storeValueForCommand(cmd, state)
-			},
-			subscribe: (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getFaderCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				ensureLoaded(cmd)
-			},
-			optionsToMonitorForSubscribe: ['sel'],
-		},
-		[CommonActions.RestoreFader]: {
-			name: 'Restore Level',
-			description: 'Restore the fader level of a channel, aux, bus, dca, matrix or main.',
-			options: [GetDropdown('Selection', 'sel', [...allChannels, ...state.namedChoices.dcas]), ...FadeDurationChoice()],
-			callback: async (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getFaderCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				const restoreVal = StateUtil.getValueFromKey(cmd, state)
-				ActionUtil.runTransition(cmd, 'level', event, state, transitions, restoreVal)
-			},
-		},
-		[CommonActions.DeltaFader]: {
-			name: 'Adjust Fader Level',
-			description: 'Adjust the level of a channel, aux, bus, dca, matrix or main.',
-			options: [
-				GetDropdown('Selection', 'sel', [...allChannels, ...state.namedChoices.dcas]),
-				...GetFaderDeltaInputField('delta', 'Adjust'),
-			],
-			callback: async (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getFaderCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				let targetValue = StateUtil.getNumberFromState(cmd, state)
-				const delta = ActionUtil.getNumberWithVariables(event, 'delta')
-				state.storeDelta(cmd, delta)
-				if (targetValue != undefined) {
-					if (targetValue < -90) {
-						targetValue = -90
-					}
-					targetValue += delta
-					ActionUtil.runTransition(cmd, 'level', event, state, transitions, targetValue, true)
-				}
-			},
-			subscribe: (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getFaderCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				ensureLoaded(cmd)
-			},
-			optionsToMonitorForSubscribe: ['sel'],
-		},
-		[CommonActions.UndoDeltaFader]: {
-			name: 'Undo Level Adjust',
-			description: 'Undo the previous level adjustment on a channel, aux, bus, dca, matrix or main.',
-			options: [GetDropdown('Selection', 'sel', [...allChannels, ...state.namedChoices.dcas]), ...FadeDurationChoice()],
-			callback: async (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getFaderCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				let targetValue = StateUtil.getNumberFromState(cmd, state)
-				const delta = state.restoreDelta(cmd)
-				if (targetValue != undefined) {
-					targetValue -= delta
-					ActionUtil.runTransition(cmd, 'level', event, state, transitions, targetValue)
-				}
-			},
-			subscribe: (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getFaderCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				ensureLoaded(cmd)
-			},
-			optionsToMonitorForSubscribe: ['sel'],
-		},
+		[CommonActions.SetFader]: fader.set,
+		[CommonActions.StoreFader]: fader.store,
+		[CommonActions.RestoreFader]: fader.restore,
+		[CommonActions.DeltaFader]: fader.delta,
+		[CommonActions.UndoDeltaFader]: fader.undo,
 
 		////////////////////////////////////////////////////////////////
 		// Panorama
 		////////////////////////////////////////////////////////////////
-		[CommonActions.SetPanorama]: {
-			name: 'Set Panorama',
-			description: 'Set the panorama of a channel, aux, bus, matrix or main.',
-			options: [GetDropdown('Selection', 'sel', allChannels), ...GetPanoramaSlider('pan')],
-			callback: async (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const pan = ActionUtil.getNumberWithVariables(event, 'pan')
-				const cmd = ActionUtil.getPanoramaCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				runTransition(cmd, 'pan', event, state, transitions, pan, false)
-			},
-			subscribe: (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getPanoramaCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				ensureLoaded(cmd)
-			},
-			optionsToMonitorForSubscribe: ['sel'],
-			learn: async (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getPanoramaCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				return { pan: StateUtil.getNumberFromState(cmd, state) }
-			},
-		},
-		[CommonActions.StorePanorama]: {
-			name: 'Store Panorama',
-			description: 'Store the panorama of a channel, aux, bus, matrix or main.',
-			options: [GetDropdown('Selection', 'sel', allChannels)],
-			callback: async (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getPanoramaCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				StateUtil.storeValueForCommand(cmd, state)
-			},
-			subscribe: (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getPanoramaCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				ensureLoaded(cmd)
-			},
-			optionsToMonitorForSubscribe: ['sel'],
-		},
-		[CommonActions.RestorePanorama]: {
-			name: 'Restore Panorama',
-			description: 'Restore the panorama of a channel, aux, bus, matrix or main.',
-			options: [GetDropdown('Selection', 'sel', allChannels), ...FadeDurationChoice()],
-			callback: async (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getPanoramaCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				const restoreVal = StateUtil.getValueFromKey(cmd, state)
-				ActionUtil.runTransition(cmd, 'pan', event, state, transitions, restoreVal, false)
-			},
-		},
-		[CommonActions.DeltaPanorama]: {
-			name: 'Adjust Panorama',
-			description: 'Adjust the panorama of a channel, aux, bus, matrix or main.',
-			options: [GetDropdown('Selection', 'sel', allChannels), ...GetPanoramaDeltaSlider('pan', 'Panorama')],
-			callback: async (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getPanoramaCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				let targetValue = StateUtil.getNumberFromState(cmd, state)
-				const delta = ActionUtil.getNumberWithVariables(event, 'pan')
-				state.storeDelta(cmd, delta)
-				if (targetValue != undefined) {
-					targetValue += delta
-					ActionUtil.runTransition(cmd, 'pan', event, state, transitions, targetValue, false)
-				}
-			},
-			subscribe: (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getPanoramaCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				ensureLoaded(cmd)
-			},
-			optionsToMonitorForSubscribe: ['sel'],
-		},
-		[CommonActions.UndoDeltaPanorama]: {
-			name: 'Undo Panorama Adjust',
-			description: 'Undo the previous adjustment on the panorama of a channel, aux, bus, matrix or main.',
-			options: [GetDropdown('Selection', 'sel', allChannels), ...FadeDurationChoice()],
-			callback: async (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getPanoramaCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				let targetValue = StateUtil.getNumberFromState(cmd, state)
-				const delta = state.restoreDelta(cmd)
-				if (targetValue != undefined) {
-					targetValue -= delta
-					ActionUtil.runTransition(cmd, 'pan', event, state, transitions, targetValue, false)
-				}
-			},
-			subscribe: (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getPanoramaCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				ensureLoaded(cmd)
-			},
-			optionsToMonitorForSubscribe: ['sel'],
-		},
+		[CommonActions.SetPanorama]: pan.set,
+		[CommonActions.StorePanorama]: pan.store,
+		[CommonActions.RestorePanorama]: pan.restore,
+		[CommonActions.DeltaPanorama]: pan.delta,
+		[CommonActions.UndoDeltaPanorama]: pan.undo,
 		////////////////////////////////////////////////////////////////
 		// Solo
 		////////////////////////////////////////////////////////////////
-		[CommonActions.SetSolo]: {
+		[CommonActions.SetSolo]: setter(send, {
 			name: 'Set Solo',
 			description: 'Set the solo state for a channel, aux, bux, matrix or main',
-			options: [
-				GetDropdown('Selection', 'sel', [...allChannels, ...state.namedChoices.dcas]),
-				GetOnOffToggleDropdown('solo', 'Solo', true),
-			],
-			callback: async (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const solo = ActionUtil.getNumberWithVariables(event, 'solo')
-				const cmd = ActionUtil.getSoloCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				await send(cmd, solo)
-			},
-		},
+			options: [GetDropdown('Selection', 'sel', strips), GetOnOffToggleDropdown('solo', 'Solo', true)],
+			path: stripPath(ActionUtil.getSoloCommand),
+			value: num('solo'),
+		}),
 		[CommonActions.ClearSolo]: {
 			name: 'Clear Solo',
 			description: 'Clear the Solo from all channels, auxes, busses, matrices and mains.',
@@ -645,7 +482,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		////////////////////////////////////////////////////////////////
 		// Delay
 		////////////////////////////////////////////////////////////////
-		[CommonActions.SetDelay]: {
+		[CommonActions.SetDelay]: setter(send, {
 			name: 'Set Delay',
 			description: 'Enable or disable the delay of a channel, bus, matrix or main.',
 			options: [
@@ -657,13 +494,9 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 				]),
 				GetOnOffToggleDropdown('delay', 'Delay', true),
 			],
-			callback: async (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getDelayOnCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				const delay = ActionUtil.getNumberWithVariables(event, 'delay')
-				await send(cmd, delay)
-			},
-		},
+			path: stripPath(ActionUtil.getDelayOnCommand),
+			value: num('delay'),
+		}),
 
 		[CommonActions.SetDelayAmount]: {
 			name: 'Set Delay Mode',
@@ -732,34 +565,26 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		////////////////////////////////////////////////////////////////
 		// Gate
 		////////////////////////////////////////////////////////////////
-		[CommonActions.SetGateOn]: {
+		[CommonActions.SetGateOn]: setter(send, {
 			name: 'Set Gate On',
 			description: 'Enable, disable or toggle the on-state of a gate on a channel',
 			options: [
 				GetDropdown('Selection', 'sel', state.namedChoices.channels),
 				GetOnOffToggleDropdown('enable', 'Enable', true),
 			],
-			callback: async (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const enable = ActionUtil.getNumberWithVariables(event, 'enable')
-				const cmd = ActionUtil.getGateEnableCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				await send(cmd, enable)
-			},
-		},
+			path: stripPath(ActionUtil.getGateEnableCommand),
+			value: num('enable'),
+		}),
 		////////////////////////////////////////////////////////////////
 		// EQ
 		////////////////////////////////////////////////////////////////
-		[CommonActions.SetEqOn]: {
+		[CommonActions.SetEqOn]: setter(send, {
 			name: 'Set EQ On',
 			description: 'Enable, disable or toggle the on-state of an EQ on a channel, bus, aux, matrix or main.',
 			options: [GetDropdown('Selection', 'sel', allChannels), GetOnOffToggleDropdown('enable', 'Enable', true)],
-			callback: async (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getEqEnableCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				const enable = ActionUtil.getNumberWithVariables(event, 'enable')
-				await send(cmd, enable)
-			},
-		},
+			path: stripPath(ActionUtil.getEqEnableCommand),
+			value: num('enable'),
+		}),
 		[CommonActions.SetEqBand]: {
 			name: 'Set EQ Band',
 			description: 'Set the gain, frequency or Q of a WING EQ band on a channel, aux, bus, matrix or main.',
@@ -813,122 +638,21 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		////////////////////////////////////////////////////////////////
 		// Dynamics
 		////////////////////////////////////////////////////////////////
-		[CommonActions.SetDynamicsOn]: {
+		[CommonActions.SetDynamicsOn]: setter(send, {
 			name: 'Set Dynamics On',
 			description: 'Enable, disable or toggle the on-state of dynamics on a channel, bus, aux, matrix or main.',
 			options: [GetDropdown('Selection', 'sel', allChannels), GetOnOffToggleDropdown('enable', 'Enable', true)],
-			callback: async (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = ActionUtil.getDynamicsEnableCommand(sel, ActionUtil.getNodeNumberFromID(sel))
-				const enable = ActionUtil.getNumberWithVariables(event, 'enable')
-				await send(cmd, enable)
-			},
-		},
+			path: stripPath(ActionUtil.getDynamicsEnableCommand),
+			value: num('enable'),
+		}),
 		////////////////////////////////////////////////////////////////
 		// Send Fader
 		////////////////////////////////////////////////////////////////
-		[CommonActions.SetSendFader]: {
-			name: 'Set Send Level',
-			description: 'Set the send level from a destination channel strip to a source',
-			options: [...GetSendSourceDestinationFields(allSendSources, sendDestinations), ...GetFaderInputField('level')],
-			callback: async (event) => {
-				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
-				if (skipInvalidSend(src, dest)) return
-				const level = ActionUtil.getNumberWithVariables(event, 'level')
-				const cmd = ActionUtil.getSendLevelCommand(src, dest)
-				runTransition(cmd, 'level', event, state, transitions, level)
-			},
-			subscribe: (event) => {
-				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
-				if (ActionUtil.getInvalidSendWarning(src, dest)) return
-				const cmd = ActionUtil.getSendLevelCommand(src, dest)
-				ensureLoaded(cmd)
-			},
-			optionsToMonitorForSubscribe: ['src', 'dest'],
-		},
-		[CommonActions.StoreSendFader]: {
-			name: 'Store Send Level',
-			description: 'Store the send level from a destination channel strip to a source',
-			options: [...GetSendSourceDestinationFields(allSendSources, sendDestinations)],
-			callback: async (event) => {
-				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
-				if (skipInvalidSend(src, dest)) return
-				const cmd = ActionUtil.getSendLevelCommand(src, dest)
-				StateUtil.storeValueForCommand(cmd, state)
-			},
-			subscribe: (event) => {
-				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
-				if (ActionUtil.getInvalidSendWarning(src, dest)) return
-				const cmd = ActionUtil.getSendLevelCommand(src, dest)
-				ensureLoaded(cmd)
-			},
-			optionsToMonitorForSubscribe: ['src', 'dest'],
-		},
-		[CommonActions.RestoreSendFader]: {
-			name: 'Restore Send Level',
-			description: 'Restore the send level from a destination channel strip to a source',
-			options: [...GetSendSourceDestinationFields(allSendSources, sendDestinations), ...FadeDurationChoice()],
-			callback: async (event) => {
-				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
-				if (skipInvalidSend(src, dest)) return
-				const cmd = ActionUtil.getSendLevelCommand(src, dest)
-				const restoreVal = StateUtil.getValueFromKey(cmd, state)
-				ActionUtil.runTransition(cmd, 'level', event, state, transitions, restoreVal)
-			},
-		},
-		[CommonActions.DeltaSendFader]: {
-			name: 'Adjust Send Level',
-			description: 'Adjust the send level from a destination channel strip to a source',
-			options: [
-				...GetSendSourceDestinationFields(allSendSources, sendDestinations),
-				...GetFaderDeltaInputField('delta', 'Adjust'),
-			],
-			callback: async (event) => {
-				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
-				if (skipInvalidSend(src, dest)) return
-				const cmd = ActionUtil.getSendLevelCommand(src, dest)
-				let targetValue = StateUtil.getNumberFromState(cmd, state)
-				const delta = ActionUtil.getNumberWithVariables(event, 'delta')
-				state.storeDelta(cmd, delta)
-				if (targetValue != undefined) {
-					if (targetValue < -90) {
-						targetValue = -90
-					}
-					targetValue += delta
-					ActionUtil.runTransition(cmd, 'level', event, state, transitions, targetValue, true)
-				}
-			},
-			subscribe: (event) => {
-				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
-				if (ActionUtil.getInvalidSendWarning(src, dest)) return
-				const cmd = ActionUtil.getSendLevelCommand(src, dest)
-				ensureLoaded(cmd)
-			},
-			optionsToMonitorForSubscribe: ['src', 'dest'],
-		},
-		[CommonActions.UndoDeltaSendFader]: {
-			name: 'Undo Send Level Adjust',
-			description: 'Undo the previous send level adjustment from a destination channel strip to a source',
-			options: [...GetSendSourceDestinationFields(allSendSources, sendDestinations), ...FadeDurationChoice()],
-			callback: async (event) => {
-				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
-				if (skipInvalidSend(src, dest)) return
-				const cmd = ActionUtil.getSendLevelCommand(src, dest)
-				let targetValue = StateUtil.getNumberFromState(cmd, state)
-				const delta = state.restoreDelta(cmd)
-				if (targetValue != undefined) {
-					targetValue -= delta
-					ActionUtil.runTransition(cmd, 'level', event, state, transitions, targetValue)
-				}
-			},
-			subscribe: (event) => {
-				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
-				if (ActionUtil.getInvalidSendWarning(src, dest)) return
-				const cmd = ActionUtil.getSendLevelCommand(src, dest)
-				ensureLoaded(cmd)
-			},
-			optionsToMonitorForSubscribe: ['src', 'dest'],
-		},
+		[CommonActions.SetSendFader]: sendLevel.set,
+		[CommonActions.StoreSendFader]: sendLevel.store,
+		[CommonActions.RestoreSendFader]: sendLevel.restore,
+		[CommonActions.DeltaSendFader]: sendLevel.delta,
+		[CommonActions.UndoDeltaSendFader]: sendLevel.undo,
 		[CommonActions.SetSendMute]: {
 			name: 'Set Send Mute',
 			description: 'Set or toggle the mute state of a send from a destination channel strip to a source',
@@ -951,127 +675,11 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		////////////////////////////////////////////////////////////////
 		// Send Panorama
 		////////////////////////////////////////////////////////////////
-		[CommonActions.SetSendPanorama]: {
-			name: 'Set Send Panorama',
-			description: 'Set the panorama of a send from a channel or aux to a bus or matrix.',
-			options: [
-				GetDropdown('From', 'src', [...state.namedChoices.channels, ...state.namedChoices.auxes]),
-				GetDropdown('To', 'dest', [...state.namedChoices.busses, ...state.namedChoices.matrices]),
-				...GetPanoramaSlider('pan'),
-			],
-			callback: async (event) => {
-				const src = ActionUtil.getStringWithVariables(event, 'src')
-				const dest = ActionUtil.getStringWithVariables(event, 'dest')
-				const pan = ActionUtil.getNumberWithVariables(event, 'pan')
-				const cmd = ActionUtil.getSendPanoramaCommand(src, dest)
-				runTransition(cmd, 'pan', event, state, transitions, pan, false)
-			},
-			subscribe: (event) => {
-				const src = ActionUtil.getStringWithVariables(event, 'src')
-				const dest = ActionUtil.getStringWithVariables(event, 'dest')
-				const cmd = ActionUtil.getSendPanoramaCommand(src, dest)
-				ensureLoaded(cmd)
-			},
-			optionsToMonitorForSubscribe: ['src', 'dest'],
-			learn: async (event) => {
-				const src = ActionUtil.getStringWithVariables(event, 'src')
-				const dest = ActionUtil.getStringWithVariables(event, 'dest')
-				const cmd = ActionUtil.getSendPanoramaCommand(src, dest)
-				return { pan: StateUtil.getNumberFromState(cmd, state) }
-			},
-		},
-		[CommonActions.StoreSendPanorama]: {
-			name: 'Store Send Panorama',
-			description: 'Store the panorama of a send from a channel or aux to a bus or matrix.',
-			options: [
-				GetDropdown('From', 'src', [...state.namedChoices.channels, ...state.namedChoices.auxes]),
-				GetDropdown('To', 'dest', [...state.namedChoices.busses, ...state.namedChoices.matrices]),
-			],
-			callback: async (event) => {
-				const src = ActionUtil.getStringWithVariables(event, 'src')
-				const dest = ActionUtil.getStringWithVariables(event, 'dest')
-				const cmd = ActionUtil.getSendPanoramaCommand(src, dest)
-				StateUtil.storeValueForCommand(cmd, state)
-			},
-			subscribe: (event) => {
-				const src = ActionUtil.getStringWithVariables(event, 'src')
-				const dest = ActionUtil.getStringWithVariables(event, 'dest')
-				const cmd = ActionUtil.getSendPanoramaCommand(src, dest)
-				ensureLoaded(cmd)
-			},
-			optionsToMonitorForSubscribe: ['src', 'dest'],
-		},
-		[CommonActions.RestoreSendPanorama]: {
-			name: 'Restore Send Panorama',
-			description: 'Restore the panorama of a send from a channel or aux to a bus or matrix.',
-			options: [
-				GetDropdown('From', 'src', [...state.namedChoices.channels, ...state.namedChoices.auxes]),
-				GetDropdown('To', 'dest', [...state.namedChoices.busses, ...state.namedChoices.matrices]),
-				...FadeDurationChoice(),
-			],
-			callback: async (event) => {
-				const src = ActionUtil.getStringWithVariables(event, 'src')
-				const dest = ActionUtil.getStringWithVariables(event, 'dest')
-				const cmd = ActionUtil.getSendPanoramaCommand(src, dest)
-				const restoreVal = StateUtil.getValueFromKey(cmd, state)
-				ActionUtil.runTransition(cmd, 'pan', event, state, transitions, restoreVal, false)
-			},
-		},
-		[CommonActions.DeltaSendPanorama]: {
-			name: 'Adjust Send Panorama',
-			description: 'Adjust the panorama of a send from a channel or aux to a bus or matrix.',
-			options: [
-				GetDropdown('From', 'src', [...state.namedChoices.channels, ...state.namedChoices.auxes]),
-				GetDropdown('To', 'dest', [...state.namedChoices.busses, ...state.namedChoices.matrices]),
-				...GetPanoramaDeltaSlider('delta', 'Panorama'),
-			],
-			callback: async (event) => {
-				const src = ActionUtil.getStringWithVariables(event, 'src')
-				const dest = ActionUtil.getStringWithVariables(event, 'dest')
-				const cmd = ActionUtil.getSendPanoramaCommand(src, dest)
-				let targetValue = StateUtil.getNumberFromState(cmd, state)
-				const delta = ActionUtil.getNumberWithVariables(event, 'delta')
-				state.storeDelta(cmd, delta)
-				if (targetValue != undefined) {
-					targetValue += delta
-					ActionUtil.runTransition(cmd, 'pan', event, state, transitions, targetValue, false)
-				}
-			},
-			subscribe: (event) => {
-				const src = ActionUtil.getStringWithVariables(event, 'src')
-				const dest = ActionUtil.getStringWithVariables(event, 'dest')
-				const cmd = ActionUtil.getSendPanoramaCommand(src, dest)
-				ensureLoaded(cmd)
-			},
-			optionsToMonitorForSubscribe: ['src', 'dest'],
-		},
-		[CommonActions.UndoDeltaSendPanorama]: {
-			name: 'Undo Send Panorama Adjust',
-			description: 'Undo the panorama adjustment of a send from a channel or aux to a bus or matrix.',
-			options: [
-				GetDropdown('From', 'src', [...state.namedChoices.channels, ...state.namedChoices.auxes]),
-				GetDropdown('To', 'dest', [...state.namedChoices.busses, ...state.namedChoices.matrices]),
-				...FadeDurationChoice(),
-			],
-			callback: async (event) => {
-				const src = ActionUtil.getStringWithVariables(event, 'src')
-				const dest = ActionUtil.getStringWithVariables(event, 'dest')
-				const cmd = ActionUtil.getSendPanoramaCommand(src, dest)
-				let targetValue = StateUtil.getNumberFromState(cmd, state)
-				const delta = state.restoreDelta(cmd)
-				if (targetValue != undefined) {
-					targetValue -= delta
-					ActionUtil.runTransition(cmd, 'pan', event, state, transitions, targetValue, false)
-				}
-			},
-			subscribe: (event) => {
-				const src = ActionUtil.getStringWithVariables(event, 'src')
-				const dest = ActionUtil.getStringWithVariables(event, 'dest')
-				const cmd = ActionUtil.getSendPanoramaCommand(src, dest)
-				ensureLoaded(cmd)
-			},
-			optionsToMonitorForSubscribe: ['src', 'dest'],
-		},
+		[CommonActions.SetSendPanorama]: sendPan.set,
+		[CommonActions.StoreSendPanorama]: sendPan.store,
+		[CommonActions.RestoreSendPanorama]: sendPan.restore,
+		[CommonActions.DeltaSendPanorama]: sendPan.delta,
+		[CommonActions.UndoDeltaSendPanorama]: sendPan.undo,
 		[CommonActions.SetInsertOn]: {
 			name: 'Set Insert On',
 			description: 'Enable or disable an insert for a channel, aux, bus, matrix or main.',

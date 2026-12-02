@@ -1,0 +1,175 @@
+import type { CompanionActionInfo, SomeCompanionActionInputField } from '@companion-module/base'
+import type { CompanionActionWithCallback } from './common.js'
+import type { WingState } from '../state/index.js'
+import type { WingTransitions } from '../handlers/transitions.js'
+import { StateUtil } from '../state/index.js'
+import { FadeDurationChoice } from '../choices/fades.js'
+import * as ActionUtil from './utils.js'
+
+type SendCommand = (path: string, value?: number | string, preferFloat?: boolean) => Promise<void>
+
+/** Reads option `id` as a number, resolving the legacy `-oo` value. Throws if it is missing or not a number. */
+export const num =
+	(id: string) =>
+	(event: CompanionActionInfo): number =>
+		ActionUtil.getNumberWithVariables(event, id)
+
+/** Reads option `id` as a string, or '' when it is missing. */
+export const str =
+	(id: string) =>
+	(event: CompanionActionInfo): string =>
+		ActionUtil.getStringWithVariables(event, id)
+
+/**
+ * Wraps a `(sel, index)` path builder so it reads the strip from option `optionId`.
+ * Returns whatever the builder returns, including '' for an unsupported strip.
+ */
+export const stripPath =
+	(builder: (sel: string, index: number) => string, optionId = 'sel') =>
+	(event: CompanionActionInfo): string => {
+		const sel = ActionUtil.getStringWithVariables(event, optionId)
+		return builder(sel, ActionUtil.getNodeNumberFromID(sel))
+	}
+
+export interface Setter {
+	name: string
+	description: string
+	options: SomeCompanionActionInputField[]
+	path: (event: CompanionActionInfo) => string
+	value: (event: CompanionActionInfo) => number | string
+	/** Forwarded to `sendCommand` so integral values still go out as floats. */
+	preferFloat?: boolean
+}
+
+/**
+ * Builds an action that resolves one path and sends one value to it.
+ * The path is resolved before the value is read, so a missing value option throws after the path builder ran.
+ */
+export function setter(send: SendCommand, s: Setter): CompanionActionWithCallback {
+	return {
+		name: s.name,
+		description: s.description,
+		options: s.options,
+		callback: async (event) => {
+			const cmd = s.path(event)
+			const value = s.value(event)
+			// Exact arity: callers and tests distinguish "no flag" from an explicit undefined.
+			if (s.preferFloat) await send(cmd, value, true)
+			else await send(cmd, value)
+		},
+	}
+}
+
+export interface FamilyContext {
+	state: WingState
+	transitions: WingTransitions
+	ensureLoaded: (path: string) => void
+}
+
+export type FamilyRole = 'set' | 'store' | 'restore' | 'delta' | 'undo'
+
+export interface NumericFamily {
+	text: Record<FamilyRole, { name: string; description: string }>
+	/** Target selection fields, first in every action of the family. */
+	targetOptions: SomeCompanionActionInputField[]
+	/** Replaces `targetOptions` on the Set action only. */
+	setTargetOptions?: SomeCompanionActionInputField[]
+	optionsToMonitorForSubscribe: string[]
+	/**
+	 * Path of the event's target, or undefined to skip the action. `log` is true when running the action
+	 * and false when subscribing, so invalid targets are reported once per press rather than per option change.
+	 */
+	path: (event: CompanionActionInfo, log: boolean) => string | undefined
+	/** Option id of the Set value, also the id `learn` fills in. */
+	valueId: string
+	/** Set value field plus its fade fields. */
+	setFields: SomeCompanionActionInputField[]
+	/** Adjust amount field plus its fade fields. */
+	deltaFields: SomeCompanionActionInputField[]
+	deltaOptionId: string
+	/** True for dB values, so fades move like a fader rather than linearly in dB. */
+	mapLinearToDb: boolean
+	/** Adjust starts from at least this value, so a step up from -oo is audible. */
+	floor?: number
+	learn: boolean
+	restoreSubscribes: boolean
+}
+
+/**
+ * Builds the Set / Store / Restore / Adjust / Undo actions for one numeric parameter.
+ * Store keeps the current value for a later Restore; Adjust remembers its delta for Undo.
+ * Set, Restore, Adjust and Undo fade with the event's fade options and update state immediately.
+ * The caller places the returned definitions under its own action ids.
+ */
+export function numericFamily(ctx: FamilyContext, f: NumericFamily): Record<FamilyRole, CompanionActionWithCallback> {
+	const { state, transitions } = ctx
+	const run = (cmd: string, event: CompanionActionInfo, value: number | undefined): void =>
+		ActionUtil.runTransition(cmd, f.valueId, event, state, transitions, value, f.mapLinearToDb)
+
+	const withPath =
+		(fn: (cmd: string, event: CompanionActionInfo) => void) =>
+		async (event: CompanionActionInfo): Promise<void> => {
+			const cmd = f.path(event, true)
+			if (cmd !== undefined) fn(cmd, event)
+		}
+
+	const subscription = {
+		subscribe: (event: CompanionActionInfo) => {
+			const cmd = f.path(event, false)
+			if (cmd !== undefined) ctx.ensureLoaded(cmd)
+		},
+		optionsToMonitorForSubscribe: f.optionsToMonitorForSubscribe,
+	}
+
+	const restore: CompanionActionWithCallback = {
+		...f.text.restore,
+		options: [...f.targetOptions, ...FadeDurationChoice()],
+		callback: withPath((cmd, event) => run(cmd, event, StateUtil.getValueFromKey(cmd, state))),
+	}
+
+	return {
+		set: {
+			...f.text.set,
+			options: [...(f.setTargetOptions ?? f.targetOptions), ...f.setFields],
+			callback: withPath((cmd, event) => run(cmd, event, ActionUtil.getNumberWithVariables(event, f.valueId))),
+			...subscription,
+			...(f.learn && {
+				learn: async (event: CompanionActionInfo) => {
+					const cmd = f.path(event, false)
+					if (cmd === undefined) return undefined
+					return { [f.valueId]: StateUtil.getNumberFromState(cmd, state) }
+				},
+			}),
+		},
+		store: {
+			...f.text.store,
+			options: [...f.targetOptions],
+			callback: withPath((cmd) => StateUtil.storeValueForCommand(cmd, state)),
+			...subscription,
+		},
+		restore: f.restoreSubscribes ? { ...restore, ...subscription } : restore,
+		delta: {
+			...f.text.delta,
+			options: [...f.targetOptions, ...f.deltaFields],
+			callback: withPath((cmd, event) => {
+				let current = StateUtil.getNumberFromState(cmd, state)
+				const delta = ActionUtil.getNumberWithVariables(event, f.deltaOptionId)
+				state.storeDelta(cmd, delta)
+				if (current === undefined) return
+				if (f.floor !== undefined && current < f.floor) current = f.floor
+				run(cmd, event, current + delta)
+			}),
+			...subscription,
+		},
+		undo: {
+			...f.text.undo,
+			options: [...f.targetOptions, ...FadeDurationChoice()],
+			callback: withPath((cmd, event) => {
+				const current = StateUtil.getNumberFromState(cmd, state)
+				const delta = state.restoreDelta(cmd)
+				if (current !== undefined) run(cmd, event, current - delta)
+			}),
+			...subscription,
+		},
+	}
+}
