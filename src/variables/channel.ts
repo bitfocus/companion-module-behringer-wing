@@ -9,7 +9,7 @@ export function getChannelVariables(model: ModelSpec): VariableDefinition[] {
 		variables.push({
 			variableId: `ch${ch}_name`,
 			name: `Channel ${ch} Name`,
-			path: Commands.Channel.Name(ch),
+			path: Commands.Channel.RealName(ch),
 		})
 		variables.push({
 			variableId: `ch${ch}_gain`,

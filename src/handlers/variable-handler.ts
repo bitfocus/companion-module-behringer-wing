@@ -10,6 +10,7 @@ import type { ModuleLogger } from '@companion-module/base'
 import { getAllVariables } from '../variables/index.js'
 
 const RE_NAME = /\/(\w+)\/(\d+)\/\$?name/
+const STRIPS_WITH_SHOWN_NAME = new Set(['ch', 'aux', 'mtx', 'main'])
 const RE_GAIN = /\/(\w+)\/(\d+)\/in\/set\/\$g/
 const RE_MUTE = /^\/(ch|aux|bus|mtx|main|dca|mgrp)\/(\d+)(?:\/(send|main)\/(?:(MX)(\d+)|(\d+))\/(mute|on)|\/(mute))$/
 const RE_FADER = /^\/(\w+)\/(\w+)(?:\/(\w+)\/(\w+))?\/(fdr|lvl|\$fdr|\$lvl)$/
@@ -107,6 +108,11 @@ export class VariableHandler extends EventEmitter {
 
 		const base = match[1]
 		const num = match[2]
+		// Only $name holds the name of a strip linked to its source. Re-get it because the console's $name event after an OSC Set is unreliable.
+		if (STRIPS_WITH_SHOWN_NAME.has(base) && !path.endsWith('/$name')) {
+			this.emit('send', `/${base}/${num}/$name`)
+			return []
+		}
 		return [{ name: `${base}${num}_name`, value }]
 	}
 

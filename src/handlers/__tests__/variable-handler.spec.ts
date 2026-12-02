@@ -108,6 +108,43 @@ describe('VariableHandler', () => {
 		})
 	})
 
+	// A strip without its own name shows its input source's name, which only the console's $name reports
+	describe('shown names', () => {
+		let sent: string[]
+
+		beforeEach(() => {
+			sent = []
+			handler.on('send', (cmd: string) => sent.push(cmd))
+		})
+
+		it.each(['/ch/2', '/aux/3', '/mtx/4', '/main/1'])(
+			'an empty %s/name does not blank the shown name',
+			async (node) => {
+				receive(oscMsg(`${node}/$name`, 'AG CLAUDE'))
+				await vi.advanceTimersByTimeAsync(100)
+				receive(oscMsg(`${node}/name`, ''))
+				await vi.advanceTimersByTimeAsync(100)
+
+				const variable = `${node.slice(1).replace('/', '')}_name`
+				expect(Object.assign({}, ...updates)).toMatchObject({ [variable]: 'AG CLAUDE' })
+			},
+		)
+
+		it('asks for the shown name when the strip name arrives', async () => {
+			receive(oscMsg('/ch/2/name', 'Vox'))
+			await vi.advanceTimersByTimeAsync(100)
+
+			expect(sent).toEqual(['/ch/2/$name'])
+		})
+
+		it.each(['/bus/1', '/dca/2', '/mgrp/3'])('%s has no shown name and keeps using its name', async (node) => {
+			const values = await valuesFor(oscMsg(`${node}/name`, 'Drums'))
+
+			expect(values).toMatchObject({ [`${node.slice(1).replace('/', '')}_name`]: 'Drums' })
+			expect(sent).toEqual([])
+		})
+	})
+
 	describe('transport and control variables', () => {
 		it('formats the USB recorder time', async () => {
 			const values = await valuesFor(oscMsg('/rec/$time', 3725))

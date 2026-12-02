@@ -9,7 +9,7 @@ export function getAuxVariables(model: ModelSpec): VariableDefinition[] {
 		variables.push({
 			variableId: `aux${aux}_name`,
 			name: `Aux ${aux} Name`,
-			path: Commands.Aux.Name(aux),
+			path: Commands.Aux.RealName(aux),
 		})
 		variables.push({
 			variableId: `aux${aux}_gain`,
