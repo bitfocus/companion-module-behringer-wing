@@ -1,3 +1,5 @@
+import { METER_STRIPS, type MeterStrip } from '../meters.ts'
+
 export type Command =
 	| { name: 'get'; path: string }
 	| { name: 'set'; path: string; value: string }
@@ -6,6 +8,9 @@ export type Command =
 	/** `all` lifts every filter, including the default hiding of `/?` and `/*S`. */
 	| { name: 'log'; filter: string }
 	| { name: 'log show'; count: number }
+	/** `values` is a level in dB for the strip, or one named word. */
+	| { name: 'meter'; strip: MeterStrip; index: number; values: number | Record<string, number> }
+	| { name: 'meter noise'; on: boolean }
 	| { name: 'reset' | 'pause' | 'resume' | 'clear' | 'status' | 'help' | 'quit' | 'none' }
 	| { name: 'error'; message: string }
 
@@ -16,6 +21,7 @@ export const COMMAND_NAMES = [
 	'reset',
 	'save',
 	'log',
+	'meter',
 	'pause',
 	'resume',
 	'clear',
@@ -59,6 +65,8 @@ export function parseCommand(line: string): Command {
 			return words.length === 1
 				? { name: 'log', filter: words[0] }
 				: error('Usage: log <glob> | log all | log show [n]')
+		case 'meter':
+			return parseMeter(words)
 		case 'reset':
 		case 'pause':
 		case 'resume':
@@ -70,6 +78,25 @@ export function parseCommand(line: string): Command {
 		default:
 			return error(`Unknown command ${word}. Type help for the list.`)
 	}
+}
+
+const METER_USAGE = 'Usage: meter <strip> <n> <dB> | meter <strip> <n> <word> <value> | meter noise on|off'
+
+/** `meter ch 1 -10`, `meter ch 1 gateLed 1` or `meter noise on`; `-oo` is silence. */
+function parseMeter(words: string[]): Command {
+	const error: Command = { name: 'error', message: METER_USAGE }
+	if (words[0] === 'noise') {
+		return words.length === 2 && (words[1] === 'on' || words[1] === 'off')
+			? { name: 'meter noise', on: words[1] === 'on' }
+			: error
+	}
+	if (words.length !== 3 && words.length !== 4) return error
+	const strip = Object.keys(METER_STRIPS).find((name) => name === words[0]) as MeterStrip | undefined
+	if (!strip) return { name: 'error', message: `meter takes a strip: ${Object.keys(METER_STRIPS).join(', ')}` }
+	const index = Number(words[1])
+	const value = words.at(-1) === '-oo' ? -Infinity : Number(words.at(-1))
+	if (!Number.isInteger(index) || Number.isNaN(value)) return error
+	return { name: 'meter', strip, index, values: words.length === 3 ? value : { [words[2]]: value } }
 }
 
 /** Completion leaves a `/` after a node name, so it is dropped everywhere but at the root. */
