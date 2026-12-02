@@ -1,9 +1,7 @@
-import type { CompanionActionDefinitions, CompanionActionInfo } from '@companion-module/base'
+import type { CompanionActionDefinitions } from '@companion-module/base'
 import type { CompanionActionWithCallback } from './common.js'
-import { MatrixCommands as Commands } from '../commands/matrix.js'
 import type { InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
-import * as ActionUtil from './utils.js'
 import { getMatrixDirectInInputs } from '../choices/matrix.js'
 import {
 	GetDropdown,
@@ -12,7 +10,7 @@ import {
 	GetFaderInputField,
 	GetFaderDeltaInputField,
 } from '../choices/common.js'
-import { num, numericFamily, setter, str } from './factories.js'
+import { num, numericFamily, setter, str, stripParam } from './factories.js'
 
 export enum MatrixActions {
 	MatrixDirectInOn = 'matrix_direct_in_level_on',
@@ -32,7 +30,6 @@ export function createMatrixActions(self: InstanceBaseExt<WingConfig>): Companio
 	if (!state) throw new Error('State handler or state is not available')
 	const transitions = self.transitions
 
-	const matrix = (event: CompanionActionInfo): number => ActionUtil.getNodeNumberFromID(str('sel')(event))
 	const selection = GetDropdown('Selection', 'sel', state.namedChoices.matrices)
 
 	const level = numericFamily(
@@ -50,7 +47,7 @@ export function createMatrixActions(self: InstanceBaseExt<WingConfig>): Companio
 			},
 			targetOptions: [selection],
 			optionsToMonitorForSubscribe: ['sel'],
-			path: (event) => Commands.DirectInputLevel(matrix(event)),
+			path: stripParam('directInputLevel', self.logger),
 			valueId: 'level',
 			setFields: GetFaderInputField('level'),
 			deltaFields: GetFaderDeltaInputField('delta', 'Adjust'),
@@ -67,21 +64,21 @@ export function createMatrixActions(self: InstanceBaseExt<WingConfig>): Companio
 			name: 'Set Direct Input Mute',
 			description: 'Set or toggle the direct input on a matrix',
 			options: [selection, GetMuteDropdown('mute', 'Mute', true)],
-			path: (event) => Commands.DirectInputSwitch(matrix(event)),
+			path: stripParam('directInputOn', self.logger),
 			value: num('mute'),
 		}),
 		[MatrixActions.MatrixDirectInInput]: setter(send, {
 			name: 'Set Direct Input Source',
 			description: 'Set the source of a direct input on a matrix',
 			options: [selection, GetDropdown('Source', 'source', getMatrixDirectInInputs())],
-			path: (event) => Commands.DirectInputIn(matrix(event)),
+			path: stripParam('directInputSource', self.logger),
 			value: str('source'),
 		}),
 		[MatrixActions.MatrixDirectInInvert]: setter(send, {
 			name: 'Invert Direct Input',
 			description: 'Invert the polarity of a direct input on a matrix',
 			options: [selection, GetOnOffToggleDropdown('invert', 'Invert', true)],
-			path: (event) => Commands.DirectInputInvert(matrix(event)),
+			path: stripParam('directInputInvert', self.logger),
 			value: num('invert'),
 		}),
 		[MatrixActions.MatrixDirectInDeltaFader]: level.delta,

@@ -1,9 +1,7 @@
-import type { CompanionActionDefinitions, CompanionActionInfo } from '@companion-module/base'
+import type { CompanionActionDefinitions } from '@companion-module/base'
 import { GetDropdown } from '../choices/common.js'
 import { getChannelProcessOrderChoices, getFilterModelOptions } from '../choices/channel.js'
-import { ChannelCommands as Commands } from '../commands/channel.js'
-import * as ActionUtil from './utils.js'
-import { setter, str } from './factories.js'
+import { setter, str, stripParam } from './factories.js'
 import type { CompanionActionWithCallback } from './common.js'
 import { EqModelChoice } from '../choices/eq.js'
 import type { InstanceBaseExt } from '../types.js'
@@ -20,8 +18,6 @@ export function createChannelActions(self: InstanceBaseExt<WingConfig>): Compani
 	const state = self.stateHandler?.state
 	if (!state) throw new Error('State handler or state is not available')
 
-	const channel = (event: CompanionActionInfo): number => ActionUtil.getNodeNumberFromID(str('channel')(event))
-
 	const actions: { [id in ChannelActions]: CompanionActionWithCallback | undefined } = {
 		[ChannelActions.SetChannelFilterModel]: setter(send, {
 			name: 'Set Channel Filter Model',
@@ -30,7 +26,7 @@ export function createChannelActions(self: InstanceBaseExt<WingConfig>): Compani
 				GetDropdown('Channel', 'channel', state.namedChoices.channels),
 				GetDropdown('Filter', 'filter', getFilterModelOptions()),
 			],
-			path: (event) => Commands.FilterModel(channel(event)),
+			path: stripParam('filterModel', self.logger, 'channel'),
 			value: str('filter'),
 		}),
 		[ChannelActions.SetChannelEqType]: setter(send, {
@@ -40,7 +36,7 @@ export function createChannelActions(self: InstanceBaseExt<WingConfig>): Compani
 				GetDropdown('Channel', 'channel', state.namedChoices.channels),
 				GetDropdown('EQ Model', 'model', EqModelChoice),
 			],
-			path: (event) => Commands.EqModel(channel(event)),
+			path: stripParam('eqModel', self.logger, 'channel'),
 			value: str('model'),
 		}),
 		[ChannelActions.SetChannelProcessOrder]: setter(send, {
@@ -50,7 +46,7 @@ export function createChannelActions(self: InstanceBaseExt<WingConfig>): Compani
 				GetDropdown('Channel', 'channel', state.namedChoices.channels),
 				GetDropdown('Order', 'order', getChannelProcessOrderChoices()),
 			],
-			path: (event) => Commands.ProcessOrder(channel(event)),
+			path: stripParam('processOrder', self.logger, 'channel'),
 			value: str('order'),
 		}),
 	}

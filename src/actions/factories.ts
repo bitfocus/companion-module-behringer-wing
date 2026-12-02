@@ -1,10 +1,11 @@
-import type { CompanionActionInfo, SomeCompanionActionInputField } from '@companion-module/base'
+import type { CompanionActionInfo, ModuleLogger, SomeCompanionActionInputField } from '@companion-module/base'
 import type { CompanionActionWithCallback } from './common.js'
 import type { WingState } from '../state/index.js'
 import type { WingTransitions } from '../handlers/transitions.js'
 import { StateUtil } from '../state/index.js'
 import { FadeDurationChoice } from '../choices/fades.js'
 import * as ActionUtil from './utils.js'
+import { resolveSel, type StripParam } from '../paths/index.js'
 
 type SendCommand = (path: string, value?: number | string, preferFloat?: boolean) => Promise<void>
 
@@ -21,21 +22,25 @@ export const str =
 		ActionUtil.getStringWithVariables(event, id)
 
 /**
- * Wraps a `(sel, index)` path builder so it reads the strip from option `optionId`.
- * Returns whatever the builder returns, including '' for an unsupported strip.
+ * Path of `param` on the strip selected in option `optionId`.
+ * @returns a reader of the path, or of undefined when the selection names no strip with `param`. With `log`
+ * (the default) the reader then warns on `logger`.
  */
-export const stripPath =
-	(builder: (sel: string, index: number) => string, optionId = 'sel') =>
-	(event: CompanionActionInfo): string => {
+export const stripParam =
+	(param: StripParam, logger: ModuleLogger | undefined, optionId = 'sel') =>
+	(event: CompanionActionInfo, log = true): string | undefined => {
 		const sel = ActionUtil.getStringWithVariables(event, optionId)
-		return builder(sel, ActionUtil.getNodeNumberFromID(sel))
+		const cmd = resolveSel(sel, param)
+		if (cmd === undefined && log) logger?.warn(`Nothing sent: ${sel || 'no selection'} has no ${param}`)
+		return cmd
 	}
 
 export interface Setter {
 	name: string
 	description: string
 	options: SomeCompanionActionInputField[]
-	path: (event: CompanionActionInfo) => string
+	/** Undefined skips the action; the reader reports why. */
+	path: (event: CompanionActionInfo) => string | undefined
 	value: (event: CompanionActionInfo) => number | string
 	/** Forwarded to `sendCommand` so integral values still go out as floats. */
 	preferFloat?: boolean
@@ -44,6 +49,7 @@ export interface Setter {
 /**
  * Builds an action that resolves one path and sends one value to it.
  * The path is resolved before the value is read, so a missing value option throws after the path builder ran.
+ * Sends nothing when the path is undefined.
  */
 export function setter(send: SendCommand, s: Setter): CompanionActionWithCallback {
 	return {
@@ -52,6 +58,7 @@ export function setter(send: SendCommand, s: Setter): CompanionActionWithCallbac
 		options: s.options,
 		callback: async (event) => {
 			const cmd = s.path(event)
+			if (cmd === undefined) return
 			const value = s.value(event)
 			// Exact arity: callers and tests distinguish "no flag" from an explicit undefined.
 			if (s.preferFloat) await send(cmd, value, true)

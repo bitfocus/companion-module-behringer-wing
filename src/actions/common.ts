@@ -19,7 +19,8 @@ import {
 	GetPanoramaDeltaSlider,
 	GetSendSourceDestinationFields,
 } from '../choices/common.js'
-import { num, numericFamily, setter, str, stripPath } from './factories.js'
+import { num, numericFamily, setter, str, stripParam } from './factories.js'
+import { eqBandPath, parseStrip, resolveSel, sendSelPath, type SendLeaf, type StripParam } from '../paths/index.js'
 import type { InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import * as ActionUtil from './utils.js'
@@ -134,11 +135,23 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		return warning !== undefined
 	}
 
+	const strip = (param: StripParam, optionId = 'sel') => stripParam(param, logger, optionId)
+
+	const sendTarget =
+		(leaf: SendLeaf) =>
+		(event: CompanionActionInfo, log = true): string | undefined => {
+			const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
+			const cmd = sendSelPath(src, dest, leaf)
+			if (cmd === undefined && log) logger?.warn(`Nothing sent: no send ${leaf} from ${src} to ${dest}`)
+			return cmd
+		}
+
 	const eqBandTarget = (event: CompanionActionInfo): { cmd: string; parameter: EqBandParameter } | undefined => {
 		const sel = ActionUtil.getStringWithVariables(event, 'sel')
 		const band = ActionUtil.getStringWithVariables(event, 'band')
 		const parameter = ActionUtil.getStringWithVariables(event, 'parameter') as EqBandParameter
-		const cmd = ActionUtil.getEqBandCommand(sel, band, parameter)
+		const target = parseStrip(sel)
+		const cmd = target && eqBandPath(target, band, parameter)
 		if (!cmd) {
 			logger?.warn(`EQ band ${band} skipped: ${sel} has no such band`)
 			return undefined
@@ -169,7 +182,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		setTargetOptions: [GetDropdown('Channel', 'sel', inputs)],
 		targetOptions: [GetDropdown('Selection', 'sel', allChannels)],
 		optionsToMonitorForSubscribe: ['sel'],
-		path: stripPath(ActionUtil.getGainCommand),
+		path: strip('gain'),
 		valueId: 'gain',
 		setFields: [GetNumberField('Gain (dB)', 'gain', -3.0, 45.5, 0.5, 0), ...FadeDurationChoice()],
 		deltaFields: [GetNumberField('Gain (dB)', 'gain', -48.5, 48.5, 0.5, 0), ...FadeDurationChoice()],
@@ -201,7 +214,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		},
 		targetOptions: [GetDropdown('Selection', 'sel', strips)],
 		optionsToMonitorForSubscribe: ['sel'],
-		path: stripPath(ActionUtil.getFaderCommand),
+		path: strip('fader'),
 		valueId: 'level',
 		setFields: GetFaderInputField('level'),
 		deltaFields: GetFaderDeltaInputField('delta', 'Adjust'),
@@ -228,7 +241,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		},
 		targetOptions: [GetDropdown('Selection', 'sel', allChannels)],
 		optionsToMonitorForSubscribe: ['sel'],
-		path: stripPath(ActionUtil.getPanoramaCommand),
+		path: strip('pan'),
 		valueId: 'pan',
 		setFields: GetPanoramaSlider('pan'),
 		deltaFields: GetPanoramaDeltaSlider('pan', 'Panorama'),
@@ -263,7 +276,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		path: (event, log) => {
 			const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
 			const invalid = log ? skipInvalidSend(src, dest) : ActionUtil.getInvalidSendWarning(src, dest) !== undefined
-			return invalid ? undefined : ActionUtil.getSendLevelCommand(src, dest)
+			return invalid ? undefined : sendTarget('lvl')(event, log)
 		},
 		valueId: 'level',
 		setFields: GetFaderInputField('level'),
@@ -303,7 +316,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 			GetDropdown('To', 'dest', [...state.namedChoices.busses, ...state.namedChoices.matrices]),
 		],
 		optionsToMonitorForSubscribe: ['src', 'dest'],
-		path: (event) => ActionUtil.getSendPanoramaCommand(str('src')(event), str('dest')(event)),
+		path: sendTarget('pan'),
 		valueId: 'pan',
 		setFields: GetPanoramaSlider('pan'),
 		deltaFields: GetPanoramaDeltaSlider('delta', 'Panorama'),
@@ -328,10 +341,14 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 				const sel = ActionUtil.getStringWithVariables(event, 'channel')
 				const group = ActionUtil.getStringWithVariables(event, 'group')
 				const index = ActionUtil.getNumberWithVariables(event, 'index')
-				let cmd = ActionUtil.getMainInputConnectionGroupCommand(sel)
-				await send(cmd, group)
-				cmd = ActionUtil.getMainInputConnectionIndexCommand(sel)
-				await send(cmd, index)
+				const groupCmd = resolveSel(sel, 'mainConnectionGroup')
+				const indexCmd = resolveSel(sel, 'mainConnectionIndex')
+				if (groupCmd === undefined || indexCmd === undefined) {
+					logger?.warn(`Nothing sent: ${sel || 'no selection'} has no input connection`)
+					return
+				}
+				await send(groupCmd, group)
+				await send(indexCmd, index)
 			},
 		},
 		[CommonActions.SetAltConnection]: {
@@ -346,10 +363,14 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 				const sel = ActionUtil.getStringWithVariables(event, 'channel')
 				const group = ActionUtil.getStringWithVariables(event, 'group')
 				const index = ActionUtil.getNumberWithVariables(event, 'index')
-				let cmd = ActionUtil.getAltInputConnectionGroupCommand(sel)
-				await send(cmd, group)
-				cmd = ActionUtil.getAltInputConnectionIndexCommand(sel)
-				await send(cmd, index)
+				const groupCmd = resolveSel(sel, 'altConnectionGroup')
+				const indexCmd = resolveSel(sel, 'altConnectionIndex')
+				if (groupCmd === undefined || indexCmd === undefined) {
+					logger?.warn(`Nothing sent: ${sel || 'no selection'} has no input connection`)
+					return
+				}
+				await send(groupCmd, group)
+				await send(indexCmd, index)
 			},
 		},
 		[CommonActions.SetAutoSourceSwitch]: setter(send, {
@@ -363,7 +384,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 					getIdLabelPair('-1', 'Toggle'),
 				]),
 			],
-			path: (event) => ActionUtil.getInputAutoSourceSwitchCommand(str('channel')(event)),
+			path: strip('autoSourceSwitch', 'channel'),
 			value: num('auto_source'),
 		}),
 		[CommonActions.SetMainAlt]: setter(send, {
@@ -377,21 +398,21 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 					getIdLabelPair('-1', 'Toggle'),
 				]),
 			],
-			path: (event) => ActionUtil.getInputAltSourceCommand(str('channel')(event)),
+			path: strip('altSource', 'channel'),
 			value: num('main_alt'),
 		}),
 		[CommonActions.SetScribbleLight]: setter(send, {
 			name: 'Set Scribble Light',
 			description: 'Set or toggle the scribble light state of a channel, aux, bus, dca, matrix, or main.',
 			options: [GetDropdown('Selection', 'sel', strips), GetOnOffToggleDropdown('led', 'Scribble Light', true)],
-			path: stripPath(ActionUtil.getScribblelightCommand),
+			path: strip('scribbleLight'),
 			value: num('led'),
 		}),
 		[CommonActions.SetScribbleLightColor]: setter(send, {
 			name: 'Set Scribble Light Color',
 			description: 'Set the scribble light color of a channel, aux, bus, dca, matrix, or main.',
 			options: [GetDropdown('Selection', 'sel', strips), GetColorDropdown('color', 'Color')],
-			path: stripPath(ActionUtil.getColorCommand),
+			path: strip('color'),
 			value: (event) => ActionUtil.getNumber(event, 'color'),
 		}),
 		[CommonActions.SetName]: setter(send, {
@@ -401,14 +422,14 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 				GetDropdown('Selection', 'sel', [...strips, ...state.namedChoices.mutegroups]),
 				getTextField('Name', 'name'),
 			],
-			path: stripPath(ActionUtil.getNameCommand),
+			path: strip('name'),
 			value: str('name'),
 		}),
 		[CommonActions.SetIcon]: setter(send, {
 			name: 'Set Channel Icon',
 			description: 'Set the icon displayed for a channel.',
 			options: [GetDropdown('Selection', 'sel', strips), GetDropdown('Icon', 'icon', getIconChoices())],
-			path: stripPath(ActionUtil.getIconCommand),
+			path: strip('icon'),
 			value: num('icon'),
 		}),
 		////////////////////////////////////////////////////////////////
@@ -429,7 +450,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 				GetDropdown('Selection', 'sel', [...strips, ...state.namedChoices.mutegroups]),
 				GetMuteDropdown('mute', 'Mute', true),
 			],
-			path: stripPath(ActionUtil.getMuteCommand),
+			path: strip('mute'),
 			value: num('mute'),
 		}),
 		////////////////////////////////////////////////////////////////
@@ -456,7 +477,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 			name: 'Set Solo',
 			description: 'Set the solo state for a channel, aux, bux, matrix or main',
 			options: [GetDropdown('Selection', 'sel', strips), GetOnOffToggleDropdown('solo', 'Solo', true)],
-			path: stripPath(ActionUtil.getSoloCommand),
+			path: strip('solo'),
 			value: num('solo'),
 		}),
 		[CommonActions.ClearSolo]: {
@@ -464,18 +485,9 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 			description: 'Clear the Solo from all channels, auxes, busses, matrices and mains.',
 			options: [],
 			callback: async (_) => {
-				const extractNumber = (id: string): number | null => {
-					const match = id.match(/\/(\d+)$/)
-					return match ? parseInt(match[1], 10) : null
-				}
-
 				for (const channel of allChannels) {
-					const id = channel.id as string
-					const number = extractNumber(id)
-					if (number !== null) {
-						const cmd = ActionUtil.getSoloCommand(id, number)
-						await send(cmd, 0)
-					}
+					const cmd = resolveSel(channel.id as string, 'solo')
+					if (cmd !== undefined) await send(cmd, 0)
 				}
 			},
 		},
@@ -494,7 +506,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 				]),
 				GetOnOffToggleDropdown('delay', 'Delay', true),
 			],
-			path: stripPath(ActionUtil.getDelayOnCommand),
+			path: strip('delayOn'),
 			value: num('delay'),
 		}),
 
@@ -529,35 +541,25 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 			callback: async (event) => {
 				const sel = ActionUtil.getStringWithVariables(event, 'sel')
 				const mode = ActionUtil.getStringWithVariables(event, 'mode')
-				await send(ActionUtil.getDelayModeCommand(sel, ActionUtil.getNodeNumberFromID(sel)), mode)
+				const modeCmd = resolveSel(sel, 'delayMode')
+				const amountCmd = resolveSel(sel, 'delayAmount')
+				if (modeCmd === undefined || amountCmd === undefined) {
+					logger?.warn(`Nothing sent: ${sel || 'no selection'} has no delay`)
+					return
+				}
+				await send(modeCmd, mode)
 				switch (mode) {
 					case 'M':
-						await send(
-							ActionUtil.getDelayAmountCommand(sel, ActionUtil.getNodeNumberFromID(sel)),
-							ActionUtil.getNumber(event, 'amount_m'),
-							true,
-						)
+						await send(amountCmd, ActionUtil.getNumber(event, 'amount_m'), true)
 						break
 					case 'FT':
-						await send(
-							ActionUtil.getDelayAmountCommand(sel, ActionUtil.getNodeNumberFromID(sel)),
-							ActionUtil.getNumber(event, 'amount_ft'),
-							true,
-						)
+						await send(amountCmd, ActionUtil.getNumber(event, 'amount_ft'), true)
 						break
 					case 'MS':
-						await send(
-							ActionUtil.getDelayAmountCommand(sel, ActionUtil.getNodeNumberFromID(sel)),
-							ActionUtil.getNumber(event, 'amount_ms'),
-							true,
-						)
+						await send(amountCmd, ActionUtil.getNumber(event, 'amount_ms'), true)
 						break
 					case 'SMP':
-						await send(
-							ActionUtil.getDelayAmountCommand(sel, ActionUtil.getNodeNumberFromID(sel)),
-							ActionUtil.getNumber(event, 'amount_samples'),
-							true,
-						)
+						await send(amountCmd, ActionUtil.getNumber(event, 'amount_samples'), true)
 						break
 				}
 			},
@@ -572,7 +574,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 				GetDropdown('Selection', 'sel', state.namedChoices.channels),
 				GetOnOffToggleDropdown('enable', 'Enable', true),
 			],
-			path: stripPath(ActionUtil.getGateEnableCommand),
+			path: strip('gateOn'),
 			value: num('enable'),
 		}),
 		////////////////////////////////////////////////////////////////
@@ -582,7 +584,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 			name: 'Set EQ On',
 			description: 'Enable, disable or toggle the on-state of an EQ on a channel, bus, aux, matrix or main.',
 			options: [GetDropdown('Selection', 'sel', allChannels), GetOnOffToggleDropdown('enable', 'Enable', true)],
-			path: stripPath(ActionUtil.getEqEnableCommand),
+			path: strip('eqOn'),
 			value: num('enable'),
 		}),
 		[CommonActions.SetEqBand]: {
@@ -642,7 +644,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 			name: 'Set Dynamics On',
 			description: 'Enable, disable or toggle the on-state of dynamics on a channel, bus, aux, matrix or main.',
 			options: [GetDropdown('Selection', 'sel', allChannels), GetOnOffToggleDropdown('enable', 'Enable', true)],
-			path: stripPath(ActionUtil.getDynamicsEnableCommand),
+			path: strip('dynamicsOn'),
 			value: num('enable'),
 		}),
 		////////////////////////////////////////////////////////////////
@@ -663,7 +665,8 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 			callback: async (event) => {
 				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
 				if (skipInvalidSend(src, dest)) return
-				const cmd = ActionUtil.getSendMuteCommand(src, dest)
+				const cmd = sendTarget('on')(event)
+				if (cmd === undefined) return
 				let val = ActionUtil.getNumberWithVariables(event, 'mute')
 				// Mute states are inverted for sends
 				if (val != -1) {
@@ -696,9 +699,9 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 				const insert = ActionUtil.getStringWithVariables(event, 'insert')
 				const sel = ActionUtil.getStringWithVariables(event, 'sel')
 				const val = ActionUtil.getNumberWithVariables(event, 'enable')
-				const nodeNum = ActionUtil.getNodeNumberFromID(sel)
 				if (insert.includes('pre')) {
-					const cmd = ActionUtil.getPreInsertOnCommand(sel, nodeNum)
+					const cmd = resolveSel(sel, 'preInsertOn')
+					if (cmd === undefined) return
 					const currentVal = StateUtil.getBooleanFromState(cmd, state)
 					if (val < 2) {
 						await send(cmd, val)
@@ -707,8 +710,8 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 					}
 				}
 				if (insert.includes('post')) {
-					const cmd = ActionUtil.getPostInsertCommand(sel, nodeNum)
-					if (cmd == '') return // if an aux is requested
+					const cmd = resolveSel(sel, 'postInsertOn')
+					if (cmd === undefined) return
 					const currentVal = StateUtil.getBooleanFromState(cmd, state)
 					if (val < 2) {
 						await send(cmd, val)
@@ -720,15 +723,11 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 			subscribe: (event) => {
 				const insert = ActionUtil.getStringWithVariables(event, 'insert')
 				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const nodeNum = ActionUtil.getNodeNumberFromID(sel)
-				if (insert.includes('pre')) {
-					const cmd = ActionUtil.getPreInsertOnCommand(sel, nodeNum)
-					ensureLoaded(cmd)
-				}
-				if (insert.includes('post')) {
-					const cmd = ActionUtil.getPreInsertOnCommand(sel, nodeNum)
-					ensureLoaded(cmd)
-				}
+				const cmd = resolveSel(sel, 'preInsertOn')
+				if (cmd === undefined) return
+				if (insert.includes('pre')) ensureLoaded(cmd)
+				// Known bug: the post insert loads the pre insert path
+				if (insert.includes('post')) ensureLoaded(cmd)
 			},
 			optionsToMonitorForSubscribe: ['insert', 'sel'],
 		},
