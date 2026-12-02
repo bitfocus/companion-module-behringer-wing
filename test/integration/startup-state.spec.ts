@@ -24,3 +24,11 @@ it('a fader level seeded in the Emulator shows in the module variable after the 
 	await host.until(() => host.variables.ch1_level === -12.5)
 	await host.until(() => host.variables.ch2_level === '-oo')
 })
+
+it('the desk IP and name show in the module variables after connecting', async () => {
+	emulator = await startEmulator()
+	host = await startFakeHost({ consolePort: emulator.port })
+
+	await host.until(() => host.variables.desk_ip === '127.0.0.1')
+	await host.until(() => host.variables.desk_name === 'WING-EMU')
+})

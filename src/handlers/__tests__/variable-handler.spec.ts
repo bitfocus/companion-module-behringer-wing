@@ -206,6 +206,30 @@ describe('VariableHandler', () => {
 		})
 	})
 
+	describe('desk identity', () => {
+		const identity = 'WING,192.168.1.10,WING-Compact-1,wing-compact,01001EU0603AEV,3.1.1-0-g054c7f4b:release'
+
+		it('takes the IP and name from the console identity reply', async () => {
+			expect(await valuesFor(oscMsg('/*', identity))).toMatchObject({
+				desk_ip: '192.168.1.10',
+				desk_name: 'WING-Compact-1',
+			})
+		})
+
+		it('also accepts the identity reply on the query address', async () => {
+			expect(await valuesFor(oscMsg('/?', identity))).toMatchObject({
+				desk_ip: '192.168.1.10',
+				desk_name: 'WING-Compact-1',
+			})
+		})
+
+		it('ignores replies that are not a WING identity', async () => {
+			const values = await valuesFor(oscMsg('/*', 'X32,192.168.1.10,X32-1,X32,1.0'))
+			expect(values).not.toHaveProperty('desk_ip')
+			expect(values).not.toHaveProperty('desk_name')
+		})
+	})
+
 	it('defines a variable for every variable the model provides', () => {
 		let definitions: CompanionVariableDefinitions = {}
 		handler.on('create-variables', (defs: CompanionVariableDefinitions) => (definitions = defs))

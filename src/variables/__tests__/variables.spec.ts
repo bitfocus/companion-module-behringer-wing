@@ -122,6 +122,8 @@ describe('variable definitions', () => {
 		'sof_mode_index',
 		'main_alt_status',
 		'last_msg_path',
+		'desk_ip',
+		'desk_name',
 	])('defines the desk-wide variable %s', (id) => {
 		expect(ids.has(id)).toBe(true)
 	})
