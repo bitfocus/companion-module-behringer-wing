@@ -31,6 +31,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - "FX Tap Tempo" action sets the delay time of an FX slot from the interval between button presses, averaged over the last four presses. Works with the Stereo Delay, Ultratap Delay, Tape Delay and Delay/Reverb models. The "FX Tempo" feedback blinks in the slot's delay time, and an FX preset per slot combines both on one button (#244)
 - "Variable groups to skip" advanced option to skip groups of variables, such as sends, talkback assigns or WING Live cards. Skipped groups are not created or fetched, which makes the variable list faster and reduces traffic with the console. No group is skipped by default, so existing connections keep all variables (#204)
 - Live channel meters: the opt-in "Meters" config field creates variables with the input and output levels of every channel in dB, for Companion's gauge element. Meters use one extra network connection to the console. "Meter Update Rate" caps how often they update. Based on the meter code by michto01 in #265
+- "Meters" presets: a button per metered strip with its name and gauges for the left and right output level, for each strip type selected under "Meters"
 
 ### Changed
 

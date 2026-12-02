@@ -59,7 +59,7 @@ When you select strip types under **Meters**, the module creates meter variables
 
 Meters use **one extra network connection** to the console, besides the OSC connection: a TCP connection that asks for the meters, and UDP packets that carry them. The console allows a limited number of these connections, shared with WING Edit and other apps. If the meters stop, the module sets them to -90 and reconnects on its own. Meter problems never change the connection status, since OSC control keeps working without meters.
 
-To show a meter on a button, add a gauge element to the button and set its value to an expression with the meter variable. Choose the range and colors on the gauge, for example -60 to 0 dB with green, yellow and red. Meter variables also work in expressions and triggers, for example to light a button when a level goes above -6 dB.
+The **Meters** presets show a meter for every strip of the selected types. To show a meter on another button, add a gauge element to the button and set its value to an expression with the meter variable. Choose the range and colors on the gauge, for example -60 to 0 dB with green, yellow and red. Meter variables also work in expressions and triggers, for example to light a button when a level goes above -6 dB.
 
 ## Troubleshooting
 
@@ -219,6 +219,7 @@ All feedbacks are boolean feedbacks: they change the button style while their co
 - **Boost & Center**: A button for every channel and aux.
 - **Control**: Talkback A and B, and Lights (Bright and Dark).
 - **FX**: A Tap Tempo button for every FX slot, which blinks in the slot's delay time.
+- **Meters**: A button for every strip of the types selected under **Meters**, with the strip name and two gauges for the left and right output level. The gauges go from -60 to 0 dB: green, yellow from -18 dB and red from -6 dB. To change the range or colors, edit the gauge elements on the button after you add the preset.
 
 The strip buttons show the console's name for the strip, or "Mute CH 1" style text while the name is empty.
 
