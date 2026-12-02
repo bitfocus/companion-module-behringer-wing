@@ -35,7 +35,7 @@ export function getMatrixVariables(model: ModelSpec): VariableDefinition[] {
 		variables.push({
 			variableId: `mtx${mtx}_color`,
 			name: `Matrix ${mtx} Color`,
-			path: Commands.Matrix.Color(mtx),
+			path: Commands.Matrix.RealColor(mtx),
 		})
 	}
 

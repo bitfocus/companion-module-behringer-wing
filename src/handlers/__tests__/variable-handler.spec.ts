@@ -117,9 +117,9 @@ describe('VariableHandler', () => {
 				oscMsg('/ch/4/$name', 'Snare'),
 				oscMsg('/ch/4/in/set/$g', 12.34),
 				oscMsg('/ch/4/pan', -33.6),
-				oscMsg('/ch/4/col', '3'),
+				oscMsg('/ch/4/$col', 3),
 			)
-			expect(values).toMatchObject({ ch4_name: 'Snare', ch4_gain: 12.3, ch4_pan: -34, ch4_color: '3' })
+			expect(values).toMatchObject({ ch4_name: 'Snare', ch4_gain: 12.3, ch4_pan: -34, ch4_color: 3 })
 		})
 	})
 
@@ -156,6 +156,37 @@ describe('VariableHandler', () => {
 			const values = await valuesFor(oscMsg(`${node}/name`, 'Drums'))
 
 			expect(values).toMatchObject({ [`${node.slice(1).replace('/', '')}_name`]: 'Drums' })
+			expect(sent).toEqual([])
+		})
+	})
+
+	// Like the name, a strip linked to an input source shows the source's colour, which only $col reports
+	describe('shown colours', () => {
+		let sent: string[]
+
+		beforeEach(() => {
+			sent = []
+			handler.on('send', (cmd: string) => sent.push(cmd))
+		})
+
+		it.each(['/ch/2', '/aux/3', '/mtx/4', '/main/1'])(
+			'%s/col asks for the shown colour instead of overwriting it',
+			async (node) => {
+				receive(oscMsg(`${node}/$col`, 7))
+				await vi.advanceTimersByTimeAsync(100)
+				receive(oscMsg(`${node}/col`, 1))
+				await vi.advanceTimersByTimeAsync(100)
+
+				const variable = `${node.slice(1).replace('/', '')}_color`
+				expect(Object.assign({}, ...updates)).toMatchObject({ [variable]: 7 })
+				expect(sent).toEqual([`${node}/$col`])
+			},
+		)
+
+		it.each(['/bus/1', '/dca/2'])('%s has no shown colour and keeps using its colour', async (node) => {
+			const values = await valuesFor(oscMsg(`${node}/col`, 5))
+
+			expect(values).toMatchObject({ [`${node.slice(1).replace('/', '')}_color`]: 5 })
 			expect(sent).toEqual([])
 		})
 	})

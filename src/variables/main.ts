@@ -47,7 +47,7 @@ export function getMainVariables(model: ModelSpec): VariableDefinition[] {
 		variables.push({
 			variableId: `main${main}_color`,
 			name: `Main ${main} Color`,
-			path: Commands.Main.Color(main),
+			path: Commands.Main.RealColor(main),
 		})
 	}
 

@@ -52,6 +52,10 @@ export namespace MatrixCommands {
 		return `${Node(matrix)}/col`
 	}
 
+	export function RealColor(matrix: number): string {
+		return `${Node(matrix)}/$col`
+	}
+
 	export function Name(matrix: number): string {
 		return `${Node(matrix)}/name`
 	}

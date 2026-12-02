@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { StateHandler } from '../state-handler.js'
+import { STATE_REGET_INTERVAL, StateHandler } from '../state-handler.js'
 import { getDeskModel } from '../../models/index.js'
 import { createLogger, oscMsg, type FakeLogger } from './helpers.js'
 
@@ -143,6 +143,89 @@ describe('StateHandler', () => {
 
 			await vi.advanceTimersByTimeAsync(1)
 			expect(failed).toEqual(['/ch/1/fdr'])
+		})
+	})
+
+	describe('effective-value events', () => {
+		const requested = () => requests.map(([path]) => path)
+
+		it('gets the plain mute when only $mute arrives, as after another client Sets it', async () => {
+			receive(oscMsg('/ch/1/$mute', 1))
+			await vi.advanceTimersByTimeAsync(0)
+			expect(requested()).toEqual(['/ch/1/mute'])
+		})
+
+		it('gets nothing when the plain value arrives in the same batch, as after a change at the console', async () => {
+			receive(oscMsg('/ch/1/fdr', -3), oscMsg('/ch/1/$fdr', -3), oscMsg('/bus/2/$mute', 0), oscMsg('/bus/2/mute', 0))
+			await vi.advanceTimersByTimeAsync(1000)
+			expect(requested()).toEqual([])
+		})
+
+		it('gets the plain value when an older reply for it came earlier in the batch', async () => {
+			receive(oscMsg('/ch/1/mute', 0), oscMsg('/ch/2/fdr', 0), oscMsg('/ch/1/$mute', 1))
+			await vi.advanceTimersByTimeAsync(0)
+			expect(requested()).toEqual(['/ch/1/mute'])
+		})
+
+		it.each(['/ch/40/$fdr', '/aux/8/$fdr', '/bus/16/$mute', '/mtx/8/$mute', '/main/4/$fdr'])(
+			'gets the plain twin of %s',
+			async (address) => {
+				receive(oscMsg(address, 0))
+				await vi.advanceTimersByTimeAsync(0)
+				expect(requested()).toEqual([address.replace('$', '')])
+			},
+		)
+
+		it('gets nothing for other $ values', async () => {
+			receive(oscMsg('/ch/1/$name', 'Kick'), oscMsg('/ch/1/$col', 3), oscMsg('/ch/1/in/set/$g', 10))
+			await vi.advanceTimersByTimeAsync(1000)
+			expect(requested()).toEqual([])
+		})
+
+		it('bounds the Gets during a burst of $fdr events and gets once more after it', async () => {
+			// A DCA move: the console sends $fdr for every member strip every 10 ms
+			for (let t = 0; t < 2000; t += 10) {
+				if (t > 0) await vi.advanceTimersByTimeAsync(10)
+				receive(oscMsg('/ch/1/$fdr', -t / 100), oscMsg('/ch/2/$fdr', -t / 100))
+			}
+			await vi.advanceTimersByTimeAsync(0)
+			const duringBurst = requested().filter((path) => path === '/ch/1/fdr').length
+			expect(duringBurst).toBe(2000 / STATE_REGET_INTERVAL)
+
+			await vi.advanceTimersByTimeAsync(STATE_REGET_INTERVAL)
+			const afterBurst = requested().filter((path) => path === '/ch/1/fdr').length
+			expect(afterBurst).toBe(duringBurst + 1)
+			expect(requested().filter((path) => path === '/ch/2/fdr')).toHaveLength(afterBurst)
+
+			await vi.advanceTimersByTimeAsync(5 * STATE_REGET_INTERVAL)
+			expect(requested().filter((path) => path === '/ch/1/fdr')).toHaveLength(afterBurst)
+		})
+
+		it('drops the trailing Get when the plain value arrives meanwhile', async () => {
+			receive(oscMsg('/ch/1/$mute', 1))
+			await vi.advanceTimersByTimeAsync(10)
+			receive(oscMsg('/ch/1/$mute', 0))
+			await vi.advanceTimersByTimeAsync(10)
+			receive(oscMsg('/ch/1/mute', 0))
+			await vi.advanceTimersByTimeAsync(5 * STATE_REGET_INTERVAL)
+			expect(requested()).toEqual(['/ch/1/mute'])
+		})
+
+		it('gets again at once for a change after the interval has passed', async () => {
+			receive(oscMsg('/ch/1/$mute', 1))
+			await vi.advanceTimersByTimeAsync(STATE_REGET_INTERVAL)
+			receive(oscMsg('/ch/1/$mute', 0))
+			await vi.advanceTimersByTimeAsync(0)
+			expect(requested()).toEqual(['/ch/1/mute', '/ch/1/mute'])
+		})
+
+		it('clearState cancels a pending trailing Get', async () => {
+			receive(oscMsg('/ch/1/$mute', 1))
+			receive(oscMsg('/ch/1/$mute', 0))
+			await vi.advanceTimersByTimeAsync(0)
+			handler.clearState()
+			await vi.advanceTimersByTimeAsync(5 * STATE_REGET_INTERVAL)
+			expect(requested()).toEqual(['/ch/1/mute'])
 		})
 	})
 

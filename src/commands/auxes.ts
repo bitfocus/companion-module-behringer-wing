@@ -68,6 +68,10 @@ export namespace AuxCommands {
 		return `${Node(aux)}/col`
 	}
 
+	export function RealColor(aux: number): string {
+		return `${Node(aux)}/$col`
+	}
+
 	export function Name(aux: number): string {
 		return `${Node(aux)}/name`
 	}

@@ -91,7 +91,7 @@ export function getAuxVariables(model: ModelSpec): VariableDefinition[] {
 		variables.push({
 			variableId: `aux${aux}_color`,
 			name: `Aux ${aux} Color`,
-			path: Commands.Aux.Color(aux),
+			path: Commands.Aux.RealColor(aux),
 		})
 	}
 
