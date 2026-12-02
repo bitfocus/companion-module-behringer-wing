@@ -24,8 +24,8 @@ export type WingConfig = {
 	prefetchVariablesOnStartup?: boolean
 	startupVariableRequestChunkSize?: number
 	startupVariableRequestChunkWait?: number
-	/** Variable groups to define; unset means all groups */
-	variableGroups?: VariableGroup[]
+	/** Variable groups to leave out; unset means none */
+	skippedVariableGroups?: VariableGroup[]
 
 	// Advanced Option
 	requestTimeout?: number
@@ -49,10 +49,11 @@ export function consolePort(config: WingConfig): number {
 
 /**
  * Variable groups the module defines, fetches and updates.
- * @returns the configured groups, or all groups for configs saved before the field existed
+ * @returns every group not skipped; a missing skip list skips nothing, so groups added later load without an upgrade
  */
-export function variableGroups(config: WingConfig): VariableGroup[] {
-	return config.variableGroups ?? AllVariableGroups
+export function loadedVariableGroups(config: WingConfig): VariableGroup[] {
+	const skipped = config.skippedVariableGroups ?? []
+	return AllVariableGroups.filter((g) => !skipped.includes(g))
 }
 
 export function GetConfigFields(_self: InstanceBaseExt<WingConfig>): SomeCompanionConfigField[] {
@@ -200,13 +201,13 @@ export function GetConfigFields(_self: InstanceBaseExt<WingConfig>): SomeCompani
 		},
 		{
 			type: 'multidropdown',
-			id: 'variableGroups',
-			label: 'Variable Groups',
+			id: 'skippedVariableGroups',
+			label: 'Variable groups to skip',
 			tooltip:
-				'Groups of variables the module creates and fetches. Leaving out groups you do not use makes the variable list faster and reduces traffic with the console. Names, levels, mutes and the other basic strip variables are always created.',
+				'Groups of variables the module does not create, fetch or update. Skipping groups you do not use makes the variable list faster and reduces traffic with the console. Leave empty to load all variables. Names, levels, mutes and the other basic strip variables are always created.',
 			width: 12,
 			choices: VariableGroups.map((g) => ({ id: g.id, label: g.label })),
-			default: AllVariableGroups,
+			default: [],
 			isVisibleExpression: `$(options:show-advanced-options) == true`,
 		},
 		{

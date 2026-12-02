@@ -6,7 +6,7 @@ import type { ModelSpec } from '../models/types.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import * as Commands from '../commands/index.js'
 import { getAllVariables } from '../variables/index.js'
-import { variableGroups } from '../config.js'
+import { loadedVariableGroups } from '../config.js'
 import type { ConnectionHandler } from '../handlers/connection-handler.js'
 
 type SendCommand = ConnectionHandler['sendCommand']
@@ -237,14 +237,14 @@ export class WingState implements IStoredChannelSubject {
 	}
 
 	/**
-	 * Request the values of the variables in the configured groups from the console, in timed chunks.
+	 * Request the values of the variables in the groups not skipped from the console, in timed chunks.
 	 * Also requests the desk status and the scene list, which the module needs regardless of the groups.
 	 */
 	public async requestAllVariables(self: WingInstance): Promise<void> {
 		const model = self.model
 		const sendCommand = self.connection!.sendCommand.bind(self.connection)
 
-		const groups = variableGroups(self.config)
+		const groups = loadedVariableGroups(self.config)
 		const vars = getAllVariables(model, groups)
 
 		const chunkSize = self.config.startupVariableRequestChunkSize ?? 500

@@ -2,7 +2,7 @@ import type { SomeCompanionConfigField, CompanionVariableValues, ModuleLogger } 
 import { InstanceBase, InstanceStatus, Regex, createModuleLogger } from '@companion-module/base'
 import type { InstanceBaseExt, WingTypes } from './types.js'
 import type { WingConfig } from './config.js'
-import { GetConfigFields, consolePort, variableGroups } from './config.js'
+import { GetConfigFields, consolePort, loadedVariableGroups } from './config.js'
 import { createActions } from './actions/index.js'
 import { GetFeedbacksList } from './feedbacks/index.js'
 import type { OscMessage } from 'osc'
@@ -250,7 +250,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 			this.connection?.sendCommand(cmd, arg).catch(() => {})
 		})
 
-		this.variableHandler?.setupVariables(variableGroups(this.config))
+		this.variableHandler?.setupVariables(loadedVariableGroups(this.config))
 	}
 
 	private setupOscForwarder(): void {

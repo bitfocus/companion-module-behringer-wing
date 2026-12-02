@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createFakeInstance } from './mock/instance.js'
-import { GetConfigFields, consolePort, variableGroups } from '../config.js'
+import { GetConfigFields, consolePort, loadedVariableGroups } from '../config.js'
 import { getDeskModel } from '../models/index.js'
 import { WingFull } from '../models/full.js'
 import type { WingModel } from '../models/types.js'
@@ -79,8 +79,8 @@ describe('config fields', () => {
 		})
 	})
 
-	describe('variable groups', () => {
-		const field = all.find((f) => f.id === 'variableGroups')
+	describe('variable groups to skip', () => {
+		const field = all.find((f) => f.id === 'skippedVariableGroups')
 		const allGroups = [
 			'channel-sends',
 			'aux-sends',
@@ -93,11 +93,11 @@ describe('config fields', () => {
 			'gpio',
 		]
 
-		it('is an advanced multi-select of every group, all selected by default', () => {
+		it('is an advanced multi-select of every group, none selected by default', () => {
 			expect(field).toMatchObject({
 				type: 'multidropdown',
-				label: 'Variable Groups',
-				default: allGroups,
+				label: 'Variable groups to skip',
+				default: [],
 				isVisibleExpression: `$(options:show-advanced-options) == true`,
 			})
 			expect(field?.type === 'multidropdown' && field.choices.map((c) => c.id)).toEqual(allGroups)
@@ -105,19 +105,44 @@ describe('config fields', () => {
 
 		it('sits right after the variable request fields', () => {
 			const ids = all.map((f) => f.id)
-			expect(ids.indexOf('variableGroups')).toBe(ids.indexOf('startupVariableRequestChunkWait') + 1)
+			expect(ids.indexOf('skippedVariableGroups')).toBe(ids.indexOf('startupVariableRequestChunkWait') + 1)
 		})
 	})
 })
 
-describe('variableGroups', () => {
-	it('uses the selected groups', () => {
-		expect(variableGroups({ variableGroups: ['usb', 'gpio'] })).toEqual(['usb', 'gpio'])
-		expect(variableGroups({ variableGroups: [] })).toEqual([])
+describe('loadedVariableGroups', () => {
+	it('loads every group except the skipped ones', () => {
+		expect(loadedVariableGroups({ skippedVariableGroups: ['channel-sends', 'usb', 'gpio'] })).toEqual([
+			'aux-sends',
+			'bus-sends',
+			'main-sends',
+			'talkback',
+			'wlive',
+			'show-control',
+		])
 	})
 
-	it('falls back to every group when unset, so older configs keep all variables', () => {
-		expect(variableGroups({})).toHaveLength(9)
+	it('loads nothing optional when every group is skipped', () => {
+		expect(
+			loadedVariableGroups({
+				skippedVariableGroups: [
+					'channel-sends',
+					'aux-sends',
+					'bus-sends',
+					'main-sends',
+					'talkback',
+					'usb',
+					'wlive',
+					'show-control',
+					'gpio',
+				],
+			}),
+		).toEqual([])
+	})
+
+	it('loads every group when the value is missing, so configs need no upgrade', () => {
+		expect(loadedVariableGroups({})).toHaveLength(9)
+		expect(loadedVariableGroups({ skippedVariableGroups: [] })).toHaveLength(9)
 	})
 })
 

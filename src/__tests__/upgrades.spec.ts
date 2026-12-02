@@ -15,7 +15,6 @@ const [
 	consolePortScript,
 	sendMuteScript,
 	eqParameterScript,
-	variableGroupsScript,
 ] = UpgradeScripts
 
 const context = { currentConfig: {} as WingConfig }
@@ -40,7 +39,7 @@ function props(
 
 describe('upgrade scripts', () => {
 	it('keeps every script in place, since Companion tracks them by index', () => {
-		expect(UpgradeScripts).toHaveLength(7)
+		expect(UpgradeScripts).toHaveLength(6)
 	})
 
 	describe('v2.2.0 recorder state', () => {
@@ -271,34 +270,6 @@ describe('upgrade scripts', () => {
 			)
 			expect(result.updatedActions).toEqual([])
 			expect(result.updatedFeedbacks).toEqual([])
-		})
-	})
-
-	describe('variable groups', () => {
-		it('selects every group on configs without the field, so existing connections keep all variables', () => {
-			const result = variableGroupsScript(context, props({ config: { host: '10.0.0.5' } }))
-			expect(result.updatedConfig).toEqual({
-				host: '10.0.0.5',
-				variableGroups: [
-					'channel-sends',
-					'aux-sends',
-					'bus-sends',
-					'main-sends',
-					'talkback',
-					'usb',
-					'wlive',
-					'show-control',
-					'gpio',
-				],
-			})
-		})
-
-		it('leaves a selection alone, even an empty one', () => {
-			expect(variableGroupsScript(context, props({ config: { variableGroups: [] } })).updatedConfig).toBeNull()
-		})
-
-		it('leaves a missing config alone', () => {
-			expect(variableGroupsScript(context, props({})).updatedConfig).toBeNull()
 		})
 	})
 })
