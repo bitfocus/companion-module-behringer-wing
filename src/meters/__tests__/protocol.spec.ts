@@ -102,6 +102,23 @@ describe('parseMeterPacket', () => {
 		expect(parseMeterPacket(Buffer.alloc(2), id, plan)).toBeUndefined()
 	})
 
+	it('reads the blocks of a mixed plan in plan order', () => {
+		const mixed = buildMeterPlan(['aux', 'bus', 'main', 'mtx'], { ...full, auxes: 1, busses: 1, mains: 1, matrices: 1 })
+		const buf = packet(id, [
+			block([-256, -256, -256, -256]),
+			block([-512, -512, -512, -512]),
+			block([-768, -768, -768, -768]),
+			block([-1024, -1024, -1024, -1024]),
+		])
+		const values = parseMeterPacket(buf, id, mixed)
+		expect(mixed.variableIds.map((v, i) => [v, values?.[i]]).filter(([v]) => String(v).endsWith('out_l'))).toEqual([
+			['aux1_meter_out_l', -1],
+			['bus1_meter_out_l', -2],
+			['main1_meter_out_l', -3],
+			['mtx1_meter_out_l', -4],
+		])
+	})
+
 	it('parses a longer packet up to the plan length', () => {
 		const blocks = [block([0, 0, 0, 0]), block([0, 0, 0, 0]), block([0, 0, 0, 0]), block([256, 256, 256, 256])]
 		expect(parseMeterPacket(packet(id, blocks), id, plan)).toHaveLength(12)

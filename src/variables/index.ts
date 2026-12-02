@@ -40,6 +40,10 @@ export const VariableGroups = [
 	{ id: 'show-control', label: 'Show control', source: getShowControlVariables, optIn: false },
 	{ id: 'gpio', label: 'GPIO', source: getGpioVariables, optIn: false },
 	{ id: 'meters-ch', label: 'Channel meters', source: meterVariables('ch'), optIn: true, meterKind: 'ch' },
+	{ id: 'meters-aux', label: 'Aux meters', source: meterVariables('aux'), optIn: true, meterKind: 'aux' },
+	{ id: 'meters-bus', label: 'Bus meters', source: meterVariables('bus'), optIn: true, meterKind: 'bus' },
+	{ id: 'meters-main', label: 'Main meters', source: meterVariables('main'), optIn: true, meterKind: 'main' },
+	{ id: 'meters-mtx', label: 'Matrix meters', source: meterVariables('mtx'), optIn: true, meterKind: 'mtx' },
 ] as const satisfies readonly {
 	id: string
 	label: string

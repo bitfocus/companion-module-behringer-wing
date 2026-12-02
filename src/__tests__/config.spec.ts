@@ -172,7 +172,13 @@ describe('meter fields', () => {
 		const meters = field('meterGroups')
 		expect(meters).toMatchObject({ type: 'multidropdown', label: 'Meters', default: [] })
 		expect(meters?.isVisibleExpression).toBeUndefined()
-		expect(meters?.type === 'multidropdown' && meters.choices).toEqual([{ id: 'meters-ch', label: 'Channel meters' }])
+		expect(meters?.type === 'multidropdown' && meters.choices).toEqual([
+			{ id: 'meters-ch', label: 'Channel meters' },
+			{ id: 'meters-aux', label: 'Aux meters' },
+			{ id: 'meters-bus', label: 'Bus meters' },
+			{ id: 'meters-main', label: 'Main meters' },
+			{ id: 'meters-mtx', label: 'Matrix meters' },
+		])
 		expect(meters?.tooltip).toMatch(/extra network connection/)
 		expect(ids.indexOf('meterGroups')).toBe(ids.indexOf('prefetchVariablesOnStartup') + 1)
 	})
@@ -203,6 +209,12 @@ describe('meter fields', () => {
 describe('meterKinds', () => {
 	it('gives the strip kinds of the enabled meter groups', () => {
 		expect(meterKinds({ meterGroups: ['meters-ch'] })).toEqual(['ch'])
+	})
+
+	it('gives the kinds in group order, whatever order they were picked in', () => {
+		expect(meterKinds({ meterGroups: ['meters-mtx', 'meters-aux', 'meters-ch', 'meters-main', 'meters-bus'] })).toEqual(
+			['ch', 'aux', 'bus', 'main', 'mtx'],
+		)
 	})
 
 	it('gives none when no meter group is enabled or the value is missing', () => {

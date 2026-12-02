@@ -158,7 +158,13 @@ describe('variable groups', () => {
 
 	it('leaves the opt-in meter groups out by default', () => {
 		expect(getAllVariables(full).some((v) => v.variableId.includes('_meter_'))).toBe(false)
-		expect(VariableGroups.filter((g) => g.optIn).map((g) => g.id)).toEqual(['meters-ch'])
+		expect(VariableGroups.filter((g) => g.optIn).map((g) => g.id)).toEqual([
+			'meters-ch',
+			'meters-aux',
+			'meters-bus',
+			'meters-main',
+			'meters-mtx',
+		])
 	})
 
 	it('always defines the strip basics and the status variables', () => {
@@ -180,6 +186,10 @@ describe('variable groups', () => {
 		['show-control', 13, 'active_scene_name'],
 		['gpio', 4, 'gpio4'],
 		['meters-ch', 160, 'ch40_meter_out_r'],
+		['meters-aux', 32, 'aux8_meter_out_r'],
+		['meters-bus', 64, 'bus16_meter_out_r'],
+		['meters-main', 16, 'main4_meter_out_r'],
+		['meters-mtx', 32, 'mtx8_meter_out_r'],
 	])('the %s group adds %i variables such as %s', (group, count, sample) => {
 		const ids = idsFor([group])
 		expect(ids).toHaveLength(always.length + count)
