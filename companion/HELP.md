@@ -154,6 +154,7 @@ If you continue to experience issues, you can open an issue on the [GitHub repos
 | Control       | Set Light Intensities              | Set the intensities of console lights. (leave empty for no change)                              |
 | Control       | Set Selected                       | Set Selected Channel Strip                                                                      |
 | Control       | Set SOF                            | Set Sends on Fader                                                                              |
+| FX            | FX Tap Tempo                       | Set the delay time of a delay FX by tapping the button in tempo                                 |
 | IO            | Set Main/Alt Switch                | Sets the desk to use the configured main/alt input sources.                                     |
 | Matrix        | Adjust Direct Input Level          | Adjust the level of a direct input on a matrix                                                  |
 | Matrix        | Invert Direct Input                | Invert the polarity of a direct input on a matrix                                               |
