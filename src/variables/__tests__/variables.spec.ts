@@ -60,7 +60,7 @@ describe('variable definitions', () => {
 	})
 
 	it('defines channel send variables for every bus, main and matrix', () => {
-		const perChannel = 6 + full.busses * 3 + full.mains * 2 + full.matrices * 3
+		const perChannel = 7 + full.busses * 3 + full.mains * 2 + full.matrices * 3
 		expect(getChannelVariables(full)).toHaveLength(full.channels * perChannel)
 	})
 
@@ -74,6 +74,8 @@ describe('variable definitions', () => {
 		['ch3_mtx2_pan', 'Channel 3 to Matrix 2 Pan', '/ch/3/send/MX2/pan'],
 		['ch2_main4_mute', 'Channel 2 to Main 4 Mute', '/ch/2/main/4/on'],
 		['aux8_mute', 'Aux 8 Mute', '/aux/8/mute'],
+		['ch40_phantom', 'Channel 40 Phantom Power', '/ch/40/in/set/$vph'],
+		['aux8_phantom', 'Aux 8 Phantom Power', '/aux/8/in/set/$vph'],
 		['main1_mtx8_level', 'Main 1 to Matrix 8 Level', '/main/1/send/MX8/lvl'],
 		['mtx8_level', 'Matrix 8 Level', '/mtx/8/fdr'],
 		['dca16_mute', 'DCA 16 Mute', '/dca/16/mute'],

@@ -12,6 +12,7 @@ import { getAllVariables } from '../variables/index.js'
 const RE_NAME = /\/(\w+)\/(\d+)\/\$?name/
 const STRIPS_WITH_SHOWN_NAME = new Set(['ch', 'aux', 'mtx', 'main'])
 const RE_GAIN = /\/(\w+)\/(\d+)\/in\/set\/\$g/
+const RE_PHANTOM = /^\/(ch|aux)\/(\d+)\/in\/set\/\$vph$/
 const RE_MUTE = /^\/(ch|aux|bus|mtx|main|dca|mgrp)\/(\d+)(?:\/(send|main)\/(?:(MX)(\d+)|(\d+))\/(mute|on)|\/(mute))$/
 const RE_FADER = /^\/(\w+)\/(\w+)(?:\/(\w+)\/(\w+))?\/(fdr|lvl|\$fdr|\$lvl)$/
 const RE_PAN = /^\/(\w+)\/(\w+)(?:\/(\w+)\/(\w+))?\/(pan|\$pan)$/
@@ -75,6 +76,7 @@ export class VariableHandler extends EventEmitter {
 			const result =
 				this.updateNameVariables(path, args[0]?.value as string) ??
 				this.updateGainVariables(path, args[0]?.value as number) ??
+				this.updatePhantomVariables(path, args[0]?.value as number) ??
 				this.updateMuteVariables(path, args[0]?.value as number) ??
 				this.updateFaderVariables(path, args[0]?.value as number) ??
 				this.updatePanoramaVariables(path, args[0]?.value as number) ??
@@ -126,6 +128,15 @@ export class VariableHandler extends EventEmitter {
 		const num = match[2]
 		value = this.round(value, 1)
 		return [{ name: `${base}${num}_gain`, value }]
+	}
+
+	private updatePhantomVariables(path: string, value: number): VariableUpdate[] | undefined {
+		const match = path.match(RE_PHANTOM)
+		if (!match) {
+			return
+		}
+
+		return [{ name: `${match[1]}${match[2]}_phantom`, value }]
 	}
 
 	private updateMuteVariables(path: string, value: number): VariableUpdate[] | undefined {

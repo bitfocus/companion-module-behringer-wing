@@ -97,6 +97,11 @@ describe('VariableHandler', () => {
 			expect(values).toMatchObject({ ch1_bus3_mute: 0, aux2_mtx1_mute: 1 })
 		})
 
+		it('reports phantom power as 1 when on and 0 when off', async () => {
+			const values = await valuesFor(oscMsg('/ch/40/in/set/$vph', 1), oscMsg('/aux/3/in/set/$vph', 0))
+			expect(values).toMatchObject({ ch40_phantom: 1, aux3_phantom: 0 })
+		})
+
 		it('maps names, gain, pan and colour', async () => {
 			const values = await valuesFor(
 				oscMsg('/ch/4/$name', 'Snare'),

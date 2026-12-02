@@ -17,6 +17,11 @@ export function getAuxVariables(model: ModelSpec): VariableDefinition[] {
 			path: Commands.Aux.InputGain(aux),
 		})
 		variables.push({
+			variableId: `aux${aux}_phantom`,
+			name: `Aux ${aux} Phantom Power`,
+			path: Commands.Aux.InputPhantomPower(aux),
+		})
+		variables.push({
 			variableId: `aux${aux}_mute`,
 			name: `Aux ${aux} Mute`,
 			path: Commands.Aux.Mute(aux),
