@@ -1,0 +1,3639 @@
+{
+	"main-alt-switch": {
+		"type": "boolean",
+		"name": "Main/Alt Input Source",
+		"description": "React to the selected input source group (Main or Alt).",
+		"options": [
+			{
+				"type": "dropdown",
+				"label": "Selected",
+				"id": "sel",
+				"default": "1",
+				"choices": [
+					{
+						"id": "1",
+						"label": "Main"
+					},
+					{
+						"id": "0",
+						"label": "Alt"
+					}
+				],
+				"expressionDescription": "Valid values: 1 (Main), 0 (Alt)"
+			}
+		],
+		"defaultStyle": {
+			"bgcolor": 65280,
+			"color": 0
+		}
+	},
+	"aes-status": {
+		"type": "boolean",
+		"name": "AES Status",
+		"description": "Status of an AES Connection",
+		"options": [
+			{
+				"type": "dropdown",
+				"label": "Interface",
+				"id": "aes",
+				"default": "A",
+				"choices": [
+					{
+						"id": "A",
+						"label": "AES A"
+					},
+					{
+						"id": "B",
+						"label": "AES B"
+					},
+					{
+						"id": "C",
+						"label": "AES C"
+					}
+				],
+				"expressionDescription": "Valid values: A (AES A), B (AES B), C (AES C)"
+			},
+			{
+				"type": "dropdown",
+				"label": "Status",
+				"id": "status",
+				"default": "OK",
+				"choices": [
+					{
+						"id": "OK",
+						"label": "OK"
+					},
+					{
+						"id": "ERR",
+						"label": "Error"
+					},
+					{
+						"id": "UPD",
+						"label": "Updating"
+					},
+					{
+						"id": "-",
+						"label": "Not Connected"
+					}
+				],
+				"expressionDescription": "Valid values: OK (OK), ERR (Error), UPD (Updating), - (Not Connected)"
+			}
+		],
+		"defaultStyle": {
+			"bgcolor": 65280,
+			"color": 0
+		}
+	},
+	"mute": {
+		"type": "boolean",
+		"name": "Mute",
+		"description": "React to a change in a channel's mute state, optionally including DCA and mute group mutes",
+		"options": [
+			{
+				"type": "dropdown",
+				"label": "Selection",
+				"id": "sel",
+				"default": "/ch/1",
+				"choices": [
+					{
+						"id": "/ch/1",
+						"label": "Channel 1"
+					},
+					{
+						"id": "/ch/2",
+						"label": "Channel 2"
+					},
+					{
+						"id": "/ch/3",
+						"label": "Channel 3"
+					},
+					{
+						"id": "/ch/4",
+						"label": "Channel 4"
+					},
+					{
+						"id": "/ch/5",
+						"label": "Channel 5"
+					},
+					{
+						"id": "/ch/6",
+						"label": "Channel 6"
+					},
+					{
+						"id": "/ch/7",
+						"label": "Channel 7"
+					},
+					{
+						"id": "/ch/8",
+						"label": "Channel 8"
+					},
+					{
+						"id": "/ch/9",
+						"label": "Channel 9"
+					},
+					{
+						"id": "/ch/10",
+						"label": "Channel 10"
+					},
+					{
+						"id": "/ch/11",
+						"label": "Channel 11"
+					},
+					{
+						"id": "/ch/12",
+						"label": "Channel 12"
+					},
+					{
+						"id": "/ch/13",
+						"label": "Channel 13"
+					},
+					{
+						"id": "/ch/14",
+						"label": "Channel 14"
+					},
+					{
+						"id": "/ch/15",
+						"label": "Channel 15"
+					},
+					{
+						"id": "/ch/16",
+						"label": "Channel 16"
+					},
+					{
+						"id": "/ch/17",
+						"label": "Channel 17"
+					},
+					{
+						"id": "/ch/18",
+						"label": "Channel 18"
+					},
+					{
+						"id": "/ch/19",
+						"label": "Channel 19"
+					},
+					{
+						"id": "/ch/20",
+						"label": "Channel 20"
+					},
+					{
+						"id": "/ch/21",
+						"label": "Channel 21"
+					},
+					{
+						"id": "/ch/22",
+						"label": "Channel 22"
+					},
+					{
+						"id": "/ch/23",
+						"label": "Channel 23"
+					},
+					{
+						"id": "/ch/24",
+						"label": "Channel 24"
+					},
+					{
+						"id": "/ch/25",
+						"label": "Channel 25"
+					},
+					{
+						"id": "/ch/26",
+						"label": "Channel 26"
+					},
+					{
+						"id": "/ch/27",
+						"label": "Channel 27"
+					},
+					{
+						"id": "/ch/28",
+						"label": "Channel 28"
+					},
+					{
+						"id": "/ch/29",
+						"label": "Channel 29"
+					},
+					{
+						"id": "/ch/30",
+						"label": "Channel 30"
+					},
+					{
+						"id": "/ch/31",
+						"label": "Channel 31"
+					},
+					{
+						"id": "/ch/32",
+						"label": "Channel 32"
+					},
+					{
+						"id": "/ch/33",
+						"label": "Channel 33"
+					},
+					{
+						"id": "/ch/34",
+						"label": "Channel 34"
+					},
+					{
+						"id": "/ch/35",
+						"label": "Channel 35"
+					},
+					{
+						"id": "/ch/36",
+						"label": "Channel 36"
+					},
+					{
+						"id": "/ch/37",
+						"label": "Channel 37"
+					},
+					{
+						"id": "/ch/38",
+						"label": "Channel 38"
+					},
+					{
+						"id": "/ch/39",
+						"label": "Channel 39"
+					},
+					{
+						"id": "/ch/40",
+						"label": "Channel 40"
+					},
+					{
+						"id": "/aux/1",
+						"label": "Aux 1"
+					},
+					{
+						"id": "/aux/2",
+						"label": "Aux 2"
+					},
+					{
+						"id": "/aux/3",
+						"label": "Aux 3"
+					},
+					{
+						"id": "/aux/4",
+						"label": "Aux 4"
+					},
+					{
+						"id": "/aux/5",
+						"label": "Aux 5"
+					},
+					{
+						"id": "/aux/6",
+						"label": "Aux 6"
+					},
+					{
+						"id": "/aux/7",
+						"label": "Aux 7"
+					},
+					{
+						"id": "/aux/8",
+						"label": "Aux 8"
+					},
+					{
+						"id": "/bus/1",
+						"label": "Bus 1"
+					},
+					{
+						"id": "/bus/2",
+						"label": "Bus 2"
+					},
+					{
+						"id": "/bus/3",
+						"label": "Bus 3"
+					},
+					{
+						"id": "/bus/4",
+						"label": "Bus 4"
+					},
+					{
+						"id": "/bus/5",
+						"label": "Bus 5"
+					},
+					{
+						"id": "/bus/6",
+						"label": "Bus 6"
+					},
+					{
+						"id": "/bus/7",
+						"label": "Bus 7"
+					},
+					{
+						"id": "/bus/8",
+						"label": "Bus 8"
+					},
+					{
+						"id": "/bus/9",
+						"label": "Bus 9"
+					},
+					{
+						"id": "/bus/10",
+						"label": "Bus 10"
+					},
+					{
+						"id": "/bus/11",
+						"label": "Bus 11"
+					},
+					{
+						"id": "/bus/12",
+						"label": "Bus 12"
+					},
+					{
+						"id": "/bus/13",
+						"label": "Bus 13"
+					},
+					{
+						"id": "/bus/14",
+						"label": "Bus 14"
+					},
+					{
+						"id": "/bus/15",
+						"label": "Bus 15"
+					},
+					{
+						"id": "/bus/16",
+						"label": "Bus 16"
+					},
+					{
+						"id": "/mtx/1",
+						"label": "Matrix 1"
+					},
+					{
+						"id": "/mtx/2",
+						"label": "Matrix 2"
+					},
+					{
+						"id": "/mtx/3",
+						"label": "Matrix 3"
+					},
+					{
+						"id": "/mtx/4",
+						"label": "Matrix 4"
+					},
+					{
+						"id": "/mtx/5",
+						"label": "Matrix 5"
+					},
+					{
+						"id": "/mtx/6",
+						"label": "Matrix 6"
+					},
+					{
+						"id": "/mtx/7",
+						"label": "Matrix 7"
+					},
+					{
+						"id": "/mtx/8",
+						"label": "Matrix 8"
+					},
+					{
+						"id": "/main/1",
+						"label": "Main 1"
+					},
+					{
+						"id": "/main/2",
+						"label": "Main 2"
+					},
+					{
+						"id": "/main/3",
+						"label": "Main 3"
+					},
+					{
+						"id": "/main/4",
+						"label": "Main 4"
+					},
+					{
+						"id": "/dca/1",
+						"label": "DCA 1"
+					},
+					{
+						"id": "/dca/2",
+						"label": "DCA 2"
+					},
+					{
+						"id": "/dca/3",
+						"label": "DCA 3"
+					},
+					{
+						"id": "/dca/4",
+						"label": "DCA 4"
+					},
+					{
+						"id": "/dca/5",
+						"label": "DCA 5"
+					},
+					{
+						"id": "/dca/6",
+						"label": "DCA 6"
+					},
+					{
+						"id": "/dca/7",
+						"label": "DCA 7"
+					},
+					{
+						"id": "/dca/8",
+						"label": "DCA 8"
+					},
+					{
+						"id": "/dca/9",
+						"label": "DCA 9"
+					},
+					{
+						"id": "/dca/10",
+						"label": "DCA 10"
+					},
+					{
+						"id": "/dca/11",
+						"label": "DCA 11"
+					},
+					{
+						"id": "/dca/12",
+						"label": "DCA 12"
+					},
+					{
+						"id": "/dca/13",
+						"label": "DCA 13"
+					},
+					{
+						"id": "/dca/14",
+						"label": "DCA 14"
+					},
+					{
+						"id": "/dca/15",
+						"label": "DCA 15"
+					},
+					{
+						"id": "/dca/16",
+						"label": "DCA 16"
+					},
+					{
+						"id": "/mgrp/1",
+						"label": "Mute Group 1"
+					},
+					{
+						"id": "/mgrp/2",
+						"label": "Mute Group 2"
+					},
+					{
+						"id": "/mgrp/3",
+						"label": "Mute Group 3"
+					},
+					{
+						"id": "/mgrp/4",
+						"label": "Mute Group 4"
+					},
+					{
+						"id": "/mgrp/5",
+						"label": "Mute Group 5"
+					},
+					{
+						"id": "/mgrp/6",
+						"label": "Mute Group 6"
+					},
+					{
+						"id": "/mgrp/7",
+						"label": "Mute Group 7"
+					},
+					{
+						"id": "/mgrp/8",
+						"label": "Mute Group 8"
+					}
+				],
+				"expressionDescription": "Valid values: /ch/1 to /ch/40, /aux/1 to /aux/8, /bus/1 to /bus/16, /mtx/1 to /mtx/8, /main/1 to /main/4, /dca/1 to /dca/16, /mgrp/1 to /mgrp/8"
+			},
+			{
+				"type": "dropdown",
+				"label": "State",
+				"id": "mute",
+				"default": "1",
+				"choices": [
+					{
+						"id": "1",
+						"label": "Mute"
+					},
+					{
+						"id": "0",
+						"label": "Unmute"
+					}
+				],
+				"tooltip": "Select whether to Mute, Unmute or Toggle your selected target",
+				"expressionDescription": "Valid values: 1 (Mute), 0 (Unmute)"
+			},
+			{
+				"type": "checkbox",
+				"label": "Include DCA and mute group mutes",
+				"id": "include_dca_mgrp",
+				"default": false,
+				"tooltip": "Also count the strip as muted while a DCA or mute group mutes it. Has no effect on DCAs and mute groups."
+			}
+		],
+		"defaultStyle": {
+			"bgcolor": 65280,
+			"color": 0
+		}
+	},
+	"send-mute": {
+		"type": "boolean",
+		"name": "Send Mute",
+		"description": "React to a change in a channel's send mute state",
+		"options": [
+			{
+				"type": "dropdown",
+				"label": "From",
+				"id": "src",
+				"default": "/ch/1",
+				"choices": [
+					{
+						"id": "/ch/1",
+						"label": "Channel 1"
+					},
+					{
+						"id": "/ch/2",
+						"label": "Channel 2"
+					},
+					{
+						"id": "/ch/3",
+						"label": "Channel 3"
+					},
+					{
+						"id": "/ch/4",
+						"label": "Channel 4"
+					},
+					{
+						"id": "/ch/5",
+						"label": "Channel 5"
+					},
+					{
+						"id": "/ch/6",
+						"label": "Channel 6"
+					},
+					{
+						"id": "/ch/7",
+						"label": "Channel 7"
+					},
+					{
+						"id": "/ch/8",
+						"label": "Channel 8"
+					},
+					{
+						"id": "/ch/9",
+						"label": "Channel 9"
+					},
+					{
+						"id": "/ch/10",
+						"label": "Channel 10"
+					},
+					{
+						"id": "/ch/11",
+						"label": "Channel 11"
+					},
+					{
+						"id": "/ch/12",
+						"label": "Channel 12"
+					},
+					{
+						"id": "/ch/13",
+						"label": "Channel 13"
+					},
+					{
+						"id": "/ch/14",
+						"label": "Channel 14"
+					},
+					{
+						"id": "/ch/15",
+						"label": "Channel 15"
+					},
+					{
+						"id": "/ch/16",
+						"label": "Channel 16"
+					},
+					{
+						"id": "/ch/17",
+						"label": "Channel 17"
+					},
+					{
+						"id": "/ch/18",
+						"label": "Channel 18"
+					},
+					{
+						"id": "/ch/19",
+						"label": "Channel 19"
+					},
+					{
+						"id": "/ch/20",
+						"label": "Channel 20"
+					},
+					{
+						"id": "/ch/21",
+						"label": "Channel 21"
+					},
+					{
+						"id": "/ch/22",
+						"label": "Channel 22"
+					},
+					{
+						"id": "/ch/23",
+						"label": "Channel 23"
+					},
+					{
+						"id": "/ch/24",
+						"label": "Channel 24"
+					},
+					{
+						"id": "/ch/25",
+						"label": "Channel 25"
+					},
+					{
+						"id": "/ch/26",
+						"label": "Channel 26"
+					},
+					{
+						"id": "/ch/27",
+						"label": "Channel 27"
+					},
+					{
+						"id": "/ch/28",
+						"label": "Channel 28"
+					},
+					{
+						"id": "/ch/29",
+						"label": "Channel 29"
+					},
+					{
+						"id": "/ch/30",
+						"label": "Channel 30"
+					},
+					{
+						"id": "/ch/31",
+						"label": "Channel 31"
+					},
+					{
+						"id": "/ch/32",
+						"label": "Channel 32"
+					},
+					{
+						"id": "/ch/33",
+						"label": "Channel 33"
+					},
+					{
+						"id": "/ch/34",
+						"label": "Channel 34"
+					},
+					{
+						"id": "/ch/35",
+						"label": "Channel 35"
+					},
+					{
+						"id": "/ch/36",
+						"label": "Channel 36"
+					},
+					{
+						"id": "/ch/37",
+						"label": "Channel 37"
+					},
+					{
+						"id": "/ch/38",
+						"label": "Channel 38"
+					},
+					{
+						"id": "/ch/39",
+						"label": "Channel 39"
+					},
+					{
+						"id": "/ch/40",
+						"label": "Channel 40"
+					},
+					{
+						"id": "/aux/1",
+						"label": "Aux 1"
+					},
+					{
+						"id": "/aux/2",
+						"label": "Aux 2"
+					},
+					{
+						"id": "/aux/3",
+						"label": "Aux 3"
+					},
+					{
+						"id": "/aux/4",
+						"label": "Aux 4"
+					},
+					{
+						"id": "/aux/5",
+						"label": "Aux 5"
+					},
+					{
+						"id": "/aux/6",
+						"label": "Aux 6"
+					},
+					{
+						"id": "/aux/7",
+						"label": "Aux 7"
+					},
+					{
+						"id": "/aux/8",
+						"label": "Aux 8"
+					},
+					{
+						"id": "/bus/1",
+						"label": "Bus 1"
+					},
+					{
+						"id": "/bus/2",
+						"label": "Bus 2"
+					},
+					{
+						"id": "/bus/3",
+						"label": "Bus 3"
+					},
+					{
+						"id": "/bus/4",
+						"label": "Bus 4"
+					},
+					{
+						"id": "/bus/5",
+						"label": "Bus 5"
+					},
+					{
+						"id": "/bus/6",
+						"label": "Bus 6"
+					},
+					{
+						"id": "/bus/7",
+						"label": "Bus 7"
+					},
+					{
+						"id": "/bus/8",
+						"label": "Bus 8"
+					},
+					{
+						"id": "/bus/9",
+						"label": "Bus 9"
+					},
+					{
+						"id": "/bus/10",
+						"label": "Bus 10"
+					},
+					{
+						"id": "/bus/11",
+						"label": "Bus 11"
+					},
+					{
+						"id": "/bus/12",
+						"label": "Bus 12"
+					},
+					{
+						"id": "/bus/13",
+						"label": "Bus 13"
+					},
+					{
+						"id": "/bus/14",
+						"label": "Bus 14"
+					},
+					{
+						"id": "/bus/15",
+						"label": "Bus 15"
+					},
+					{
+						"id": "/bus/16",
+						"label": "Bus 16"
+					},
+					{
+						"id": "/main/1",
+						"label": "Main 1"
+					},
+					{
+						"id": "/main/2",
+						"label": "Main 2"
+					},
+					{
+						"id": "/main/3",
+						"label": "Main 3"
+					},
+					{
+						"id": "/main/4",
+						"label": "Main 4"
+					}
+				],
+				"expressionDescription": "Valid values: /ch/1 to /ch/40, /aux/1 to /aux/8, /bus/1 to /bus/16, /main/1 to /main/4"
+			},
+			{
+				"type": "dropdown",
+				"label": "To",
+				"id": "dest",
+				"default": "/bus/1",
+				"choices": [
+					{
+						"id": "/bus/1",
+						"label": "Bus 1"
+					},
+					{
+						"id": "/bus/2",
+						"label": "Bus 2"
+					},
+					{
+						"id": "/bus/3",
+						"label": "Bus 3"
+					},
+					{
+						"id": "/bus/4",
+						"label": "Bus 4"
+					},
+					{
+						"id": "/bus/5",
+						"label": "Bus 5"
+					},
+					{
+						"id": "/bus/6",
+						"label": "Bus 6"
+					},
+					{
+						"id": "/bus/7",
+						"label": "Bus 7"
+					},
+					{
+						"id": "/bus/8",
+						"label": "Bus 8"
+					},
+					{
+						"id": "/bus/9",
+						"label": "Bus 9"
+					},
+					{
+						"id": "/bus/10",
+						"label": "Bus 10"
+					},
+					{
+						"id": "/bus/11",
+						"label": "Bus 11"
+					},
+					{
+						"id": "/bus/12",
+						"label": "Bus 12"
+					},
+					{
+						"id": "/bus/13",
+						"label": "Bus 13"
+					},
+					{
+						"id": "/bus/14",
+						"label": "Bus 14"
+					},
+					{
+						"id": "/bus/15",
+						"label": "Bus 15"
+					},
+					{
+						"id": "/bus/16",
+						"label": "Bus 16"
+					},
+					{
+						"id": "/main/1",
+						"label": "Main 1"
+					},
+					{
+						"id": "/main/2",
+						"label": "Main 2"
+					},
+					{
+						"id": "/main/3",
+						"label": "Main 3"
+					},
+					{
+						"id": "/main/4",
+						"label": "Main 4"
+					},
+					{
+						"id": "/mtx/1",
+						"label": "Matrix 1"
+					},
+					{
+						"id": "/mtx/2",
+						"label": "Matrix 2"
+					},
+					{
+						"id": "/mtx/3",
+						"label": "Matrix 3"
+					},
+					{
+						"id": "/mtx/4",
+						"label": "Matrix 4"
+					},
+					{
+						"id": "/mtx/5",
+						"label": "Matrix 5"
+					},
+					{
+						"id": "/mtx/6",
+						"label": "Matrix 6"
+					},
+					{
+						"id": "/mtx/7",
+						"label": "Matrix 7"
+					},
+					{
+						"id": "/mtx/8",
+						"label": "Matrix 8"
+					}
+				],
+				"tooltip": "Main sources can only send to Matrices.",
+				"expressionDescription": "Valid values: /bus/1 to /bus/16, /main/1 to /main/4, /mtx/1 to /mtx/8"
+			},
+			{
+				"type": "static-text",
+				"id": "send_dest_note",
+				"label": "",
+				"value": "Main sources can only send to Matrices."
+			},
+			{
+				"type": "dropdown",
+				"label": "Mute",
+				"id": "mute",
+				"default": "1",
+				"choices": [
+					{
+						"id": "1",
+						"label": "Mute"
+					},
+					{
+						"id": "0",
+						"label": "Unmute"
+					}
+				],
+				"tooltip": "Select whether to Mute, Unmute or Toggle your selected target",
+				"expressionDescription": "Valid values: 1 (Mute), 0 (Unmute)"
+			}
+		],
+		"defaultStyle": {
+			"bgcolor": 65280,
+			"color": 0
+		}
+	},
+	"fader-level": {
+		"type": "boolean",
+		"name": "Fader Level",
+		"description": "React to a strip, matrix direct input or monitor level compared to a level in dB",
+		"options": [
+			{
+				"type": "dropdown",
+				"label": "Selection",
+				"id": "sel",
+				"default": "/ch/1",
+				"choices": [
+					{
+						"id": "/ch/1",
+						"label": "Channel 1"
+					},
+					{
+						"id": "/ch/2",
+						"label": "Channel 2"
+					},
+					{
+						"id": "/ch/3",
+						"label": "Channel 3"
+					},
+					{
+						"id": "/ch/4",
+						"label": "Channel 4"
+					},
+					{
+						"id": "/ch/5",
+						"label": "Channel 5"
+					},
+					{
+						"id": "/ch/6",
+						"label": "Channel 6"
+					},
+					{
+						"id": "/ch/7",
+						"label": "Channel 7"
+					},
+					{
+						"id": "/ch/8",
+						"label": "Channel 8"
+					},
+					{
+						"id": "/ch/9",
+						"label": "Channel 9"
+					},
+					{
+						"id": "/ch/10",
+						"label": "Channel 10"
+					},
+					{
+						"id": "/ch/11",
+						"label": "Channel 11"
+					},
+					{
+						"id": "/ch/12",
+						"label": "Channel 12"
+					},
+					{
+						"id": "/ch/13",
+						"label": "Channel 13"
+					},
+					{
+						"id": "/ch/14",
+						"label": "Channel 14"
+					},
+					{
+						"id": "/ch/15",
+						"label": "Channel 15"
+					},
+					{
+						"id": "/ch/16",
+						"label": "Channel 16"
+					},
+					{
+						"id": "/ch/17",
+						"label": "Channel 17"
+					},
+					{
+						"id": "/ch/18",
+						"label": "Channel 18"
+					},
+					{
+						"id": "/ch/19",
+						"label": "Channel 19"
+					},
+					{
+						"id": "/ch/20",
+						"label": "Channel 20"
+					},
+					{
+						"id": "/ch/21",
+						"label": "Channel 21"
+					},
+					{
+						"id": "/ch/22",
+						"label": "Channel 22"
+					},
+					{
+						"id": "/ch/23",
+						"label": "Channel 23"
+					},
+					{
+						"id": "/ch/24",
+						"label": "Channel 24"
+					},
+					{
+						"id": "/ch/25",
+						"label": "Channel 25"
+					},
+					{
+						"id": "/ch/26",
+						"label": "Channel 26"
+					},
+					{
+						"id": "/ch/27",
+						"label": "Channel 27"
+					},
+					{
+						"id": "/ch/28",
+						"label": "Channel 28"
+					},
+					{
+						"id": "/ch/29",
+						"label": "Channel 29"
+					},
+					{
+						"id": "/ch/30",
+						"label": "Channel 30"
+					},
+					{
+						"id": "/ch/31",
+						"label": "Channel 31"
+					},
+					{
+						"id": "/ch/32",
+						"label": "Channel 32"
+					},
+					{
+						"id": "/ch/33",
+						"label": "Channel 33"
+					},
+					{
+						"id": "/ch/34",
+						"label": "Channel 34"
+					},
+					{
+						"id": "/ch/35",
+						"label": "Channel 35"
+					},
+					{
+						"id": "/ch/36",
+						"label": "Channel 36"
+					},
+					{
+						"id": "/ch/37",
+						"label": "Channel 37"
+					},
+					{
+						"id": "/ch/38",
+						"label": "Channel 38"
+					},
+					{
+						"id": "/ch/39",
+						"label": "Channel 39"
+					},
+					{
+						"id": "/ch/40",
+						"label": "Channel 40"
+					},
+					{
+						"id": "/aux/1",
+						"label": "Aux 1"
+					},
+					{
+						"id": "/aux/2",
+						"label": "Aux 2"
+					},
+					{
+						"id": "/aux/3",
+						"label": "Aux 3"
+					},
+					{
+						"id": "/aux/4",
+						"label": "Aux 4"
+					},
+					{
+						"id": "/aux/5",
+						"label": "Aux 5"
+					},
+					{
+						"id": "/aux/6",
+						"label": "Aux 6"
+					},
+					{
+						"id": "/aux/7",
+						"label": "Aux 7"
+					},
+					{
+						"id": "/aux/8",
+						"label": "Aux 8"
+					},
+					{
+						"id": "/bus/1",
+						"label": "Bus 1"
+					},
+					{
+						"id": "/bus/2",
+						"label": "Bus 2"
+					},
+					{
+						"id": "/bus/3",
+						"label": "Bus 3"
+					},
+					{
+						"id": "/bus/4",
+						"label": "Bus 4"
+					},
+					{
+						"id": "/bus/5",
+						"label": "Bus 5"
+					},
+					{
+						"id": "/bus/6",
+						"label": "Bus 6"
+					},
+					{
+						"id": "/bus/7",
+						"label": "Bus 7"
+					},
+					{
+						"id": "/bus/8",
+						"label": "Bus 8"
+					},
+					{
+						"id": "/bus/9",
+						"label": "Bus 9"
+					},
+					{
+						"id": "/bus/10",
+						"label": "Bus 10"
+					},
+					{
+						"id": "/bus/11",
+						"label": "Bus 11"
+					},
+					{
+						"id": "/bus/12",
+						"label": "Bus 12"
+					},
+					{
+						"id": "/bus/13",
+						"label": "Bus 13"
+					},
+					{
+						"id": "/bus/14",
+						"label": "Bus 14"
+					},
+					{
+						"id": "/bus/15",
+						"label": "Bus 15"
+					},
+					{
+						"id": "/bus/16",
+						"label": "Bus 16"
+					},
+					{
+						"id": "/mtx/1",
+						"label": "Matrix 1"
+					},
+					{
+						"id": "/mtx/2",
+						"label": "Matrix 2"
+					},
+					{
+						"id": "/mtx/3",
+						"label": "Matrix 3"
+					},
+					{
+						"id": "/mtx/4",
+						"label": "Matrix 4"
+					},
+					{
+						"id": "/mtx/5",
+						"label": "Matrix 5"
+					},
+					{
+						"id": "/mtx/6",
+						"label": "Matrix 6"
+					},
+					{
+						"id": "/mtx/7",
+						"label": "Matrix 7"
+					},
+					{
+						"id": "/mtx/8",
+						"label": "Matrix 8"
+					},
+					{
+						"id": "/main/1",
+						"label": "Main 1"
+					},
+					{
+						"id": "/main/2",
+						"label": "Main 2"
+					},
+					{
+						"id": "/main/3",
+						"label": "Main 3"
+					},
+					{
+						"id": "/main/4",
+						"label": "Main 4"
+					},
+					{
+						"id": "/dca/1",
+						"label": "DCA 1"
+					},
+					{
+						"id": "/dca/2",
+						"label": "DCA 2"
+					},
+					{
+						"id": "/dca/3",
+						"label": "DCA 3"
+					},
+					{
+						"id": "/dca/4",
+						"label": "DCA 4"
+					},
+					{
+						"id": "/dca/5",
+						"label": "DCA 5"
+					},
+					{
+						"id": "/dca/6",
+						"label": "DCA 6"
+					},
+					{
+						"id": "/dca/7",
+						"label": "DCA 7"
+					},
+					{
+						"id": "/dca/8",
+						"label": "DCA 8"
+					},
+					{
+						"id": "/dca/9",
+						"label": "DCA 9"
+					},
+					{
+						"id": "/dca/10",
+						"label": "DCA 10"
+					},
+					{
+						"id": "/dca/11",
+						"label": "DCA 11"
+					},
+					{
+						"id": "/dca/12",
+						"label": "DCA 12"
+					},
+					{
+						"id": "/dca/13",
+						"label": "DCA 13"
+					},
+					{
+						"id": "/dca/14",
+						"label": "DCA 14"
+					},
+					{
+						"id": "/dca/15",
+						"label": "DCA 15"
+					},
+					{
+						"id": "/dca/16",
+						"label": "DCA 16"
+					},
+					{
+						"id": "/mtx/1/dir",
+						"label": "Matrix 1 Direct Input"
+					},
+					{
+						"id": "/mtx/2/dir",
+						"label": "Matrix 2 Direct Input"
+					},
+					{
+						"id": "/mtx/3/dir",
+						"label": "Matrix 3 Direct Input"
+					},
+					{
+						"id": "/mtx/4/dir",
+						"label": "Matrix 4 Direct Input"
+					},
+					{
+						"id": "/mtx/5/dir",
+						"label": "Matrix 5 Direct Input"
+					},
+					{
+						"id": "/mtx/6/dir",
+						"label": "Matrix 6 Direct Input"
+					},
+					{
+						"id": "/mtx/7/dir",
+						"label": "Matrix 7 Direct Input"
+					},
+					{
+						"id": "/mtx/8/dir",
+						"label": "Matrix 8 Direct Input"
+					},
+					{
+						"id": "/cfg/mon/1",
+						"label": "Monitor 1"
+					},
+					{
+						"id": "/cfg/mon/2",
+						"label": "Monitor 2"
+					}
+				],
+				"expressionDescription": "Valid values: /ch/1 to /ch/40, /aux/1 to /aux/8, /bus/1 to /bus/16, /mtx/1 to /mtx/8, /main/1 to /main/4, /dca/1 to /dca/16, /mtx/1/dir (Matrix 1 Direct Input), /mtx/2/dir (Matrix 2 Direct Input), /mtx/3/dir (Matrix 3 Direct Input), /mtx/4/dir (Matrix 4 Direct Input), /mtx/5/dir (Matrix 5 Direct Input), /mtx/6/dir (Matrix 6 Direct Input), /mtx/7/dir (Matrix 7 Direct Input), /mtx/8/dir (Matrix 8 Direct Input), /cfg/mon/1 (Monitor 1), /cfg/mon/2 (Monitor 2)"
+			},
+			{
+				"type": "dropdown",
+				"label": "Comparison",
+				"id": "comparison",
+				"default": "gt",
+				"choices": [
+					{
+						"id": "eq",
+						"label": "Equal"
+					},
+					{
+						"id": "ne",
+						"label": "Not equal"
+					},
+					{
+						"id": "gt",
+						"label": "Greater than"
+					},
+					{
+						"id": "ge",
+						"label": "Greater or equal"
+					},
+					{
+						"id": "lt",
+						"label": "Less than"
+					},
+					{
+						"id": "le",
+						"label": "Less or equal"
+					}
+				],
+				"tooltip": "Equal allows a difference of up to 0.05 dB",
+				"expressionDescription": "Valid values: eq (Equal), ne (Not equal), gt (Greater than), ge (Greater or equal), lt (Less than), le (Less or equal)"
+			},
+			{
+				"type": "number",
+				"label": "Level (dB)",
+				"id": "level",
+				"default": 0,
+				"min": -144,
+				"step": 0.1,
+				"max": 10,
+				"range": true,
+				"tooltip": "-144 dB means the fader is fully down"
+			}
+		],
+		"defaultStyle": {
+			"bgcolor": 65280,
+			"color": 0
+		}
+	},
+	"send-level": {
+		"type": "boolean",
+		"name": "Send Level",
+		"description": "React to a send's level compared to a level in dB",
+		"options": [
+			{
+				"type": "dropdown",
+				"label": "From",
+				"id": "src",
+				"default": "/ch/1",
+				"choices": [
+					{
+						"id": "/ch/1",
+						"label": "Channel 1"
+					},
+					{
+						"id": "/ch/2",
+						"label": "Channel 2"
+					},
+					{
+						"id": "/ch/3",
+						"label": "Channel 3"
+					},
+					{
+						"id": "/ch/4",
+						"label": "Channel 4"
+					},
+					{
+						"id": "/ch/5",
+						"label": "Channel 5"
+					},
+					{
+						"id": "/ch/6",
+						"label": "Channel 6"
+					},
+					{
+						"id": "/ch/7",
+						"label": "Channel 7"
+					},
+					{
+						"id": "/ch/8",
+						"label": "Channel 8"
+					},
+					{
+						"id": "/ch/9",
+						"label": "Channel 9"
+					},
+					{
+						"id": "/ch/10",
+						"label": "Channel 10"
+					},
+					{
+						"id": "/ch/11",
+						"label": "Channel 11"
+					},
+					{
+						"id": "/ch/12",
+						"label": "Channel 12"
+					},
+					{
+						"id": "/ch/13",
+						"label": "Channel 13"
+					},
+					{
+						"id": "/ch/14",
+						"label": "Channel 14"
+					},
+					{
+						"id": "/ch/15",
+						"label": "Channel 15"
+					},
+					{
+						"id": "/ch/16",
+						"label": "Channel 16"
+					},
+					{
+						"id": "/ch/17",
+						"label": "Channel 17"
+					},
+					{
+						"id": "/ch/18",
+						"label": "Channel 18"
+					},
+					{
+						"id": "/ch/19",
+						"label": "Channel 19"
+					},
+					{
+						"id": "/ch/20",
+						"label": "Channel 20"
+					},
+					{
+						"id": "/ch/21",
+						"label": "Channel 21"
+					},
+					{
+						"id": "/ch/22",
+						"label": "Channel 22"
+					},
+					{
+						"id": "/ch/23",
+						"label": "Channel 23"
+					},
+					{
+						"id": "/ch/24",
+						"label": "Channel 24"
+					},
+					{
+						"id": "/ch/25",
+						"label": "Channel 25"
+					},
+					{
+						"id": "/ch/26",
+						"label": "Channel 26"
+					},
+					{
+						"id": "/ch/27",
+						"label": "Channel 27"
+					},
+					{
+						"id": "/ch/28",
+						"label": "Channel 28"
+					},
+					{
+						"id": "/ch/29",
+						"label": "Channel 29"
+					},
+					{
+						"id": "/ch/30",
+						"label": "Channel 30"
+					},
+					{
+						"id": "/ch/31",
+						"label": "Channel 31"
+					},
+					{
+						"id": "/ch/32",
+						"label": "Channel 32"
+					},
+					{
+						"id": "/ch/33",
+						"label": "Channel 33"
+					},
+					{
+						"id": "/ch/34",
+						"label": "Channel 34"
+					},
+					{
+						"id": "/ch/35",
+						"label": "Channel 35"
+					},
+					{
+						"id": "/ch/36",
+						"label": "Channel 36"
+					},
+					{
+						"id": "/ch/37",
+						"label": "Channel 37"
+					},
+					{
+						"id": "/ch/38",
+						"label": "Channel 38"
+					},
+					{
+						"id": "/ch/39",
+						"label": "Channel 39"
+					},
+					{
+						"id": "/ch/40",
+						"label": "Channel 40"
+					},
+					{
+						"id": "/aux/1",
+						"label": "Aux 1"
+					},
+					{
+						"id": "/aux/2",
+						"label": "Aux 2"
+					},
+					{
+						"id": "/aux/3",
+						"label": "Aux 3"
+					},
+					{
+						"id": "/aux/4",
+						"label": "Aux 4"
+					},
+					{
+						"id": "/aux/5",
+						"label": "Aux 5"
+					},
+					{
+						"id": "/aux/6",
+						"label": "Aux 6"
+					},
+					{
+						"id": "/aux/7",
+						"label": "Aux 7"
+					},
+					{
+						"id": "/aux/8",
+						"label": "Aux 8"
+					},
+					{
+						"id": "/bus/1",
+						"label": "Bus 1"
+					},
+					{
+						"id": "/bus/2",
+						"label": "Bus 2"
+					},
+					{
+						"id": "/bus/3",
+						"label": "Bus 3"
+					},
+					{
+						"id": "/bus/4",
+						"label": "Bus 4"
+					},
+					{
+						"id": "/bus/5",
+						"label": "Bus 5"
+					},
+					{
+						"id": "/bus/6",
+						"label": "Bus 6"
+					},
+					{
+						"id": "/bus/7",
+						"label": "Bus 7"
+					},
+					{
+						"id": "/bus/8",
+						"label": "Bus 8"
+					},
+					{
+						"id": "/bus/9",
+						"label": "Bus 9"
+					},
+					{
+						"id": "/bus/10",
+						"label": "Bus 10"
+					},
+					{
+						"id": "/bus/11",
+						"label": "Bus 11"
+					},
+					{
+						"id": "/bus/12",
+						"label": "Bus 12"
+					},
+					{
+						"id": "/bus/13",
+						"label": "Bus 13"
+					},
+					{
+						"id": "/bus/14",
+						"label": "Bus 14"
+					},
+					{
+						"id": "/bus/15",
+						"label": "Bus 15"
+					},
+					{
+						"id": "/bus/16",
+						"label": "Bus 16"
+					},
+					{
+						"id": "/main/1",
+						"label": "Main 1"
+					},
+					{
+						"id": "/main/2",
+						"label": "Main 2"
+					},
+					{
+						"id": "/main/3",
+						"label": "Main 3"
+					},
+					{
+						"id": "/main/4",
+						"label": "Main 4"
+					}
+				],
+				"expressionDescription": "Valid values: /ch/1 to /ch/40, /aux/1 to /aux/8, /bus/1 to /bus/16, /main/1 to /main/4"
+			},
+			{
+				"type": "dropdown",
+				"label": "To",
+				"id": "dest",
+				"default": "/bus/1",
+				"choices": [
+					{
+						"id": "/bus/1",
+						"label": "Bus 1"
+					},
+					{
+						"id": "/bus/2",
+						"label": "Bus 2"
+					},
+					{
+						"id": "/bus/3",
+						"label": "Bus 3"
+					},
+					{
+						"id": "/bus/4",
+						"label": "Bus 4"
+					},
+					{
+						"id": "/bus/5",
+						"label": "Bus 5"
+					},
+					{
+						"id": "/bus/6",
+						"label": "Bus 6"
+					},
+					{
+						"id": "/bus/7",
+						"label": "Bus 7"
+					},
+					{
+						"id": "/bus/8",
+						"label": "Bus 8"
+					},
+					{
+						"id": "/bus/9",
+						"label": "Bus 9"
+					},
+					{
+						"id": "/bus/10",
+						"label": "Bus 10"
+					},
+					{
+						"id": "/bus/11",
+						"label": "Bus 11"
+					},
+					{
+						"id": "/bus/12",
+						"label": "Bus 12"
+					},
+					{
+						"id": "/bus/13",
+						"label": "Bus 13"
+					},
+					{
+						"id": "/bus/14",
+						"label": "Bus 14"
+					},
+					{
+						"id": "/bus/15",
+						"label": "Bus 15"
+					},
+					{
+						"id": "/bus/16",
+						"label": "Bus 16"
+					},
+					{
+						"id": "/main/1",
+						"label": "Main 1"
+					},
+					{
+						"id": "/main/2",
+						"label": "Main 2"
+					},
+					{
+						"id": "/main/3",
+						"label": "Main 3"
+					},
+					{
+						"id": "/main/4",
+						"label": "Main 4"
+					},
+					{
+						"id": "/mtx/1",
+						"label": "Matrix 1"
+					},
+					{
+						"id": "/mtx/2",
+						"label": "Matrix 2"
+					},
+					{
+						"id": "/mtx/3",
+						"label": "Matrix 3"
+					},
+					{
+						"id": "/mtx/4",
+						"label": "Matrix 4"
+					},
+					{
+						"id": "/mtx/5",
+						"label": "Matrix 5"
+					},
+					{
+						"id": "/mtx/6",
+						"label": "Matrix 6"
+					},
+					{
+						"id": "/mtx/7",
+						"label": "Matrix 7"
+					},
+					{
+						"id": "/mtx/8",
+						"label": "Matrix 8"
+					}
+				],
+				"tooltip": "Main sources can only send to Matrices.",
+				"expressionDescription": "Valid values: /bus/1 to /bus/16, /main/1 to /main/4, /mtx/1 to /mtx/8"
+			},
+			{
+				"type": "static-text",
+				"id": "send_dest_note",
+				"label": "",
+				"value": "Main sources can only send to Matrices."
+			},
+			{
+				"type": "dropdown",
+				"label": "Comparison",
+				"id": "comparison",
+				"default": "gt",
+				"choices": [
+					{
+						"id": "eq",
+						"label": "Equal"
+					},
+					{
+						"id": "ne",
+						"label": "Not equal"
+					},
+					{
+						"id": "gt",
+						"label": "Greater than"
+					},
+					{
+						"id": "ge",
+						"label": "Greater or equal"
+					},
+					{
+						"id": "lt",
+						"label": "Less than"
+					},
+					{
+						"id": "le",
+						"label": "Less or equal"
+					}
+				],
+				"tooltip": "Equal allows a difference of up to 0.05 dB",
+				"expressionDescription": "Valid values: eq (Equal), ne (Not equal), gt (Greater than), ge (Greater or equal), lt (Less than), le (Less or equal)"
+			},
+			{
+				"type": "number",
+				"label": "Level (dB)",
+				"id": "level",
+				"default": 0,
+				"min": -144,
+				"step": 0.1,
+				"max": 10,
+				"range": true,
+				"tooltip": "-144 dB means the fader is fully down"
+			}
+		],
+		"defaultStyle": {
+			"bgcolor": 65280,
+			"color": 0
+		}
+	},
+	"solo": {
+		"type": "boolean",
+		"name": "Solo",
+		"description": "React to a change in a channel's solo state",
+		"options": [
+			{
+				"type": "dropdown",
+				"label": "Selection",
+				"id": "sel",
+				"default": "any",
+				"choices": [
+					{
+						"id": "any",
+						"label": "Any"
+					},
+					{
+						"id": "all",
+						"label": "All"
+					},
+					{
+						"id": "/ch/1",
+						"label": "Channel 1"
+					},
+					{
+						"id": "/ch/2",
+						"label": "Channel 2"
+					},
+					{
+						"id": "/ch/3",
+						"label": "Channel 3"
+					},
+					{
+						"id": "/ch/4",
+						"label": "Channel 4"
+					},
+					{
+						"id": "/ch/5",
+						"label": "Channel 5"
+					},
+					{
+						"id": "/ch/6",
+						"label": "Channel 6"
+					},
+					{
+						"id": "/ch/7",
+						"label": "Channel 7"
+					},
+					{
+						"id": "/ch/8",
+						"label": "Channel 8"
+					},
+					{
+						"id": "/ch/9",
+						"label": "Channel 9"
+					},
+					{
+						"id": "/ch/10",
+						"label": "Channel 10"
+					},
+					{
+						"id": "/ch/11",
+						"label": "Channel 11"
+					},
+					{
+						"id": "/ch/12",
+						"label": "Channel 12"
+					},
+					{
+						"id": "/ch/13",
+						"label": "Channel 13"
+					},
+					{
+						"id": "/ch/14",
+						"label": "Channel 14"
+					},
+					{
+						"id": "/ch/15",
+						"label": "Channel 15"
+					},
+					{
+						"id": "/ch/16",
+						"label": "Channel 16"
+					},
+					{
+						"id": "/ch/17",
+						"label": "Channel 17"
+					},
+					{
+						"id": "/ch/18",
+						"label": "Channel 18"
+					},
+					{
+						"id": "/ch/19",
+						"label": "Channel 19"
+					},
+					{
+						"id": "/ch/20",
+						"label": "Channel 20"
+					},
+					{
+						"id": "/ch/21",
+						"label": "Channel 21"
+					},
+					{
+						"id": "/ch/22",
+						"label": "Channel 22"
+					},
+					{
+						"id": "/ch/23",
+						"label": "Channel 23"
+					},
+					{
+						"id": "/ch/24",
+						"label": "Channel 24"
+					},
+					{
+						"id": "/ch/25",
+						"label": "Channel 25"
+					},
+					{
+						"id": "/ch/26",
+						"label": "Channel 26"
+					},
+					{
+						"id": "/ch/27",
+						"label": "Channel 27"
+					},
+					{
+						"id": "/ch/28",
+						"label": "Channel 28"
+					},
+					{
+						"id": "/ch/29",
+						"label": "Channel 29"
+					},
+					{
+						"id": "/ch/30",
+						"label": "Channel 30"
+					},
+					{
+						"id": "/ch/31",
+						"label": "Channel 31"
+					},
+					{
+						"id": "/ch/32",
+						"label": "Channel 32"
+					},
+					{
+						"id": "/ch/33",
+						"label": "Channel 33"
+					},
+					{
+						"id": "/ch/34",
+						"label": "Channel 34"
+					},
+					{
+						"id": "/ch/35",
+						"label": "Channel 35"
+					},
+					{
+						"id": "/ch/36",
+						"label": "Channel 36"
+					},
+					{
+						"id": "/ch/37",
+						"label": "Channel 37"
+					},
+					{
+						"id": "/ch/38",
+						"label": "Channel 38"
+					},
+					{
+						"id": "/ch/39",
+						"label": "Channel 39"
+					},
+					{
+						"id": "/ch/40",
+						"label": "Channel 40"
+					},
+					{
+						"id": "/aux/1",
+						"label": "Aux 1"
+					},
+					{
+						"id": "/aux/2",
+						"label": "Aux 2"
+					},
+					{
+						"id": "/aux/3",
+						"label": "Aux 3"
+					},
+					{
+						"id": "/aux/4",
+						"label": "Aux 4"
+					},
+					{
+						"id": "/aux/5",
+						"label": "Aux 5"
+					},
+					{
+						"id": "/aux/6",
+						"label": "Aux 6"
+					},
+					{
+						"id": "/aux/7",
+						"label": "Aux 7"
+					},
+					{
+						"id": "/aux/8",
+						"label": "Aux 8"
+					},
+					{
+						"id": "/bus/1",
+						"label": "Bus 1"
+					},
+					{
+						"id": "/bus/2",
+						"label": "Bus 2"
+					},
+					{
+						"id": "/bus/3",
+						"label": "Bus 3"
+					},
+					{
+						"id": "/bus/4",
+						"label": "Bus 4"
+					},
+					{
+						"id": "/bus/5",
+						"label": "Bus 5"
+					},
+					{
+						"id": "/bus/6",
+						"label": "Bus 6"
+					},
+					{
+						"id": "/bus/7",
+						"label": "Bus 7"
+					},
+					{
+						"id": "/bus/8",
+						"label": "Bus 8"
+					},
+					{
+						"id": "/bus/9",
+						"label": "Bus 9"
+					},
+					{
+						"id": "/bus/10",
+						"label": "Bus 10"
+					},
+					{
+						"id": "/bus/11",
+						"label": "Bus 11"
+					},
+					{
+						"id": "/bus/12",
+						"label": "Bus 12"
+					},
+					{
+						"id": "/bus/13",
+						"label": "Bus 13"
+					},
+					{
+						"id": "/bus/14",
+						"label": "Bus 14"
+					},
+					{
+						"id": "/bus/15",
+						"label": "Bus 15"
+					},
+					{
+						"id": "/bus/16",
+						"label": "Bus 16"
+					},
+					{
+						"id": "/mtx/1",
+						"label": "Matrix 1"
+					},
+					{
+						"id": "/mtx/2",
+						"label": "Matrix 2"
+					},
+					{
+						"id": "/mtx/3",
+						"label": "Matrix 3"
+					},
+					{
+						"id": "/mtx/4",
+						"label": "Matrix 4"
+					},
+					{
+						"id": "/mtx/5",
+						"label": "Matrix 5"
+					},
+					{
+						"id": "/mtx/6",
+						"label": "Matrix 6"
+					},
+					{
+						"id": "/mtx/7",
+						"label": "Matrix 7"
+					},
+					{
+						"id": "/mtx/8",
+						"label": "Matrix 8"
+					},
+					{
+						"id": "/main/1",
+						"label": "Main 1"
+					},
+					{
+						"id": "/main/2",
+						"label": "Main 2"
+					},
+					{
+						"id": "/main/3",
+						"label": "Main 3"
+					},
+					{
+						"id": "/main/4",
+						"label": "Main 4"
+					},
+					{
+						"id": "/dca/1",
+						"label": "DCA 1"
+					},
+					{
+						"id": "/dca/2",
+						"label": "DCA 2"
+					},
+					{
+						"id": "/dca/3",
+						"label": "DCA 3"
+					},
+					{
+						"id": "/dca/4",
+						"label": "DCA 4"
+					},
+					{
+						"id": "/dca/5",
+						"label": "DCA 5"
+					},
+					{
+						"id": "/dca/6",
+						"label": "DCA 6"
+					},
+					{
+						"id": "/dca/7",
+						"label": "DCA 7"
+					},
+					{
+						"id": "/dca/8",
+						"label": "DCA 8"
+					},
+					{
+						"id": "/dca/9",
+						"label": "DCA 9"
+					},
+					{
+						"id": "/dca/10",
+						"label": "DCA 10"
+					},
+					{
+						"id": "/dca/11",
+						"label": "DCA 11"
+					},
+					{
+						"id": "/dca/12",
+						"label": "DCA 12"
+					},
+					{
+						"id": "/dca/13",
+						"label": "DCA 13"
+					},
+					{
+						"id": "/dca/14",
+						"label": "DCA 14"
+					},
+					{
+						"id": "/dca/15",
+						"label": "DCA 15"
+					},
+					{
+						"id": "/dca/16",
+						"label": "DCA 16"
+					}
+				],
+				"expressionDescription": "Valid values: any (Any), all (All), /ch/1 to /ch/40, /aux/1 to /aux/8, /bus/1 to /bus/16, /mtx/1 to /mtx/8, /main/1 to /main/4, /dca/1 to /dca/16"
+			},
+			{
+				"type": "dropdown",
+				"label": "Solo",
+				"id": "solo",
+				"default": "1",
+				"choices": [
+					{
+						"id": "1",
+						"label": "On"
+					},
+					{
+						"id": "0",
+						"label": "Off"
+					}
+				],
+				"expressionDescription": "Valid values: 1 (On), 0 (Off)"
+			}
+		],
+		"defaultStyle": {
+			"bgcolor": 16776960,
+			"color": 0
+		}
+	},
+	"insert-on": {
+		"type": "boolean",
+		"name": "Insert On",
+		"description": "React to a change for an insert on a channel, aux, bus, matrix or main.",
+		"options": [
+			{
+				"type": "dropdown",
+				"label": "Insert",
+				"id": "insert",
+				"default": "pre",
+				"choices": [
+					{
+						"id": "pre",
+						"label": "Pre-Insert"
+					},
+					{
+						"id": "post",
+						"label": "Post-Insert"
+					},
+					{
+						"id": "both",
+						"label": "Both"
+					},
+					{
+						"id": "either",
+						"label": "Either"
+					}
+				],
+				"expressionDescription": "Valid values: pre (Pre-Insert), post (Post-Insert), both (Both), either (Either)"
+			},
+			{
+				"type": "dropdown",
+				"label": "Selection",
+				"id": "sel",
+				"default": "/ch/1",
+				"choices": [
+					{
+						"id": "/ch/1",
+						"label": "Channel 1"
+					},
+					{
+						"id": "/ch/2",
+						"label": "Channel 2"
+					},
+					{
+						"id": "/ch/3",
+						"label": "Channel 3"
+					},
+					{
+						"id": "/ch/4",
+						"label": "Channel 4"
+					},
+					{
+						"id": "/ch/5",
+						"label": "Channel 5"
+					},
+					{
+						"id": "/ch/6",
+						"label": "Channel 6"
+					},
+					{
+						"id": "/ch/7",
+						"label": "Channel 7"
+					},
+					{
+						"id": "/ch/8",
+						"label": "Channel 8"
+					},
+					{
+						"id": "/ch/9",
+						"label": "Channel 9"
+					},
+					{
+						"id": "/ch/10",
+						"label": "Channel 10"
+					},
+					{
+						"id": "/ch/11",
+						"label": "Channel 11"
+					},
+					{
+						"id": "/ch/12",
+						"label": "Channel 12"
+					},
+					{
+						"id": "/ch/13",
+						"label": "Channel 13"
+					},
+					{
+						"id": "/ch/14",
+						"label": "Channel 14"
+					},
+					{
+						"id": "/ch/15",
+						"label": "Channel 15"
+					},
+					{
+						"id": "/ch/16",
+						"label": "Channel 16"
+					},
+					{
+						"id": "/ch/17",
+						"label": "Channel 17"
+					},
+					{
+						"id": "/ch/18",
+						"label": "Channel 18"
+					},
+					{
+						"id": "/ch/19",
+						"label": "Channel 19"
+					},
+					{
+						"id": "/ch/20",
+						"label": "Channel 20"
+					},
+					{
+						"id": "/ch/21",
+						"label": "Channel 21"
+					},
+					{
+						"id": "/ch/22",
+						"label": "Channel 22"
+					},
+					{
+						"id": "/ch/23",
+						"label": "Channel 23"
+					},
+					{
+						"id": "/ch/24",
+						"label": "Channel 24"
+					},
+					{
+						"id": "/ch/25",
+						"label": "Channel 25"
+					},
+					{
+						"id": "/ch/26",
+						"label": "Channel 26"
+					},
+					{
+						"id": "/ch/27",
+						"label": "Channel 27"
+					},
+					{
+						"id": "/ch/28",
+						"label": "Channel 28"
+					},
+					{
+						"id": "/ch/29",
+						"label": "Channel 29"
+					},
+					{
+						"id": "/ch/30",
+						"label": "Channel 30"
+					},
+					{
+						"id": "/ch/31",
+						"label": "Channel 31"
+					},
+					{
+						"id": "/ch/32",
+						"label": "Channel 32"
+					},
+					{
+						"id": "/ch/33",
+						"label": "Channel 33"
+					},
+					{
+						"id": "/ch/34",
+						"label": "Channel 34"
+					},
+					{
+						"id": "/ch/35",
+						"label": "Channel 35"
+					},
+					{
+						"id": "/ch/36",
+						"label": "Channel 36"
+					},
+					{
+						"id": "/ch/37",
+						"label": "Channel 37"
+					},
+					{
+						"id": "/ch/38",
+						"label": "Channel 38"
+					},
+					{
+						"id": "/ch/39",
+						"label": "Channel 39"
+					},
+					{
+						"id": "/ch/40",
+						"label": "Channel 40"
+					},
+					{
+						"id": "/aux/1",
+						"label": "Aux 1"
+					},
+					{
+						"id": "/aux/2",
+						"label": "Aux 2"
+					},
+					{
+						"id": "/aux/3",
+						"label": "Aux 3"
+					},
+					{
+						"id": "/aux/4",
+						"label": "Aux 4"
+					},
+					{
+						"id": "/aux/5",
+						"label": "Aux 5"
+					},
+					{
+						"id": "/aux/6",
+						"label": "Aux 6"
+					},
+					{
+						"id": "/aux/7",
+						"label": "Aux 7"
+					},
+					{
+						"id": "/aux/8",
+						"label": "Aux 8"
+					},
+					{
+						"id": "/bus/1",
+						"label": "Bus 1"
+					},
+					{
+						"id": "/bus/2",
+						"label": "Bus 2"
+					},
+					{
+						"id": "/bus/3",
+						"label": "Bus 3"
+					},
+					{
+						"id": "/bus/4",
+						"label": "Bus 4"
+					},
+					{
+						"id": "/bus/5",
+						"label": "Bus 5"
+					},
+					{
+						"id": "/bus/6",
+						"label": "Bus 6"
+					},
+					{
+						"id": "/bus/7",
+						"label": "Bus 7"
+					},
+					{
+						"id": "/bus/8",
+						"label": "Bus 8"
+					},
+					{
+						"id": "/bus/9",
+						"label": "Bus 9"
+					},
+					{
+						"id": "/bus/10",
+						"label": "Bus 10"
+					},
+					{
+						"id": "/bus/11",
+						"label": "Bus 11"
+					},
+					{
+						"id": "/bus/12",
+						"label": "Bus 12"
+					},
+					{
+						"id": "/bus/13",
+						"label": "Bus 13"
+					},
+					{
+						"id": "/bus/14",
+						"label": "Bus 14"
+					},
+					{
+						"id": "/bus/15",
+						"label": "Bus 15"
+					},
+					{
+						"id": "/bus/16",
+						"label": "Bus 16"
+					},
+					{
+						"id": "/mtx/1",
+						"label": "Matrix 1"
+					},
+					{
+						"id": "/mtx/2",
+						"label": "Matrix 2"
+					},
+					{
+						"id": "/mtx/3",
+						"label": "Matrix 3"
+					},
+					{
+						"id": "/mtx/4",
+						"label": "Matrix 4"
+					},
+					{
+						"id": "/mtx/5",
+						"label": "Matrix 5"
+					},
+					{
+						"id": "/mtx/6",
+						"label": "Matrix 6"
+					},
+					{
+						"id": "/mtx/7",
+						"label": "Matrix 7"
+					},
+					{
+						"id": "/mtx/8",
+						"label": "Matrix 8"
+					},
+					{
+						"id": "/main/1",
+						"label": "Main 1"
+					},
+					{
+						"id": "/main/2",
+						"label": "Main 2"
+					},
+					{
+						"id": "/main/3",
+						"label": "Main 3"
+					},
+					{
+						"id": "/main/4",
+						"label": "Main 4"
+					}
+				],
+				"expressionDescription": "Valid values: /ch/1 to /ch/40, /aux/1 to /aux/8, /bus/1 to /bus/16, /mtx/1 to /mtx/8, /main/1 to /main/4"
+			},
+			{
+				"type": "dropdown",
+				"label": "On/Off",
+				"id": "on",
+				"default": "1",
+				"choices": [
+					{
+						"id": "1",
+						"label": "On"
+					},
+					{
+						"id": "0",
+						"label": "Off"
+					}
+				],
+				"expressionDescription": "Valid values: 1 (On), 0 (Off)"
+			}
+		],
+		"defaultStyle": {
+			"bgcolor": 16711680,
+			"color": 0
+		}
+	},
+	"recorder-state": {
+		"type": "boolean",
+		"name": "USB Recorder State",
+		"description": "React to the current state of the USB Recorder",
+		"options": [
+			{
+				"type": "dropdown",
+				"label": "State",
+				"id": "state",
+				"default": "REC",
+				"choices": [
+					{
+						"id": "REC",
+						"label": "Recording"
+					},
+					{
+						"id": "PAUSE",
+						"label": "Paused"
+					},
+					{
+						"id": "STOP",
+						"label": "Stopped"
+					}
+				],
+				"expressionDescription": "Valid values: REC (Recording), PAUSE (Paused), STOP (Stopped)"
+			}
+		],
+		"defaultStyle": {
+			"bgcolor": 16711680,
+			"color": 16777215
+		}
+	},
+	"player-state": {
+		"type": "boolean",
+		"name": "USB Player State",
+		"description": "React to the current state of the USB Player",
+		"options": [
+			{
+				"type": "dropdown",
+				"label": "State",
+				"id": "state",
+				"default": "PLAY",
+				"choices": [
+					{
+						"id": "PLAY",
+						"label": "Playing"
+					},
+					{
+						"id": "PAUSE",
+						"label": "Paused"
+					},
+					{
+						"id": "STOP",
+						"label": "Stopped"
+					}
+				],
+				"expressionDescription": "Valid values: PLAY (Playing), PAUSE (Paused), STOP (Stopped)"
+			}
+		],
+		"defaultStyle": {
+			"bgcolor": 65280,
+			"color": 0
+		}
+	},
+	"wlive-sd-state": {
+		"type": "boolean",
+		"name": "WLive SD State",
+		"description": "React to the state of the WLive SD Cards.",
+		"options": [
+			{
+				"type": "dropdown",
+				"label": "Card",
+				"id": "card",
+				"default": "1",
+				"choices": [
+					{
+						"id": "1",
+						"label": "Card 1"
+					},
+					{
+						"id": "2",
+						"label": "Card 2"
+					}
+				],
+				"expressionDescription": "Valid values: 1 (Card 1), 2 (Card 2)"
+			},
+			{
+				"type": "dropdown",
+				"label": "State",
+				"id": "state",
+				"default": "NONE",
+				"choices": [
+					{
+						"id": "NONE",
+						"label": "None"
+					},
+					{
+						"id": "READY",
+						"label": "Ready"
+					},
+					{
+						"id": "PROTECT",
+						"label": "Protected"
+					},
+					{
+						"id": "ERASE",
+						"label": "Formatting"
+					},
+					{
+						"id": "ERROR",
+						"label": "Error"
+					}
+				],
+				"expressionDescription": "Valid values: NONE (None), READY (Ready), PROTECT (Protected), ERASE (Formatting), ERROR (Error)"
+			}
+		],
+		"defaultStyle": {
+			"bgcolor": 65280,
+			"color": 0
+		}
+	},
+	"wlive-playback-state": {
+		"type": "boolean",
+		"name": "WLive Playback State",
+		"description": "React to the playback state of a WLive Card.",
+		"options": [
+			{
+				"type": "dropdown",
+				"label": "Card",
+				"id": "card",
+				"default": "1",
+				"choices": [
+					{
+						"id": "1",
+						"label": "Card 1"
+					},
+					{
+						"id": "2",
+						"label": "Card 2"
+					}
+				],
+				"expressionDescription": "Valid values: 1 (Card 1), 2 (Card 2)"
+			},
+			{
+				"type": "dropdown",
+				"label": "State",
+				"id": "state",
+				"default": "STOP",
+				"choices": [
+					{
+						"id": "STOP",
+						"label": "Stop"
+					},
+					{
+						"id": "PPAUSE",
+						"label": "Pause"
+					},
+					{
+						"id": "PLAY",
+						"label": "Play"
+					},
+					{
+						"id": "REC",
+						"label": "Record"
+					}
+				],
+				"expressionDescription": "Valid values: STOP (Stop), PPAUSE (Pause), PLAY (Play), REC (Record)"
+			}
+		],
+		"defaultStyle": {
+			"bgcolor": 65280,
+			"color": 0
+		}
+	},
+	"gpio-state": {
+		"type": "boolean",
+		"name": "GPIO State",
+		"description": "React to a change in a gpio's state",
+		"options": [
+			{
+				"type": "dropdown",
+				"label": "Selection",
+				"id": "sel",
+				"default": "1",
+				"choices": [
+					{
+						"id": "1",
+						"label": "GPIO 1"
+					},
+					{
+						"id": "2",
+						"label": "GPIO 2"
+					},
+					{
+						"id": "3",
+						"label": "GPIO 3"
+					},
+					{
+						"id": "4",
+						"label": "GPIO 4"
+					}
+				],
+				"expressionDescription": "Valid values: 1 to 4"
+			},
+			{
+				"type": "dropdown",
+				"label": "State",
+				"id": "state",
+				"default": "1",
+				"choices": [
+					{
+						"id": "1",
+						"label": "On"
+					},
+					{
+						"id": "0",
+						"label": "Off"
+					}
+				],
+				"expressionDescription": "Valid values: 1 (On), 0 (Off)"
+			}
+		],
+		"defaultStyle": {
+			"bgcolor": 65280,
+			"color": 0
+		}
+	},
+	"active-scene": {
+		"type": "boolean",
+		"name": "Active Scene",
+		"description": "React to the currently active scene",
+		"options": [
+			{
+				"type": "dropdown",
+				"label": "Scene",
+				"id": "scene",
+				"default": "",
+				"choices": []
+			}
+		],
+		"defaultStyle": {
+			"bgcolor": 65280,
+			"color": 0
+		}
+	},
+	"sof-active": {
+		"type": "boolean",
+		"name": "SOF Active",
+		"description": "React to the Sends on Fade mode",
+		"options": [
+			{
+				"type": "dropdown",
+				"label": "Channel",
+				"id": "channel",
+				"default": "off",
+				"choices": [
+					{
+						"id": "off",
+						"label": "Off"
+					},
+					{
+						"id": "/ch/1",
+						"label": "Channel 1"
+					},
+					{
+						"id": "/ch/2",
+						"label": "Channel 2"
+					},
+					{
+						"id": "/ch/3",
+						"label": "Channel 3"
+					},
+					{
+						"id": "/ch/4",
+						"label": "Channel 4"
+					},
+					{
+						"id": "/ch/5",
+						"label": "Channel 5"
+					},
+					{
+						"id": "/ch/6",
+						"label": "Channel 6"
+					},
+					{
+						"id": "/ch/7",
+						"label": "Channel 7"
+					},
+					{
+						"id": "/ch/8",
+						"label": "Channel 8"
+					},
+					{
+						"id": "/ch/9",
+						"label": "Channel 9"
+					},
+					{
+						"id": "/ch/10",
+						"label": "Channel 10"
+					},
+					{
+						"id": "/ch/11",
+						"label": "Channel 11"
+					},
+					{
+						"id": "/ch/12",
+						"label": "Channel 12"
+					},
+					{
+						"id": "/ch/13",
+						"label": "Channel 13"
+					},
+					{
+						"id": "/ch/14",
+						"label": "Channel 14"
+					},
+					{
+						"id": "/ch/15",
+						"label": "Channel 15"
+					},
+					{
+						"id": "/ch/16",
+						"label": "Channel 16"
+					},
+					{
+						"id": "/ch/17",
+						"label": "Channel 17"
+					},
+					{
+						"id": "/ch/18",
+						"label": "Channel 18"
+					},
+					{
+						"id": "/ch/19",
+						"label": "Channel 19"
+					},
+					{
+						"id": "/ch/20",
+						"label": "Channel 20"
+					},
+					{
+						"id": "/ch/21",
+						"label": "Channel 21"
+					},
+					{
+						"id": "/ch/22",
+						"label": "Channel 22"
+					},
+					{
+						"id": "/ch/23",
+						"label": "Channel 23"
+					},
+					{
+						"id": "/ch/24",
+						"label": "Channel 24"
+					},
+					{
+						"id": "/ch/25",
+						"label": "Channel 25"
+					},
+					{
+						"id": "/ch/26",
+						"label": "Channel 26"
+					},
+					{
+						"id": "/ch/27",
+						"label": "Channel 27"
+					},
+					{
+						"id": "/ch/28",
+						"label": "Channel 28"
+					},
+					{
+						"id": "/ch/29",
+						"label": "Channel 29"
+					},
+					{
+						"id": "/ch/30",
+						"label": "Channel 30"
+					},
+					{
+						"id": "/ch/31",
+						"label": "Channel 31"
+					},
+					{
+						"id": "/ch/32",
+						"label": "Channel 32"
+					},
+					{
+						"id": "/ch/33",
+						"label": "Channel 33"
+					},
+					{
+						"id": "/ch/34",
+						"label": "Channel 34"
+					},
+					{
+						"id": "/ch/35",
+						"label": "Channel 35"
+					},
+					{
+						"id": "/ch/36",
+						"label": "Channel 36"
+					},
+					{
+						"id": "/ch/37",
+						"label": "Channel 37"
+					},
+					{
+						"id": "/ch/38",
+						"label": "Channel 38"
+					},
+					{
+						"id": "/ch/39",
+						"label": "Channel 39"
+					},
+					{
+						"id": "/ch/40",
+						"label": "Channel 40"
+					},
+					{
+						"id": "/aux/1",
+						"label": "Aux 1"
+					},
+					{
+						"id": "/aux/2",
+						"label": "Aux 2"
+					},
+					{
+						"id": "/aux/3",
+						"label": "Aux 3"
+					},
+					{
+						"id": "/aux/4",
+						"label": "Aux 4"
+					},
+					{
+						"id": "/aux/5",
+						"label": "Aux 5"
+					},
+					{
+						"id": "/aux/6",
+						"label": "Aux 6"
+					},
+					{
+						"id": "/aux/7",
+						"label": "Aux 7"
+					},
+					{
+						"id": "/aux/8",
+						"label": "Aux 8"
+					},
+					{
+						"id": "/bus/1",
+						"label": "Bus 1"
+					},
+					{
+						"id": "/bus/2",
+						"label": "Bus 2"
+					},
+					{
+						"id": "/bus/3",
+						"label": "Bus 3"
+					},
+					{
+						"id": "/bus/4",
+						"label": "Bus 4"
+					},
+					{
+						"id": "/bus/5",
+						"label": "Bus 5"
+					},
+					{
+						"id": "/bus/6",
+						"label": "Bus 6"
+					},
+					{
+						"id": "/bus/7",
+						"label": "Bus 7"
+					},
+					{
+						"id": "/bus/8",
+						"label": "Bus 8"
+					},
+					{
+						"id": "/bus/9",
+						"label": "Bus 9"
+					},
+					{
+						"id": "/bus/10",
+						"label": "Bus 10"
+					},
+					{
+						"id": "/bus/11",
+						"label": "Bus 11"
+					},
+					{
+						"id": "/bus/12",
+						"label": "Bus 12"
+					},
+					{
+						"id": "/bus/13",
+						"label": "Bus 13"
+					},
+					{
+						"id": "/bus/14",
+						"label": "Bus 14"
+					},
+					{
+						"id": "/bus/15",
+						"label": "Bus 15"
+					},
+					{
+						"id": "/bus/16",
+						"label": "Bus 16"
+					},
+					{
+						"id": "/main/1",
+						"label": "Main 1"
+					},
+					{
+						"id": "/main/2",
+						"label": "Main 2"
+					},
+					{
+						"id": "/main/3",
+						"label": "Main 3"
+					},
+					{
+						"id": "/main/4",
+						"label": "Main 4"
+					},
+					{
+						"id": "/mtx/1",
+						"label": "Matrix 1"
+					},
+					{
+						"id": "/mtx/2",
+						"label": "Matrix 2"
+					},
+					{
+						"id": "/mtx/3",
+						"label": "Matrix 3"
+					},
+					{
+						"id": "/mtx/4",
+						"label": "Matrix 4"
+					},
+					{
+						"id": "/mtx/5",
+						"label": "Matrix 5"
+					},
+					{
+						"id": "/mtx/6",
+						"label": "Matrix 6"
+					},
+					{
+						"id": "/mtx/7",
+						"label": "Matrix 7"
+					},
+					{
+						"id": "/mtx/8",
+						"label": "Matrix 8"
+					}
+				],
+				"expressionDescription": "Valid values: off (Off), /ch/1 to /ch/40, /aux/1 to /aux/8, /bus/1 to /bus/16, /main/1 to /main/4, /mtx/1 to /mtx/8"
+			}
+		],
+		"defaultStyle": {
+			"bgcolor": 65280,
+			"color": 0
+		}
+	},
+	"solo-dim": {
+		"type": "boolean",
+		"name": "Solo Dim",
+		"description": "React to the dim state of the solo output.",
+		"options": [
+			{
+				"type": "dropdown",
+				"label": "Dim",
+				"id": "dim",
+				"default": "1",
+				"choices": [
+					{
+						"id": "1",
+						"label": "On"
+					},
+					{
+						"id": "0",
+						"label": "Off"
+					}
+				],
+				"expressionDescription": "Valid values: 1 (On), 0 (Off)"
+			}
+		],
+		"defaultStyle": {
+			"bgcolor": 16776960,
+			"color": 0
+		}
+	},
+	"solo-mono": {
+		"type": "boolean",
+		"name": "Solo Mono",
+		"description": "React to the mono state of the solo output.",
+		"options": [
+			{
+				"type": "dropdown",
+				"label": "Mono",
+				"id": "mono",
+				"default": "1",
+				"choices": [
+					{
+						"id": "1",
+						"label": "On"
+					},
+					{
+						"id": "0",
+						"label": "Off"
+					}
+				],
+				"expressionDescription": "Valid values: 1 (On), 0 (Off)"
+			}
+		],
+		"defaultStyle": {
+			"bgcolor": 16776960,
+			"color": 0
+		}
+	},
+	"solo-lr-swap": {
+		"type": "boolean",
+		"name": "Solo LR Swap",
+		"description": "React to the left-right channel swap state of the solo output.",
+		"options": [
+			{
+				"type": "dropdown",
+				"label": "Swap",
+				"id": "swap",
+				"default": "1",
+				"choices": [
+					{
+						"id": "1",
+						"label": "On"
+					},
+					{
+						"id": "0",
+						"label": "Off"
+					}
+				],
+				"expressionDescription": "Valid values: 1 (On), 0 (Off)"
+			}
+		],
+		"defaultStyle": {
+			"bgcolor": 16776960,
+			"color": 0
+		}
+	},
+	"talkback": {
+		"type": "boolean",
+		"name": "Talkback",
+		"description": "React to the status of a talkback channel.",
+		"options": [
+			{
+				"type": "dropdown",
+				"label": "Talkback",
+				"id": "tb",
+				"default": "A",
+				"choices": [
+					{
+						"id": "A",
+						"label": "Talkback A"
+					},
+					{
+						"id": "B",
+						"label": "Talkback B"
+					}
+				],
+				"expressionDescription": "Valid values: A (Talkback A), B (Talkback B)"
+			},
+			{
+				"type": "dropdown",
+				"label": "On/Off",
+				"id": "on",
+				"default": "1",
+				"choices": [
+					{
+						"id": "1",
+						"label": "On"
+					},
+					{
+						"id": "0",
+						"label": "Off"
+					}
+				],
+				"expressionDescription": "Valid values: 1 (On), 0 (Off)"
+			}
+		],
+		"defaultStyle": {
+			"bgcolor": 16711680,
+			"color": 0
+		}
+	},
+	"talkback-assign": {
+		"type": "boolean",
+		"name": "Talkback Assign",
+		"description": "React to the assignment of a talkback channel to a bus matrix or main",
+		"options": [
+			{
+				"type": "dropdown",
+				"label": "Talkback",
+				"id": "tb",
+				"default": "A",
+				"choices": [
+					{
+						"id": "A",
+						"label": "Talkback A"
+					},
+					{
+						"id": "B",
+						"label": "Talkback B"
+					}
+				],
+				"expressionDescription": "Valid values: A (Talkback A), B (Talkback B)"
+			},
+			{
+				"type": "dropdown",
+				"label": "Destination",
+				"id": "dest",
+				"default": "/bus/1",
+				"choices": [
+					{
+						"id": "/bus/1",
+						"label": "Bus 1"
+					},
+					{
+						"id": "/bus/2",
+						"label": "Bus 2"
+					},
+					{
+						"id": "/bus/3",
+						"label": "Bus 3"
+					},
+					{
+						"id": "/bus/4",
+						"label": "Bus 4"
+					},
+					{
+						"id": "/bus/5",
+						"label": "Bus 5"
+					},
+					{
+						"id": "/bus/6",
+						"label": "Bus 6"
+					},
+					{
+						"id": "/bus/7",
+						"label": "Bus 7"
+					},
+					{
+						"id": "/bus/8",
+						"label": "Bus 8"
+					},
+					{
+						"id": "/bus/9",
+						"label": "Bus 9"
+					},
+					{
+						"id": "/bus/10",
+						"label": "Bus 10"
+					},
+					{
+						"id": "/bus/11",
+						"label": "Bus 11"
+					},
+					{
+						"id": "/bus/12",
+						"label": "Bus 12"
+					},
+					{
+						"id": "/bus/13",
+						"label": "Bus 13"
+					},
+					{
+						"id": "/bus/14",
+						"label": "Bus 14"
+					},
+					{
+						"id": "/bus/15",
+						"label": "Bus 15"
+					},
+					{
+						"id": "/bus/16",
+						"label": "Bus 16"
+					},
+					{
+						"id": "/mtx/1",
+						"label": "Matrix 1"
+					},
+					{
+						"id": "/mtx/2",
+						"label": "Matrix 2"
+					},
+					{
+						"id": "/mtx/3",
+						"label": "Matrix 3"
+					},
+					{
+						"id": "/mtx/4",
+						"label": "Matrix 4"
+					},
+					{
+						"id": "/mtx/5",
+						"label": "Matrix 5"
+					},
+					{
+						"id": "/mtx/6",
+						"label": "Matrix 6"
+					},
+					{
+						"id": "/mtx/7",
+						"label": "Matrix 7"
+					},
+					{
+						"id": "/mtx/8",
+						"label": "Matrix 8"
+					},
+					{
+						"id": "/main/1",
+						"label": "Main 1"
+					},
+					{
+						"id": "/main/2",
+						"label": "Main 2"
+					},
+					{
+						"id": "/main/3",
+						"label": "Main 3"
+					},
+					{
+						"id": "/main/4",
+						"label": "Main 4"
+					}
+				],
+				"expressionDescription": "Valid values: /bus/1 to /bus/16, /mtx/1 to /mtx/8, /main/1 to /main/4"
+			},
+			{
+				"type": "dropdown",
+				"label": "Assign",
+				"id": "assign",
+				"default": "1",
+				"choices": [
+					{
+						"id": "1",
+						"label": "Assigned"
+					},
+					{
+						"id": "0",
+						"label": "Not Assigned"
+					}
+				],
+				"expressionDescription": "Valid values: 1 (Assigned), 0 (Not Assigned)"
+			}
+		],
+		"defaultStyle": {
+			"bgcolor": 65280,
+			"color": 0
+		}
+	},
+	"fx-tempo": {
+		"type": "boolean",
+		"name": "FX Tempo",
+		"description": "Blink in the tempo of the delay time of an FX slot",
+		"options": [
+			{
+				"type": "dropdown",
+				"label": "FX Slot",
+				"id": "fx",
+				"default": "1",
+				"choices": [
+					{
+						"id": "1",
+						"label": "FX 1"
+					},
+					{
+						"id": "2",
+						"label": "FX 2"
+					},
+					{
+						"id": "3",
+						"label": "FX 3"
+					},
+					{
+						"id": "4",
+						"label": "FX 4"
+					},
+					{
+						"id": "5",
+						"label": "FX 5"
+					},
+					{
+						"id": "6",
+						"label": "FX 6"
+					},
+					{
+						"id": "7",
+						"label": "FX 7"
+					},
+					{
+						"id": "8",
+						"label": "FX 8"
+					},
+					{
+						"id": "9",
+						"label": "FX 9"
+					},
+					{
+						"id": "10",
+						"label": "FX 10"
+					},
+					{
+						"id": "11",
+						"label": "FX 11"
+					},
+					{
+						"id": "12",
+						"label": "FX 12"
+					},
+					{
+						"id": "13",
+						"label": "FX 13"
+					},
+					{
+						"id": "14",
+						"label": "FX 14"
+					},
+					{
+						"id": "15",
+						"label": "FX 15"
+					},
+					{
+						"id": "16",
+						"label": "FX 16"
+					}
+				],
+				"expressionDescription": "Valid values: 1 to 16"
+			}
+		],
+		"defaultStyle": {
+			"bgcolor": 16776960,
+			"color": 0
+		}
+	}
+}

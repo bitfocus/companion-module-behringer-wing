@@ -1,3 +1,4 @@
 package.json
 /LICENSE.md
 /schema/wing-definitions.json
+/src/__tests__/__snapshots__
