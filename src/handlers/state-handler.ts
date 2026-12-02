@@ -205,9 +205,10 @@ export class StateHandler extends EventEmitter {
 	}
 
 	/**
-	 * Reset the internal state to initial values.
+	 * Reset the internal state to initial values and stop the re-gets and variable prefetch still pending.
 	 */
 	clearState(): void {
+		this.state?.cancelVariableRequests()
 		this.regets.forEach((reget) => clearTimeout(reget.timer))
 		this.regets.clear()
 		this.state = new WingState(this.model)

@@ -37,6 +37,7 @@ export class WingState implements IStoredChannelSubject {
 	private readonly pressStorage: Map<string, number>
 	private readonly deltaStorage: Map<string, number>
 	private storedChannel: number
+	private readonly prefetchTimers = new Set<NodeJS.Timeout>()
 	namedChoices: NameChoices = {
 		channels: [],
 		auxes: [],
@@ -239,11 +240,14 @@ export class WingState implements IStoredChannelSubject {
 	/**
 	 * Request the values of the variables in the groups not skipped from the console, in timed chunks.
 	 * Also requests the desk status and the scene list, which the module needs regardless of the groups.
+	 * Cancels the chunks of a prefetch still running, so two runs never overlap.
+	 * @param self The module instance, whose connection sends the requests and whose config sets the chunking and skipped groups.
 	 */
 	public async requestAllVariables(self: WingInstance): Promise<void> {
 		const model = self.model
 		const sendCommand = self.connection!.sendCommand.bind(self.connection)
 
+		this.cancelVariableRequests()
 		const groups = loadedVariableGroups(self.config)
 		const vars = getAllVariables(model, groups)
 
@@ -253,13 +257,15 @@ export class WingState implements IStoredChannelSubject {
 		for (let c = 0; c < chunks; c++) {
 			const wait = c * chunkWait
 			const varChunk = vars.slice(c * chunkSize, (c + 1) * chunkSize)
-			setTimeout(() => {
+			const timer = setTimeout(() => {
+				this.prefetchTimers.delete(timer)
 				for (const v of varChunk) {
 					const p = v.path
 					if (p === undefined) continue
 					void sendCommand(p, undefined, undefined, true)
 				}
 			}, wait)
+			this.prefetchTimers.add(timer)
 		}
 		// Separate Stuff
 		// TODO: eventually this should be unified in the main variable definitions
@@ -313,6 +319,14 @@ export class WingState implements IStoredChannelSubject {
 			void sendCommand(Commands.Cards.WLiveCardSessionLength(card))
 			void sendCommand(Commands.Cards.WLiveCardSDFree(card))
 		}
+	}
+
+	/**
+	 * Drop the variable requests of a prefetch that are not sent yet.
+	 */
+	public cancelVariableRequests(): void {
+		this.prefetchTimers.forEach((timer) => clearTimeout(timer))
+		this.prefetchTimers.clear()
 	}
 
 	public setStoredChannel(channel: number): void {

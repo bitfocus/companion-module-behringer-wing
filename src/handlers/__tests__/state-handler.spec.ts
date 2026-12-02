@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { STATE_REGET_INTERVAL, StateHandler } from '../state-handler.js'
 import { getDeskModel } from '../../models/index.js'
 import { createLogger, oscMsg, type FakeLogger } from './helpers.js'
+import type WingInstance from '../../index.js'
 
 describe('StateHandler', () => {
 	let handler: StateHandler
@@ -264,5 +265,48 @@ describe('StateHandler', () => {
 		receive(oscMsg('/ch/1/fdr', -3))
 		handler.clearState()
 		expect(handler.state?.get('/ch/1/fdr')).toBeUndefined()
+	})
+
+	describe('variable prefetch', () => {
+		const CHUNK_WAIT = 100
+		let sendCommand: ReturnType<typeof vi.fn>
+		let instance: WingInstance
+
+		beforeEach(() => {
+			sendCommand = vi.fn(async () => {})
+			instance = {
+				model: getDeskModel(),
+				config: { startupVariableRequestChunkSize: 100, startupVariableRequestChunkWait: CHUNK_WAIT },
+				connection: { sendCommand },
+			} as unknown as WingInstance
+		})
+
+		const prefetch = async () => handler.state?.requestAllVariables(instance)
+
+		it('sends nothing more once the state is cleared', async () => {
+			await prefetch()
+			await vi.advanceTimersByTimeAsync(0)
+			const sentBeforeClear = sendCommand.mock.calls.length
+
+			handler.clearState()
+			await vi.advanceTimersByTimeAsync(CHUNK_WAIT * 1000)
+
+			expect(sendCommand).toHaveBeenCalledTimes(sentBeforeClear)
+		})
+
+		it('requests each variable once when a second prefetch starts before the first is done', async () => {
+			await prefetch()
+			await vi.advanceTimersByTimeAsync(CHUNK_WAIT * 1000)
+			const lastChunkPath = sendCommand.mock.calls.at(-1)?.[0] as string
+			sendCommand.mockClear()
+
+			await prefetch()
+			await vi.advanceTimersByTimeAsync(CHUNK_WAIT)
+			await prefetch()
+			await vi.advanceTimersByTimeAsync(CHUNK_WAIT * 1000)
+
+			const paths = sendCommand.mock.calls.map(([path]) => path as string)
+			expect(paths.filter((path) => path === lastChunkPath)).toHaveLength(1)
+		})
 	})
 })

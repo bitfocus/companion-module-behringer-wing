@@ -5,7 +5,7 @@ import type osc from 'osc'
 import type { CompanionVariableDefinitions, CompanionVariableValues, OSCMetaArgument } from '@companion-module/base'
 import * as ActionUtil from '../actions/utils.js'
 import { IoCommands } from '../commands/io.js'
-import debounceFn from 'debounce-fn'
+import debounceFn, { type DebouncedFunction } from 'debounce-fn'
 import type { ModuleLogger } from '@companion-module/base'
 import { AllVariableGroups, getAllVariables } from '../variables/index.js'
 
@@ -30,7 +30,7 @@ export type VariableUpdate = { name: string; value: string | number }
 export class VariableHandler extends EventEmitter {
 	private model: ModelSpec
 	private readonly messages = new Set<OscMessage>()
-	private readonly debounceUpdateVariables: () => void
+	private readonly debounceUpdateVariables: DebouncedFunction<[], void>
 	private logger: ModuleLogger | undefined
 
 	private variables: CompanionVariableDefinitions = {}
@@ -658,7 +658,13 @@ export class VariableHandler extends EventEmitter {
 		this.debounceUpdateVariables()
 	}
 
-	destroy(): void {}
+	/**
+	 * Drop the messages still waiting for the next variable update, so no update or re-get follows.
+	 */
+	destroy(): void {
+		this.debounceUpdateVariables.cancel()
+		this.messages.clear()
+	}
 
 	round(num: number, precision: number): number {
 		return Math.round(num * Math.pow(10, precision)) / Math.pow(10, precision)
