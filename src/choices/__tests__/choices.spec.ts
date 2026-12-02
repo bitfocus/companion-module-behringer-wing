@@ -45,7 +45,7 @@ import {
 	getTalkbackOptions,
 } from '../config.js'
 import { getGpioModes, getGpios } from '../control.js'
-import { EqModelChoice, EqModelDropdown, EqParameterDropdown } from '../eq.js'
+import { EqModelChoice } from '../eq.js'
 import { FaderBankChoice, LayerBankOptions } from '../faderbanks.js'
 import { FadeDurationChoice } from '../fades.js'
 import { getMatrixDirectInInputs } from '../matrix.js'
@@ -96,9 +96,6 @@ const fields: SomeCompanionActionInputField[] = [
 	...GetSendSourceDestinationFields(getSourceGroupChoices(), getSourceGroupChoices()),
 	...FadeDurationChoice(),
 	...FaderBankChoice,
-	...EqModelDropdown('model'),
-	...EqParameterDropdown('band', 'model'),
-	...EqParameterDropdown('band', 'model', true),
 ]
 
 describe('choice lists', () => {
@@ -111,20 +108,6 @@ describe('choice lists', () => {
 
 	it.each([0, 2, 4])('getGpios(%i) lists that many GPIOs, numbered from 1', (n) => {
 		expect(getGpios(n).map((c) => c.id)).toEqual(Array.from({ length: n }, (_, i) => `${i + 1}`))
-	})
-
-	it('lists more bands for buses than for channels', () => {
-		const [channelBands] = EqParameterDropdown('band', 'model')
-		const [busBands] = EqParameterDropdown('band', 'model', true)
-		expect(channelBands.type === 'dropdown' && channelBands.choices.map((c) => c.id)).toEqual([
-			'l',
-			'1',
-			'2',
-			'3',
-			'4',
-			'h',
-		])
-		expect(busBands.type === 'dropdown' && busBands.choices).toHaveLength(8)
 	})
 })
 

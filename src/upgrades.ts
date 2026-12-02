@@ -128,6 +128,26 @@ function foldLegacyMainDestOption(options: CompanionMigrationOptionValues): bool
 	return true
 }
 
+/**
+ * Turn a Set Channel EQ Parameter action into Set Channel EQ Model, which is all the old action ever sent.
+ * @param options the old options; replaced in place by the channel and model, with Set Channel EQ Model's defaults
+ * for values it cannot take
+ */
+function convertEqParameterOptions(options: CompanionMigrationOptionValues): void {
+	const { channel, model } = options
+	for (const key of Object.keys(options)) delete options[key]
+	// Fixed ids rather than the live choices, so this conversion does not drift when the dropdowns change
+	const models = ['STD', 'SOUL', 'E88', 'E84', 'F110', 'PULSAR', 'MACH']
+	options.channel =
+		channel?.isExpression || (typeof channel?.value === 'string' && channel.value !== '')
+			? channel
+			: { isExpression: false, value: '/ch/1' }
+	options.model =
+		model?.isExpression || (typeof model?.value === 'string' && models.includes(model.value))
+			? model
+			: { isExpression: false, value: 'STD' }
+}
+
 export const UpgradeScripts: CompanionStaticUpgradeScript<WingConfig>[] = [
 	/*
 	 * Place your upgrade scripts here
@@ -228,5 +248,13 @@ export const UpgradeScripts: CompanionStaticUpgradeScript<WingConfig>[] = [
 				: { isExpression: false, value: mute?.value === '0' || mute?.value === 0 ? '1' : '0' }
 		}
 		return { updatedConfig: null, updatedActions: [], updatedFeedbacks }
+	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
+	((_context, props): CompanionStaticUpgradeResult<WingConfig, undefined> => {
+		const updatedActions = props.actions.filter((action) => action.actionId === 'set-channel-eq-parameter')
+		for (const action of updatedActions) {
+			action.actionId = 'set-channel-eq-type'
+			convertEqParameterOptions(action.options)
+		}
+		return { updatedConfig: null, updatedActions, updatedFeedbacks: [] }
 	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
 ]

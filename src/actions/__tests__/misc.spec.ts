@@ -54,6 +54,10 @@ describe('Other actions', () => {
 		])
 	})
 
+	it('no longer offers Set Channel EQ Parameter, which Set EQ Band replaces', () => {
+		expect(h.actions['set-channel-eq-parameter']).toBeUndefined()
+	})
+
 	it('moves a card to a position and jumps there', async () => {
 		await h.run(CardsActionId.SetPosition, { card: '1', position: 60000 })
 		expect(h.fake.sent).toEqual([

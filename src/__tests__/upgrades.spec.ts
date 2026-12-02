@@ -8,7 +8,14 @@ import type {
 import { UpgradeScripts } from '../upgrades.js'
 import type { WingConfig } from '../config.js'
 
-const [recorderStateScript, legacyVariablesScript, mainDestScript, consolePortScript, sendMuteScript] = UpgradeScripts
+const [
+	recorderStateScript,
+	legacyVariablesScript,
+	mainDestScript,
+	consolePortScript,
+	sendMuteScript,
+	eqParameterScript,
+] = UpgradeScripts
 
 const context = { currentConfig: {} as WingConfig }
 
@@ -32,7 +39,7 @@ function props(
 
 describe('upgrade scripts', () => {
 	it('keeps every script in place, since Companion tracks them by index', () => {
-		expect(UpgradeScripts).toHaveLength(5)
+		expect(UpgradeScripts).toHaveLength(6)
 	})
 
 	describe('v2.2.0 recorder state', () => {
@@ -218,6 +225,51 @@ describe('upgrade scripts', () => {
 			)
 			expect(result.updatedFeedbacks).toEqual([])
 			expect(result.updatedActions).toEqual([])
+		})
+	})
+	describe('Set Channel EQ Parameter to Set Channel EQ Model', () => {
+		const eqParameter = (options: CompanionMigrationOptionValues) => action('set-channel-eq-parameter', options)
+
+		it.each(['STD', 'SOUL', 'E88', 'E84', 'F110', 'PULSAR', 'MACH'])(
+			'keeps the channel and model %s and drops the band',
+			(model) => {
+				const result = eqParameterScript(
+					context,
+					props({ actions: [eqParameter({ channel: value('/ch/7'), model: value(model), band: value('2') })] }),
+				)
+				expect(result.updatedActions).toHaveLength(1)
+				expect(result.updatedActions[0].actionId).toBe('set-channel-eq-type')
+				expect(result.updatedActions[0].options).toEqual({ channel: value('/ch/7'), model: value(model) })
+			},
+		)
+
+		it('keeps expressions for the channel and model', () => {
+			const channel = { isExpression: true, value: '$(internal:custom_ch)' }
+			const model = { isExpression: true, value: '$(internal:custom_model)' }
+			const result = eqParameterScript(context, props({ actions: [eqParameter({ channel, model, band: value('l') })] }))
+			expect(result.updatedActions[0].options).toEqual({ channel, model })
+		})
+
+		it('falls back to the Set Channel EQ Model defaults for missing or unknown values', () => {
+			const result = eqParameterScript(
+				context,
+				props({ actions: [eqParameter({ channel: value(3), model: value('GEQ'), band: value('h') })] }),
+			)
+			expect(result.updatedActions[0].options).toEqual({ channel: value('/ch/1'), model: value('STD') })
+			const empty = eqParameterScript(context, props({ actions: [eqParameter({})] }))
+			expect(empty.updatedActions[0].options).toEqual({ channel: value('/ch/1'), model: value('STD') })
+		})
+
+		it('leaves other actions and feedbacks alone', () => {
+			const result = eqParameterScript(
+				context,
+				props({
+					actions: [action('set-channel-eq-type', { channel: value('/ch/1'), model: value('STD') })],
+					feedbacks: [feedback('mute', { sel: value('/ch/1'), mute: value('1') })],
+				}),
+			)
+			expect(result.updatedActions).toEqual([])
+			expect(result.updatedFeedbacks).toEqual([])
 		})
 	})
 })
