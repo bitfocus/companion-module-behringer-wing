@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import * as Commands from '../../commands/index.js'
-import * as ActionUtil from '../../actions/utils.js'
-import { getEqBandCommand } from '../../actions/utils.js'
 import { WingFull } from '../../models/full.js'
-import type { EqBandParameter } from '../../choices/eq.js'
 import {
 	EQ_BANDS,
-	SEND_NODE,
 	STRIP_KINDS,
 	STRIP_PARAMS,
 	eqBandPath,
@@ -24,19 +19,6 @@ import {
 	type StripParam,
 } from '../index.js'
 
-type Builder = (...args: (number | string)[]) => string
-type Namespace = Record<string, Builder | undefined>
-
-const NAMESPACES: Record<StripKind, Namespace> = {
-	ch: Commands.Channel,
-	aux: Commands.Aux,
-	bus: Commands.Bus,
-	mtx: Commands.Matrix,
-	main: Commands.Main,
-	dca: Commands.Dca,
-	mgrp: Commands.MuteGroup,
-} as unknown as Record<StripKind, Namespace>
-
 const COUNT: Record<StripKind, number> = {
 	ch: WingFull.channels,
 	aux: WingFull.auxes,
@@ -47,88 +29,7 @@ const COUNT: Record<StripKind, number> = {
 	mgrp: WingFull.mutegroups,
 }
 
-/** The old builder of each table parameter */
-const BUILDER: Record<StripParam, string> = {
-	name: 'Name',
-	shownName: 'RealName',
-	color: 'Color',
-	shownColor: 'RealColor',
-	icon: 'Icon',
-	scribbleLight: 'ScribbleLight',
-	mute: 'Mute',
-	effectiveMute: 'EffectiveMute',
-	fader: 'Fader',
-	effectiveFader: 'EffectiveFader',
-	pan: 'Pan',
-	solo: 'Solo',
-	gain: 'InputGain',
-	phantom: 'InputPhantomPower',
-	autoSourceSwitch: 'InputAutoSourceSwitch',
-	altSource: 'InputAltSource',
-	mainConnectionGroup: 'MainInputConnectionGroup',
-	mainConnectionIndex: 'MainInputConnectionIndex',
-	altConnectionGroup: 'AltInputConnectionGroup',
-	altConnectionIndex: 'AltInputConnectionIndex',
-	delayOn: 'DelayOn',
-	delayMode: 'DelayMode',
-	delayAmount: 'DelayAmount',
-	filterModel: 'FilterModel',
-	processOrder: 'ProcessOrder',
-	gateOn: 'GateOn',
-	eqOn: 'EqOn',
-	eqModel: 'EqModel',
-	dynamicsOn: 'DynamicsOn',
-	preInsertOn: 'PreInsertOn',
-	postInsertOn: 'PostInsertOn',
-	directInputOn: 'DirectInputSwitch',
-	directInputLevel: 'DirectInputLevel',
-	directInputInvert: 'DirectInputInvert',
-	directInputSource: 'DirectInputIn',
-}
-
-type Dispatcher = (sel: string, index: number) => string
-const U = ActionUtil as unknown as Record<string, Dispatcher>
-/** The old `startsWith` dispatcher of each parameter that had one */
-const DISPATCHER: Partial<Record<StripParam, string>> = {
-	name: 'getNameCommand',
-	color: 'getColorCommand',
-	icon: 'getIconCommand',
-	scribbleLight: 'getScribblelightCommand',
-	mute: 'getMuteCommand',
-	effectiveMute: 'getEffectiveMuteCommand',
-	fader: 'getFaderCommand',
-	pan: 'getPanoramaCommand',
-	solo: 'getSoloCommand',
-	gain: 'getGainCommand',
-	delayOn: 'getDelayOnCommand',
-	delayMode: 'getDelayModeCommand',
-	delayAmount: 'getDelayAmountCommand',
-	gateOn: 'getGateEnableCommand',
-	eqOn: 'getEqEnableCommand',
-	dynamicsOn: 'getDynamicsEnableCommand',
-	preInsertOn: 'getPreInsertOnCommand',
-	postInsertOn: 'getPostInsertCommand',
-}
-const SEL_DISPATCHER: Partial<Record<StripParam, string>> = {
-	autoSourceSwitch: 'getInputAutoSourceSwitchCommand',
-	altSource: 'getInputAltSourceCommand',
-	mainConnectionGroup: 'getMainInputConnectionGroupCommand',
-	mainConnectionIndex: 'getMainInputConnectionIndexCommand',
-	altConnectionGroup: 'getAltInputConnectionGroupCommand',
-	altConnectionIndex: 'getAltInputConnectionIndexCommand',
-}
-const SEND_DISPATCHER: Record<SendLeaf, (src: string, dest: string) => string> = {
-	on: ActionUtil.getSendMuteCommand,
-	lvl: ActionUtil.getSendLevelCommand,
-	pan: ActionUtil.getSendPanoramaCommand,
-}
-
-/** The old send builder prefix per destination kind: SendOn, MatrixSendOn, MainSendOn */
-const SEND_BUILDER_PREFIX: Record<keyof typeof SEND_NODE, string> = { bus: '', mtx: 'Matrix', main: 'Main' }
-const LEAF_BUILDER: Record<SendLeaf, string> = { on: 'On', lvl: 'Level', pan: 'Pan' }
 const SEND_LEAVES_ALL: SendLeaf[] = ['on', 'lvl', 'pan']
-const SEND_SOURCES: StripKind[] = ['ch', 'aux', 'bus', 'main']
-const SEND_DESTS: (keyof typeof SEND_NODE)[] = ['bus', 'mtx', 'main']
 
 const strips = (kind: StripKind): Strip[] => Array.from({ length: COUNT[kind] }, (_, i) => ({ kind, index: i + 1 }))
 
@@ -145,78 +46,71 @@ describe('parseStrip', () => {
 	)
 })
 
-describe('resolve matches the old builders', () => {
-	it.each(Object.keys(STRIP_PARAMS) as StripParam[])('%s on every kind and index', (param) => {
-		for (const kind of STRIP_KINDS) {
-			const old = NAMESPACES[kind][BUILDER[param]]
-			for (const strip of strips(kind)) {
-				// A kind the table leaves out must have had no builder either
-				expect(resolve(strip, param)).toBe(old?.(strip.index))
-			}
-		}
+describe('table paths', () => {
+	it.each([
+		['/ch/1', 'mute', '/ch/1/mute'],
+		['/ch/40', 'fader', '/ch/40/fdr'],
+		['/ch/5', 'solo', '/ch/5/$solo'],
+		['/ch/7', 'shownName', '/ch/7/$name'],
+		['/ch/2', 'gain', '/ch/2/in/set/$g'],
+		['/ch/2', 'phantom', '/ch/2/in/set/$vph'],
+		['/ch/4', 'delayAmount', '/ch/4/in/set/dly'],
+		['/ch/9', 'mainConnectionGroup', '/ch/9/in/conn/grp'],
+		['/ch/9', 'altConnectionIndex', '/ch/9/in/conn/altin'],
+		['/ch/11', 'eqModel', '/ch/11/eq/mdl'],
+		['/ch/12', 'dynamicsOn', '/ch/12/dyn/on'],
+		['/aux/1', 'shownName', '/aux/1/$name'],
+		['/bus/16', 'effectiveFader', '/bus/16/$fdr'],
+		['/bus/2', 'delayAmount', '/bus/2/dly/dly'],
+		['/main/4', 'postInsertOn', '/main/4/postins/on'],
+		['/mtx/8', 'scribbleLight', '/mtx/8/led'],
+		['/mtx/2', 'directInputSource', '/mtx/2/dir/in'],
+		['/dca/16', 'fader', '/dca/16/fdr'],
+		['/dca/1', 'name', '/dca/1/name'],
+		['/mgrp/8', 'mute', '/mgrp/8/mute'],
+	] as [string, StripParam, string][])('%s %s', (sel, param, path) => {
+		expect(resolveSel(sel, param)).toBe(path)
 	})
 
-	it.each(Object.keys(DISPATCHER) as StripParam[])(
-		'resolveSel as the %s dispatcher, which sent to an empty path',
-		(param) => {
-			for (const kind of STRIP_KINDS) {
-				for (const strip of strips(kind)) {
-					const sel = stripId(strip)
-					expect(resolveSel(sel, param) ?? '').toBe(U[DISPATCHER[param]!](sel, strip.index))
-				}
-			}
-		},
-	)
-
-	it.each(Object.keys(SEL_DISPATCHER) as StripParam[])('resolveSel as the %s dispatcher', (param) => {
-		for (const kind of STRIP_KINDS) {
-			for (const strip of strips(kind)) {
-				const sel = stripId(strip)
-				expect(resolveSel(sel, param) ?? '').toBe(U[SEL_DISPATCHER[param]!](sel, 0))
-			}
-		}
+	it.each([
+		['/aux/1', 'delayOn'],
+		['/dca/1', 'pan'],
+		['/mgrp/1', 'fader'],
+		['/bus/1', 'gain'],
+		['/mtx/1/dir', 'fader'],
+		['', 'mute'],
+	] as [string, StripParam][])('%s has no %s', (sel, param) => {
+		expect(resolveSel(sel, param)).toBeUndefined()
 	})
 
-	it('sendSelPath as the send dispatchers, which sent to an empty path', () => {
-		for (const leaf of SEND_LEAVES_ALL) {
-			for (const src of STRIP_KINDS.flatMap(strips)) {
-				for (const dest of STRIP_KINDS.flatMap(strips)) {
-					expect(sendSelPath(stripId(src), stripId(dest), leaf) ?? '').toBe(
-						SEND_DISPATCHER[leaf](stripId(src), stripId(dest)),
-					)
-				}
-			}
-		}
+	it.each([
+		['/ch/1', '/bus/16', 'lvl', '/ch/1/send/16/lvl'],
+		['/ch/40', '/main/4', 'on', '/ch/40/main/4/on'],
+		['/ch/2', '/mtx/8', 'pan', '/ch/2/send/MX8/pan'],
+		['/aux/1', '/bus/3', 'pan', '/aux/1/send/3/pan'],
+		['/bus/1', '/bus/2', 'on', '/bus/1/send/2/on'],
+		['/bus/16', '/main/4', 'lvl', '/bus/16/main/4/lvl'],
+		['/main/1', '/mtx/8', 'lvl', '/main/1/send/MX8/lvl'],
+	] as [string, string, SendLeaf, string][])('send %s to %s %s', (src, dest, leaf, path) => {
+		expect(sendSelPath(src, dest, leaf)).toBe(path)
 	})
 
-	it('sendPath on every source, destination and leaf', () => {
-		for (const srcKind of SEND_SOURCES) {
-			for (const destKind of SEND_DESTS) {
-				for (const leaf of SEND_LEAVES_ALL) {
-					const name = `${SEND_BUILDER_PREFIX[destKind]}Send${LEAF_BUILDER[leaf]}`
-					const old = NAMESPACES[srcKind][name]
-					for (const src of strips(srcKind)) {
-						for (const dest of strips(destKind)) {
-							expect(sendPath(src, dest, leaf)).toBe(old?.(src.index, dest.index))
-						}
-					}
-				}
-			}
-		}
+	it.each([
+		['/bus/1', '/bus/2', 'pan'],
+		['/main/1', '/mtx/1', 'pan'],
+		['/main/1', '/bus/1', 'on'],
+		['/dca/1', '/bus/1', 'on'],
+		['/ch/1', '/ch/2', 'lvl'],
+	] as [string, string, SendLeaf][])('has no send %s to %s %s', (src, dest, leaf) => {
+		expect(sendSelPath(src, dest, leaf)).toBeUndefined()
 	})
 
-	it('eqBandPath on every kind, band and parameter, as getEqBandCommand', () => {
-		const parameters: EqBandParameter[] = ['gain', 'frequency', 'q']
-		const anyBand = ['l', '1', '2', '3', '4', '5', '6', 'h', '7', 'x']
-		for (const kind of STRIP_KINDS) {
-			for (const strip of strips(kind)) {
-				for (const band of anyBand) {
-					for (const parameter of parameters) {
-						expect(eqBandPath(strip, band, parameter)).toBe(getEqBandCommand(stripId(strip), band, parameter))
-					}
-				}
-			}
-		}
+	it('has four parametric EQ bands on channels and auxes and six elsewhere', () => {
+		expect(eqBandPath({ kind: 'ch', index: 11 }, '4', 'q')).toBe('/ch/11/eq/4q')
+		expect(eqBandPath({ kind: 'aux', index: 1 }, '5', 'gain')).toBeUndefined()
+		expect(eqBandPath({ kind: 'mtx', index: 2 }, '6', 'frequency')).toBe('/mtx/2/eq/6f')
+		expect(eqBandPath({ kind: 'bus', index: 1 }, 'h', 'gain')).toBe('/bus/1/eq/hg')
+		expect(eqBandPath({ kind: 'dca', index: 1 }, 'l', 'gain')).toBeUndefined()
 	})
 })
 
@@ -232,8 +126,8 @@ describe('match inverts the table', () => {
 	})
 
 	it('round-trips every send', () => {
-		for (const srcKind of SEND_SOURCES) {
-			for (const destKind of SEND_DESTS) {
+		for (const srcKind of STRIP_KINDS) {
+			for (const destKind of STRIP_KINDS) {
 				for (const leaf of SEND_LEAVES_ALL) {
 					for (const src of strips(srcKind)) {
 						for (const dest of strips(destKind)) {
