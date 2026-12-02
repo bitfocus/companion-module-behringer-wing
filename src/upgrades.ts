@@ -257,4 +257,13 @@ export const UpgradeScripts: CompanionStaticUpgradeScript<WingConfig>[] = [
 		}
 		return { updatedConfig: null, updatedActions, updatedFeedbacks: [] }
 	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
+	// Mach EQ4 was stored as MACH, a model id the console ignores (v3.0.0)
+	((_context, props): CompanionStaticUpgradeResult<WingConfig, undefined> => {
+		const updatedActions = props.actions.filter((action) => {
+			const model = action.options.model
+			return action.actionId === 'set-channel-eq-type' && model?.isExpression === false && model.value === 'MACH'
+		})
+		for (const action of updatedActions) action.options.model = { isExpression: false, value: 'MACH4' }
+		return { updatedConfig: null, updatedActions, updatedFeedbacks: [] }
+	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
 ]

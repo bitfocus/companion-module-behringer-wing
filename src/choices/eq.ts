@@ -9,7 +9,7 @@ export const EqTypes = {
 	Even84: { id: 'E84', label: 'Even 84 EQ' },
 	FocusriteISA: { id: 'F110', label: 'Focusrite ISA 110 EQ' },
 	PulsarP1: { id: 'PULSAR', label: 'Pulsar P1a/M5 EQ' },
-	Mach: { id: 'MACH', label: 'Mach EQ4' },
+	Mach: { id: 'MACH4', label: 'Mach EQ4' },
 }
 
 export const EqModelChoice: DropdownChoice[] = [

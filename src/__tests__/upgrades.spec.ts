@@ -15,6 +15,7 @@ const [
 	consolePortScript,
 	sendMuteScript,
 	eqParameterScript,
+	eqModelIdScript,
 ] = UpgradeScripts
 
 const context = { currentConfig: {} as WingConfig }
@@ -39,7 +40,7 @@ function props(
 
 describe('upgrade scripts', () => {
 	it('keeps every script in place, since Companion tracks them by index', () => {
-		expect(UpgradeScripts).toHaveLength(6)
+		expect(UpgradeScripts).toHaveLength(7)
 	})
 
 	describe('v2.2.0 recorder state', () => {
@@ -270,6 +271,49 @@ describe('upgrade scripts', () => {
 			)
 			expect(result.updatedActions).toEqual([])
 			expect(result.updatedFeedbacks).toEqual([])
+		})
+	})
+
+	describe('Mach EQ4 model id', () => {
+		const eqModel = (model: CompanionMigrationOptionValues['model']) =>
+			action('set-channel-eq-type', { channel: value('/ch/3'), model })
+
+		it('rewrites MACH to MACH4 in Set Channel EQ Model', () => {
+			const result = eqModelIdScript(context, props({ actions: [eqModel(value('MACH'))] }))
+			expect(result.updatedActions).toHaveLength(1)
+			expect(result.updatedActions[0].options).toEqual({ channel: value('/ch/3'), model: value('MACH4') })
+		})
+
+		it('leaves other models, expressions, other actions and feedbacks alone', () => {
+			const result = eqModelIdScript(
+				context,
+				props({
+					actions: [
+						eqModel(value('STD')),
+						eqModel(value('MACH4')),
+						eqModel({ isExpression: true, value: '"MACH"' }),
+						action('set-channel-filter-model', { channel: value('/ch/1'), model: value('MACH') }),
+					],
+					feedbacks: [feedback('mute', { sel: value('/ch/1'), model: value('MACH') })],
+				}),
+			)
+			expect(result.updatedActions).toEqual([])
+			expect(result.updatedFeedbacks).toEqual([])
+		})
+
+		it('fixes a Set Channel EQ Parameter action converted by the previous script', () => {
+			const converted = eqParameterScript(
+				context,
+				props({
+					actions: [
+						action('set-channel-eq-parameter', { channel: value('/ch/7'), model: value('MACH'), band: value('2') }),
+					],
+				}),
+			)
+			const result = eqModelIdScript(context, props({ actions: converted.updatedActions }))
+			expect(result.updatedActions).toHaveLength(1)
+			expect(result.updatedActions[0].actionId).toBe('set-channel-eq-type')
+			expect(result.updatedActions[0].options).toEqual({ channel: value('/ch/7'), model: value('MACH4') })
 		})
 	})
 })
