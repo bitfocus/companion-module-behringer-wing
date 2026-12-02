@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { startEmulator, type Emulator } from '../index.ts'
-import { connectClient, type TestClient } from './client.ts'
+import { connectClient, sendApplied, type TestClient } from './client.ts'
 
 let emulator: Emulator
 let client: TestClient
@@ -121,15 +121,13 @@ describe('set', () => {
 		['an enum by name in any case', '/ch/1/eq/mdl', { type: 's', value: 'soul' }, 'SOUL'],
 		['an enum by 0-based index', '/ch/1/eq/mdl', { type: 'i', value: 2 }, 'E88'],
 	] as const)('converts %s', async (_name, path, arg, ascii) => {
-		client.send(path, arg)
-		await client.quiet(50)
+		await sendApplied(emulator, client, path, arg)
 
 		expect(emulator.get(path).ascii).toBe(ascii)
 	})
 
 	test('clamps a number into range', async () => {
-		client.send('/ch/1/fdr', { type: 'i', value: 50 })
-		await client.quiet(50)
+		await sendApplied(emulator, client, '/ch/1/fdr', { type: 'i', value: 50 })
 
 		expect(emulator.get('/ch/1/fdr').value).toBe(10)
 	})

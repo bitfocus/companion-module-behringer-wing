@@ -4,6 +4,7 @@ export function getShowControlVariables(): VariableDefinition[] {
 	const variables: VariableDefinition[] = []
 
 	variables.push({ variableId: 'active_show_name', name: 'Active Show Name' })
+	variables.push({ variableId: 'active_show_path', name: 'Active Show Path' })
 	variables.push({ variableId: 'previous_scene_number', name: 'Previous Scene Number' })
 	variables.push({ variableId: 'active_scene_number', name: 'Active Scene Number' })
 	variables.push({ variableId: 'next_scene_number', name: 'Next Scene Number' })

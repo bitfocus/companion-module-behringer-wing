@@ -124,6 +124,8 @@ describe('variable definitions', () => {
 		'usb_play_pos_mm_ss',
 		'wlive_link_status',
 		'wlive_1_session_len_hh_mm_ss',
+		'wlive_2_pos_hh_mm_ss',
+		'active_show_path',
 		'active_scene_name',
 		'sof_mode_index',
 		'main_alt_status',
@@ -151,7 +153,7 @@ describe('variable groups', () => {
 				VariableGroups.map((g) => g.id),
 			),
 		)
-		expect(getAllVariables(full)).toHaveLength(5771)
+		expect(getAllVariables(full)).toHaveLength(5772)
 	})
 
 	it('always defines the strip basics and the status variables', () => {
@@ -170,7 +172,7 @@ describe('variable groups', () => {
 		['talkback', 56, 'talkback_b_main4_assign'],
 		['usb', 18, 'usb_play_state'],
 		['wlive', 35, 'wlive_2_sdfree_ss'],
-		['show-control', 12, 'active_scene_name'],
+		['show-control', 13, 'active_scene_name'],
 		['gpio', 4, 'gpio4'],
 	])('the %s group adds %i variables such as %s', (group, count, sample) => {
 		const ids = idsFor([group])

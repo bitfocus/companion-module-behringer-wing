@@ -3,6 +3,24 @@ import type { CompanionVariableDefinitions, CompanionVariableValues } from '@com
 import { VariableHandler } from '../variable-handler.js'
 import { getDeskModel } from '../../models/index.js'
 import { oscMsg } from './helpers.js'
+import { readFileSync } from 'node:fs'
+import { getAllVariables } from '../../variables/index.js'
+
+const SCHEMA_FILE = new URL('../../../schema/wing-definitions.json', import.meta.url)
+
+interface SchemaEntry {
+	path: string
+	type: string
+	min?: number
+	items?: (string | number)[]
+}
+
+/** A change event for a console parameter, with an argument of the parameter's native type */
+function eventFor({ path, type, min, items }: SchemaEntry): ReturnType<typeof oscMsg> {
+	if (type === 'integer') return oscMsg(path, min ?? 0)
+	if (type === 'enum' || type === 'string') return oscMsg(path, String(items?.[0] ?? 'x'))
+	return { address: path, args: [{ type: 'f', value: min ?? 0 }] }
+}
 
 describe('VariableHandler', () => {
 	let handler: VariableHandler
@@ -131,7 +149,7 @@ describe('VariableHandler', () => {
 				oscMsg('/ch/4/pan', -33.6),
 				oscMsg('/ch/4/$col', 3),
 			)
-			expect(values).toMatchObject({ ch4_name: 'Snare', ch4_gain: 12.3, ch4_pan: -34, ch4_color: 3 })
+			expect(values).toMatchObject({ ch4_name: 'Snare', ch4_gain: 12.3, ch4_pan: -34, ch4_color: 4 })
 		})
 	})
 
@@ -190,7 +208,7 @@ describe('VariableHandler', () => {
 				await vi.advanceTimersByTimeAsync(100)
 
 				const variable = `${node.slice(1).replace('/', '')}_color`
-				expect(Object.assign({}, ...updates)).toMatchObject({ [variable]: 7 })
+				expect(Object.assign({}, ...updates)).toMatchObject({ [variable]: 8 })
 				expect(sent).toEqual([`${node}/$col`])
 			},
 		)
@@ -198,8 +216,55 @@ describe('VariableHandler', () => {
 		it.each(['/bus/1', '/dca/2'])('%s has no shown colour and keeps using its colour', async (node) => {
 			const values = await valuesFor(oscMsg(`${node}/col`, 5))
 
-			expect(values).toMatchObject({ [`${node.slice(1).replace('/', '')}_color`]: 5 })
+			expect(values).toMatchObject({ [`${node.slice(1).replace('/', '')}_color`]: 6 })
 			expect(sent).toEqual([])
+		})
+	})
+
+	// A Get reply carries the console's text, a normalised float and the native value; an event carries only the native value
+	describe('numeric variables from Get replies and events', () => {
+		const reply = (address: string, ascii: string, value: number, type: 'f' | 'i' = 'i') => ({
+			address,
+			args: [
+				{ type: 's' as const, value: ascii },
+				{ type: 'f' as const, value: 0.5 },
+				{ type, value },
+			],
+		})
+
+		it.each([
+			['ch1_mute', reply('/ch/1/mute', '1', 1), 1],
+			['ch1_bus2_mute', reply('/ch/1/send/2/on', '1', 1), 0],
+			['ch1_phantom', reply('/ch/1/in/set/$vph', '1', 1), 1],
+			['ch1_level', reply('/ch/1/fdr', '-3.5', -3.5, 'f'), -3.5],
+			['ch1_level', reply('/ch/1/fdr', '-oo', -144, 'f'), '-oo'],
+			['ch1_gain', reply('/ch/1/in/set/$g', '12.5', 12.5, 'f'), 12.5],
+			['ch1_pan', reply('/ch/1/pan', '-34', -34, 'f'), -34],
+			['bus1_color', reply('/bus/1/col', '3', 2), 3],
+			['talkback_a_bus1_assign', reply('/cfg/talk/A/B1', '1', 1), 1],
+			['gpio1', reply('/$ctl/gpio/1/$state', '1', 1), 1],
+			['usb_play_repeat', reply('/play/repeat', '1', 1), 1],
+			['wlive_1_sdsize', reply('/cards/wlive/1/$stat/sdsize', '32', 32), 32],
+			['wlive_1_marker_total', reply('/cards/wlive/1/$stat/markers', '4', 4), 4],
+			['sel_index', reply('/$ctl/$stat/selidx', '10', 9), 10],
+			['sof_mode_index', reply('/$ctl/$stat/sof', '-1', 0), -1],
+		])('%s is a number from a Get reply', async (id, msg, expected) => {
+			expect((await valuesFor(msg))[id]).toBe(expected)
+		})
+
+		it('reads a time from the native seconds of a Get reply', async () => {
+			expect(await valuesFor(reply('/rec/$time', '1:02:05', 3725, 'f'))).toMatchObject({
+				usb_record_time_ss: '3725',
+			})
+		})
+
+		// The console's colour int counts from 0, its text and the Set Scribble Light Color numbering from 1
+		it('numbers a colour from an event like the console shows it', async () => {
+			expect(await valuesFor(oscMsg('/bus/1/col', 2))).toMatchObject({ bus1_color: 3 })
+		})
+
+		it('keeps names as text even when they look like numbers', async () => {
+			expect(await valuesFor(oscMsg('/ch/1/$name', '12'))).toMatchObject({ ch1_name: '12' })
 		})
 	})
 
@@ -213,14 +278,15 @@ describe('VariableHandler', () => {
 			})
 		})
 
-		it('formats WING Live elapsed time from milliseconds and normalises PPAUSE', async () => {
+		it('formats the WING Live position from milliseconds and normalises PPAUSE', async () => {
 			const values = await valuesFor(
 				oscMsg('/cards/wlive/1/$stat/etime', 61500),
 				oscMsg('/cards/wlive/1/$stat/state', 'PPAUSE'),
 			)
 			expect(values).toMatchObject({
-				wlive_1_elapsed_time_ss: '61',
-				wlive_1_elapsed_time_mm_ss: '001:01',
+				wlive_1_pos_ss: '61',
+				wlive_1_pos_mm_ss: '001:01',
+				wlive_1_pos_hh_mm_ss: '00:01:01',
 				wlive_1_state: 'PAUSE',
 			})
 		})
@@ -231,8 +297,8 @@ describe('VariableHandler', () => {
 				oscMsg('/$ctl/lib/$actidx', 4),
 			)
 			expect(values).toMatchObject({
+				active_show_path: 'shows/Summer Tour.show',
 				active_show_name: 'Summer Tour',
-				active_show_index: 4,
 				previous_scene_number: 3,
 				active_scene_number: 4,
 				next_scene_number: 5,
@@ -271,6 +337,18 @@ describe('VariableHandler', () => {
 			expect(values).not.toHaveProperty('desk_ip')
 			expect(values).not.toHaveProperty('desk_name')
 		})
+	})
+
+	// Companion drops values of undefined variables, so an id without a definition never reaches the user
+	it('only sets variables that are defined, for every console parameter', async () => {
+		const schema = JSON.parse(readFileSync(SCHEMA_FILE, 'utf8')) as { definitions: SchemaEntry[] }
+		const messages = schema.definitions.filter((d) => d.type !== 'node').map(eventFor)
+		messages.push(oscMsg('/*', 'WING,192.168.1.10,WING-1,wing,0,3.1.1'))
+
+		const defined = new Set(getAllVariables(getDeskModel()).map((v) => v.variableId))
+		const values = await valuesFor(...messages)
+
+		expect(Object.keys(values).filter((id) => !defined.has(id))).toEqual([])
 	})
 
 	it('defines a variable for every variable the model provides', () => {

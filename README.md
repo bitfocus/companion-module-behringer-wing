@@ -72,6 +72,8 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - Fader and mute changes made by other OSC clients (or by the module itself) now reach the `_level` and `_mute` variables and the feedbacks that read them, such as "Mute" and "Fader Level" (#285)
 - "Set Channel EQ Model" with Mach EQ4 sets the model. Existing actions are updated by an upgrade script
 - Disabling or reconfiguring the connection while it still loads the variables on startup no longer causes "Not running" errors in the log
+- The WING Live position variables (`wlive_1_pos_ss` and the others) are filled. A new `active_show_path` variable holds the path of the active show
+- Numeric variables such as mutes, phantom power, talkback assigns, GPIOs and WING Live counters are always numbers. Before, they were text after startup and numbers after a change. Color variables count from 1 like the console and the "Set Scribble Light Color" action, also after a color change
 
 ### Known issues
 

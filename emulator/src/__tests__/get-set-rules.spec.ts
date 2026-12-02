@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { startEmulator, type Emulator } from '../index.ts'
-import { connectClient, type TestClient } from './client.ts'
+import { connectClient, sendApplied, type TestClient } from './client.ts'
 
 let emulator: Emulator
 let client: TestClient
@@ -130,22 +130,19 @@ describe('steps', () => {
 	})
 
 	test('a log value snaps to a nearby step and prints at that step', async () => {
-		client.send('/ch/1/peq/1f', { type: 'f', value: 1003 })
-		await client.quiet(50)
+		await sendApplied(emulator, client, '/ch/1/peq/1f', { type: 'f', value: 1003 })
 		const { ascii, value } = emulator.get('/ch/1/peq/1f')
 
 		expect(ascii).toMatch(/^1k\d\d$/)
 		expect(value).not.toBe(1003)
 		expect(Math.abs(Number(value) - 1003)).toBeLessThan(1003 * 0.008)
 
-		client.send('/ch/1/peq/1f', { type: 's', value: ascii })
-		await client.quiet(50)
+		await sendApplied(emulator, client, '/ch/1/peq/1f', { type: 's', value: ascii })
 		expect(emulator.get('/ch/1/peq/1f').value).toBe(value)
 	})
 
 	test('a small log value keeps the decimals its step needs', async () => {
-		client.send('/ch/1/peq/1q', { type: 'f', value: 1.234 })
-		await client.quiet(50)
+		await sendApplied(emulator, client, '/ch/1/peq/1q', { type: 'f', value: 1.234 })
 
 		expect(emulator.get('/ch/1/peq/1q').ascii).toMatch(/^1\.2\d$/)
 	})
@@ -186,8 +183,7 @@ describe('off-by-one ints', () => {
 	})
 
 	test('the change event reports the int', async () => {
-		client.send('/*S')
-		await client.quiet(50)
+		await sendApplied(emulator, client, '/*S')
 
 		emulator.edit('/$ctl/$stat/selidx', '10')
 
@@ -275,12 +271,10 @@ describe('node queries', () => {
 
 describe('toggle', () => {
 	test(',i -1 flips an int that accepts only 0 or 1', async () => {
-		client.send('/ch/1/mute', { type: 'i', value: -1 })
-		await client.quiet(50)
+		await sendApplied(emulator, client, '/ch/1/mute', { type: 'i', value: -1 })
 		expect(emulator.get('/ch/1/mute').value).toBe(1)
 
-		client.send('/ch/1/mute', { type: 'i', value: -1 })
-		await client.quiet(50)
+		await sendApplied(emulator, client, '/ch/1/mute', { type: 'i', value: -1 })
 		expect(emulator.get('/ch/1/mute').value).toBe(0)
 	})
 
