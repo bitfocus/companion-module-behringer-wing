@@ -91,7 +91,7 @@ export function getChannelVariables(model: ModelSpec): VariableDefinition[] {
 		variables.push({
 			variableId: `ch${ch}_color`,
 			name: `Channel ${ch} Color`,
-			path: Commands.Channel.Color(ch),
+			path: Commands.Channel.RealColor(ch),
 		})
 	}
 

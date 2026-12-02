@@ -7,6 +7,15 @@ import type osc from 'osc'
 import debounceFn from 'debounce-fn'
 import type { ModuleLogger } from '@companion-module/base'
 
+const RE_EFFECTIVE_TWIN = /^(\/(?:ch|aux|bus|mtx|main)\/\d+)\/\$(fdr|mute)$/
+
+/**
+ * Shortest time between two Gets of the same plain value prompted by its `$` twin, in ms.
+ * Half the default variable update rate, so variables still see a fresh value on each update,
+ * while a DCA move, which sends `$fdr` for every member strip, costs at most two Gets per strip and second.
+ */
+export const STATE_REGET_INTERVAL = 500
+
 /**
  * Manages the internal state of the Behringer Wing, processes OSC messages, and emits state updates.
  * Handles request queueing and state synchronization.
@@ -17,6 +26,7 @@ export class StateHandler extends EventEmitter {
 	state?: WingState
 
 	private inFlightRequests: { [path: string]: () => void } = {}
+	private readonly regets = new Map<string, { timer: NodeJS.Timeout; pending: boolean }>()
 	private readonly requestQueue: PQueue = new PQueue({
 		concurrency: 100,
 		timeout: 200,
@@ -122,6 +132,47 @@ export class StateHandler extends EventEmitter {
 				this.requestUpdate()
 			}
 		}
+		this.regetPlainTwins(msgs)
+	}
+
+	/**
+	 * The console reports a Set made over OSC only through the `$` twin, so the plain value has to be fetched.
+	 * A plain value right before the twin or anywhere after it in the batch counts as current: a change at the
+	 * console sends the pair together, while a plain value further back may be an older reply.
+	 * Gets at most once per path and STATE_REGET_INTERVAL, with one trailing Get for events that arrived meanwhile.
+	 * @param msgs One processed batch of messages, in arrival order.
+	 */
+	private regetPlainTwins(msgs: Set<OscMessage>): void {
+		const addresses = [...msgs].map((msg) => msg.address)
+		const lastIndex = new Map(addresses.map((address, i) => [address, i]))
+		addresses.forEach((address, i) => {
+			const reget = this.regets.get(address)
+			if (reget) reget.pending = false
+
+			const match = address.match(RE_EFFECTIVE_TWIN)
+			if (!match) return
+			const plain = `${match[1]}/${match[2]}`
+			if (addresses[i - 1] === plain || (lastIndex.get(plain) ?? -1) > i) return
+
+			const running = this.regets.get(plain)
+			if (running) {
+				running.pending = true
+			} else {
+				this.startReget(plain)
+			}
+		})
+	}
+
+	private startReget(path: string): void {
+		this.ensureLoaded(path)
+		const reget = {
+			pending: false,
+			timer: setTimeout(() => {
+				this.regets.delete(path)
+				if (reget.pending) this.startReget(path)
+			}, STATE_REGET_INTERVAL),
+		}
+		this.regets.set(path, reget)
 	}
 
 	/**
@@ -157,6 +208,8 @@ export class StateHandler extends EventEmitter {
 	 * Reset the internal state to initial values.
 	 */
 	clearState(): void {
+		this.regets.forEach((reget) => clearTimeout(reget.timer))
+		this.regets.clear()
 		this.state = new WingState(this.model)
 		this.logger?.debug('State cleared')
 	}

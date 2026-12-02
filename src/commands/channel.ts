@@ -116,6 +116,10 @@ export namespace ChannelCommands {
 		return `${Node(channel)}/col`
 	}
 
+	export function RealColor(channel: number): string {
+		return `${Node(channel)}/$col`
+	}
+
 	export function Name(channel: number): string {
 		return `${Node(channel)}/name`
 	}

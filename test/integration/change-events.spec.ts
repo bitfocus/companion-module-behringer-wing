@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { InstanceStatus } from '@companion-module/base'
 import { startEmulator, type Emulator } from '../../emulator/src/index.ts'
+import { connectClient } from '../../emulator/src/__tests__/client.ts'
 import { startFakeHost, useIntegrationTimers, type FakeHost } from './fake-host.ts'
 
 let emulator: Emulator
@@ -62,4 +63,25 @@ it('a DCA or mute group mute turns the Mute feedback on only when it includes th
 	await host.until(() => any.value === true)
 	await expect(event).resolves.toMatchObject({ peer: 'module', args: [{ type: 'i', value: 2 }] })
 	expect(own.value).toBe(false)
+})
+
+// Another OSC client's Set reaches the Subscription holder only as the $ value, as on a WING Compact with FW 3.1.1 (#285)
+it("another OSC client's mute reaches the mute variable and the Mute feedback", async () => {
+	const muted = host.placeFeedback('mute', { sel: '/ch/1', mute: '1' })
+	await host.until(() => muted.value === false)
+	// Lets the startup prefetch finish, so that its reply to Get /ch/1/mute cannot bring the new value instead
+	await host.advance(3000)
+
+	const event = emulator.waitFor({ address: '/ch/1/$mute', direction: 'out' }, { newOnly: true })
+	const other = await connectClient(emulator.port)
+	try {
+		other.send('/ch/1/mute', { type: 'i', value: 1 })
+		await expect(event).resolves.toMatchObject({ peer: 'module', args: [{ type: 'i', value: 1 }] })
+		expect(eventsToModule('/ch/1/mute')).toBe(0)
+
+		// A Get reply carries the value as text, an event as a number
+		await host.until(() => muted.value === true && [1, '1'].includes(host.variables['ch1_mute'] as number | string))
+	} finally {
+		await other.close()
+	}
 })

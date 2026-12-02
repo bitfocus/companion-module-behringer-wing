@@ -28,6 +28,10 @@ export namespace MainCommands {
 		return `${Node(main)}/col`
 	}
 
+	export function RealColor(main: number): string {
+		return `${Node(main)}/$col`
+	}
+
 	export function Name(main: number): string {
 		return `${Node(main)}/name`
 	}
