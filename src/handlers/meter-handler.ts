@@ -22,7 +22,7 @@ const FIRST_BACKOFF_MS = 1_000
 const MAX_BACKOFF_MS = 30_000
 
 export interface MeterHandlerOptions {
-	/** The console's IP address; packets from any other source are dropped. */
+	/** The console's address; packets from anywhere but it or the address the TCP connection reached are dropped. */
 	host: string
 	/** The console's native TCP port. */
 	port: number
@@ -39,7 +39,7 @@ type State = 'idle' | 'connecting' | 'streaming' | 'waiting' | 'destroyed'
  * receives them. Reconnects with backoff when the stream is lost.
  *
  * Emits `update-variables` with the meter variables that changed, at most once per update interval. When the stream
- * is lost, every meter variable is set to the floor at once.
+ * is lost or a connection attempt fails, every meter variable is set to the floor at once.
  */
 export class MeterHandler extends EventEmitter {
 	private readonly options: MeterHandlerOptions
@@ -49,11 +49,17 @@ export class MeterHandler extends EventEmitter {
 	private renewTimer: ReturnType<typeof setInterval> | undefined
 	/** The connect timeout, then the watchdog. */
 	private watchdog: ReturnType<typeof setTimeout> | undefined
+	/** When the current connection opened or last delivered a packet; the watchdog measures silence from here. */
+	private lastPacketAt = 0
 	private retryTimer: ReturnType<typeof setTimeout> | undefined
 	private throttle: ReturnType<typeof setTimeout> | undefined
 	private backoff = FIRST_BACKOFF_MS
 	/** True from a loss until the next packet, so an outage logs one warning. */
 	private outage = false
+	/** Set by the first packet, so a loss before it reads as a stream that could not start. */
+	private everStreamed = false
+	/** Set once well-formed packets from a foreign address were warned about. */
+	private foreignWarned = false
 	/** Set once a dropped packet was logged on the current connection. */
 	private droppedLogged = false
 	private latestFrame: number[] | undefined
@@ -74,6 +80,7 @@ export class MeterHandler extends EventEmitter {
 		if (this.state !== 'waiting') return
 		clearTimeout(this.retryTimer)
 		this.retryTimer = undefined
+		this.backoff = FIRST_BACKOFF_MS
 		this.connect()
 	}
 
@@ -101,12 +108,17 @@ export class MeterHandler extends EventEmitter {
 			if (this.udp !== udp) return
 			const tcp = net.createConnection({ host, port })
 			this.tcp = tcp
-			this.arm(CONNECT_TIMEOUT_MS, `no connection to ${host}:${port} within ${CONNECT_TIMEOUT_MS / 1000} s`)
+			this.watchdog = setTimeout(
+				() => this.lose(`no connection to ${host}:${port} within ${CONNECT_TIMEOUT_MS / 1000} s`),
+				CONNECT_TIMEOUT_MS,
+			)
 			tcp.on('connect', () => {
 				tcp.write(encodePortDeclaration(udp.address().port))
 				tcp.write(encodeMeterRequest(METER_REPORT_ID, plan))
 				this.renewTimer = setInterval(() => tcp.write(encodeRenewal(METER_REPORT_ID)), RENEW_INTERVAL_MS)
-				this.arm(WATCHDOG_MS, `no meter packets within ${WATCHDOG_MS / 1000} s`)
+				clearTimeout(this.watchdog)
+				this.lastPacketAt = Date.now()
+				this.watch(WATCHDOG_MS)
 			})
 			// The console's replies on TCP carry nothing the module needs; reading them keeps the socket from backing up.
 			tcp.on('data', () => undefined)
@@ -116,15 +128,21 @@ export class MeterHandler extends EventEmitter {
 		})
 	}
 
-	/** (Re)starts the timer that declares the stream lost. */
-	private arm(ms: number, reason: string): void {
-		clearTimeout(this.watchdog)
-		this.watchdog = setTimeout(() => this.lose(reason), ms)
+	/**
+	 * Declares the stream lost once no packet arrived for `WATCHDOG_MS`. Packets only move `lastPacketAt`, since
+	 * re-arming a timer for each of 50 packets a second costs more than one check that re-schedules itself.
+	 */
+	private watch(ms: number): void {
+		this.watchdog = setTimeout(() => {
+			const silent = Date.now() - this.lastPacketAt
+			if (silent >= WATCHDOG_MS) this.lose(`no meter packets within ${WATCHDOG_MS / 1000} s`)
+			else this.watch(WATCHDOG_MS - silent)
+		}, ms)
 	}
 
 	private receive(packet: Buffer, from: string): void {
 		if (this.state !== 'connecting' && this.state !== 'streaming') return
-		const values = from === this.options.host ? parseMeterPacket(packet, METER_REPORT_ID, this.options.plan) : undefined
+		const values = parseMeterPacket(packet, METER_REPORT_ID, this.options.plan)
 		if (!values) {
 			if (!this.droppedLogged) {
 				this.droppedLogged = true
@@ -132,15 +150,31 @@ export class MeterHandler extends EventEmitter {
 			}
 			return
 		}
+		if (!this.fromConsole(from)) {
+			if (!this.foreignWarned) {
+				this.foreignWarned = true
+				this.options.logger?.warn(
+					`Ignoring meter packets from ${from}: they do not come from the console at ${this.options.host}`,
+				)
+			}
+			return
+		}
 		if (this.state === 'connecting') {
 			this.state = 'streaming'
 			this.backoff = FIRST_BACKOFF_MS
 			this.outage = false
+			this.everStreamed = true
 			this.options.logger?.info(`Meters are streaming from ${this.options.host}`)
 		}
-		this.arm(WATCHDOG_MS, `no meter packets within ${WATCHDOG_MS / 1000} s`)
+		this.lastPacketAt = Date.now()
 		this.latestFrame = values
 		if (!this.throttle) this.flush()
+	}
+
+	/** The host may be a name or another form of the address, so the address the TCP connection reached counts too. */
+	private fromConsole(from: string): boolean {
+		const remote = this.tcp?.remoteAddress?.replace(/^::ffff:/, '')
+		return from === this.options.host || from === remote
 	}
 
 	/** Emits the latest frame and holds later frames back for one update interval. */
@@ -176,7 +210,8 @@ export class MeterHandler extends EventEmitter {
 		this.emitChanged(this.options.plan.variableIds.map(() => METER_FLOOR_DB))
 		if (!this.outage) {
 			this.outage = true
-			this.options.logger?.warn(`Meters from ${this.options.host} stopped: ${reason}. Retrying in the background.`)
+			const what = this.everStreamed ? 'stopped' : 'could not start'
+			this.options.logger?.warn(`Meters from ${this.options.host} ${what}: ${reason}. Retrying in the background.`)
 		}
 		this.state = 'waiting'
 		this.retryTimer = setTimeout(() => {

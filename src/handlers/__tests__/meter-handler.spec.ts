@@ -208,15 +208,39 @@ describe('MeterHandler', () => {
 			expect(logger.debug).toHaveBeenCalled()
 		})
 
-		it('from another address than the configured host', async () => {
+		it('from another address than the configured host, warning once', async () => {
 			const from = await otherLocalAddress()
 			if (!from) return
 			startHandler()
 			await until(declared)
 			await testConsole.send(levels(-10), { from })
 			await advance(200)
+			await testConsole.send(levels(-10), { from })
+			await advance(200)
 			expect(emits).toEqual([])
+			expect(logger.warn).toHaveBeenCalledOnce()
+			expect(logger.warn.mock.calls[0][0]).toContain(from)
 		})
+	})
+
+	it('accepts packets from the address the host name resolved to', async () => {
+		startHandler({ host: 'localhost' })
+		await until(declared)
+		await testConsole.send(levels(-10))
+		await until(() => latest().ch1_meter_in_l === -10)
+		expect(logger.warn).not.toHaveBeenCalled()
+	})
+
+	it('keeps one watchdog timer instead of re-creating it for every packet', async () => {
+		await streaming()
+		const clears = vi.spyOn(globalThis, 'clearTimeout')
+		for (let i = 0; i < 20; i++) {
+			await testConsole.send(levels(-20))
+			await letTrafficThrough()
+			await vi.advanceTimersByTimeAsync(20)
+		}
+		expect(clears).not.toHaveBeenCalled()
+		clears.mockRestore()
 	})
 
 	describe('rate cap', () => {
@@ -282,6 +306,7 @@ describe('MeterHandler', () => {
 			testConsole.connections[0].socket.destroy()
 			await until(() => testConsole.connections.length === 4, 10_000)
 			expect(logger.warn).toHaveBeenCalledOnce()
+			expect(logger.warn.mock.calls[0][0]).toContain('stopped')
 			testConsole.refuse = false
 			await until(declared, 10_000)
 			await testConsole.send(levels(-30))
@@ -325,11 +350,14 @@ describe('MeterHandler', () => {
 			expect(testConsole.connections[1].bytes.toString('hex')).toContain('dfd3d457494e47dc')
 		})
 
-		it('times out a request that never gets a packet', async () => {
+		it('times out a request that never gets a packet, sets the meters to the floor and warns it could not start', async () => {
 			startHandler()
 			await until(declared)
 			await advance(3_100)
 			expect(testConsole.connections[0].closed).toBe(true)
+			expect(latest()).toEqual(Object.fromEntries(plan.variableIds.map((id) => [id, -90])))
+			expect(logger.warn).toHaveBeenCalledOnce()
+			expect(logger.warn.mock.calls[0][0]).toContain('could not start')
 		})
 
 		it('retryNow skips the backoff wait', async () => {
@@ -341,6 +369,17 @@ describe('MeterHandler', () => {
 			handler.retryNow()
 			await until(() => testConsole.connections.length === 5)
 			expect(Date.now() - before).toBeLessThan(100)
+		})
+
+		it('retryNow starts the backoff over at 1 s', async () => {
+			testConsole.refuse = true
+			startHandler()
+			await until(() => testConsole.connections.length === 5, 20_000)
+			handler.retryNow()
+			await until(() => testConsole.connections.length === 6)
+			const forcedAt = testConsole.connections[5].openedAt
+			await until(() => testConsole.connections.length === 7, 20_000)
+			expect(testConsole.connections[6].openedAt - forcedAt).toBeLessThan(1_200)
 		})
 
 		it('retryNow leaves a live stream alone', async () => {
