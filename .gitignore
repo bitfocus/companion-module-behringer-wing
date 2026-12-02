@@ -6,3 +6,4 @@ DEBUG-*
 /.yarn
 /dist
 /.vscode
+/definitions-dump
