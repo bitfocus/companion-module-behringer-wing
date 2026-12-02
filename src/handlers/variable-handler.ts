@@ -14,8 +14,9 @@ const STRIPS_WITH_SHOWN_NAME = new Set(['ch', 'aux', 'mtx', 'main'])
 const RE_GAIN = /\/(\w+)\/(\d+)\/in\/set\/\$g/
 const RE_PHANTOM = /^\/(ch|aux)\/(\d+)\/in\/set\/\$vph$/
 const RE_MUTE = /^\/(ch|aux|bus|mtx|main|dca|mgrp)\/(\d+)(?:\/(send|main)\/(?:(MX)(\d+)|(\d+))\/(mute|on)|\/(mute))$/
-const RE_FADER = /^\/(\w+)\/(\w+)(?:\/(\w+)\/(\w+))?\/(fdr|lvl|\$fdr|\$lvl)$/
-const RE_PAN = /^\/(\w+)\/(\w+)(?:\/(\w+)\/(\w+))?\/(pan|\$pan)$/
+const RE_FADER = /^\/(\w+)\/(\w+)(?:\/(\w+)\/(\w+))?\/(fdr|lvl)$/
+const RE_EFFECTIVE_FADER = /^\/(ch|aux|bus|mtx|main)\/(\d+)\/\$fdr$/
+const RE_PAN = /^\/(\w+)\/(\w+)(?:\/(\w+)\/(\w+))?\/pan$/
 const RE_USB = /^\/(rec|play)\/(\$?\w+)$/
 const RE_SD = /^\/cards\/wlive\/(\d)\/(\$?\w+)\/(\$?\w+)$/
 const RE_TALKBACK = /^\/cfg\/talk\/(A|B)\/(B|MX|M)(\d+)$/
@@ -79,6 +80,7 @@ export class VariableHandler extends EventEmitter {
 				this.updatePhantomVariables(path, args[0]?.value as number) ??
 				this.updateMuteVariables(path, args[0]?.value as number) ??
 				this.updateFaderVariables(path, args[0]?.value as number) ??
+				this.updateEffectiveFaderVariables(path, args[0]?.value as number) ??
 				this.updatePanoramaVariables(path, args[0]?.value as number) ??
 				this.updateUsbVariables(path, args[0]) ??
 				this.updateSdVariables(path, args[0]) ??
@@ -201,12 +203,20 @@ export class VariableHandler extends EventEmitter {
 			varName = `${source}_level`
 		}
 
-		value = this.round(value, 1)
-		if (value > -140) {
-			return [{ name: varName, value }]
-		} else {
-			return [{ name: varName, value: '-oo' }]
+		return [{ name: varName, value: this.formatLevel(value) }]
+	}
+
+	private updateEffectiveFaderVariables(path: string, value: number): VariableUpdate[] | undefined {
+		const match = path.match(RE_EFFECTIVE_FADER)
+		if (!match) {
+			return
 		}
+		return [{ name: `${match[1]}${match[2]}_effective_level`, value: this.formatLevel(value) }]
+	}
+
+	private formatLevel(value: number): number | string {
+		const rounded = this.round(value, 1)
+		return rounded > -140 ? rounded : '-oo'
 	}
 
 	private updatePanoramaVariables(path: string, value: number): VariableUpdate[] | undefined {

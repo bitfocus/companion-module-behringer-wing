@@ -52,6 +52,11 @@ export namespace BusCommands {
 		return `${Node(bus)}/fdr`
 	}
 
+	/** The read-only fader level as affected by DCAs. */
+	export function EffectiveFader(bus: number): string {
+		return `${Node(bus)}/$fdr`
+	}
+
 	export function Pan(bus: number): string {
 		return `${Node(bus)}/pan`
 	}

@@ -22,6 +22,11 @@ export function getBusVariables(model: ModelSpec): VariableDefinition[] {
 			path: Commands.Bus.Fader(bus),
 		})
 		variables.push({
+			variableId: `bus${bus}_effective_level`,
+			name: `Bus ${bus} Effective Level`,
+			path: Commands.Bus.EffectiveFader(bus),
+		})
+		variables.push({
 			variableId: `bus${bus}_pan`,
 			name: `Bus ${bus} Pan`,
 			path: Commands.Bus.Pan(bus),

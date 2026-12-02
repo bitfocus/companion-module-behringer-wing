@@ -23,6 +23,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - "Fader Level" and "Send Level" feedbacks are true when a fader or send is above, below or at a level in dB (#205)
 - "Console Port" advanced option, to connect to the WING Emulator instead of a console
 - Status variables `last_msg_received_timestamp`, `last_msg_path` and `last_msg_value` for the last message received from the console
+- Effective level variables (`ch1_effective_level`, and the same for auxes, buses, matrices and mains) hold a strip's level as affected by DCAs and, for a linked main, by Main Link. The `_level` variables hold the fader position
 - Dropdowns list their valid values when switched to expression mode. Numbered ids are shortened to ranges (e.g. `/ch/1 to /ch/40`)
 - Variables `chN_phantom` and `auxN_phantom` show whether phantom power (48 V) is on (`1`) or off (`0`) for a channel's or aux's input (#234)
 
@@ -43,6 +44,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 ### Fixed
 
 - Channel, aux, matrix and main name variables are no longer blank after startup for strips that show their input source's name (#267). They now hold the name the console shows, which can differ from the strip's own name when the strip is linked to its source
+- Fader level variables such as `main2_level` no longer jump between the fader position and the effective level, e.g. with Main Link 1>2 or a strip in a DCA (#274)
 - Bus variables (name, mute, level, pan, sends, color) are filled on startup instead of staying empty until a value changes (#202)
 - "Set Name" works for mute groups (#212)
 - The "Send Mute" feedback matches the send's mute state (#227)

@@ -22,6 +22,11 @@ export function getMatrixVariables(model: ModelSpec): VariableDefinition[] {
 			path: Commands.Matrix.Fader(mtx),
 		})
 		variables.push({
+			variableId: `mtx${mtx}_effective_level`,
+			name: `Matrix ${mtx} Effective Level`,
+			path: Commands.Matrix.EffectiveFader(mtx),
+		})
+		variables.push({
 			variableId: `mtx${mtx}_pan`,
 			name: `Matrix ${mtx} Pan`,
 			path: Commands.Matrix.Pan(mtx),

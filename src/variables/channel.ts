@@ -32,6 +32,11 @@ export function getChannelVariables(model: ModelSpec): VariableDefinition[] {
 			path: Commands.Channel.Fader(ch),
 		})
 		variables.push({
+			variableId: `ch${ch}_effective_level`,
+			name: `Channel ${ch} Effective Level`,
+			path: Commands.Channel.EffectiveFader(ch),
+		})
+		variables.push({
 			variableId: `ch${ch}_pan`,
 			name: `Channel ${ch} Pan`,
 			path: Commands.Channel.Pan(ch),
