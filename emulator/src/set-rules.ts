@@ -1,7 +1,8 @@
 import type osc from 'osc'
 import type { Problem } from './log.ts'
 import { snapToStep } from './steps.ts'
-import type { Definition, Value } from './tree.ts'
+import { FADER_FLOOR } from './schema-tree.ts'
+import type { Definition, FloatDefinition, IntDefinition, Value } from './tree.ts'
 
 export interface SetOutcome {
 	/** Undefined when the Set is ignored. */
@@ -16,11 +17,11 @@ export function applySet(definition: Definition, arg: osc.MetaArgument, current?
 		case 'int': {
 			if (current !== undefined && isToggle(definition, arg)) return { value: current === 1 ? 0 : 1 }
 			const parsed = parseNumber(definition, arg)
-			if (parsed === undefined) return { problem: 'ignored' }
-			const rounded = definition.type === 'int' ? Math.round(parsed) : parsed
-			const clamped = Math.min(Math.max(rounded, definition.min), definition.max)
-			const value = definition.type === 'float' ? snapToStep(definition, clamped) : clamped
-			return clamped === rounded ? { value } : { value, problem: 'clamped' }
+			if (parsed === undefined) {
+				// The console takes text it cannot read as the bottom of the range
+				return arg.type === 's' ? { value: definition.min, problem: 'clamped' } : { problem: 'ignored' }
+			}
+			return storeNumber(definition, parsed)
 		}
 		case 'string':
 			return arg.type === 's' ? { value: arg.value } : { problem: 'ignored' }
@@ -30,28 +31,44 @@ export function applySet(definition: Definition, arg: osc.MetaArgument, current?
 				return item === undefined ? { problem: 'ignored' } : { value: item }
 			}
 			if (arg.type === 'i' || arg.type === 'f') {
-				const item = Number.isInteger(arg.value) ? definition.items[arg.value] : undefined
-				return item === undefined ? { problem: 'ignored' } : { value: item }
+				const index = Math.round(arg.value)
+				const clamped = Math.min(Math.max(index, 0), definition.items.length - 1)
+				const value = definition.items[clamped]
+				if (value === undefined) return { problem: 'ignored' }
+				return clamped === index ? { value } : { value, problem: 'clamped' }
 			}
 			return { problem: 'ignored' }
 		}
 	}
 }
 
-/** What a value typed at the console surface stores; it is in the terms a Get reports. */
+/** What a value typed at the console surface stores; it is in the terms the console's ascii shows. */
 export function applyConsoleValue(definition: Definition, arg: osc.MetaArgument): SetOutcome {
-	if (definition.type !== 'int' || !definition.readOffset) return applySet(definition, arg)
-	const reported = parseNumber(definition, arg)
-	if (reported === undefined) return { problem: 'ignored' }
-	return applySet(definition, { type: 'f', value: reported - definition.readOffset })
+	if (definition.type !== 'int' && definition.type !== 'float') return applySet(definition, arg)
+	const shown = parseNumber(definition, arg)
+	if (shown === undefined) return { problem: 'ignored' }
+	const offset = definition.type === 'int' ? (definition.displayOffset ?? 0) : 0
+	return storeNumber(definition, shown - offset)
 }
 
+function storeNumber(definition: FloatDefinition | IntDefinition, parsed: number): SetOutcome {
+	const rounded = definition.type === 'int' ? Math.round(parsed) : parsed
+	const clamped = Math.min(Math.max(rounded, definition.min), definition.max)
+	let value = definition.type === 'float' ? snapToStep(definition, clamped) : clamped
+	if (definition.type === 'float' && definition.scale === 'fader' && value <= FADER_FLOOR) value = definition.min
+	return clamped === rounded ? { value } : { value, problem: 'clamped' }
+}
+
+/** A number from the argument, also from `-oo` or the console's k notation. */
 function parseNumber(definition: Definition & { min: number }, arg: osc.MetaArgument): number | undefined {
 	if (arg.type === 'i' || arg.type === 'f') return arg.value
 	if (arg.type !== 's') return undefined
-	if (arg.value.trim() === '-oo') return definition.min
-	const parsed = Number(arg.value)
-	return arg.value.trim() === '' || Number.isNaN(parsed) ? undefined : parsed
+	const text = arg.value.trim()
+	if (text === '-oo') return definition.min
+	const kilo = /^(\d+)k(\d*)$/.exec(text)
+	if (kilo) return Number(`${kilo[1]}.${kilo[2] || '0'}`) * 1000
+	const parsed = Number(text)
+	return text === '' || Number.isNaN(parsed) ? undefined : parsed
 }
 
 function isToggle(definition: Definition, arg: osc.MetaArgument): boolean {

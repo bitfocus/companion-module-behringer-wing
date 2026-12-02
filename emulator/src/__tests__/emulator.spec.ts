@@ -16,19 +16,31 @@ afterEach(async () => {
 })
 
 describe('discovery', () => {
-	test('answers /? with the console identity', async () => {
+	test('answers /? on /* with the console identity', async () => {
 		client.send('/?')
 
 		expect(await client.next()).toEqual({
-			address: '/?',
-			args: [{ type: 's', value: 'WING,127.0.0.1,WING-EMU,WING-COMPACT,EMU-0000001,3.0.5' }],
+			address: '/*',
+			args: [{ type: 's', value: 'WING,127.0.0.1,WING-EMU,wing-compact,EMU-0000001,3.0.5' }],
 		})
 	})
 
 	test('answers a tagless /? as well', async () => {
 		client.sendRaw(Buffer.from('/?\0\0'))
 
-		expect((await client.next()).address).toBe('/?')
+		expect((await client.next()).address).toBe('/*')
+	})
+
+	test('reports an interface address, not the wildcard, when bound to every interface', async () => {
+		const wildcard = await startEmulator({ host: '0.0.0.0' })
+		const wildcardClient = await connectClient(wildcard.port)
+		wildcardClient.send('/?')
+
+		const [, address] = String((await wildcardClient.next()).args[0].value).split(',')
+		expect(address).not.toBe('0.0.0.0')
+		expect(address).toMatch(/^\d+\.\d+\.\d+\.\d+$/)
+		await wildcardClient.close()
+		await wildcard.stop()
 	})
 })
 
@@ -171,10 +183,10 @@ describe('message log', () => {
 
 describe('waitFor', () => {
 	test('resolves with the next matching message when none is logged yet', async () => {
-		const reply = emulator.waitFor({ address: '/?', direction: 'out' })
+		const reply = emulator.waitFor({ address: '/*', direction: 'out' })
 		client.send('/?')
 
-		expect(await reply).toMatchObject({ direction: 'out', address: '/?', args: [{ type: 's' }] })
+		expect(await reply).toMatchObject({ direction: 'out', address: '/*', args: [{ type: 's' }] })
 	})
 
 	test('resolves with a matching message already in the log', async () => {
@@ -182,13 +194,13 @@ describe('waitFor', () => {
 		await client.next()
 
 		const earlier = emulator.log.find((entry) => entry.direction === 'out')
-		expect(await emulator.waitFor({ address: '/?', direction: 'out' })).toBe(earlier)
+		expect(await emulator.waitFor({ address: '/*', direction: 'out' })).toBe(earlier)
 	})
 
 	test('with newOnly, skips the log and waits for a later message', async () => {
 		client.send('/?')
 		await client.next()
-		const later = emulator.waitFor({ address: '/?', direction: 'out' }, { newOnly: true })
+		const later = emulator.waitFor({ address: '/*', direction: 'out' }, { newOnly: true })
 		const before = emulator.log.length
 		client.send('/?')
 

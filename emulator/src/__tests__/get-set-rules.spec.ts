@@ -16,13 +16,14 @@ afterEach(async () => {
 })
 
 describe('read-only paths', () => {
-	test('a Set is dropped without a reply and marked read-only', async () => {
-		const logged = emulator.waitFor({ address: '/ch/1/$mute', direction: 'in' })
-		client.send('/ch/1/$mute', { type: 'i', value: 1 })
+	test('a Set is answered with the current value and marked read-only', async () => {
+		emulator.edit('/ch/1/$fdr', '-19')
+		const logged = emulator.waitFor({ address: '/ch/1/$fdr', direction: 'in' })
+		client.send('/ch/1/$fdr', { type: 'f', value: -20 })
 
 		expect(await logged).toMatchObject({ problem: 'read-only' })
-		expect(await client.quiet()).toEqual([])
-		expect(emulator.get('/ch/1/$mute').value).toBe(0)
+		expect(await client.next()).toEqual({ address: '/ch/1/$fdr', args: [{ type: 'f', value: -19 }] })
+		expect(emulator.get('/ch/1/$fdr').value).toBe(-19)
 	})
 
 	test('a Get still answers', async () => {
@@ -35,10 +36,7 @@ describe('read-only paths', () => {
 describe('ignored Sets', () => {
 	test.each([
 		['a number on a string', '/ch/1/name', { type: 'i', value: 3 }],
-		['text that is not a number on an int', '/ch/1/mute', { type: 's', value: 'on' }],
-		['text that is not a number on a float', '/ch/1/pan', { type: 's', value: 'left' }],
 		['an unknown enum name', '/ch/1/eq/mdl', { type: 's', value: 'NOPE' }],
-		['an enum index past the end', '/ch/1/eq/mdl', { type: 'i', value: 99 }],
 	] as const)('%s leaves the value alone and is marked ignored', async (_name, path, arg) => {
 		const before = emulator.get(path).value
 		const logged = emulator.waitFor({ address: path, direction: 'in' })
@@ -50,12 +48,71 @@ describe('ignored Sets', () => {
 	})
 })
 
+describe('clamped Sets', () => {
+	test.each([
+		['an enum index past the end goes to the last item', '/ch/1/eq/mdl', { type: 'i', value: 99 }, 'MACH4'],
+		['a negative enum index goes to the first item', '/ch/1/eq/mdl', { type: 'i', value: -1 }, 'STD'],
+		['text that is not a number sets a fader to -oo', '/ch/1/fdr', { type: 's', value: 'abc' }, '-oo'],
+		['a fader at -90 dB or below becomes -oo', '/ch/1/fdr', { type: 'f', value: -90 }, '-oo'],
+		['a fader above the top stops at +10 dB', '/ch/1/fdr', { type: 'f', value: 50 }, '10.0'],
+	] as const)('%s', async (_name, path, arg, ascii) => {
+		emulator.edit('/ch/1/eq/mdl', 'soul')
+		emulator.edit('/ch/1/fdr', '-10')
+		client.send(path, arg)
+		client.send(path)
+
+		expect((await client.next()).args[0]).toEqual({ type: 's', value: ascii })
+	})
+
+	test('a fader just above -90 dB keeps its value', async () => {
+		client.send('/ch/1/fdr', { type: 'f', value: -88 })
+		client.send('/ch/1/fdr')
+
+		expect((await client.next()).args[0]).toEqual({ type: 's', value: '-88.0' })
+	})
+})
+
+describe('ascii formatting', () => {
+	test.each([
+		['a fader without a plus sign', '/ch/1/fdr', 0.5, '0.5'],
+		['a fader at 0 dB', '/ch/1/fdr', 0, '0.0'],
+		['a signed dB value with a plus sign', '/ch/1/in/set/trim', 12.5, '+12.5'],
+		['a negative dB value', '/ch/1/in/set/trim', -3, '-3.0'],
+		['a signed dB value at 0', '/ch/1/in/set/trim', 0, '0.0'],
+		['an EQ gain rounded to 0.1', '/ch/1/peq/1g', 1.23, '+1.2'],
+		['pan right with a plus sign', '/ch/1/pan', 100, '+100'],
+		['pan left', '/ch/1/pan', -33, '-33'],
+		['pan centre', '/ch/1/pan', 0, '0'],
+		['a frequency below 1 kHz with one decimal', '/ch/1/peq/1f', 99.5, '99.5'],
+		['the lowest frequency', '/ch/1/peq/1f', 20, '20.0'],
+		['a frequency from 1 kHz in k notation', '/ch/1/peq/1f', 1000, '1k00'],
+		['a frequency between steps', '/ch/1/peq/1f', 1234, '1k23'],
+		['a frequency above 10 kHz', '/ch/1/peq/1f', 10020, '10k02'],
+		['the highest frequency', '/ch/1/peq/1f', 20000, '20k00'],
+		['a Q with two decimals', '/ch/1/peq/1q', 2, '2.00'],
+		['the highest Q', '/ch/1/peq/1q', 10, '10.00'],
+		['a Q between steps', '/ch/1/peq/1q', 0.7, '0.71'],
+	] as const)('prints %s', async (_name, path, value, ascii) => {
+		client.send(path, { type: 'f', value })
+		client.send(path)
+
+		expect((await client.next()).args[0]).toEqual({ type: 's', value: ascii })
+	})
+
+	test('a Set accepts the k notation', async () => {
+		client.send('/ch/1/peq/1f', { type: 's', value: '1k23' })
+		client.send('/ch/1/peq/1f')
+
+		expect((await client.next()).args[0]).toEqual({ type: 's', value: '1k23' })
+	})
+})
+
 describe('steps', () => {
 	test.each([
 		['a linear value to the nearest 0.01', '/$ctl/$globals/mousespd', 0.537, 0.54, '0.54'],
 		['a linear value to the nearest 5', '/ch/1/wid', 12, 10, '10'],
-		['a linear value to the nearest 1', '/ch/1/pan', 12.4, 12, '12'],
-		['a dB value to the nearest 0.1', '/ch/1/peq/1g', 3.14, 3.1, '3.1'],
+		['a linear value to the nearest 1', '/ch/1/pan', 12.4, 12, '+12'],
+		['a dB value to the nearest 0.1', '/ch/1/peq/1g', 3.14, 3.1, '+3.1'],
 	] as const)('snaps %s and prints the shortest decimal at that step', async (_name, path, sent, value, ascii) => {
 		client.send(path, { type: 'f', value: sent })
 		client.send(path)
@@ -77,7 +134,7 @@ describe('steps', () => {
 		await client.quiet(50)
 		const { ascii, value } = emulator.get('/ch/1/peq/1f')
 
-		expect(ascii).toMatch(/^\d+$/)
+		expect(ascii).toMatch(/^1k\d\d$/)
 		expect(value).not.toBe(1003)
 		expect(Math.abs(Number(value) - 1003)).toBeLessThan(1003 * 0.008)
 
@@ -102,38 +159,59 @@ describe('steps', () => {
 })
 
 describe('off-by-one ints', () => {
-	test.each(['/$ctl/$stat/selidx', '/$ctl/$stat/chsetuptab'])('%s reads from 0 and sets from 1', async (path) => {
-		client.send(path)
-		expect((await client.next()).args).toEqual([
-			{ type: 's', value: '0' },
-			{ type: 'f', value: 0 },
-			{ type: 'i', value: 0 },
-		])
+	test.each(['/$ctl/$stat/selidx', '/$ctl/$stat/chsetuptab'])(
+		'%s shows the Set value and reads the int one lower',
+		async (path) => {
+			client.send(path)
+			expect((await client.next()).args).toEqual([
+				{ type: 's', value: '1' },
+				{ type: 'f', value: 0 },
+				{ type: 'i', value: 0 },
+			])
 
-		client.send(path, { type: 'i', value: 3 })
-		client.send(path)
-		const reply = await client.next()
-		expect(reply.args[0]).toEqual({ type: 's', value: '2' })
-		expect(reply.args[2]).toEqual({ type: 'i', value: 2 })
-	})
+			client.send(path, { type: 'i', value: 3 })
+			client.send(path)
+			const reply = await client.next()
+			expect(reply.args[0]).toEqual({ type: 's', value: '3' })
+			expect(reply.args[2]).toEqual({ type: 'i', value: 2 })
+		},
+	)
 
 	test('a set of 0 is below the set range and is clamped', async () => {
 		const logged = emulator.waitFor({ address: '/$ctl/$stat/selidx', direction: 'in' })
 		client.send('/$ctl/$stat/selidx', { type: 'i', value: 0 })
 
 		expect(await logged).toMatchObject({ problem: 'clamped' })
-		expect(emulator.get('/$ctl/$stat/selidx').ascii).toBe('0')
+		expect(emulator.get('/$ctl/$stat/selidx').ascii).toBe('1')
 	})
 
-	test('the change event reports the read form', async () => {
-		const setter = await connectClient(emulator.port)
+	test('the change event reports the int', async () => {
 		client.send('/*S')
 		await client.quiet(50)
 
-		setter.send('/$ctl/$stat/selidx', { type: 'i', value: 10 })
+		emulator.edit('/$ctl/$stat/selidx', '10')
 
 		expect(await client.next()).toEqual({ address: '/$ctl/$stat/selidx', args: [{ type: 'i', value: 9 }] })
-		await setter.close()
+	})
+
+	test.each([
+		['a colour shows one more than its int', '/ch/1/col', 0, '1'],
+		['the top colour', '/ch/1/col', 11, '12'],
+		['sends on fader shows one less than its int', '/$ctl/$stat/sof', 0, '-1'],
+		['sends on fader for the first strip', '/$ctl/$stat/sof', 1, '0'],
+	] as const)('%s', async (_name, path, int, ascii) => {
+		client.send(path, { type: 'i', value: int })
+		client.send(path)
+
+		const reply = await client.next()
+		expect(reply.args[0]).toEqual({ type: 's', value: ascii })
+		expect(reply.args[2]).toEqual({ type: 'i', value: int })
+	})
+
+	test('an edit takes the shown value', () => {
+		emulator.edit('/ch/1/col', '5')
+
+		expect(emulator.get('/ch/1/col')).toMatchObject({ ascii: '5', value: 4 })
 	})
 })
 
@@ -167,8 +245,15 @@ describe('node queries', () => {
 		})
 	})
 
+	test('a plain Get of another node answers with its child names', async () => {
+		client.send('/ch/1/eq')
+
+		const reply = await client.next()
+		expect(reply.address).toBe('/ch/1/eq')
+		expect(reply.args.slice(0, 3)).toEqual(['on', 'mdl', 'mix'].map((value) => ({ type: 's', value })))
+	})
+
 	test.each([
-		['a Get', []],
 		['a ? query', [{ type: 's', value: '?' }]],
 		['a Set', [{ type: 'i', value: 1 }]],
 	] as const)('%s on another node gets no reply and is marked', async (_name, args) => {

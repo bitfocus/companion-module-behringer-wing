@@ -4,8 +4,8 @@ import type { Message } from './transport.ts'
 import type { Tree } from './tree.ts'
 import type { ValueStore } from './values.ts'
 
-/** The only node the module queries; every other node query goes unanswered. */
-const ANSWERED_NODE = '/$ctl/lib'
+/** The only node whose `?` query is modelled; every node answers a plain Get with its child names. */
+const DESCRIBED_NODE = '/$ctl/lib'
 
 export interface NodeResponse {
 	reply?: Message
@@ -15,10 +15,10 @@ export interface NodeResponse {
 /** The answer to a message on a node path. */
 export function respondToNode(tree: Tree, values: ValueStore, message: Message, children: string[]): NodeResponse {
 	const { address, args } = message
-	if (address !== ANSWERED_NODE) return { problem: 'node-unanswered' }
 	if (args.length === 0) {
 		return { reply: { address, args: children.map((name) => ({ type: 's', value: name })) } }
 	}
+	if (address !== DESCRIBED_NODE) return { problem: 'node-unanswered' }
 	if (args.length === 1 && args[0].type === 's' && args[0].value === '?') {
 		const text = children.map((name) => describeChild(tree, values, `${address}/${name}`, name)).join('\n')
 		return { reply: { address, args: [{ type: 's', value: text }] } }

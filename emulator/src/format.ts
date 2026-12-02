@@ -1,20 +1,32 @@
 import type osc from 'osc'
 import { stepDecimals } from './steps.ts'
-import type { Definition, Value } from './tree.ts'
+import type { Definition, FloatDefinition, IntDefinition, Value } from './tree.ts'
 
-/** The value as the console's ascii text, which is the field the module reads. */
+/** The value as the console's ascii text, which is the field the module reads. Formats as a WING on FW 3.1.1 prints. */
 export function formatAscii(definition: Definition, value: Value): string {
-	if (definition.type === 'float' && typeof value === 'number') {
-		if (definition.scale === 'fader' && value <= definition.min) return '-oo'
-		if (definition.unit === 'dB') return value.toFixed(1)
-		return String(Number(value.toFixed(stepDecimals(definition, value))))
-	}
+	if (definition.type === 'float' && typeof value === 'number') return formatFloat(definition, value)
 	return String(reported(definition, value))
 }
 
-/** The value as a client reads it, which differs from the stored Set value for off-by-one params. */
+function formatFloat(definition: FloatDefinition, value: number): string {
+	if (definition.scale === 'fader') return value <= definition.min ? '-oo' : value.toFixed(1)
+	if (definition.unit === 'Hz') return value >= 1000 ? (value / 1000).toFixed(2).replace('.', 'k') : value.toFixed(1)
+	let text: string
+	if (definition.unit === 'dB') text = value.toFixed(1)
+	else if (definition.scale === 'log') text = value.toFixed(2)
+	else text = String(Number(value.toFixed(stepDecimals(definition))))
+	const signed = definition.min < 0 && (definition.unit === 'dB' || definition.unit === undefined)
+	return signed && Number(text) > 0 ? `+${text}` : text
+}
+
+/** The value in the console's own terms, as its ascii shows it and as `edit` and the state file take it. */
 export function reported(definition: Definition, value: Value): Value {
-	return definition.type === 'int' && definition.readOffset ? Number(value) + definition.readOffset : value
+	return definition.type === 'int' && definition.displayOffset ? Number(value) + definition.displayOffset : value
+}
+
+/** The int a Get or an event reports, one lower than the Set for the off-by-one params. */
+function reportedInt(definition: IntDefinition, value: Value): number {
+	return Number(value) + (definition.readOffset ?? 0)
 }
 
 /** The value scaled to 0..1 over the parameter's range; approximate for non-linear ranges. */
@@ -50,7 +62,7 @@ export function getReplyArgs(definition: Definition, value: Value): osc.MetaArgu
 			return [
 				ascii,
 				{ type: 'f', value: rawValue(definition, value) },
-				{ type: 'i', value: Number(reported(definition, value)) },
+				{ type: 'i', value: reportedInt(definition, value) },
 			]
 		case 'string':
 		case 'enum':
@@ -64,7 +76,7 @@ export function eventArgs(definition: Definition, value: Value): osc.MetaArgumen
 		case 'float':
 			return [{ type: 'f', value: Number(value) }]
 		case 'int':
-			return [{ type: 'i', value: Number(reported(definition, value)) }]
+			return [{ type: 'i', value: reportedInt(definition, value) }]
 		case 'string':
 		case 'enum':
 			return [{ type: 's', value: String(value) }]

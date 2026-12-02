@@ -42,7 +42,7 @@ function formatArg(arg: osc.MetaArgument): string {
 }
 
 /** The module sends these every 2 s and 9 s; `status` covers what they tell. */
-const HIDDEN_BY_DEFAULT = new Set(['/?', '/*S'])
+const HIDDEN_BY_DEFAULT = new Set(['/?', '/*', '/*S'])
 
 /**
  * Which addresses the live print shows. No pattern hides `/?` and `/*S`, `all` shows everything, and anything else

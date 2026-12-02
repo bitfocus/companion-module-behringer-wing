@@ -66,24 +66,33 @@ describe('change events', () => {
 		])
 	})
 
-	test("another client's Set reaches the holder", async () => {
+	test("another client's Set reaches the holder only as the $-twin", async () => {
 		module.send('/*S')
 		await subscribed()
 
 		other.send('/ch/1/mute', { type: 'i', value: 1 })
 
-		expect(await module.next()).toEqual({ address: '/ch/1/mute', args: [{ type: 'i', value: 1 }] })
+		expect(await module.quiet()).toEqual([{ address: '/ch/1/$mute', args: [{ type: 'i', value: 1 }] }])
 		expect(await other.quiet()).toEqual([])
 	})
 
-	test('the holder gets no event for its own Set', async () => {
+	test("the holder's own Set comes back as the $-twin", async () => {
 		module.send('/*S')
 		await subscribed()
 
 		module.send('/ch/1/mute', { type: 'i', value: 1 })
 
-		expect(await module.quiet()).toEqual([])
+		expect(await module.quiet()).toEqual([{ address: '/ch/1/$mute', args: [{ type: 'i', value: 1 }] }])
 		expect(emulator.get('/ch/1/mute').value).toBe(1)
+	})
+
+	test('a Set on a parameter without a $-twin sends no event', async () => {
+		module.send('/*S')
+		await subscribed()
+
+		other.send('/ch/1/pan', { type: 'f', value: -20 })
+
+		expect(await module.quiet()).toEqual([])
 	})
 
 	test('an ignored Set sends no event', async () => {
@@ -149,7 +158,7 @@ describe('holder', () => {
 		expect(peers).toEqual([
 			'in module /*S',
 			`in 127.0.0.1:${other.port} /?`,
-			`out 127.0.0.1:${other.port} /?`,
+			`out 127.0.0.1:${other.port} /*`,
 			'out module /ch/1/mute',
 			'out module /ch/1/$mute',
 		])
