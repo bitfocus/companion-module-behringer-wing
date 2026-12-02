@@ -227,44 +227,37 @@ describe('upgrade scripts', () => {
 			expect(result.updatedActions).toEqual([])
 		})
 	})
-	describe('Set Channel EQ Parameter to Set EQ Band', () => {
+	describe('Set Channel EQ Parameter to Set Channel EQ Model', () => {
 		const eqParameter = (options: CompanionMigrationOptionValues) => action('set-channel-eq-parameter', options)
-		const setEqBandDefaults = { parameter: value('gain'), gain: value(0), frequency: value(1000), q: value(1) }
 
-		it.each(['l', '1', '4', 'h'])('keeps the channel and band %s and drops the model', (band) => {
-			const result = eqParameterScript(
-				context,
-				props({ actions: [eqParameter({ channel: value('/ch/7'), model: value('SOUL'), band: value(band) })] }),
-			)
-			expect(result.updatedActions).toHaveLength(1)
-			expect(result.updatedActions[0].actionId).toBe('set-eq-band')
-			expect(result.updatedActions[0].options).toEqual({
-				sel: value('/ch/7'),
-				band: value(band),
-				...setEqBandDefaults,
-			})
+		it.each(['STD', 'SOUL', 'E88', 'E84', 'F110', 'PULSAR', 'MACH'])(
+			'keeps the channel and model %s and drops the band',
+			(model) => {
+				const result = eqParameterScript(
+					context,
+					props({ actions: [eqParameter({ channel: value('/ch/7'), model: value(model), band: value('2') })] }),
+				)
+				expect(result.updatedActions).toHaveLength(1)
+				expect(result.updatedActions[0].actionId).toBe('set-channel-eq-type')
+				expect(result.updatedActions[0].options).toEqual({ channel: value('/ch/7'), model: value(model) })
+			},
+		)
+
+		it('keeps expressions for the channel and model', () => {
+			const channel = { isExpression: true, value: '$(internal:custom_ch)' }
+			const model = { isExpression: true, value: '$(internal:custom_model)' }
+			const result = eqParameterScript(context, props({ actions: [eqParameter({ channel, model, band: value('l') })] }))
+			expect(result.updatedActions[0].options).toEqual({ channel, model })
 		})
 
-		it('keeps expressions for the channel and band', () => {
-			const sel = { isExpression: true, value: '$(internal:custom_ch)' }
-			const band = { isExpression: true, value: '$(internal:custom_band)' }
+		it('falls back to the Set Channel EQ Model defaults for missing or unknown values', () => {
 			const result = eqParameterScript(
 				context,
-				props({ actions: [eqParameter({ channel: sel, model: value('STD'), band })] }),
+				props({ actions: [eqParameter({ channel: value(3), model: value('GEQ'), band: value('h') })] }),
 			)
-			expect(result.updatedActions[0].options).toEqual({ sel, band, ...setEqBandDefaults })
-		})
-
-		it('falls back to the Set EQ Band defaults for missing or unknown values', () => {
-			const result = eqParameterScript(
-				context,
-				props({ actions: [eqParameter({ channel: value(3), band: value('lm') })] }),
-			)
-			expect(result.updatedActions[0].options).toEqual({
-				sel: value('/ch/1'),
-				band: value('l'),
-				...setEqBandDefaults,
-			})
+			expect(result.updatedActions[0].options).toEqual({ channel: value('/ch/1'), model: value('STD') })
+			const empty = eqParameterScript(context, props({ actions: [eqParameter({})] }))
+			expect(empty.updatedActions[0].options).toEqual({ channel: value('/ch/1'), model: value('STD') })
 		})
 
 		it('leaves other actions and feedbacks alone', () => {

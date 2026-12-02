@@ -129,27 +129,23 @@ function foldLegacyMainDestOption(options: CompanionMigrationOptionValues): bool
 }
 
 /**
- * Turn a Set Channel EQ Parameter action into Set EQ Band. The old action had no parameter or value, so those get
- * the Set EQ Band defaults.
- * @param options the old options; replaced in place by the new ones
+ * Turn a Set Channel EQ Parameter action into Set Channel EQ Model, which is all the old action ever sent.
+ * @param options the old options; replaced in place by the channel and model, with Set Channel EQ Model's defaults
+ * for values it cannot take
  */
 function convertEqParameterOptions(options: CompanionMigrationOptionValues): void {
-	const { channel, band } = options
+	const { channel, model } = options
 	for (const key of Object.keys(options)) delete options[key]
 	// Fixed ids rather than the live choices, so this conversion does not drift when the dropdowns change
-	const bands = ['l', '1', '2', '3', '4', '5', '6', 'h']
-	options.sel =
+	const models = ['STD', 'SOUL', 'E88', 'E84', 'F110', 'PULSAR', 'MACH']
+	options.channel =
 		channel?.isExpression || (typeof channel?.value === 'string' && channel.value !== '')
 			? channel
 			: { isExpression: false, value: '/ch/1' }
-	options.band =
-		band?.isExpression || (typeof band?.value === 'string' && bands.includes(band.value))
-			? band
-			: { isExpression: false, value: 'l' }
-	options.parameter = { isExpression: false, value: 'gain' }
-	options.gain = { isExpression: false, value: 0 }
-	options.frequency = { isExpression: false, value: 1000 }
-	options.q = { isExpression: false, value: 1 }
+	options.model =
+		model?.isExpression || (typeof model?.value === 'string' && models.includes(model.value))
+			? model
+			: { isExpression: false, value: 'STD' }
 }
 
 export const UpgradeScripts: CompanionStaticUpgradeScript<WingConfig>[] = [
@@ -256,7 +252,7 @@ export const UpgradeScripts: CompanionStaticUpgradeScript<WingConfig>[] = [
 	((_context, props): CompanionStaticUpgradeResult<WingConfig, undefined> => {
 		const updatedActions = props.actions.filter((action) => action.actionId === 'set-channel-eq-parameter')
 		for (const action of updatedActions) {
-			action.actionId = 'set-eq-band'
+			action.actionId = 'set-channel-eq-type'
 			convertEqParameterOptions(action.options)
 		}
 		return { updatedConfig: null, updatedActions, updatedFeedbacks: [] }
