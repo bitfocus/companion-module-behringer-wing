@@ -128,6 +128,30 @@ function foldLegacyMainDestOption(options: CompanionMigrationOptionValues): bool
 	return true
 }
 
+/**
+ * Turn a Set Channel EQ Parameter action into Set EQ Band. The old action had no parameter or value, so those get
+ * the Set EQ Band defaults.
+ * @param options the old options; replaced in place by the new ones
+ */
+function convertEqParameterOptions(options: CompanionMigrationOptionValues): void {
+	const { channel, band } = options
+	for (const key of Object.keys(options)) delete options[key]
+	// Fixed ids rather than the live choices, so this conversion does not drift when the dropdowns change
+	const bands = ['l', '1', '2', '3', '4', '5', '6', 'h']
+	options.sel =
+		channel?.isExpression || (typeof channel?.value === 'string' && channel.value !== '')
+			? channel
+			: { isExpression: false, value: '/ch/1' }
+	options.band =
+		band?.isExpression || (typeof band?.value === 'string' && bands.includes(band.value))
+			? band
+			: { isExpression: false, value: 'l' }
+	options.parameter = { isExpression: false, value: 'gain' }
+	options.gain = { isExpression: false, value: 0 }
+	options.frequency = { isExpression: false, value: 1000 }
+	options.q = { isExpression: false, value: 1 }
+}
+
 export const UpgradeScripts: CompanionStaticUpgradeScript<WingConfig>[] = [
 	/*
 	 * Place your upgrade scripts here
@@ -228,5 +252,13 @@ export const UpgradeScripts: CompanionStaticUpgradeScript<WingConfig>[] = [
 				: { isExpression: false, value: mute?.value === '0' || mute?.value === 0 ? '1' : '0' }
 		}
 		return { updatedConfig: null, updatedActions: [], updatedFeedbacks }
+	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
+	((_context, props): CompanionStaticUpgradeResult<WingConfig, undefined> => {
+		const updatedActions = props.actions.filter((action) => action.actionId === 'set-channel-eq-parameter')
+		for (const action of updatedActions) {
+			action.actionId = 'set-eq-band'
+			convertEqParameterOptions(action.options)
+		}
+		return { updatedConfig: null, updatedActions, updatedFeedbacks: [] }
 	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
 ]

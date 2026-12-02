@@ -4,22 +4,18 @@ import { getChannelProcessOrderChoices, getFilterModelOptions } from '../choices
 import { ChannelCommands as Commands } from '../commands/channel.js'
 import * as ActionUtil from './utils.js'
 import type { CompanionActionWithCallback } from './common.js'
-import { EqModelDropdown, EqParameterDropdown } from '../choices/eq.js'
 import { EqModelChoice } from '../choices/eq.js'
 import type { InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
-import { getStringFromState } from '../state/utils.js'
 
 export enum ChannelActions {
 	SetChannelFilterModel = 'set-channel-filter-model',
 	SetChannelEqType = 'set-channel-eq-type',
-	SetChannelEqParameter = 'set-channel-eq-parameter',
 	SetChannelProcessOrder = 'set-channel-process-order',
 }
 
 export function createChannelActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions {
 	const send = self.connection!.sendCommand.bind(self.connection)
-	const ensureLoaded = self.stateHandler!.ensureLoaded.bind(self.stateHandler)
 	const state = self.stateHandler?.state
 	if (!state) throw new Error('State handler or state is not available')
 
@@ -50,28 +46,6 @@ export function createChannelActions(self: InstanceBaseExt<WingConfig>): Compani
 				const model = ActionUtil.getStringWithVariables(event, 'model')
 				const cmd = Commands.EqModel(ActionUtil.getNodeNumberFromID(channel))
 				await send(cmd, model)
-			},
-		},
-		[ChannelActions.SetChannelEqParameter]: {
-			name: 'Set Channel EQ Parameter',
-			description: 'Set the parameter of an equalizer in a channel',
-			options: [
-				GetDropdown('Channel', 'channel', state.namedChoices.channels),
-				...EqModelDropdown('model'),
-				...EqParameterDropdown('band', 'model'),
-			],
-			callback: async (event) => {
-				const cmd = Commands.EqModel(ActionUtil.getNodeNumber(event, 'channel'))
-				await send(cmd, ActionUtil.getString(event, 'model'))
-			},
-			subscribe: (event) => {
-				ensureLoaded(Commands.EqModel(ActionUtil.getNodeNumber(event, 'channel')))
-			},
-			optionsToMonitorForSubscribe: ['channel'],
-			learn: (event) => {
-				return {
-					model: getStringFromState(Commands.EqModel(ActionUtil.getNodeNumber(event, 'channel')), state),
-				}
 			},
 		},
 		[ChannelActions.SetChannelProcessOrder]: {

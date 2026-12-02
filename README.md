@@ -16,6 +16,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - Number options that used to be text fields are now number fields. Existing values and variables are converted automatically
 - Removed the "Debug Mode" configuration option. Use Companion's log level to see debug output instead
 - Removed the "Status Poll Rate" configuration option. It has had no effect since v2.2.4: the scene list for "Recall Scene by Name" is fetched once per connection, and the USB player state arrives as console events
+- Removed "Set Channel EQ Parameter", which never set a band value. Existing actions are converted to "Set EQ Band" by an upgrade script, keeping the channel and band and starting at the Set EQ Band defaults (Gain, 0 dB) (#250)
 
 ### Added
 

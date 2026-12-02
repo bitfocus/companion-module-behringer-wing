@@ -87,7 +87,6 @@ If you continue to experience issues, you can open an issue on the [GitHub repos
 | Cards         | WLive: Set Link                    | Set whether the USB cards should be linked or unlinked.                                         |
 | Cards         | WLive: Set Position                | Set the position of a recording on a card.                                                      |
 | Channel       | Set Channel EQ Model               | Set the EQ model for a channel.                                                                 |
-| Channel       | Set Channel EQ Parameter           | Set the parameter of an equalizer in a channel                                                  |
 | Channel       | Set Channel Filter Model           | Set the filter model for a channel.                                                             |
 | Channel       | Set Channel Process Order          | Set the process order of EQ, gate, dynamics and insert of a channel.                            |
 | Common        | Adjust EQ Band                     | Adjust gain, frequency (octaves) or Q of a WING EQ band of a channel, aux, bus, matrix or main. |
