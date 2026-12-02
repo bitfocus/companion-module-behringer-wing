@@ -9,7 +9,7 @@ export function getMainVariables(model: ModelSpec): VariableDefinition[] {
 		variables.push({
 			variableId: `main${main}_name`,
 			name: `Main ${main} Name`,
-			path: Commands.Main.Name(main),
+			path: Commands.Main.RealName(main),
 		})
 		variables.push({
 			variableId: `main${main}_mute`,

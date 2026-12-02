@@ -41,6 +41,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 
 ### Fixed
 
+- Channel, aux, matrix and main name variables are no longer blank after startup for strips that show their input source's name (#267). They now hold the name the console shows, which can differ from the strip's own name when the strip is linked to its source
 - Bus variables (name, mute, level, pan, sends, color) are filled on startup instead of staying empty until a value changes (#202)
 - "Set Name" works for mute groups (#212)
 - The "Send Mute" feedback matches the send's mute state (#227)

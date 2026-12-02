@@ -65,7 +65,11 @@ describe('variable definitions', () => {
 	})
 
 	it.each([
-		['ch1_name', 'Channel 1 Name', '/ch/1/name'],
+		['ch1_name', 'Channel 1 Name', '/ch/1/$name'],
+		['aux2_name', 'Aux 2 Name', '/aux/2/$name'],
+		['mtx3_name', 'Matrix 3 Name', '/mtx/3/$name'],
+		['main4_name', 'Main 4 Name', '/main/4/$name'],
+		['bus5_name', 'Bus 5 Name', '/bus/5/name'],
 		['ch40_bus16_level', 'Channel 40 to Bus 16 Level', '/ch/40/send/16/lvl'],
 		['ch3_mtx2_pan', 'Channel 3 to Matrix 2 Pan', '/ch/3/send/MX2/pan'],
 		['ch2_main4_mute', 'Channel 2 to Main 4 Mute', '/ch/2/main/4/on'],

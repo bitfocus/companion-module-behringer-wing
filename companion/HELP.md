@@ -210,6 +210,8 @@ The list of all variables that are supported by this module is far too long. Ple
 
 If a variable relates to a specific channel strip (like a channel, aux, bus, matrix, dca or main), the variable name starts with the type and number of the channel strip, e.g. `ch1_` for channel 1.
 
+The name variables of channels, auxes, matrices and mains hold the name the console shows. For a strip linked to its input source, that is the source's name.
+
 The property names are constructed in a way that they are similar to the action names. For example, the fader level of channel 1 is available in the variable `ch1_level`.
 
 If a variable relates to a property that is specific for one strip to another, the variable name starts with the source and destination identifiers. For example, the send level from channel 1 to bus 1 is available in the variable `ch1_to_bus1_send_level`.

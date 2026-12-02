@@ -9,7 +9,7 @@ export function getMatrixVariables(model: ModelSpec): VariableDefinition[] {
 		variables.push({
 			variableId: `mtx${mtx}_name`,
 			name: `Matrix ${mtx} Name`,
-			path: Commands.Matrix.Name(mtx),
+			path: Commands.Matrix.RealName(mtx),
 		})
 		variables.push({
 			variableId: `mtx${mtx}_mute`,
