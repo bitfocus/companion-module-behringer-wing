@@ -17,6 +17,11 @@ export function getChannelVariables(model: ModelSpec): VariableDefinition[] {
 			path: Commands.Channel.InputGain(ch),
 		})
 		variables.push({
+			variableId: `ch${ch}_phantom`,
+			name: `Channel ${ch} Phantom Power`,
+			path: Commands.Channel.InputPhantomPower(ch),
+		})
+		variables.push({
 			variableId: `ch${ch}_mute`,
 			name: `Channel ${ch} Mute`,
 			path: Commands.Channel.Mute(ch),
