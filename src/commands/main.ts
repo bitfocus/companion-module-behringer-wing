@@ -56,7 +56,6 @@ export namespace MainCommands {
 		return `${Node(main)}/fdr`
 	}
 
-	/** The read-only fader level as affected by DCAs and, with Main Link, by the main it follows. */
 	export function EffectiveFader(main: number): string {
 		return `${Node(main)}/$fdr`
 	}

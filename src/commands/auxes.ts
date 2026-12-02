@@ -92,7 +92,6 @@ export namespace AuxCommands {
 		return `${Node(aux)}/fdr`
 	}
 
-	/** The read-only fader level as affected by DCAs. */
 	export function EffectiveFader(aux: number): string {
 		return `${Node(aux)}/$fdr`
 	}

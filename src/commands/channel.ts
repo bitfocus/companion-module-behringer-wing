@@ -140,7 +140,6 @@ export namespace ChannelCommands {
 		return `${Node(channel)}/fdr`
 	}
 
-	/** The read-only fader level as affected by DCAs. */
 	export function EffectiveFader(channel: number): string {
 		return `${Node(channel)}/$fdr`
 	}
