@@ -67,6 +67,11 @@ export function parseMeterPacket(buf: Buffer, id: number, plan: MeterPlan): numb
 	return values
 }
 
+/** Every meter variable of `plan` at the floor, as shown while no Meter Stream delivers. */
+export function meterFloorValues(plan: MeterPlan): Record<string, number> {
+	return Object.fromEntries(plan.variableIds.map((id) => [id, METER_FLOOR_DB]))
+}
+
 /** A level as variables hold it: rounded to 0.5 dB, which also hides noise, and floored. */
 export function meterValue(db: number): number {
 	// `+ 0` turns -0 into 0

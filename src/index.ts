@@ -28,6 +28,7 @@ import { VariableHandler } from './handlers/variable-handler.js'
 import { OscForwarder } from './handlers/osc-forwarder.js'
 import { MeterHandler } from './handlers/meter-handler.js'
 import { buildMeterPlan } from './meters/plan.js'
+import { meterFloorValues } from './meters/protocol.js'
 import debounceFn, { type DebouncedFunction } from 'debounce-fn'
 import { UpgradeScripts } from './upgrades.js'
 
@@ -108,11 +109,14 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 	}
 
 	async configUpdated(config: WingConfig): Promise<void> {
+		const meterKindsBefore = this.config ? meterKinds(this.config).join() : ''
 		this.config = config
 		this.model = getDeskModel(this.config.model)
 
 		this.stop()
 		this.start(config)
+		// Presets otherwise follow only console updates, so the Meters section would lag behind the config.
+		if (meterKinds(config).join() !== meterKindsBefore) this.updatePresets()
 	}
 
 	getConfigFields(): SomeCompanionConfigField[] {
@@ -125,6 +129,11 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 
 	updateFeedbacks(): void {
 		this.setFeedbackDefinitions(GetFeedbacksList(this))
+	}
+
+	updatePresets(): void {
+		const [presetSections, presetDefinitions] = GetPresets(this)
+		this.setPresetDefinitions(presetSections, presetDefinitions)
 	}
 
 	private setupDeviceDetector(): void {
@@ -225,8 +234,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 		this.stateHandler.on('update', () => {
 			this.updateActions()
 			this.updateFeedbacks()
-			const [presetSections, presetDefinitions] = GetPresets(this)
-			this.setPresetDefinitions(presetSections, presetDefinitions)
+			this.updatePresets()
 			this.setActionDefinitions(createActions(this))
 			this.setFeedbackDefinitions(GetFeedbacksList(this))
 			this.checkAllFeedbacks()
@@ -269,11 +277,17 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 	/** Opens the Meter Stream when a meter group is enabled. It runs apart from OSC, which works without it. */
 	private setupMeterHandler(): void {
 		const kinds = meterKinds(this.config)
-		if (kinds.length === 0 || !isValidHost(this.config.host)) return
+		if (kinds.length === 0) return
+		const plan = buildMeterPlan(kinds, this.model)
+		if (!isValidHost(this.config.host)) {
+			// Levels from an earlier config would otherwise stay frozen on the gauges.
+			this.setVariableValues(meterFloorValues(plan))
+			return
+		}
 		this.meterHandler = new MeterHandler({
 			host: this.config.host,
 			port: meterPort(this.config),
-			plan: buildMeterPlan(kinds, this.model),
+			plan,
 			updateRate: this.config.meterUpdateRate ?? meterUpdateRateDefault,
 			logger: this.logger,
 		})

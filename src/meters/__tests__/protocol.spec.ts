@@ -4,6 +4,7 @@ import {
 	encodeMeterRequest,
 	encodePortDeclaration,
 	encodeRenewal,
+	meterFloorValues,
 	meterValue,
 	parseMeterPacket,
 } from '../protocol.js'
@@ -140,5 +141,14 @@ describe('meterValue', () => {
 
 	it('floors at -90 dB', () => {
 		expect(METER_FLOOR_DB).toBe(-90)
+	})
+})
+
+describe('meterFloorValues', () => {
+	it('sets every variable of the plan to the floor', () => {
+		const plan = buildMeterPlan(['main'], full)
+		const values = meterFloorValues(plan)
+		expect(Object.keys(values)).toEqual(plan.variableIds)
+		expect(new Set(Object.values(values))).toEqual(new Set([-90]))
 	})
 })

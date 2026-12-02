@@ -55,9 +55,9 @@ Don't point two subscribing clients (for example two Companion connections, or C
 
 ## Meters
 
-When you select strip types under **Meters**, the module creates meter variables for every strip of those types: the input and output level of the left and right side, in dB. Channels, auxes, buses, mains and matrices have meters. Values are rounded to 0.5 dB, and anything at or below -90 dB shows as -90. The variables stay empty until the first meter values arrive.
+When you select strip types under **Meters**, the module creates meter variables for every strip of those types: the input and output level of the left and right side, in dB. Channels, auxes, buses, mains and matrices have meters. Values are rounded to 0.5 dB, and anything at or below -90 dB shows as -90. The variables stay empty until the first meter values arrive or the first attempt to get them fails.
 
-Meters use **one extra network connection** to the console, besides the OSC connection: a TCP connection that asks for the meters, and UDP packets that carry them. The console allows a limited number of these connections, shared with WING Edit and other apps. If the meters stop, the module sets them to -90 and reconnects on its own. Meter problems never change the connection status, since OSC control keeps working without meters.
+Meters use **one extra network connection** to the console, besides the OSC connection: a TCP connection that asks for the meters, and UDP packets that carry them. The console allows a limited number of these connections, shared with WING Edit and other apps. If the meters cannot start or stop later, the module sets them to -90 and keeps trying on its own. Meter problems never change the connection status, since OSC control keeps working without meters.
 
 The **Meters** presets show a meter for every strip of the selected types. To show a meter on another button, add a gauge element to the button and set its value to an expression with the meter variable. Choose the range and colors on the gauge, for example -60 to 0 dB with green, yellow and red. Meter variables also work in expressions and triggers, for example to light a button when a level goes above -6 dB.
 
