@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { getAllVariables, type VariableDefinition } from '../index.js'
-import { getChannelVariables } from '../channel.js'
-import { getBusVariables } from '../bus.js'
+import { VariableGroups, getAllVariables, type VariableDefinition } from '../index.js'
+import { getChannelSendVariables } from '../channel.js'
+import { getBusSendVariables } from '../bus.js'
 import { getGpioVariables } from '../gpio.js'
 import { getTalkbackVariables } from '../talkback.js'
 import { getDeskModel } from '../../models/index.js'
@@ -60,8 +60,8 @@ describe('variable definitions', () => {
 	})
 
 	it('defines channel send variables for every bus, main and matrix', () => {
-		const perChannel = 8 + full.busses * 3 + full.mains * 2 + full.matrices * 3
-		expect(getChannelVariables(full)).toHaveLength(full.channels * perChannel)
+		const perChannel = full.busses * 3 + full.mains * 2 + full.matrices * 3
+		expect(getChannelSendVariables(full)).toHaveLength(full.channels * perChannel)
 	})
 
 	it.each([
@@ -105,7 +105,7 @@ describe('variable definitions', () => {
 	})
 
 	it('skips bus sends to the bus itself', () => {
-		const busIds = getBusVariables(full).map((v) => v.variableId)
+		const busIds = getBusSendVariables(full).map((v) => v.variableId)
 		expect(busIds).not.toContain('bus3_bus3_level')
 		expect(busIds).toContain('bus3_bus4_level')
 		expect(busIds.filter((id) => /^bus1_bus\d+_mute$/.test(id))).toHaveLength(full.busses - 1)
@@ -136,5 +136,50 @@ describe('variable definitions', () => {
 
 	it('gives bus variables a desk path like the other strips', () => {
 		expect(ids.get('bus1_mute')?.path).toBe('/bus/1/mute')
+	})
+})
+
+describe('variable groups', () => {
+	const full = getDeskModel(WingModel.Full)
+	const idsFor = (groups: string[]) => getAllVariables(full, groups).map((v) => v.variableId)
+	const always = idsFor([])
+
+	it('defines every group by default', () => {
+		expect(getAllVariables(full)).toEqual(
+			getAllVariables(
+				full,
+				VariableGroups.map((g) => g.id),
+			),
+		)
+		expect(getAllVariables(full)).toHaveLength(5771)
+	})
+
+	it('always defines the strip basics and the status variables', () => {
+		expect(always).toHaveLength(638)
+		for (const id of ['ch1_name', 'ch40_color', 'aux8_gain', 'bus16_pan', 'mtx8_level', 'main4_mute', 'dca16_name']) {
+			expect(always).toContain(id)
+		}
+		expect(always).toEqual(expect.arrayContaining(['mgrp8_mute', 'desk_ip', 'last_msg_path']))
+	})
+
+	it.each([
+		['channel-sends', 3200, 'ch40_mtx8_pan'],
+		['aux-sends', 640, 'aux8_bus16_level'],
+		['bus-sends', 1104, 'bus1_bus2_pan'],
+		['main-sends', 64, 'main4_mtx8_mute'],
+		['talkback', 56, 'talkback_b_main4_assign'],
+		['usb', 18, 'usb_play_state'],
+		['wlive', 35, 'wlive_2_sdfree_ss'],
+		['show-control', 12, 'active_scene_name'],
+		['gpio', 4, 'gpio4'],
+	])('the %s group adds %i variables such as %s', (group, count, sample) => {
+		const ids = idsFor([group])
+		expect(ids).toHaveLength(always.length + count)
+		expect(ids).toContain(sample)
+		expect(always).not.toContain(sample)
+	})
+
+	it('ignores unknown group ids', () => {
+		expect(idsFor(['no-such-group'])).toEqual(always)
 	})
 })

@@ -8,6 +8,7 @@ import {
 	type JsonValue,
 } from '@companion-module/base'
 import { consolePortDefault, type WingConfig } from './config.js'
+import { AllVariableGroups } from './variables/index.js'
 
 type OptionValue = ExpressionOrValue<JsonValue | undefined> | undefined
 
@@ -256,5 +257,17 @@ export const UpgradeScripts: CompanionStaticUpgradeScript<WingConfig>[] = [
 			convertEqParameterOptions(action.options)
 		}
 		return { updatedConfig: null, updatedActions, updatedFeedbacks: [] }
+	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
+	// Selectable variable groups (v3.0.0). Selecting every group keeps existing connections as they were and shows
+	// the selection in the config.
+	((_context, props): CompanionStaticUpgradeResult<WingConfig, undefined> => {
+		return {
+			updatedConfig:
+				props.config && props.config.variableGroups === undefined
+					? { ...props.config, variableGroups: [...AllVariableGroups] }
+					: null,
+			updatedActions: [],
+			updatedFeedbacks: [],
+		}
 	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
 ]

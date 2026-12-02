@@ -7,7 +7,7 @@ import * as ActionUtil from '../actions/utils.js'
 import { IoCommands } from '../commands/io.js'
 import debounceFn from 'debounce-fn'
 import type { ModuleLogger } from '@companion-module/base'
-import { getAllVariables } from '../variables/index.js'
+import { AllVariableGroups, getAllVariables } from '../variables/index.js'
 
 const RE_NAME = /\/(\w+)\/(\d+)\/\$?name/
 const STRIPS_WITH_SHOWN_VALUES = new Set(['ch', 'aux', 'mtx', 'main'])
@@ -34,6 +34,8 @@ export class VariableHandler extends EventEmitter {
 	private logger: ModuleLogger | undefined
 
 	private variables: CompanionVariableDefinitions = {}
+	/** Variables of the groups left out, whose values are never set */
+	private leftOut = new Set<string>()
 
 	constructor(model: ModelSpec, updateRate?: number, logger?: ModuleLogger) {
 		super()
@@ -53,13 +55,20 @@ export class VariableHandler extends EventEmitter {
 		)
 	}
 
-	setupVariables(): void {
+	/**
+	 * Define the variables of the given groups, replacing all earlier definitions.
+	 * Emits 'create-variables' with the definitions. Later updates skip the variables of the groups left out.
+	 * @param groups variable groups to define, all by default
+	 */
+	setupVariables(groups: readonly string[] = AllVariableGroups): void {
 		this.logger?.info('Setting up variables')
-		const vars = getAllVariables(this.model)
-
-		for (const v of vars) {
-			this.variables[v.variableId] = { name: v.name }
-		}
+		const vars = getAllVariables(this.model, groups)
+		this.variables = Object.fromEntries(vars.map((v) => [v.variableId, { name: v.name }]))
+		this.leftOut = new Set(
+			getAllVariables(this.model)
+				.map((v) => v.variableId)
+				.filter((id) => !(id in this.variables)),
+		)
 
 		this.logger?.info(`Defined ${Object.keys(this.variables).length} variables`)
 		this.emit('create-variables', this.variables)
@@ -101,7 +110,7 @@ export class VariableHandler extends EventEmitter {
 		updates.push(...this.updateStatusVariables(lastMessage.address, (lastMessage.args as osc.MetaArgument[])[0]))
 		const variables: CompanionVariableValues = {}
 		for (const { name, value } of updates) {
-			if (name === undefined || value === undefined) continue
+			if (name === undefined || value === undefined || this.leftOut.has(name)) continue
 			variables[name] = value
 		}
 		this.emit('update-variables', variables)

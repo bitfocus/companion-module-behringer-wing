@@ -2,6 +2,7 @@ import type { SomeCompanionConfigField } from '@companion-module/base'
 import { WingDeviceDetectorInstance } from './handlers/device-detector.js'
 import { ModelChoices, WingModel } from './models/types.js'
 import type { InstanceBaseExt } from './types.js'
+import { AllVariableGroups, VariableGroups, type VariableGroup } from './variables/index.js'
 // import { ModelChoices, WingModel } from './models/types.js'
 
 export const fadeUpdateRateDefault = 50
@@ -23,6 +24,8 @@ export type WingConfig = {
 	prefetchVariablesOnStartup?: boolean
 	startupVariableRequestChunkSize?: number
 	startupVariableRequestChunkWait?: number
+	/** Variable groups to define; unset means all groups */
+	variableGroups?: VariableGroup[]
 
 	// Advanced Option
 	requestTimeout?: number
@@ -42,6 +45,14 @@ export type WingConfig = {
 
 export function consolePort(config: WingConfig): number {
 	return config.consolePort ?? consolePortDefault
+}
+
+/**
+ * Variable groups the module defines, fetches and updates.
+ * @returns the configured groups, or all groups for configs saved before the field existed
+ */
+export function variableGroups(config: WingConfig): VariableGroup[] {
+	return config.variableGroups ?? AllVariableGroups
 }
 
 export function GetConfigFields(_self: InstanceBaseExt<WingConfig>): SomeCompanionConfigField[] {
@@ -185,6 +196,17 @@ export function GetConfigFields(_self: InstanceBaseExt<WingConfig>): SomeCompani
 			min: 20,
 			max: 1000,
 			default: 100,
+			isVisibleExpression: `$(options:show-advanced-options) == true`,
+		},
+		{
+			type: 'multidropdown',
+			id: 'variableGroups',
+			label: 'Variable Groups',
+			tooltip:
+				'Groups of variables the module creates and fetches. Leaving out groups you do not use makes the variable list faster and reduces traffic with the console. Names, levels, mutes and the other basic strip variables are always created.',
+			width: 12,
+			choices: VariableGroups.map((g) => ({ id: g.id, label: g.label })),
+			default: AllVariableGroups,
 			isVisibleExpression: `$(options:show-advanced-options) == true`,
 		},
 		{

@@ -31,6 +31,20 @@ export function getMainVariables(model: ModelSpec): VariableDefinition[] {
 			name: `Main ${main} Pan`,
 			path: Commands.Main.Pan(main),
 		})
+		variables.push({
+			variableId: `main${main}_color`,
+			name: `Main ${main} Color`,
+			path: Commands.Main.RealColor(main),
+		})
+	}
+
+	return variables
+}
+
+export function getMainSendVariables(model: ModelSpec): VariableDefinition[] {
+	const variables: VariableDefinition[] = []
+
+	for (let main = 1; main <= model.mains; main++) {
 		for (let send = 1; send <= model.matrices; send++) {
 			variables.push({
 				variableId: `main${main}_mtx${send}_mute`,
@@ -43,12 +57,6 @@ export function getMainVariables(model: ModelSpec): VariableDefinition[] {
 				path: Commands.Main.MatrixSendLevel(main, send),
 			})
 		}
-
-		variables.push({
-			variableId: `main${main}_color`,
-			name: `Main ${main} Color`,
-			path: Commands.Main.RealColor(main),
-		})
 	}
 
 	return variables

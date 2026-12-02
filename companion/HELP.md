@@ -38,6 +38,7 @@ These fields are shown when **Show advanced options** is enabled. There is no gu
 - **Request Timeout (ms)**: How long the module waits for the answer to a request before the request counts as lost.
 - **Panic on lost request**: If enabled, a lost request sets the connection status to Connection Failure.
 - **Variable Request Chunk** and **Variable Request Wait Time (ms)**: When the module fetches all variables on startup, it requests them in chunks of this size and waits this long between chunks.
+- **Variable Groups**: The groups of variables the module creates, fetches and updates: channel, aux, bus and main sends, talkback assigns, USB player and recorder, WING Live cards, show control and GPIO. All groups are selected by default. Leave out groups you do not use to make the variable list faster and to reduce traffic with the console. Variables for names, levels, mutes, pan, gain, colors and other basic strip settings, and the status variables, are always created. Changes apply without a restart.
 - **Subscription Interval (ms)**: How often the module renews its subscription. The console drops a subscription that is not renewed within 10 seconds.
 - **Console Port**: The UDP port the module sends to. A WING always uses 2223, so only change this to connect to the WING Emulator. Console discovery always uses 2223.
 - **Enable OSC Forwarding**, **OSC Forwarding Host** and **OSC Forwarding Port**: Forward every OSC message received from the console to another host and port, for example to another application that needs the subscription data.

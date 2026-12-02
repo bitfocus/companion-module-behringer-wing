@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createFakeInstance } from './mock/instance.js'
-import { GetConfigFields, consolePort } from '../config.js'
+import { GetConfigFields, consolePort, variableGroups } from '../config.js'
 import { getDeskModel } from '../models/index.js'
 import { WingFull } from '../models/full.js'
 import type { WingModel } from '../models/types.js'
@@ -77,6 +77,47 @@ describe('config fields', () => {
 			expect(field?.tooltip).toMatch(/2223/)
 			expect(field?.tooltip).toMatch(/Emulator/)
 		})
+	})
+
+	describe('variable groups', () => {
+		const field = all.find((f) => f.id === 'variableGroups')
+		const allGroups = [
+			'channel-sends',
+			'aux-sends',
+			'bus-sends',
+			'main-sends',
+			'talkback',
+			'usb',
+			'wlive',
+			'show-control',
+			'gpio',
+		]
+
+		it('is an advanced multi-select of every group, all selected by default', () => {
+			expect(field).toMatchObject({
+				type: 'multidropdown',
+				label: 'Variable Groups',
+				default: allGroups,
+				isVisibleExpression: `$(options:show-advanced-options) == true`,
+			})
+			expect(field?.type === 'multidropdown' && field.choices.map((c) => c.id)).toEqual(allGroups)
+		})
+
+		it('sits right after the variable request fields', () => {
+			const ids = all.map((f) => f.id)
+			expect(ids.indexOf('variableGroups')).toBe(ids.indexOf('startupVariableRequestChunkWait') + 1)
+		})
+	})
+})
+
+describe('variableGroups', () => {
+	it('uses the selected groups', () => {
+		expect(variableGroups({ variableGroups: ['usb', 'gpio'] })).toEqual(['usb', 'gpio'])
+		expect(variableGroups({ variableGroups: [] })).toEqual([])
+	})
+
+	it('falls back to every group when unset, so older configs keep all variables', () => {
+		expect(variableGroups({})).toHaveLength(9)
 	})
 })
 

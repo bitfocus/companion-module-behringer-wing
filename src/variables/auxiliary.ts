@@ -41,6 +41,20 @@ export function getAuxVariables(model: ModelSpec): VariableDefinition[] {
 			name: `Aux ${aux} Pan`,
 			path: Commands.Aux.Pan(aux),
 		})
+		variables.push({
+			variableId: `aux${aux}_color`,
+			name: `Aux ${aux} Color`,
+			path: Commands.Aux.RealColor(aux),
+		})
+	}
+
+	return variables
+}
+
+export function getAuxSendVariables(model: ModelSpec): VariableDefinition[] {
+	const variables: VariableDefinition[] = []
+
+	for (let aux = 1; aux <= model.auxes; aux++) {
 		for (let main = 1; main <= model.mains; main++) {
 			variables.push({
 				variableId: `aux${aux}_main${main}_mute`,
@@ -87,12 +101,6 @@ export function getAuxVariables(model: ModelSpec): VariableDefinition[] {
 				path: Commands.Aux.MatrixSendPan(aux, mtx),
 			})
 		}
-
-		variables.push({
-			variableId: `aux${aux}_color`,
-			name: `Aux ${aux} Color`,
-			path: Commands.Aux.RealColor(aux),
-		})
 	}
 
 	return variables
