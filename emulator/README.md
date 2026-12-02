@@ -1,0 +1,66 @@
+# WING Emulator
+
+A stand-in WING for testing the module on localhost without a console. It answers OSC on UDP like a console and serves meters over the WING native protocol. It is not part of the Companion package.
+
+## Start
+
+```sh
+yarn emulator [--model full|rack|compact] [--state <file>] [--host <ip>] [--port <n>] [--native-port <n>]
+```
+
+| Flag                | Default     | Effect                                                                            |
+| ------------------- | ----------- | --------------------------------------------------------------------------------- |
+| `--model <name>`    | `compact`   | Changes only the identity in the `/?` reply                                       |
+| `--state <file>`    | none        | A JSON state file (path → value, as `get` shows it) laid over the baseline values |
+| `--host <ip>`       | `127.0.0.1` | The bind address for every socket. `0.0.0.0` lets the LAN reach the Emulator      |
+| `--port <n>`        | `2223`      | The OSC port. The module's Console Port setting must match                        |
+| `--native-port <n>` | `2222`      | The native protocol's TCP port, which serves meters                               |
+
+## REPL commands
+
+| Command                        | Effect                                                                                                        |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `get <path>`                   | The value as the console's ascii text, plus the raw value                                                     |
+| `set <path> <value>`           | A change at the console surface, typed as ascii text (`-6.0`, `-oo`, `1`, an enum name)                       |
+| `ls [node]`                    | The children of a node, or the top level                                                                      |
+| `reset`                        | Every value back to the startup state                                                                         |
+| `save <file>`                  | The values that differ from the baseline, as a state file for `--state`                                       |
+| `log <glob>` / `log all`       | Live-print only matching addresses / everything, including `/?`, `/*S` and meter renewals                     |
+| `log show [n]`                 | Reprint the last n matching log entries (default 50)                                                          |
+| `meter <strip> <n> <dB>`       | Level of one strip's meters: `ch`, `aux`, `bus`, `main`, `mtx`, `dca`, `fx`, `mon` or `rta`. `-oo` is silence |
+| `meter <strip> <n> <word> <v>` | One meter word, such as `meter ch 1 gateLed 1` or `meter ch 1 outputLeft -6`                                  |
+| `meter noise on\|off`          | Levels drop by up to 3 dB at random in each packet                                                            |
+| `pause` / `resume`             | Stop and restart the live print; logging goes on                                                              |
+| `clear`                        | Empty the log                                                                                                 |
+| `status`                       | Model, bind address, Subscription holder, native port and live meter reports                                  |
+| `help` / `quit`                |                                                                                                               |
+
+## Meters
+
+The Emulator serves the meter channel of the WING native protocol ("WING Remote Protocols" V3.0.5-1, pp. 82–87):
+
+- A client connects over TCP to the native port and selects the meter channel with `df d3`. Bytes on other channels are logged and ignored.
+- `d3 <port16>` declares the client's UDP port. `d4 <id32> dc <type> <index>… de` asks for a meter collection under a report id. `d4 <id32>` alone renews it.
+- 50 times a second, each report goes over UDP to the client's IP and declared port as `<id32>` followed by big-endian int16 words in 1/256 dB.
+- A report stops 5 s after its last request or renewal. A renewal after that does not bring it back; the client must ask again. A connection that sends nothing for 10 s is closed, and closing a connection drops its reports.
+
+| Token      | Meters                    | Words per meter                                                                                      |
+| ---------- | ------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `a0`–`a4`  | ch, aux, bus, main, mtx   | 8: input L/R, output L/R, gate key, gate gain, dyn key, dyn gain                                     |
+| `ab`–`af`  | the same strips, V2       | 11: input L/R, output L/R, gate key, gate gain, gate LED, dyn key, dyn gain, dyn state, automix gain |
+| `a5`       | dca                       | 4: pre fader L/R, post fader L/R                                                                     |
+| `a6`       | fx                        | 10: input L/R, output L/R, state meters 1–6                                                          |
+| `a9`       | monitor (no index)        | 6: solo L/R, mon 1 L/R, mon 2 L/R                                                                    |
+| `aa`       | rta (no index)            | 120 slots                                                                                            |
+| `a7`, `a8` | source and output devices | Not answered: the protocol does not give each device's group size. They are logged as ignored        |
+
+Levels and keys start at silence (-128 dB), the other words at 0. In the live print, meter traffic shows as `meters:connect`, `meters:port`, `meters:request`, `meters:renew`, `meters:expire` and `meters:close`.
+
+## Tests
+
+Tests start an Emulator with `startEmulator()` from `emulator/src/index.ts`, which picks free ports. Besides the calls the REPL uses, it has `setMeter(strip, index, dB or words)`, `meterNoise(on)` and these test-only faults:
+
+- `silence(on)`: nothing goes out, meter packets included
+- `restart(ms)`: as well as forgetting the Subscription holder, closes native connections and closes new ones at once until it ends
+- `meterFault('mute')`: connections and requests work, but no meter packet goes out
+- `meterFault('refuse')`: closes native connections and refuses new ones, as a console that is off. `meterFault('none')` lifts either

@@ -8,7 +8,21 @@ test.each<[string, [string[], string]]>([
 	[
 		'',
 		[
-			['get ', 'set ', 'ls ', 'reset ', 'save ', 'log ', 'pause ', 'resume ', 'clear ', 'status ', 'help ', 'quit '],
+			[
+				'get ',
+				'set ',
+				'ls ',
+				'reset ',
+				'save ',
+				'log ',
+				'meter ',
+				'pause ',
+				'resume ',
+				'clear ',
+				'status ',
+				'help ',
+				'quit ',
+			],
 			'',
 		],
 	],
