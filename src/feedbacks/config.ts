@@ -70,9 +70,10 @@ export function createConfigurationFeedbacks(self: InstanceBaseExt<WingConfig>):
 			paths: (event) => {
 				const talkback = ActionUtil.getStringWithVariables(event, 'tb')
 				const destination = ActionUtil.getStringWithVariables(event, 'dest')
-				return [ActionUtil.getTalkbackAssignCommand(talkback, destination)]
+				const cmd = ActionUtil.getTalkbackAssignCommand(talkback, destination)
+				return cmd ? [cmd] : []
 			},
-			callback: (event, [cmd]) => stateMatchesNumberOption(state, event, cmd, 'assign'),
+			callback: (event, [cmd]) => cmd !== undefined && stateMatchesNumberOption(state, event, cmd, 'assign'),
 		}),
 	}
 }

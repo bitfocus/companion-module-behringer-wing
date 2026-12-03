@@ -182,7 +182,12 @@ export function createConfigurationActions(self: InstanceBaseExt<WingConfig>): C
 					getIdLabelPair('-1', 'Toggle'),
 				]),
 			],
-			path: (event) => ActionUtil.getTalkbackAssignCommand(str('tb')(event), str('dest')(event)),
+			path: (event) => {
+				const dest = str('dest')(event)
+				const cmd = ActionUtil.getTalkbackAssignCommand(str('tb')(event), dest)
+				if (cmd === undefined) self.logger?.warn(`${dest || 'No destination'} has no talkback assign, action skipped`)
+				return cmd
+			},
 			value: num('assign'),
 		}),
 		[ConfigActions.TalkbackIndividualLevels]: setter(send, {

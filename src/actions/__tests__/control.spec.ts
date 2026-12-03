@@ -125,6 +125,12 @@ describe('Configuration actions', () => {
 		expect(h.fake.sent).toEqual([{ path, value: 1 }])
 	})
 
+	it.each(['/ch/1', '', '/bus'])('warns and sends nothing for talkback destination %j', async (dest) => {
+		await h.run(ConfigActions.TalkbackAssign, { tb: 'A', dest, assign: '1' })
+		expect(h.fake.sent).toEqual([])
+		expect(h.fake.logger.warn).toHaveBeenCalledTimes(1)
+	})
+
 	it('switches talkback on', async () => {
 		await h.run(ConfigActions.TalkbackOn, { tb: 'B', solo: '1' })
 		expect(h.fake.sent).toEqual([{ path: '/cfg/talk/B/$on', value: 1 }])

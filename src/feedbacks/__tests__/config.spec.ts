@@ -54,6 +54,12 @@ describe('Configuration feedbacks', () => {
 			expect(await fb.run({ tb: 'A', dest, assign: 0 })).toBe(false)
 		})
 
+		it('is false and subscribes nothing for a destination that is no bus, matrix or main', async () => {
+			const fb = getFeedback(fake, FeedbackId.TalkbackAssign)
+			expect(await fb.run({ tb: 'A', dest: '/ch/1', assign: 0 })).toBe(false)
+			expect(fake.ensureLoaded).not.toHaveBeenCalled()
+		})
+
 		it('is false while the assignment is unknown', async () => {
 			const fb = getFeedback(fake, FeedbackId.TalkbackAssign)
 			expect(await fb.run({ tb: 'A', dest: '/bus/1', assign: 0 })).toBe(false)
