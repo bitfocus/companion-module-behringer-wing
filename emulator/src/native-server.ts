@@ -230,6 +230,9 @@ export async function openNativeServer(options: NativeServerOptions): Promise<Na
 			socket.destroy()
 			return
 		}
+		// Without this, Nagle holds a small change event behind an unacknowledged reply until the client's delayed ACK,
+		// about 40 ms on Linux.
+		socket.setNoDelay(true)
 		const connection: Connection = { socket, peer, reports: new Map() }
 		connections.add(connection)
 		note('in', connection, 'meters:connect')
