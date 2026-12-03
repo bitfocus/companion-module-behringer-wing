@@ -1,4 +1,5 @@
 import { networkInterfaces } from 'node:os'
+import { isPresent } from './custom-control.ts'
 import { eventArgs, formatAscii, getReplyArgs, rawValue, reported } from './format.ts'
 import { createMeterStore, type MeterStrip } from './meters.ts'
 import { openNativeServer, type MeterFault, type MeterReport } from './native-server.ts'
@@ -135,16 +136,23 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 	const tree = loadTree()
 	const values = createValueStore(tree, resolveState(tree, options.state ?? {}))
 
+	const present = (path: string): boolean => isPresent(path, (modePath) => values.get(modePath))
+
+	/** Leaves only, and only those the current modes of their controls show. */
 	const find = (path: string): { definition: Definition; value: Value } | undefined => {
 		const definition = tree.lookup(path)
 		const value = values.get(path)
-		return definition && value !== undefined ? { definition, value } : undefined
+		if (!definition || value === undefined || !present(path)) return undefined
+		return { definition, value }
 	}
 	const leaf = (path: string): { definition: Definition; value: Value } => {
 		const found = find(path)
 		if (!found) throw new Error(`Unknown path ${path}`)
 		return found
 	}
+
+	const childrenOf = (path: string): string[] | undefined =>
+		tree.children(path)?.filter((name) => present(`${path}/${name}`))
 
 	const log = createMessageLog()
 	const subscription = createSubscription()
@@ -187,7 +195,7 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 			subscription.take(peer)
 			return {}
 		}
-		const children = tree.children(message.address)
+		const children = childrenOf(message.address)
 		if (children) return respondToNode(tree, values, message, children)
 		const found = find(message.address)
 		if (!found) return { problem: 'unknown' }
@@ -287,12 +295,18 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 				native.booting(false)
 			}, ms)
 		},
-		children: (path) => (path === '/' ? topLevelNames(tree) : tree.children(path)),
+		children: (path) => (path === '/' ? topLevelNames(tree) : childrenOf(path)),
 		reset: () => {
 			values.reset()
 		},
 		state: () =>
-			Object.fromEntries([...values.changed()].map(([path, value]) => [path, reported(leaf(path).definition, value)])),
+			// Values a mode hides are kept: they are stored, and come back when the mode does.
+			Object.fromEntries(
+				[...values.changed()].flatMap(([path, value]) => {
+					const definition = tree.lookup(path)
+					return definition ? [[path, reported(definition, value)]] : []
+				}),
+			),
 		status: () => {
 			const { holder, renewedAt } = subscription
 			return {
