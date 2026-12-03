@@ -126,6 +126,19 @@ export function getInvalidSendWarning(src: string, dest: string): string | undef
 	return `Send ${describeSendNode(src)} → ${describeSendNode(dest)} skipped: Main sources can only send to Matrices`
 }
 
+/**
+ * Read a user-entered console path, with variables already resolved by Companion.
+ * @returns The trimmed path, and a warning when it is empty or does not start with `/` (the hash form `/#…` passes).
+ */
+export function getOscPath(
+	event: CompanionActionInfo | CompanionFeedbackInfo,
+	id = 'path',
+): { path: string; warning?: string } {
+	const path = getStringWithVariables(event, id).trim()
+	if (path.startsWith('/')) return { path }
+	return { path, warning: path ? `OSC path "${path}" skipped: it must start with /` : 'OSC path skipped: it is empty' }
+}
+
 export function runTransition(
 	cmd: string,
 	valueId: string,

@@ -1,5 +1,5 @@
-actions 100 1cbf206c9a70b199
-feedbacks 21 5b95245d6186f399
+actions 101 806d5d08e62cc0dd
+feedbacks 23 75064cb49f80d8cd
 variables 5770 dad674ec5da5d649
 presetSections 6 9aaab5ef267009e0
 presets 328 21e500be6a2c8fe7
@@ -103,6 +103,7 @@ actions/set-selected 76ad25129eac
 actions/set-light-intensities ac1b9636d7a2
 actions/main-alt-swtich cf034847590d
 actions/fx-tap-tempo b60153b6ef53
+actions/read-osc-value 34c3def3b80c
 feedbacks/main-alt-switch c07bd65199de
 feedbacks/aes-status c788d6b3a065
 feedbacks/mute 10fe6858a460
@@ -124,6 +125,8 @@ feedbacks/solo-lr-swap dc2e865efff8
 feedbacks/talkback f5df06d04236
 feedbacks/talkback-assign 358889d4c5ca
 feedbacks/fx-tempo d3cbd0dc82c0
+feedbacks/osc-value-matches 5b3bae316303
+feedbacks/osc-value 0919b8178e00
 variables/ch#_name b779a9f3260d
 variables/ch#_gain d22272a0ee14
 variables/ch#_phantom 4776dd5b3c2c

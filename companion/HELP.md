@@ -50,6 +50,16 @@ Unlike other Behringer consoles, the WING series only supports one active subscr
 
 Don't point two subscribing clients (for example two Companion connections, or Companion and another OSC application) at the same desk, or some of the data will not be coherent. To give another application the same data, use OSC Forwarding (see Advanced options).
 
+## OSC paths
+
+The OSC actions and feedbacks work on any console path, for parameters the module has no dedicated action or feedback for. A path must start with `/`, e.g. `/ch/1/fdr`; the hash form (e.g. `/#f50f69f8`) works too. Variables in the path are resolved. An empty path, or one that does not start with `/`, does nothing and logs a warning.
+
+- **OSC Value**: the current value. A number in the parameter's own units (e.g. dB for `/ch/1/fdr`) if the console reports one, otherwise its text (e.g. a name).
+- **OSC Value Matches**: true while the value matches. If the entered value is a number, the comparison uses the number with Equal, Not equal, Less, Less or equal, Greater, or Greater or equal. Otherwise it uses the text with Equal, Not equal or Contains. Less and greater with text are always false. Contains always compares text. With no value known yet, the feedback is false.
+- **Read OSC Value**: gets the value from the console and returns it as the action result, so you can store it in a custom variable. If the console does not answer within the Request Timeout, it returns the last known value (or nothing) and logs a warning.
+
+Each feedback gets its path from the console once, when it is added or its path changes, and then follows the console's change events. There is no polling, so a value goes stale while another client (a Rival, see [Subscription](#subscription)) holds the console's subscription. It is current again once the module renews its subscription and the value next changes.
+
 ## Troubleshooting
 
 The connection status shows whether the console answers:
@@ -164,6 +174,7 @@ If you continue to experience issues, you can open an issue on the [GitHub repos
 | Matrix        | Set Direct Input Source            | Set the source of a direct input on a matrix                                                    |
 | Matrix        | Store Direct Input Level           | Store the fader level of a direct input on a matrix                                             |
 | Matrix        | Undo Direct Input Level Adjustment | Undo the previous level adjustment of a direct input on a matrix                                |
+| OSC           | Read OSC Value                     | Get the value at any console path and return it as the action result.                           |
 | Other         | Send Command                       | Send an OSC command with no argument to the console.                                            |
 | Other         | Send Command with Number           | Send an OSC command with a number as an argument to the console.                                |
 | Other         | Send Command with String           | Send an OSC command with a string as an argument to the console.                                |
@@ -173,7 +184,7 @@ If you continue to experience issues, you can open an issue on the [GitHub repos
 
 ### Supported Feedbacks
 
-All feedbacks are boolean feedbacks: they change the button style while their condition is true.
+All feedbacks except "OSC Value" are boolean feedbacks: they change the button style while their condition is true. "OSC Value" is a value feedback: use it in expressions or local variables.
 
 | Category      | Name                  | Description                                                                                 |
 | ------------- | --------------------- | ------------------------------------------------------------------------------------------- |
@@ -196,6 +207,8 @@ All feedbacks are boolean feedbacks: they change the button style while their co
 | FX            | FX Tempo              | Blink in the tempo of the delay time of an FX slot.                                         |
 | IO            | Main/Alt Input Source | React to the selected input source group (Main or Alt).                                     |
 | IO            | AES Status            | Status of an AES connection.                                                                |
+| OSC           | OSC Value Matches     | React to the value at any console path compared to a number or text.                        |
+| OSC           | OSC Value             | The value at any console path: a number in its units, or text.                              |
 | USB Player    | USB Recorder State    | React to the current state of the USB Recorder.                                             |
 | USB Player    | USB Player State      | React to the current state of the USB Player.                                               |
 
