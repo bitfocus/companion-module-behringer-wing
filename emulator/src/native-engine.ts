@@ -23,6 +23,10 @@ const TOKEN = {
 	definition: 0xdf,
 	emptyString: 0xd0,
 	longString: 0xd1,
+	wordIndex: 0xd2,
+	rawFloat: 0xd6,
+	click: 0xd8,
+	step: 0xd9,
 } as const
 
 export type EngineToken =
@@ -63,21 +67,21 @@ export function createEngineParser(): EngineParser {
 		if (byte <= 0xcf) return argument(byte - 0xc0 + 1, (bytes) => ({ kind: 'name', name: bytes.toString('latin1') }))
 		switch (byte) {
 			case TOKEN.emptyString:
-			case 0xd8:
+			case TOKEN.click:
 				return ignored
 			case TOKEN.longString:
 				return argument(1, (length) => argument(length[0] + 1, () => ignored))
-			case 0xd2:
+			case TOKEN.wordIndex:
 				return argument(2, (bytes) => ({ kind: 'index', index: bytes.readUInt16BE(0) + 1 }))
 			case TOKEN.int16:
 				return argument(2, () => ignored)
 			case TOKEN.int32:
 			case TOKEN.float:
-			case 0xd6:
+			case TOKEN.rawFloat:
 				return argument(4, () => ignored)
 			case TOKEN.hash:
 				return argument(4, (bytes) => ({ kind: 'hash', id: bytes.readUInt32BE(0) }))
-			case 0xd9:
+			case TOKEN.step:
 				return argument(1, () => ignored)
 			case TOKEN.root:
 				return { kind: 'root' }
@@ -245,7 +249,7 @@ const READ_ONLY_FLAG = 1 << 9
  * `0xdf len.w parent.l hash.l index.w name longname flags.w <type data>`. The schema keeps no long names, so the long
  * name repeats the name, and enum items stand for their long items.
  */
-export function definitionRecord(
+function definitionRecord(
 	parent: number,
 	id: number,
 	index: number,

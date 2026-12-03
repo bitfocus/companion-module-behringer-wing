@@ -1,5 +1,14 @@
 import { networkInterfaces } from 'node:os'
-import { controlStep, isPresent, missingHardware, parseControl, type ControlAction } from './custom-control.ts'
+import {
+	controlStep,
+	isPresent,
+	missingHardware,
+	parseControl,
+	type ControlAction,
+	type ControlOutcome,
+} from './custom-control.ts'
+
+export type { ControlOutcome } from './custom-control.ts'
 import { eventArgs, formatAscii, getReplyArgs, rawValue, reported } from './format.ts'
 import { createMeterStore, type MeterStrip } from './meters.ts'
 import { openNativeServer, type MeterFault, type MeterReport } from './native-server.ts'
@@ -42,15 +51,6 @@ export interface ValueReading {
 export interface EditOutcome {
 	/** The stored value as the console's ascii text, which shows any snapping to the step. */
 	ascii: string
-	problem?: 'clamped'
-}
-
-/** What a console-side action on a Custom Control did. */
-export interface ControlOutcome {
-	/** The value pushed to `…/val`; undefined when nothing was pushed. */
-	value?: number
-	/** Why nothing was pushed. */
-	skipped?: string
 	problem?: 'clamped'
 }
 
@@ -191,10 +191,11 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 	 * one after DCAs, mute groups and linked sources. A change at the console also goes to every native client.
 	 */
 	const notify = (path: string, fromClient: boolean): void => {
-		const { definition, value } = leaf(path)
-		// Unverified whether the console also pushes client Sets natively; the Emulator does not.
-		if (!fromClient) native.push(path, eventArgs(definition, value)[0])
 		const holder = subscription.holder
+		// Unverified whether the console also pushes client Sets natively; the Emulator does not.
+		if (!holder && fromClient) return
+		const { definition, value } = leaf(path)
+		if (!fromClient) native.push(path, eventArgs(definition, value)[0])
 		if (!holder) return
 		if (!fromClient) send(holder, { address: path, args: eventArgs(definition, value) })
 		const twin = twinPath(path)
@@ -366,13 +367,14 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 			),
 		status: () => {
 			const { holder, renewedAt } = subscription
+			const nativeClients = native.clients()
 			return {
 				model,
 				host,
 				port: transport.port,
 				nativePort: native.port,
 				meters: native.reports(),
-				...(native.clients() > 0 && { nativeClients: native.clients() }),
+				...(nativeClients > 0 && { nativeClients }),
 				...(holder && renewedAt !== undefined && { holder: { peer: peerLabel(holder), renewedAt } }),
 			}
 		},

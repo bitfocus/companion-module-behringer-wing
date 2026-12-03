@@ -29,7 +29,7 @@ const HELP = [
 	'turn <control> <±n>           turns a Custom Control encoder by n steps, e.g. turn 3/2/enc -1',
 	'pause / resume                stop and restart the live print; logging goes on',
 	'clear                         empty the log',
-	'status                        model, bind address, Subscription holder, native port and meter reports',
+	'status                        model, bind address, Subscription holder, native port and clients, and meter reports',
 	'help / quit',
 ]
 

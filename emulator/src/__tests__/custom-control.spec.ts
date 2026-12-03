@@ -281,6 +281,10 @@ describe('turn on a full console', () => {
 		expect(emulator.turn(ENC, +3)).toEqual({ value: 3 })
 		expect(emulator.turn(ENC, -10)).toEqual({ value: 0, problem: 'clamped' })
 		expect(emulator.turn(ENC, -1)).toEqual({ skipped: 'at limit' })
+		expect(await module.quiet()).toEqual([
+			{ address: `${ENC}/val`, args: [{ type: 'i', value: 3 }] },
+			{ address: `${ENC}/val`, args: [{ type: 'i', value: 0 }] },
+		])
 		emulator.edit(`${ENC}/val`, '126')
 		await module.quiet()
 		expect(emulator.turn(ENC, 5)).toEqual({ value: 127, problem: 'clamped' })

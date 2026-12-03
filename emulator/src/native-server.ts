@@ -56,7 +56,6 @@ export interface NativeServer {
 	booting(on: boolean): void
 	/** Closes every open connection, which drops their reports. */
 	disconnectAll(): void
-	/** The number of open connections. */
 	clients(): number
 	/** Sends a change made at the console to every open connection, as the console does without any subscription. */
 	push(path: string, value: osc.MetaArgument): void

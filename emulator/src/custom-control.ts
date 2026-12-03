@@ -3,14 +3,14 @@ import type { Value } from './tree.ts'
 /** The Custom Control parts under `/$ctl/user/<bank>/<1..4>`: upper and lower button, and encoder. */
 export type ControlKind = 'bu' | 'bd' | 'enc'
 
-export const MIDI_BUTTON_MODES: Readonly<Record<string, readonly string[]>> = {
+const MIDI_BUTTON_MODES: Readonly<Record<string, readonly string[]>> = {
 	MIDICCT: ['ch', 'cc', 'val'],
 	MIDICCP: ['ch', 'cc', 'val'],
 	MIDINT: ['ch', 'note', 'val'],
 	MIDINP: ['ch', 'note', 'val'],
 }
 
-export const MIDI_ENCODER_MODES: Readonly<Record<string, readonly string[]>> = {
+const MIDI_ENCODER_MODES: Readonly<Record<string, readonly string[]>> = {
 	MIDICC: ['ch', 'cc', 'val'],
 }
 
@@ -23,14 +23,14 @@ export function modeChildren(kind: ControlKind, mode: Value | undefined): readon
 	return (typeof mode === 'string' && Object.hasOwn(modes, mode) && modes[mode]) || []
 }
 
-/** The control a path names, with the bank (`U1`, `3` …) it sits in; undefined for any other path. */
+/** The control a path names and its bank; undefined for any other path. */
 export function parseControl(path: string): { bank: string; kind: ControlKind } | undefined {
 	const match = CONTROL.exec(path)
 	return match ? { bank: match[1], kind: match[2] as ControlKind } : undefined
 }
 
 /** For a child that only exists in some modes: the `mode` param that decides it and the children that mode allows. */
-export function gatedChild(
+function gatedChild(
 	path: string,
 	valueOf: (path: string) => Value | undefined,
 ): { modePath: string; allowed: readonly string[] } | undefined {
@@ -54,9 +54,11 @@ const PUSH_MODES = new Set(['MIDICCP', 'MIDINP'])
 
 export type ControlAction = { name: 'press' } | { name: 'release' } | { name: 'turn'; delta: number }
 
-export interface ControlStep {
-	/** The new `val`; undefined when nothing changes. */
+/** What a console-side action on a Custom Control did. */
+export interface ControlOutcome {
+	/** The value pushed to `…/val`; undefined when nothing was pushed. */
 	value?: number
+	/** Why nothing was pushed. */
 	skipped?: string
 	problem?: 'clamped'
 }
@@ -66,7 +68,7 @@ export interface ControlStep {
  * release, as a WING Compact did. Unverified defaults: a toggle mode flips between 127 and 0 on press, and an encoder
  * turns an absolute `val` within 0..127.
  */
-export function controlStep(kind: ControlKind, mode: Value, action: ControlAction, stored: number): ControlStep {
+export function controlStep(kind: ControlKind, mode: Value, action: ControlAction, stored: number): ControlOutcome {
 	if (modeChildren(kind, mode).length === 0) return { skipped: `mode ${mode} is not a MIDI mode` }
 	const push = PUSH_MODES.has(String(mode))
 	switch (action.name) {
