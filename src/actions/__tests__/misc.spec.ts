@@ -4,7 +4,6 @@ import { ChannelActions } from '../channel.js'
 import { CardsActionId } from '../cards.js'
 import { UsbPlayerActionId } from '../usbplayer.js'
 import { IoActionId } from '../io.js'
-import { OtherActionId } from '../other.js'
 import { instant, setupActions, type ActionHarness } from './helpers.js'
 
 describe('Matrix direct input actions', () => {
@@ -82,16 +81,5 @@ describe('Other actions', () => {
 	it('toggles the global main/alt input switch', async () => {
 		await h.run(IoActionId.MainAltSwitch, { sel: '-1' })
 		expect(h.fake.sent).toEqual([{ path: '/io/altsw', value: -1 }])
-	})
-
-	it('sends raw commands with no, numeric and string arguments', async () => {
-		await h.run(OtherActionId.SendCommand, { cmd: '/ch/1/mute' })
-		await h.run(OtherActionId.SendCommandWithNumber, { cmd: '/ch/1/mute', num: '1' })
-		await h.run(OtherActionId.SendCommandWithString, { cmd: '/ch/1/name', val: 'Vox' })
-		expect(h.fake.sent).toEqual([
-			{ path: '/ch/1/mute', value: undefined },
-			{ path: '/ch/1/mute', value: 1 },
-			{ path: '/ch/1/name', value: 'Vox' },
-		])
 	})
 })

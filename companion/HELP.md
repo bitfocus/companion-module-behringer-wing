@@ -50,6 +50,20 @@ Unlike other Behringer consoles, the WING series only supports one active subscr
 
 Don't point two subscribing clients (for example two Companion connections, or Companion and another OSC application) at the same desk, or some of the data will not be coherent. To give another application the same data, use OSC Forwarding (see Advanced options).
 
+## OSC
+
+The actions in the OSC category reach any console parameter by its OSC path, including those without a dedicated action. A path must start with `/`, e.g. `/ch/1/fdr`; the hash form (e.g. `/#f50f69f8`) works too. Paths and values can contain variables. A path that is empty or does not start with `/` sends nothing and logs a warning.
+
+**Send OSC** sends one message. Its **Argument Type** decides what it sends:
+
+- **None (get)**: No argument. The console replies with the current value, and the module stores it.
+- **Auto**: A value that is a number is sent as a float, anything else as a string. An empty value sends no argument, like None.
+- **Integer**: The value as a whole number. A value that is not a number sends nothing and logs a warning.
+- **Float**: The value as a decimal number. A value that is not a number sends nothing and logs a warning.
+- **String**: The value as text.
+
+Example: Path `/ch/1/mute`, Argument Type **Integer**, Value `-1` toggles the mute of channel 1. `-1` as an Integer toggles any on/off parameter.
+
 ## Troubleshooting
 
 The connection status shows whether the console answers:
@@ -164,9 +178,7 @@ If you continue to experience issues, you can open an issue on the [GitHub repos
 | Matrix        | Set Direct Input Source            | Set the source of a direct input on a matrix                                                    |
 | Matrix        | Store Direct Input Level           | Store the fader level of a direct input on a matrix                                             |
 | Matrix        | Undo Direct Input Level Adjustment | Undo the previous level adjustment of a direct input on a matrix                                |
-| Other         | Send Command                       | Send an OSC command with no argument to the console.                                            |
-| Other         | Send Command with Number           | Send an OSC command with a number as an argument to the console.                                |
-| Other         | Send Command with String           | Send an OSC command with a string as an argument to the console.                                |
+| OSC           | Send OSC                           | Send an OSC message to any console path, with or without an argument.                           |
 | USB Player    | USB: Playback Action               | Start, stop, pause, jump to previous or next in the USB player.                                 |
 | USB Player    | USB: Record Action                 | Start, stop, pause or create a new file in the USB recorder.                                    |
 | USB Player    | USB: Set Repeat                    | Enable the repeat functionality of the USB player                                               |

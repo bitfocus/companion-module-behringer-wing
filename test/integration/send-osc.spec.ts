@@ -1,0 +1,37 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { InstanceStatus } from '@companion-module/base'
+import { startEmulator, type Emulator, type LogEntry } from '../../emulator/src/index.ts'
+import { startFakeHost, useIntegrationTimers, type FakeHost } from './fake-host.ts'
+
+let emulator: Emulator
+let host: FakeHost
+
+beforeEach(async () => {
+	useIntegrationTimers()
+	emulator = await startEmulator()
+	host = await startFakeHost({ consolePort: emulator.port })
+	await host.until(() => host.status.status === InstanceStatus.Ok)
+})
+
+afterEach(async () => {
+	await host.stop()
+	await emulator.stop()
+	vi.useRealTimers()
+})
+
+const find = (direction: LogEntry['direction'], address: string, argCount: number): LogEntry | undefined =>
+	emulator.log.find((e) => e.direction === direction && e.address === address && e.args.length === argCount)
+
+it('Send OSC sets a fader to a fractional dB value as a float, and a get reads it back', async () => {
+	await host.placeAction('send-osc', { path: '/ch/1/fdr', type: 'float', value: '-3.5' }).press()
+
+	await host.until(() => emulator.get('/ch/1/fdr').value === -3.5)
+	expect(find('in', '/ch/1/fdr', 1)?.args).toEqual([{ type: 'f', value: -3.5 }])
+
+	emulator.clearLog()
+	await host.placeAction('send-osc', { path: '/ch/1/fdr', type: 'none' }).press()
+
+	await host.until(() => find('out', '/ch/1/fdr', 3) !== undefined)
+	expect(find('out', '/ch/1/fdr', 3)?.args.at(-1)).toEqual({ type: 'f', value: -3.5 })
+	await host.until(() => host.instance.stateHandler?.state?.get('/ch/1/fdr')?.at(-1)?.value === -3.5)
+})
