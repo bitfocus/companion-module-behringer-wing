@@ -16,6 +16,7 @@ const [
 	sendMuteScript,
 	eqParameterScript,
 	eqModelIdScript,
+	sendOscScript,
 ] = UpgradeScripts
 
 const context = { currentConfig: {} as WingConfig }
@@ -40,7 +41,7 @@ function props(
 
 describe('upgrade scripts', () => {
 	it('keeps every script in place, since Companion tracks them by index', () => {
-		expect(UpgradeScripts).toHaveLength(7)
+		expect(UpgradeScripts).toHaveLength(8)
 	})
 
 	describe('v2.2.0 recorder state', () => {
@@ -314,6 +315,67 @@ describe('upgrade scripts', () => {
 			expect(result.updatedActions).toHaveLength(1)
 			expect(result.updatedActions[0].actionId).toBe('set-channel-eq-type')
 			expect(result.updatedActions[0].options).toEqual({ channel: value('/ch/7'), model: value('MACH4') })
+		})
+	})
+
+	describe('Send Command actions to Send OSC', () => {
+		it('turns Send Command into a get', () => {
+			const result = sendOscScript(context, props({ actions: [action('send-command', { cmd: value('/ch/1/mute') })] }))
+			expect(result.updatedActions).toHaveLength(1)
+			expect(result.updatedActions[0].actionId).toBe('send-osc')
+			expect(result.updatedActions[0].options).toEqual({
+				path: value('/ch/1/mute'),
+				type: value('none'),
+				value: value(''),
+			})
+		})
+
+		it('sends the number of Send Command with Number as an integer, as before', () => {
+			const result = sendOscScript(
+				context,
+				props({ actions: [action('send-command-with-number', { cmd: value('/ch/1/mute'), num: value('-1') })] }),
+			)
+			expect(result.updatedActions[0].actionId).toBe('send-osc')
+			expect(result.updatedActions[0].options).toEqual({
+				path: value('/ch/1/mute'),
+				type: value('int'),
+				value: value('-1'),
+			})
+		})
+
+		it('sends the value of Send Command with String as a string, keeping expressions', () => {
+			const name = { isExpression: true, value: '$(internal:time_hms)' }
+			const result = sendOscScript(
+				context,
+				props({
+					actions: [
+						action('send-command-with-string', { cmd: { isExpression: true, value: '"/ch/1/name"' }, val: name }),
+					],
+				}),
+			)
+			expect(result.updatedActions[0].actionId).toBe('send-osc')
+			expect(result.updatedActions[0].options).toEqual({
+				path: { isExpression: true, value: '"/ch/1/name"' },
+				type: value('string'),
+				value: name,
+			})
+		})
+
+		it('fills a missing path or value with an empty text', () => {
+			const result = sendOscScript(context, props({ actions: [action('send-command-with-number', {})] }))
+			expect(result.updatedActions[0].options).toEqual({ path: value(''), type: value('int'), value: value('') })
+		})
+
+		it('leaves other actions and feedbacks alone', () => {
+			const result = sendOscScript(
+				context,
+				props({
+					actions: [action('set-mute', { sel: value('/ch/1'), mute: value('1') })],
+					feedbacks: [feedback('mute', { sel: value('/ch/1') })],
+				}),
+			)
+			expect(result.updatedActions).toEqual([])
+			expect(result.updatedFeedbacks).toEqual([])
 		})
 	})
 })

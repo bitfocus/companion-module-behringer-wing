@@ -266,4 +266,24 @@ export const UpgradeScripts: CompanionStaticUpgradeScript<WingConfig>[] = [
 		for (const action of updatedActions) action.options.model = { isExpression: false, value: 'MACH4' }
 		return { updatedConfig: null, updatedActions, updatedFeedbacks: [] }
 	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
+	// The three Send Command actions became Send OSC (v3.0.0). Send Command with Number sent integers, so it keeps doing that.
+	((_context, props): CompanionStaticUpgradeResult<WingConfig, undefined> => {
+		const sendCommands: Record<string, { type: string; valueId?: string }> = {
+			'send-command': { type: 'none' },
+			'send-command-with-number': { type: 'int', valueId: 'num' },
+			'send-command-with-string': { type: 'string', valueId: 'val' },
+		}
+		const updatedActions = props.actions.filter((action) => action.actionId in sendCommands)
+		for (const action of updatedActions) {
+			const { type, valueId } = sendCommands[action.actionId]
+			const empty = { isExpression: false, value: '' }
+			action.actionId = 'send-osc'
+			action.options = {
+				path: action.options.cmd ?? empty,
+				type: { isExpression: false, value: type },
+				value: (valueId && action.options[valueId]) || empty,
+			}
+		}
+		return { updatedConfig: null, updatedActions, updatedFeedbacks: [] }
+	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
 ]
