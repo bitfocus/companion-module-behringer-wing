@@ -66,6 +66,18 @@ The actions and feedbacks in the OSC category reach any console parameter by its
 
 Example: Path `/ch/1/mute`, Argument Type **Integer**, Value `-1` toggles the mute of channel 1. `-1` as an Integer toggles any on/off parameter.
 
+### Setting values
+
+These actions work on numbers only, in the parameter's own units (e.g. dB for `/ch/1/fdr`). They send the number as a float and do not clamp it: the console limits it to the parameter's range. A path that holds only text, such as a name, sends nothing and logs a warning.
+
+- **Set OSC Value**: sets the number, with an optional fade. Fades move linearly in the parameter's units. **Learn** fills in the current value.
+- **Adjust OSC Value**: adds an amount to the current value at once, and remembers the amount for Undo.
+- **Undo OSC Adjust**: takes back the last Adjust on that path, with an optional fade. Only the last Adjust per path is remembered.
+- **Store OSC Value**: remembers the current value for a later Restore.
+- **Restore OSC Value**: sets the stored value again, with an optional fade. A stored value is restored once; store it again for the next Restore.
+
+If the module does not know the current value yet, Adjust, Undo and Store first get it from the console. Store, Restore and Undo share their memory with the dedicated actions for the same path. For example, Store OSC Value on `/ch/1/fdr` can be restored by Restore Level on channel 1, and Undo Level Adjust on channel 1 takes back an Adjust OSC Value on `/ch/1/fdr`.
+
 ### Reading values
 
 - **OSC Value** (feedback): the current value. A number in the parameter's own units (e.g. dB for `/ch/1/fdr`) if the console reports one, otherwise its text (e.g. a name).
@@ -188,8 +200,13 @@ If you continue to experience issues, you can open an issue on the [GitHub repos
 | Matrix        | Set Direct Input Source            | Set the source of a direct input on a matrix                                                    |
 | Matrix        | Store Direct Input Level           | Store the fader level of a direct input on a matrix                                             |
 | Matrix        | Undo Direct Input Level Adjustment | Undo the previous level adjustment of a direct input on a matrix                                |
+| OSC           | Adjust OSC Value                   | Add an amount to the number at any console path.                                                |
 | OSC           | Read OSC Value                     | Get the value at any console path and return it as the action result.                           |
+| OSC           | Restore OSC Value                  | Restore the stored number at any console path, with an optional fade.                           |
 | OSC           | Send OSC                           | Send an OSC message to any console path, with or without an argument.                           |
+| OSC           | Set OSC Value                      | Set the number at any console path, with an optional fade.                                      |
+| OSC           | Store OSC Value                    | Store the number at any console path for a later restore.                                       |
+| OSC           | Undo OSC Adjust                    | Undo the previous adjustment of the number at any console path.                                 |
 | USB Player    | USB: Playback Action               | Start, stop, pause, jump to previous or next in the USB player.                                 |
 | USB Player    | USB: Record Action                 | Start, stop, pause or create a new file in the USB recorder.                                    |
 | USB Player    | USB: Set Repeat                    | Enable the repeat functionality of the USB player                                               |

@@ -1,4 +1,4 @@
-actions 99 5195853d6c7321d3
+actions 104 4c5e8d988fb9dc42
 feedbacks 23 75064cb49f80d8cd
 variables 5772 2c1fcef1895d9ed5
 presetSections 6 9aaab5ef267009e0
@@ -50,6 +50,11 @@ actions/undo-send-panorama 1ac85a624b2d
 actions/set-insert-on 6e7a3e1cc789
 actions/send-osc 08d23a2dd59e
 actions/read-osc-value 34c3def3b80c
+actions/set-osc-value df7706279b24
+actions/adjust-osc-value 399ea0a82156
+actions/undo-osc-adjust 492394e356d6
+actions/store-osc-value 65f4341a8a8f
+actions/restore-osc-value 4edc1c454659
 actions/set-channel-filter-model 6bf6195c85d7
 actions/set-channel-eq-type c31f7c349a6b
 actions/set-channel-process-order 442e7e3e794c

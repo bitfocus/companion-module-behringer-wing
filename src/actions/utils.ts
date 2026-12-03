@@ -150,16 +150,33 @@ export function runTransition(
 ): void {
 	const current = StateUtils.getNumberFromState(cmd, state)
 	const target = targetValue ?? getNumber(action, valueId)
+	fadeTo(cmd, action, state, transitions, current, target, mapLinearToDb)
+}
+
+/**
+ * Fades `cmd` from `from` to `to` with the action's fade options and stores `to` in the state right away.
+ * Without a `from` the target is sent at once.
+ * @throws If the action has no `fadeDuration` option.
+ */
+export function fadeTo(
+	cmd: string,
+	action: CompanionActionInfo,
+	state: WingState,
+	transitions: WingTransitions,
+	from: number | undefined,
+	to: number,
+	mapLinearToDb?: boolean,
+): void {
 	transitions.run(
 		cmd,
-		current,
-		target,
+		from,
+		to,
 		getNumber(action, 'fadeDuration'),
 		getAlgorithm(action, 'fadeAlgorithm'),
 		getCurve(action, 'fadeType'),
 		mapLinearToDb,
 	)
-	state.set(cmd, [{ type: 'f', value: target }])
+	state.set(cmd, [{ type: 'f', value: to }])
 }
 
 export function getTalkbackAssignCommand(talkback: string, destination: string): string {
