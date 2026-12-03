@@ -1,7 +1,7 @@
 import type { CompanionActionDefinitions } from '@companion-module/base'
 import { createChannelActions } from '../actions/channel.js'
 import { createConfigurationActions } from '../actions/config.js'
-import { GetOtherActions as createOtherActions } from './other.js'
+import { createOscActions } from './osc.js'
 import { createBusActions as createBusActions } from './bus.js'
 import type { InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
@@ -18,7 +18,7 @@ import { createFxActions } from './fx.js'
 export function createActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions {
 	const actions = {
 		...createCommonActions(self),
-		...createOtherActions(self),
+		...createOscActions(self),
 		...createChannelActions(self),
 		...createBusActions(self),
 		...createAuxActions(self),

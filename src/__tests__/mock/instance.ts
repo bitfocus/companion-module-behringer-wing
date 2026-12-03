@@ -27,6 +27,8 @@ export interface FakeInstance {
 	sent: SentCommand[]
 	sendCommand: Mock<(path: string, value?: number | string, preferFloat?: boolean) => Promise<void>>
 	ensureLoaded: Mock<(path: string) => void>
+	/** Resolves true, as if the console answered without changing the state; tests seed the reply themselves */
+	getAndWait: Mock<(path: string) => Promise<boolean>>
 	logger: Record<'debug' | 'info' | 'warn' | 'error', Mock>
 	/** Seed a desk value, as if the console had reported it */
 	setDesk: (path: string, value: number | string) => void
@@ -42,6 +44,7 @@ export function createFakeInstance(modelId?: WingModel): FakeInstance {
 		sent.push({ path, value })
 	})
 	const ensureLoaded = vi.fn<(path: string) => void>()
+	const getAndWait = vi.fn<(path: string) => Promise<boolean>>(async () => true)
 	const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 
 	const self = {
@@ -50,7 +53,7 @@ export function createFakeInstance(modelId?: WingModel): FakeInstance {
 		// Fades only reach the desk while a host is configured
 		config: { host: '192.168.1.10' } as WingConfig,
 		connection: { sendCommand },
-		stateHandler: { state, ensureLoaded },
+		stateHandler: { state, ensureLoaded, getAndWait },
 		feedbackHandler: { subscriptions },
 		checkFeedbacks: vi.fn(),
 		checkFeedbacksById: vi.fn(),
@@ -64,7 +67,7 @@ export function createFakeInstance(modelId?: WingModel): FakeInstance {
 		state.set(path, [typeof value === 'number' ? { type: 'f', value } : { type: 's', value }])
 	}
 
-	return { self, model, state, subscriptions, sent, sendCommand, ensureLoaded, logger, setDesk }
+	return { self, model, state, subscriptions, sent, sendCommand, ensureLoaded, getAndWait, logger, setDesk }
 }
 
 /** Build an action event. Companion resolves expressions before the callback, so options are plain values. */

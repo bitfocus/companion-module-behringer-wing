@@ -1,5 +1,5 @@
-actions 101 ec3d9ba69f44adda
-feedbacks 21 5b95245d6186f399
+actions 105 cf16a9087cfd69e9
+feedbacks 23 75064cb49f80d8cd
 variables 5772 2c1fcef1895d9ed5
 presetSections 6 9aaab5ef267009e0
 presets 328 21e500be6a2c8fe7
@@ -48,9 +48,13 @@ actions/restore-send-panorama b98f151c734a
 actions/delta-send-panorama 75a1a6071c6e
 actions/undo-send-panorama 1ac85a624b2d
 actions/set-insert-on 6e7a3e1cc789
-actions/send-command a8ecbcf93e4d
-actions/send-command-with-number cbc60e1c8fe5
-actions/send-command-with-string 891de102bb2c
+actions/send-osc 08d23a2dd59e
+actions/read-osc-value 34c3def3b80c
+actions/set-osc-value df7706279b24
+actions/adjust-osc-value 399ea0a82156
+actions/undo-osc-adjust 492394e356d6
+actions/store-osc-value 65f4341a8a8f
+actions/restore-osc-value 4edc1c454659
 actions/set-channel-filter-model 6bf6195c85d7
 actions/set-channel-eq-type c31f7c349a6b
 actions/set-channel-process-order 442e7e3e794c
@@ -125,6 +129,8 @@ feedbacks/solo-lr-swap dc2e865efff8
 feedbacks/talkback f5df06d04236
 feedbacks/talkback-assign 358889d4c5ca
 feedbacks/fx-tempo d3cbd0dc82c0
+feedbacks/osc-value-matches 5b3bae316303
+feedbacks/osc-value 0919b8178e00
 variables/ch#_name b779a9f3260d
 variables/ch#_gain d22272a0ee14
 variables/ch#_phantom 4776dd5b3c2c

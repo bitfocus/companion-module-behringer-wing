@@ -17,6 +17,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - Removed the "Debug Mode" configuration option. Use Companion's log level to see debug output instead
 - Removed the "Status Poll Rate" configuration option. It has had no effect since v2.2.4: the scene list for "Recall Scene by Name" is fetched once per connection, and the USB player state arrives as console events
 - Removed "Set Channel EQ Parameter", which never set a band value. It only set the channel's EQ model, so existing actions are converted to "Set Channel EQ Model" by an upgrade script and keep doing just that. Use "Set EQ Band" to set a band's gain, frequency or Q (#250)
+- "Send Command", "Send Command with Number" and "Send Command with String" are replaced by "Send OSC" in the new OSC category. It sends a path with no argument (a get), or with an Auto, Integer, Float or String argument. Auto sends numbers as floats, so values like `-3.5` dB are no longer cut to integers. Existing actions are converted by an upgrade script and send exactly what they sent before
 
 ### Added
 
@@ -30,6 +31,8 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - "Set EQ Band" and "Adjust EQ Band" actions set or adjust the gain, frequency or Q of a WING EQ band on channels, auxes, buses, matrices and mains. Frequency adjusts in octaves, so a rotary encoder can sweep e.g. a matrix low-pass or high-pass. Mains, matrices and buses have no separate low-cut/high-cut filter; their low and high EQ bands do that job (#250)
 - "FX Tap Tempo" action sets the delay time of an FX slot from the interval between button presses, averaged over the last four presses. Works with the Stereo Delay, Ultratap Delay, Tape Delay and Delay/Reverb models. The "FX Tempo" feedback blinks in the slot's delay time, and an FX preset per slot combines both on one button (#244)
 - "Variable groups to skip" advanced option to skip groups of variables, such as sends, talkback assigns or WING Live cards. Skipped groups are not created or fetched, which makes the variable list faster and reduces traffic with the console. No group is skipped by default, so existing connections keep all variables (#204)
+- "OSC Value Matches" and "OSC Value" feedbacks react to the value at any console path: compare it to a number or text, or use it in expressions. "Read OSC Value" action gets the value at a path and returns it as the action result, e.g. for a custom variable. See "OSC" in the help
+- "Set OSC Value", "Adjust OSC Value", "Undo OSC Adjust", "Store OSC Value" and "Restore OSC Value" actions set, adjust, store and restore the number at any console path, with optional fades. They share their stored values and undo with the dedicated actions, so Store OSC Value on `/ch/1/fdr` can be restored by Restore Level on Ch 1. Numbers only, no clamping. See "OSC" in the help
 
 ### Changed
 
@@ -74,8 +77,10 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - Disabling or reconfiguring the connection while it still loads the variables on startup no longer causes "Not running" errors in the log
 - The WING Live position variables (`wlive_1_pos_ss` and the others) are filled. A new `active_show_path` variable holds the path of the active show
 - "Store Gain", "Restore Gain", "Adjust Gain" and "Undo Gain Adjust" list only channels and auxes, like "Set Gain". Buses, matrices and mains have no input gain. Existing actions that still select one keep doing nothing and log a warning when pressed (#309)
+- The "Insert On" feedback for an aux no longer requests an empty address, which timed out and logged a "Request failed" error. Auxes have no post-insert, so the feedback treats it as off (#307)
 - Numeric variables such as mutes, phantom power, talkback assigns, GPIOs and WING Live counters are always numbers. Before, they were text after startup and numbers after a change. Color variables count from 1 like the console and the "Set Scribble Light Color" action, also after a color change
 - Reconfiguring the connection no longer shows "Connection Failure" for requests sent before the change when "Panic on lost request" is on
+- "Set Insert On" with Post-Insert and Toggle switches the post insert off again. It used to switch it on with every press (#306)
 
 ### Known issues
 

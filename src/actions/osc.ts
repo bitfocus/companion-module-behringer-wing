@@ -1,0 +1,238 @@
+import type {
+	CompanionActionDefinitions,
+	CompanionActionInfo,
+	CompanionInputFieldNumber,
+	JsonValue,
+} from '@companion-module/base'
+import type { CompanionActionWithCallback } from './common.js'
+import type { InstanceBaseExt } from '../types.js'
+import type { WingConfig } from '../config.js'
+import { fadeTo, getNumberWithVariables, getOscPath, getStringWithVariables } from './utils.js'
+import { getTextField } from '../choices/common.js'
+import { FadeDurationChoice } from '../choices/fades.js'
+import { StateUtil } from '../state/index.js'
+
+export enum OscActionId {
+	SendOsc = 'send-osc',
+	ReadOscValue = 'read-osc-value',
+	SetOscValue = 'set-osc-value',
+	AdjustOscValue = 'adjust-osc-value',
+	UndoOscAdjust = 'undo-osc-adjust',
+	StoreOscValue = 'store-osc-value',
+	RestoreOscValue = 'restore-osc-value',
+}
+
+// Wide enough for any WING parameter; the console clamps, not the module.
+const valueField = (label: string, id: string, def: number, tooltip: string): CompanionInputFieldNumber => ({
+	type: 'number',
+	label,
+	id,
+	default: def,
+	min: -1_000_000,
+	max: 1_000_000,
+	tooltip,
+})
+
+export type OscArgumentType = 'none' | 'auto' | 'int' | 'float' | 'string'
+
+export type EncodedOscArgument = { argument: number | string | undefined; preferFloat: boolean } | { warning: string }
+
+/**
+ * @param type the argument type chosen in the action
+ * @param value the value text, variables already resolved
+ * @returns the argument and float flag for `sendCommand`, or a warning if the value does not fit the type
+ */
+export function encodeOscArgument(type: OscArgumentType, value: string): EncodedOscArgument {
+	switch (type) {
+		case 'none':
+			return { argument: undefined, preferFloat: false }
+		case 'auto': {
+			const text = value.trim()
+			if (text === '') return { argument: undefined, preferFloat: false }
+			const number = Number(text)
+			return isNaN(number) ? { argument: value, preferFloat: false } : { argument: number, preferFloat: true }
+		}
+		case 'int': {
+			const number = parseInt(value)
+			return isNaN(number) ? { warning: `"${value}" is not a number` } : { argument: number, preferFloat: false }
+		}
+		case 'float': {
+			const number = parseFloat(value)
+			return isNaN(number) ? { warning: `"${value}" is not a number` } : { argument: number, preferFloat: true }
+		}
+		case 'string':
+			return { argument: value, preferFloat: false }
+	}
+}
+
+export function createOscActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions {
+	const send = self.connection!.sendCommand.bind(self.connection)
+	const stateHandler = self.stateHandler!
+	const transitions = self.transitions
+	const logger = self.logger
+
+	const pathField = getTextField('Path', 'path', '', 'A numeric console path, e.g. /ch/1/fdr. It must start with /.')
+	const subscription = {
+		subscribe: (event: CompanionActionInfo) => {
+			const { path, warning } = getOscPath(event)
+			if (!warning) stateHandler.ensureLoaded(path)
+		},
+		optionsToMonitorForSubscribe: ['path'],
+	}
+
+	/** Runs `fn` with the event's path, or warns and skips the action when the path is invalid. */
+	const withPath =
+		<T>(fn: (path: string, event: CompanionActionInfo) => Promise<T>) =>
+		async (event: CompanionActionInfo): Promise<T | undefined> => {
+			const { path, warning } = getOscPath(event)
+			if (warning) {
+				logger?.warn(warning)
+				return undefined
+			}
+			return fn(path, event)
+		}
+
+	/** The number at `path`, asking the console first when none is stored. Never parses text. */
+	const numberAt = async (path: string): Promise<number | undefined> => {
+		const stored = StateUtil.getOscValue(path, stateHandler.state!).number
+		if (stored !== undefined) return stored
+		await stateHandler.getAndWait(path)
+		return StateUtil.getOscValue(path, stateHandler.state!).number
+	}
+	const noNumber = (action: string, path: string) => logger?.warn(`${action} skipped: no number known for ${path}`)
+
+	const actions: { [id in OscActionId]: CompanionActionWithCallback | undefined } = {
+		[OscActionId.SendOsc]: {
+			name: 'Send OSC',
+			description: 'Send an OSC message to any console path, with or without an argument.',
+			options: [
+				getTextField('Path', 'path', '', 'The OSC path, e.g. /ch/1/fdr. It must start with /.'),
+				{
+					type: 'dropdown',
+					label: 'Argument Type',
+					id: 'type',
+					default: 'auto',
+					choices: [
+						{ id: 'none', label: 'None (get)' },
+						{ id: 'auto', label: 'Auto' },
+						{ id: 'int', label: 'Integer' },
+						{ id: 'float', label: 'Float' },
+						{ id: 'string', label: 'String' },
+					],
+					tooltip: 'None asks the console for the value. Auto sends a number as a float and anything else as a string.',
+				},
+				{
+					...getTextField('Value', 'value', ''),
+					isVisibleExpression: `$(options:type) != 'none'`,
+				},
+			],
+			callback: async (event) => {
+				const { path, warning } = getOscPath(event)
+				if (warning) {
+					logger?.warn(warning)
+					return
+				}
+				const type = getStringWithVariables(event, 'type', 'auto') as OscArgumentType
+				const encoded = encodeOscArgument(type, getStringWithVariables(event, 'value'))
+				if ('warning' in encoded) {
+					logger?.warn(`Send OSC to ${path} skipped: ${encoded.warning}`)
+					return
+				}
+				await send(path, encoded.argument, encoded.preferFloat)
+			},
+		},
+		[OscActionId.ReadOscValue]: {
+			name: 'Read OSC Value',
+			description: 'Get the value at any console path and return it as the action result.',
+			options: [getTextField('Path', 'path', '', 'A console path, e.g. /ch/1/fdr. The hash form /#… works too.')],
+			hasResult: true,
+			callback: async (event): Promise<JsonValue> => {
+				const { path, warning } = getOscPath(event)
+				if (warning) {
+					logger?.warn(warning)
+					return null
+				}
+				if (!(await stateHandler.getAndWait(path))) {
+					logger?.warn(`Read OSC Value: no answer for ${path}, returning the stored value`)
+				}
+				const value = StateUtil.getOscValue(path, stateHandler.state!)
+				return value.number ?? value.text ?? null
+			},
+		},
+		[OscActionId.SetOscValue]: {
+			name: 'Set OSC Value',
+			description: 'Set the number at any console path, with an optional fade.',
+			options: [
+				pathField,
+				valueField('Value', 'value', 0, "In the parameter's own units, e.g. dB for /ch/1/fdr."),
+				...FadeDurationChoice(),
+			],
+			callback: withPath(async (path, event) => {
+				const state = stateHandler.state!
+				const from = StateUtil.getOscValue(path, state).number
+				fadeTo(path, event, state, transitions, from, getNumberWithVariables(event, 'value'), false)
+			}),
+			...subscription,
+			learn: async (event) => {
+				const { path, warning } = getOscPath(event)
+				if (warning) return undefined
+				const value = StateUtil.getOscValue(path, stateHandler.state!).number
+				return value === undefined ? undefined : { value }
+			},
+		},
+		[OscActionId.AdjustOscValue]: {
+			name: 'Adjust OSC Value',
+			description: 'Add an amount to the number at any console path.',
+			options: [pathField, valueField('Amount', 'delta', 1, 'Added to the current value. Negative lowers it.')],
+			callback: withPath(async (path, event) => {
+				const current = await numberAt(path)
+				if (current === undefined) return noNumber('Adjust OSC Value', path)
+				const delta = getNumberWithVariables(event, 'delta')
+				const target = current + delta
+				const state = stateHandler.state!
+				state.storeDelta(path, delta)
+				transitions.run(path, current, target, 0)
+				state.set(path, [{ type: 'f', value: target }])
+			}),
+			...subscription,
+		},
+		[OscActionId.UndoOscAdjust]: {
+			name: 'Undo OSC Adjust',
+			description: 'Undo the previous adjustment of the number at any console path.',
+			options: [pathField, ...FadeDurationChoice()],
+			callback: withPath(async (path, event) => {
+				const current = await numberAt(path)
+				if (current === undefined) return noNumber('Undo OSC Adjust', path)
+				const state = stateHandler.state!
+				const delta = state.restoreDelta(path)
+				if (delta !== 0) fadeTo(path, event, state, transitions, current, current - delta, false)
+			}),
+			...subscription,
+		},
+		[OscActionId.StoreOscValue]: {
+			name: 'Store OSC Value',
+			description: 'Store the number at any console path for a later restore.',
+			options: [pathField],
+			callback: withPath(async (path) => {
+				const current = await numberAt(path)
+				if (current === undefined) return noNumber('Store OSC Value', path)
+				StateUtil.storeValueWithKey(path, stateHandler.state!, current)
+			}),
+			...subscription,
+		},
+		[OscActionId.RestoreOscValue]: {
+			name: 'Restore OSC Value',
+			description: 'Restore the stored number at any console path, with an optional fade.',
+			options: [pathField, ...FadeDurationChoice()],
+			callback: withPath(async (path, event) => {
+				const state = stateHandler.state!
+				const stored = StateUtil.getValueFromKey(path, state)
+				if (stored === undefined) return logger?.warn(`Restore OSC Value skipped: nothing stored for ${path}`)
+				fadeTo(path, event, state, transitions, StateUtil.getOscValue(path, state).number, stored, false)
+			}),
+			...subscription,
+		},
+	}
+
+	return actions
+}

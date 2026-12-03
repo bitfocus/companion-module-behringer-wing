@@ -723,11 +723,14 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 			subscribe: (event) => {
 				const insert = ActionUtil.getStringWithVariables(event, 'insert')
 				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const cmd = resolveSel(sel, 'preInsertOn')
-				if (cmd === undefined) return
-				if (insert.includes('pre')) ensureLoaded(cmd)
-				// Known bug: the post insert loads the pre insert path
-				if (insert.includes('post')) ensureLoaded(cmd)
+				if (insert.includes('pre')) {
+					const cmd = resolveSel(sel, 'preInsertOn')
+					if (cmd !== undefined) ensureLoaded(cmd)
+				}
+				if (insert.includes('post')) {
+					const cmd = resolveSel(sel, 'postInsertOn')
+					if (cmd !== undefined) ensureLoaded(cmd)
+				}
 			},
 			optionsToMonitorForSubscribe: ['insert', 'sel'],
 		},

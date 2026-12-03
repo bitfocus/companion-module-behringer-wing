@@ -153,8 +153,7 @@ describe('Strip actions', () => {
 			expect(h.fake.sent).toEqual([{ path: '/aux/1/preins/on', value: 0 }])
 		})
 
-		// Subscribing to the post insert loads the pre insert path instead
-		it.fails('loads the post insert state when subscribing to it', async () => {
+		it('loads the post insert state when subscribing to it', async () => {
 			await h.subscribe(CommonActions.SetInsertOn, { insert: 'post', sel: '/ch/1' })
 			expect(h.fake.ensureLoaded).toHaveBeenCalledWith('/ch/1/postins/on')
 		})
