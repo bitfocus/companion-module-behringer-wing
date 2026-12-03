@@ -21,13 +21,15 @@ export function parseIndex(text: string | undefined): number | undefined {
 }
 
 /**
- * @param sel a strip selection as the option values hold it, such as `/ch/1`
+ * @param sel a strip selection as the option values hold it, such as `/ch/1`. Leading zeros in the index and one
+ * trailing slash are accepted, since expressions may produce them.
  * @returns the strip, or undefined when `sel` names no strip
  */
 export function parseStrip(sel: string): Strip | undefined {
-	const [root, kind, index, ...rest] = sel.split('/')
+	const [root, kind, index, ...rest] = (sel.endsWith('/') ? sel.slice(0, -1) : sel).split('/')
 	if (root !== '' || rest.length > 0 || kind === undefined || !isStripKind(kind)) return undefined
-	const n = parseIndex(index)
+	// parseIndex stays strict so that `match` never takes a padded console address
+	const n = parseIndex(index?.replace(/^0+(?=\d)/, ''))
 	return n === undefined ? undefined : { kind, index: n }
 }
 

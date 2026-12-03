@@ -77,6 +77,12 @@ describe('Strip actions', () => {
 	})
 
 	describe('Input', () => {
+		it('skips a strip without the parameter and names it readably', async () => {
+			await h.run(CommonActions.SetAutoSourceSwitch, { channel: '/bus/1', auto_source: 1 })
+			expect(h.fake.sent).toEqual([])
+			expect(h.fake.logger.warn).toHaveBeenCalledWith('/bus/1 has no auto source switch, action skipped')
+		})
+
 		it('sets the main connection group and index', async () => {
 			await h.run(CommonActions.SetMainConnection, { channel: '/ch/1', group: 'LCL', index: 3 })
 			expect(h.fake.sent).toEqual([

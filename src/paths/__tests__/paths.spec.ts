@@ -38,12 +38,34 @@ describe('parseStrip', () => {
 		for (const strip of strips(kind)) expect(parseStrip(stripId(strip))).toEqual(strip)
 	})
 
-	it.each(['', '/ch', '/ch/0', '/ch/01', '/ch/1/', '/ch/1/mute', '/mute/1', 'ch/1', '/mtx/1/dir', '/cfg/mon/1'])(
-		'rejects %j',
-		(sel) => {
-			expect(parseStrip(sel)).toBeUndefined()
-		},
-	)
+	// Selections can come from expressions, which may pad the index or end in a slash
+	it.each([
+		['/ch/01', { kind: 'ch', index: 1 }],
+		['/ch/1/', { kind: 'ch', index: 1 }],
+		['/bus/016/', { kind: 'bus', index: 16 }],
+	])('accepts %j', (sel, strip) => {
+		expect(parseStrip(sel)).toEqual(strip)
+	})
+
+	it.each([
+		'',
+		'/ch',
+		'/ch/',
+		'/ch/0',
+		'/ch/00',
+		'/ch/-1',
+		'/ch/+1',
+		'/ch/1.0',
+		'/ch/x',
+		'/ch/1//',
+		'/ch/1/mute',
+		'/mute/1',
+		'ch/1',
+		'/mtx/1/dir',
+		'/cfg/mon/1',
+	])('rejects %j', (sel) => {
+		expect(parseStrip(sel)).toBeUndefined()
+	})
 })
 
 describe('table paths', () => {
@@ -68,6 +90,8 @@ describe('table paths', () => {
 		['/dca/16', 'fader', '/dca/16/fdr'],
 		['/dca/1', 'name', '/dca/1/name'],
 		['/mgrp/8', 'mute', '/mgrp/8/mute'],
+		['/ch/01', 'mute', '/ch/1/mute'],
+		['/ch/1/', 'mute', '/ch/1/mute'],
 	] as [string, StripParam, string][])('%s %s', (sel, param, path) => {
 		expect(resolveSel(sel, param)).toBe(path)
 	})
@@ -162,6 +186,8 @@ describe('match inverts the table', () => {
 		'/bus/1/send/MX1/pan',
 		'/ch/1/send/MX01/on',
 		'/ch/0/mute',
+		'/ch/01/mute',
+		'/ch//mute',
 		'/ch/1/mute/x',
 		'/cfg/mon/1/mute',
 		'/ch/1/send/2/pre',

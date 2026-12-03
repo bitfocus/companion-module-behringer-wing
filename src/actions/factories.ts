@@ -21,6 +21,11 @@ export const str =
 	(event: CompanionActionInfo): string =>
 		ActionUtil.getStringWithVariables(event, id)
 
+/** `autoSourceSwitch` → `auto source switch`, `delayOn` → `delay switch` */
+function paramLabel(param: StripParam): string {
+	return param.replace(/On$/, 'Switch').replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`)
+}
+
 /**
  * Path of `param` on the strip selected in option `optionId`.
  * @returns a reader of the path, or of undefined when the selection names no strip with `param`. With `log`
@@ -31,7 +36,7 @@ export const stripParam =
 	(event: CompanionActionInfo, log = true): string | undefined => {
 		const sel = ActionUtil.getStringWithVariables(event, optionId)
 		const cmd = resolveSel(sel, param)
-		if (cmd === undefined && log) logger?.warn(`Nothing sent: ${sel || 'no selection'} has no ${param}`)
+		if (cmd === undefined && log) logger?.warn(`${sel || 'No selection'} has no ${paramLabel(param)}, action skipped`)
 		return cmd
 	}
 
