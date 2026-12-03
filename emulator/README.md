@@ -36,7 +36,7 @@ yarn emulator [--model full|rack|compact] [--state <file>] [--host <ip>] [--port
 | `turn <control> <±n>`          | Turns a Custom Control encoder by n steps, such as `turn 3/2/enc -1`                                          |
 | `pause` / `resume`             | Stop and restart the live print; logging goes on                                                              |
 | `clear`                        | Empty the log                                                                                                 |
-| `status`                       | Model, bind address, Subscription holder, native port and live meter reports                                  |
+| `status`                       | Model, bind address, Subscription holder, native port and clients, and live meter reports                     |
 | `help` / `quit`                |                                                                                                               |
 
 ## Custom Controls
@@ -62,7 +62,7 @@ In any other mode the children are absent: a Get or Set gets no reply and is log
 
 The Emulator serves the meter channel of the WING native protocol ("WING Remote Protocols" V3.0.5-1, pp. 82–87):
 
-- A client connects over TCP to the native port and selects the meter channel with `df d3`. Bytes on other channels are logged and ignored.
+- A client connects over TCP to the native port and selects the meter channel with `df d3`. Bytes on channels other than the meter and engine channels are logged and ignored.
 - `d3 <port16>` declares the client's UDP port. `d4 <id32> dc <type> <index>… de` asks for a meter collection under a report id. `d4 <id32>` alone renews it.
 - 50 times a second, each report goes over UDP to the client's IP and declared port as `<id32>` followed by big-endian int16 words in 1/256 dB.
 - A report stops 5 s after its last request or renewal. A renewal after that does not bring it back; the client must ask again. A connection that sends nothing for 10 s is closed, and closing a connection drops its reports.
@@ -79,9 +79,21 @@ The Emulator serves the meter channel of the WING native protocol ("WING Remote 
 
 Levels and keys start at silence (-128 dB), the other words at 0. In the live print, meter traffic shows as `meters:connect`, `meters:port`, `meters:request`, `meters:renew`, `meters:expire` and `meters:close`.
 
+## Native events
+
+The native port also serves part of the audio engine channel (`df d1`, pp. 82–85, p.91), enough for a client to find a Custom Control's `val` and follow its presses without an OSC Subscription:
+
+- Every open native connection gets each change made at the console (`set`, `press`, `release`, `tap`, `turn`, `edit`) as `d7 <id32> <value>`, with no subscription. A client's OSC Set is not pushed. Silence and a restart stop the events; a restart and `meterFault('refuse')` close the connections.
+- Navigation: `da` (root), `db` (up), `40`–`7f` and `d2 <word>` (child by index), `c0`–`cf <name>` (child by name) and `d7 <id32>` (node by id). `dd` answers one definition record per child of the current node (`df <len16> <parent32> <id32> <index16> <name> <long name> <flags16> <type data>`), then `de`. Mode children appear only while their mode has them.
+- Value tokens, `dc` data requests and native Sets are logged as ignored: read and set values over OSC.
+- Node ids are FNV-1a hashes of the path, stable for every run but different from a console's ids. Resolve them with `dd`, as a client must for mode children on a console. Long names repeat the name.
+- The console's behaviour here is not checked yet: whether `val` changes reach native clients, and in which form.
+
+In the live print, engine traffic shows as `native:select`, `native:define`, `native:token` and `native:event`.
+
 ## Tests
 
-Tests start an Emulator with `startEmulator()` from `emulator/src/index.ts`, which picks free ports. Besides the calls the REPL uses, it has `setMeter(strip, index, dB or words)`, `meterNoise(on)`, `press(control)`, `release(control)`, `tap(control)`, `turn(control, delta)` and these test-only faults:
+Tests start an Emulator with `startEmulator()` from `emulator/src/index.ts`, which picks free ports. Besides the calls the REPL uses, it has `setMeter(strip, index, dB or words)`, `meterNoise(on)`, `press(control)`, `release(control)`, `tap(control)`, `turn(control, delta)`, `status().nativeClients` and these test-only faults:
 
 - `silence(on)`: nothing goes out, meter packets included
 - `restart(ms)`: as well as forgetting the Subscription holder, closes native connections and closes new ones at once until it ends

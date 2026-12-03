@@ -62,6 +62,8 @@ export interface EmulatorStatus {
 	nativePort: number
 	/** The live meter reports, one per connection and report id. */
 	meters: MeterReport[]
+	/** Open native connections, each of which gets the console-side changes; absent when there are none. */
+	nativeClients?: number
 	holder?: {
 		/** `ip:port` of the Subscription holder. */
 		peer: string
@@ -186,12 +188,14 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 	/**
 	 * Tells the holder about a change: one at the console on the path and its `$`-twin, a client's Set on the twin only.
 	 * Unlike a real console, it never drops a twin event, and a twin carries the parent's value instead of the effective
-	 * one after DCAs, mute groups and linked sources.
+	 * one after DCAs, mute groups and linked sources. A change at the console also goes to every native client.
 	 */
 	const notify = (path: string, fromClient: boolean): void => {
+		const { definition, value } = leaf(path)
+		// Unverified whether the console also pushes client Sets natively; the Emulator does not.
+		if (!fromClient) native.push(path, eventArgs(definition, value)[0])
 		const holder = subscription.holder
 		if (!holder) return
-		const { definition, value } = leaf(path)
 		if (!fromClient) send(holder, { address: path, args: eventArgs(definition, value) })
 		const twin = twinPath(path)
 		const twinDefinition = twin && tree.lookup(twin)
@@ -257,6 +261,10 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 		native = await openNativeServer({
 			host,
 			port: options.nativePort ?? 0,
+			tree: {
+				children: (path) => (path === '/' ? topLevelNames(tree) : childrenOf(path)),
+				lookup: (path) => find(path)?.definition,
+			},
 			meters,
 			log,
 			silenced: () => silenced || restarting !== undefined,
@@ -364,6 +372,7 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 				port: transport.port,
 				nativePort: native.port,
 				meters: native.reports(),
+				...(native.clients() > 0 && { nativeClients: native.clients() }),
 				...(holder && renewedAt !== undefined && { holder: { peer: peerLabel(holder), renewedAt } }),
 			}
 		},

@@ -2,6 +2,7 @@ import dgram from 'node:dgram'
 import net from 'node:net'
 import osc from 'osc'
 import type { Emulator } from '../index.ts'
+import { createNativeDecoder } from '../native.ts'
 
 export interface ReceivedMessage {
 	address: string
@@ -122,5 +123,41 @@ export async function connectMeterClient(nativePort: number): Promise<MeterClien
 			tcp.destroy()
 			await new Promise<void>((resolve) => udp.close(() => resolve()))
 		},
+	}
+}
+
+/** A native-protocol client that only reads: the bytes the Emulator sends on each channel, unescaped. */
+export interface NativeClient {
+	/** Writes bytes to the TCP connection as they are, already framed and escaped. */
+	write(data: Uint8Array): void
+	/** Everything received on `channel` so far, oldest first. */
+	received(channel: number): Buffer
+	/** Resolves when the Emulator closes the TCP connection. */
+	closed: Promise<void>
+	close(): void
+}
+
+export async function connectNativeClient(nativePort: number): Promise<NativeClient> {
+	const tcp = net.createConnection({ host: '127.0.0.1', port: nativePort })
+	tcp.on('error', () => undefined)
+	await new Promise<void>((resolve, reject) => {
+		tcp.once('connect', resolve)
+		tcp.once('error', reject)
+	})
+	const decoder = createNativeDecoder()
+	const channels = new Map<number, Buffer>()
+	tcp.on('data', (chunk: Buffer) => {
+		for (const { channel, data } of decoder.push(chunk)) {
+			channels.set(channel, Buffer.concat([channels.get(channel) ?? Buffer.alloc(0), data]))
+		}
+	})
+	const closed = new Promise<void>((resolve) => tcp.once('close', () => resolve()))
+	const received = (channel: number): Buffer => channels.get(channel) ?? Buffer.alloc(0)
+
+	return {
+		write: (data) => tcp.write(data),
+		received,
+		closed,
+		close: () => tcp.destroy(),
 	}
 }

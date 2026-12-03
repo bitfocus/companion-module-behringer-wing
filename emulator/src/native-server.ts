@@ -9,7 +9,17 @@ import {
 	type MeterRequestParser,
 	type MeterStore,
 } from './meters.ts'
-import { createNativeDecoder, METER_CHANNEL } from './native.ts'
+import {
+	changeEvent,
+	createEngineParser,
+	createEngineSession,
+	createNodeIds,
+	ENGINE_CHANNEL,
+	type EngineParser,
+	type EngineSession,
+	type EngineTree,
+} from './native-engine.ts'
+import { createNativeDecoder, encodeNative, METER_CHANNEL } from './native.ts'
 import { peerLabel, type Peer } from './transport.ts'
 
 /** The console stops a report this long after its last request or renewal. */
@@ -46,6 +56,10 @@ export interface NativeServer {
 	booting(on: boolean): void
 	/** Closes every open connection, which drops their reports. */
 	disconnectAll(): void
+	/** The number of open connections. */
+	clients(): number
+	/** Sends a change made at the console to every open connection, as the console does without any subscription. */
+	push(path: string, value: osc.MetaArgument): void
 	fault(fault: MeterFault): Promise<void>
 	close(): Promise<void>
 }
@@ -55,6 +69,8 @@ export interface NativeServerOptions {
 	/** 0 picks a free port. */
 	port: number
 	meters: MeterStore
+	/** The tree that engine-channel navigation and definition requests see. */
+	tree: EngineTree
 	log: MessageLog
 	/** True while the Emulator sends nothing at all. */
 	silenced(): boolean
@@ -77,12 +93,14 @@ interface Connection {
 }
 
 /**
- * Serves the native protocol's meter channel: a TCP listener for requests and a UDP socket that streams the reports.
- * Other channels are logged and ignored. Rejects if the TCP or UDP socket cannot bind.
+ * Serves the native protocol: on the meter channel a TCP listener for requests and a UDP socket that streams the
+ * reports, on the engine channel node navigation, definitions and change events. Other channels are logged and
+ * ignored. Rejects if the TCP or UDP socket cannot bind.
  */
 export async function openNativeServer(options: NativeServerOptions): Promise<NativeServer> {
 	const { host, meters, log } = options
 	const connections = new Set<Connection>()
+	const ids = createNodeIds()
 	let ticker: ReturnType<typeof setInterval> | undefined
 	let fault: MeterFault = 'none'
 	let isBooting = false
@@ -199,6 +217,14 @@ export async function openNativeServer(options: NativeServerOptions): Promise<Na
 		}
 	}
 
+	const handleEngine = (connection: Connection, data: Buffer, parser: EngineParser, session: EngineSession): void => {
+		for (const token of parser.push(data)) {
+			const { reply, note: entry } = session.handle(token)
+			if (entry) note('in', connection, entry.address, entry.args, entry.problem)
+			if (reply && !options.silenced()) connection.socket.write(encodeNative(ENGINE_CHANNEL, reply))
+		}
+	}
+
 	const accept = (socket: net.Socket): void => {
 		const peer = { address: socket.remoteAddress ?? '', port: socket.remotePort ?? 0 }
 		if (isBooting || fault === 'refuse') {
@@ -211,6 +237,8 @@ export async function openNativeServer(options: NativeServerOptions): Promise<Na
 
 		const decoder = createNativeDecoder()
 		const parser = createMeterRequestParser()
+		const engineParser = createEngineParser()
+		const engine = createEngineSession(options.tree, ids)
 		const resetIdle = (): void => {
 			clearTimeout(connection.idle)
 			connection.idle = setTimeout(() => socket.destroy(), NATIVE_IDLE_MS)
@@ -222,6 +250,8 @@ export async function openNativeServer(options: NativeServerOptions): Promise<Na
 			for (const { channel, data } of decoder.push(chunk)) {
 				if (channel === METER_CHANNEL) {
 					handle(connection, data, parser)
+				} else if (channel === ENGINE_CHANNEL) {
+					handleEngine(connection, data, engineParser, engine)
 				} else {
 					log.add({
 						direction: 'in',
@@ -283,6 +313,15 @@ export async function openNativeServer(options: NativeServerOptions): Promise<Na
 			isBooting = on
 		},
 		disconnectAll,
+		clients: () => connections.size,
+		push: (path, value) => {
+			if (options.silenced() || connections.size === 0) return
+			const data = encodeNative(ENGINE_CHANNEL, changeEvent(ids.idOf(path), value))
+			for (const connection of connections) {
+				connection.socket.write(data)
+				note('out', connection, 'native:event', [{ type: 's', value: path }, value])
+			}
+		},
 		fault: async (next) => {
 			const wasRefusing = fault === 'refuse'
 			fault = next
