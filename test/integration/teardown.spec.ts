@@ -6,6 +6,7 @@ import { InstanceStatus } from '@companion-module/base'
 import { startEmulator } from '../../emulator/src/index.ts'
 import { startFakeHost, useIntegrationTimers } from './fake-host.ts'
 import { ConnectionHandler } from '../../src/handlers/connection-handler.ts'
+import { WingDeviceDetector, WingDeviceDetectorInstance } from '../../src/handlers/device-detector.ts'
 
 interface Refable {
 	hasRef?: () => boolean
@@ -118,4 +119,23 @@ it('processes no message still waiting in the debounce once the module stops', a
 	await vi.advanceTimersByTimeAsync(1000)
 
 	expect(process).not.toHaveBeenCalled()
+})
+
+// The device detector is shared by all module instances, so whatever one instance hangs on it outlives that instance.
+it('leaves one device detector listener across config saves and none once the module stops', async () => {
+	useIntegrationTimers()
+	const detector = WingDeviceDetectorInstance as WingDeviceDetector
+	const emulator = await startEmulator()
+	const host = await startFakeHost({ consolePort: emulator.port })
+	await host.instance.configUpdated(host.instance.config)
+	await host.instance.configUpdated(host.instance.config)
+	expect(detector.listenerCount('no-device-detected')).toBe(1)
+
+	await host.stop()
+	await emulator.stop()
+	const warn = vi.spyOn(host.instance.logger!, 'warn')
+	detector.emit('no-device-detected')
+
+	expect(detector.listenerCount('no-device-detected')).toBe(0)
+	expect(warn).not.toHaveBeenCalled()
 })

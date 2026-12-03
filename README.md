@@ -78,6 +78,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - The WING Live position variables (`wlive_1_pos_ss` and the others) are filled. A new `active_show_path` variable holds the path of the active show
 - "Store Gain", "Restore Gain", "Adjust Gain" and "Undo Gain Adjust" list only channels and auxes, like "Set Gain". Buses, matrices and mains have no input gain. Existing actions that still select one keep doing nothing and log a warning when pressed (#309)
 - The "Insert On" feedback for an aux no longer requests an empty address, which timed out and logged a "Request failed" error. Auxes have no post-insert, so the feedback treats it as off (#307)
+- Saving the connection settings no longer adds another console auto-detection warning each time, and a deleted connection no longer leaves its warning and logger behind. Auto-detection also no longer warns about a missing console after the last connection stopped
 - Numeric variables such as mutes, phantom power, talkback assigns, GPIOs and WING Live counters are always numbers. Before, they were text after startup and numbers after a change. Color variables count from 1 like the console and the "Set Scribble Light Color" action, also after a color change
 - Reconfiguring the connection no longer shows "Connection Failure" for requests sent before the change when "Panic on lost request" is on
 - "Set Insert On" with Post-Insert and Toggle switches the post insert off again. It used to switch it on with every press (#306)

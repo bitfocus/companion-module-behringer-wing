@@ -15,6 +15,9 @@ export interface WingDeviceDetectorInterface {
 	unsubscribe(instanceId: string): void
 	listKnown(): DeviceInfo[]
 	addLogger(logger: ModuleLogger): void
+	removeLogger(logger: ModuleLogger): void
+	on(event: 'no-device-detected', listener: () => void): this
+	off(event: 'no-device-detected', listener: () => void): this
 }
 
 /**
@@ -27,19 +30,32 @@ export class WingDeviceDetector extends EventEmitter implements WingDeviceDetect
 	private knownDevices = new Map<string, DeviceInfo>()
 	private queryTimer: NodeJS.Timeout | undefined
 	private noDeviceTimeout: NodeJS.Timeout | undefined
-	private logger?: ModuleLogger
+	private readonly loggers = new Set<ModuleLogger>()
 
 	constructor(logger?: ModuleLogger) {
 		super()
-		this.logger = logger
+		if (logger) this.loggers.add(logger)
+	}
+
+	/** The most recently added logger; one is enough, as all instances log to the same Companion log. */
+	private get logger(): ModuleLogger | undefined {
+		return Array.from(this.loggers).at(-1)
 	}
 
 	/**
-	 * Add a logger
+	 * Log through `logger` until it is removed. Adding the same logger again has no effect.
 	 * @param logger An instance of a ModuleLogger
 	 */
 	public addLogger(logger: ModuleLogger): void {
-		this.logger = logger
+		this.loggers.add(logger)
+	}
+
+	/**
+	 * Stop logging through `logger`. Loggers added by other instances stay.
+	 * @param logger A logger passed to `addLogger` before
+	 */
+	public removeLogger(logger: ModuleLogger): void {
+		this.loggers.delete(logger)
 	}
 
 	/**
@@ -176,6 +192,11 @@ export class WingDeviceDetector extends EventEmitter implements WingDeviceDetect
 		}
 
 		this.knownDevices.clear()
+
+		if (this.noDeviceTimeout) {
+			clearTimeout(this.noDeviceTimeout)
+			this.noDeviceTimeout = undefined
+		}
 
 		if (this.queryTimer) {
 			clearInterval(this.queryTimer)

@@ -40,6 +40,11 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 	tapTempo: TapTempo
 	oscForwarder: OscForwarder | undefined
 	logger: ModuleLogger | undefined
+	private readonly onNoDeviceDetected = (): void => {
+		this.logger?.warn(
+			'The device detector was not able to detect a console on the network. This behavior is normal when multiple network interfaces are active. The module is still functional.',
+		)
+	}
 
 	constructor(internal: unknown) {
 		super(internal)
@@ -66,7 +71,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 	}
 
 	async destroy(): Promise<void> {
-		this.deviceDetector?.unsubscribe(this.id)
+		this.releaseDeviceDetector()
 		this.transitions.stopAll()
 		this.tapTempo.stopAll()
 		this.stop()
@@ -114,19 +119,26 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 		this.setFeedbackDefinitions(GetFeedbacksList(this))
 	}
 
+	// configUpdated runs this again without unsubscribing, so discovery keeps its socket and known devices.
 	private setupDeviceDetector(): void {
 		this.deviceDetector = WingDeviceDetectorInstance
 		if (this.logger !== undefined) {
 			this.deviceDetector.addLogger(this.logger)
 		}
 		this.deviceDetector.subscribe(this.id)
-		if (this.deviceDetector) {
-			;(this.deviceDetector as any).on?.('no-device-detected', () => {
-				this.logger?.warn(
-					'The device detector was not able to detect a console on the network. This behavior is normal when multiple network interfaces are active. The module is still functional.',
-				)
-			})
+		this.deviceDetector.off('no-device-detected', this.onNoDeviceDetected)
+		this.deviceDetector.on('no-device-detected', this.onNoDeviceDetected)
+	}
+
+	// The detector is shared by all instances, so remove only what this instance added.
+	private releaseDeviceDetector(): void {
+		if (!this.deviceDetector) return
+		this.deviceDetector.off('no-device-detected', this.onNoDeviceDetected)
+		if (this.logger !== undefined) {
+			this.deviceDetector.removeLogger(this.logger)
 		}
+		this.deviceDetector.unsubscribe(this.id)
+		this.deviceDetector = undefined
 	}
 
 	private setupConnectionHandler(): void {
