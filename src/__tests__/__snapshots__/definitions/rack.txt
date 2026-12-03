@@ -1,4 +1,4 @@
-actions 101 f4e097493098b388
+actions 101 ec3d9ba69f44adda
 feedbacks 21 5b95245d6186f399
 variables 5772 2c1fcef1895d9ed5
 presetSections 6 9aaab5ef267009e0
@@ -12,10 +12,10 @@ actions/set-scribble-light-color e90dca5bd6ac
 actions/set-name cef94c6c2ae2
 actions/set-icon 5c6cf1f40ad8
 actions/set-gain 986b2d8714b4
-actions/store-gain 52ab6711c2ef
-actions/restore-gain e7cd799aed45
-actions/delta-gain b5f010d85eb6
-actions/undo-delta-gain b7e389e3458f
+actions/store-gain 45aa0c4151c1
+actions/restore-gain 1176eb380985
+actions/delta-gain d083710e6d80
+actions/undo-delta-gain bc388b6e58c9
 actions/set-mute b1b1e24583a7
 actions/set-fader 2d79b3d8e34d
 actions/store-fader 3a9bbd919c37

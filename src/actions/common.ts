@@ -180,7 +180,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 			undo: { name: 'Undo Gain Adjust', description: 'Undo the previous input gain adjustment on a channel or aux.' },
 		},
 		setTargetOptions: [GetDropdown('Channel', 'sel', inputs)],
-		targetOptions: [GetDropdown('Selection', 'sel', allChannels)],
+		targetOptions: [GetDropdown('Selection', 'sel', inputs)],
 		optionsToMonitorForSubscribe: ['sel'],
 		path: strip('gain'),
 		valueId: 'gain',

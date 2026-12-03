@@ -102,6 +102,26 @@ describe('Strip actions', () => {
 			await h.run(CommonActions.UndoDeltaGain, { sel: '/ch/2', ...instant })
 			expect(h.fake.sent.map((s) => s.value)).toEqual([13, 10])
 		})
+
+		it.each([
+			CommonActions.SetGain,
+			CommonActions.StoreGain,
+			CommonActions.RestoreGain,
+			CommonActions.DeltaGain,
+			CommonActions.UndoDeltaGain,
+		])('%s offers only channels and auxes', (actionId) => {
+			const def = h.actions[actionId]
+			if (!def) throw new Error(`No action '${actionId}'`)
+			const sel = def.options.find((o) => o.id === 'sel') as { choices: { id: string }[] }
+			const prefixes = new Set(sel.choices.map((c) => c.id.split('/')[1]))
+			expect([...prefixes]).toEqual(['ch', 'aux'])
+		})
+
+		it('skips a saved bus selection without sending', async () => {
+			h.fake.setDesk('/bus/1/in/set/$g', 0)
+			await h.run(CommonActions.DeltaGain, { sel: '/bus/1', gain: 3, ...instant })
+			expect(h.fake.sent).toEqual([])
+		})
 	})
 
 	describe('Delay', () => {
