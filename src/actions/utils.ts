@@ -179,17 +179,14 @@ export function fadeTo(
 	state.set(cmd, [{ type: 'f', value: to }])
 }
 
-export function getTalkbackAssignCommand(talkback: string, destination: string): string {
-	let cmd = ''
-	const num = destination.split('/')[2] as unknown as number
-	if (destination.startsWith('/bus')) {
-		cmd = ConfigurationCommands.TalkbackBusAssign(talkback, num)
-	} else if (destination.startsWith('/mtx')) {
-		cmd = ConfigurationCommands.TalkbackMatrixAssign(talkback, num)
-	} else if (destination.startsWith('/main')) {
-		cmd = ConfigurationCommands.TalkbackMainAssign(talkback, num)
-	}
-	return cmd
+/** Talkback assign path for a `/bus/N`, `/mtx/N` or `/main/N` destination, or undefined for any other. */
+export function getTalkbackAssignCommand(talkback: string, destination: string): string | undefined {
+	const match = /^\/(bus|mtx|main)\/(\d+)$/.exec(destination)
+	if (!match) return undefined
+	const num = Number(match[2])
+	if (match[1] === 'bus') return ConfigurationCommands.TalkbackBusAssign(talkback, num)
+	if (match[1] === 'mtx') return ConfigurationCommands.TalkbackMatrixAssign(talkback, num)
+	return ConfigurationCommands.TalkbackMainAssign(talkback, num)
 }
 
 export function getStripIndexFromString(sel: string): number {

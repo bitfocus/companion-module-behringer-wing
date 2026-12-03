@@ -81,6 +81,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - Numeric variables such as mutes, phantom power, talkback assigns, GPIOs and WING Live counters are always numbers. Before, they were text after startup and numbers after a change. Color variables count from 1 like the console and the "Set Scribble Light Color" action, also after a color change
 - Reconfiguring the connection no longer shows "Connection Failure" for requests sent before the change when "Panic on lost request" is on
 - "Set Insert On" with Post-Insert and Toggle switches the post insert off again. It used to switch it on with every press (#306)
+- "Talkback Assign" does nothing and logs a warning when its destination is not a bus, matrix or main, instead of sending to an empty address. The "Talkback Assign" feedback is false for such a destination (#308)
 
 ### Known issues
 
