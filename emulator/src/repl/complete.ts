@@ -1,6 +1,6 @@
 import { COMMAND_NAMES } from './parse.ts'
 
-const PATH_COMMANDS = new Set(['get', 'set', 'ls'])
+const PATH_COMMANDS = new Set(['get', 'set', 'ls', 'press', 'release', 'tap', 'turn'])
 
 /** Readline completion of command names, then of paths one segment at a time for the commands that take one. */
 export function complete(line: string, children: (path: string) => string[] | undefined): [string[], string] {

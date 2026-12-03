@@ -1,5 +1,5 @@
 import { networkInterfaces } from 'node:os'
-import { isPresent } from './custom-control.ts'
+import { controlStep, isPresent, missingHardware, parseControl, type ControlAction } from './custom-control.ts'
 import { eventArgs, formatAscii, getReplyArgs, rawValue, reported } from './format.ts'
 import { createMeterStore, type MeterStrip } from './meters.ts'
 import { openNativeServer, type MeterFault, type MeterReport } from './native-server.ts'
@@ -45,6 +45,15 @@ export interface EditOutcome {
 	problem?: 'clamped'
 }
 
+/** What a console-side action on a Custom Control did. */
+export interface ControlOutcome {
+	/** The value pushed to `…/val`; undefined when nothing was pushed. */
+	value?: number
+	/** Why nothing was pushed. */
+	skipped?: string
+	problem?: 'clamped'
+}
+
 export interface EmulatorStatus {
 	model: Model
 	/** The bind address. */
@@ -72,6 +81,17 @@ export interface Emulator {
 	 * Throws with the reason on a path that is not in the tree or a value the parameter does not accept.
 	 */
 	edit(path: string, ascii: string): EditOutcome
+	/**
+	 * Console-side actions on a Custom Control, the node such as `/$ctl/user/U1/1/bu`. A control in a MIDI mode stores
+	 * the new `…/val` and pushes it like an edit; any other mode does nothing. Throw on a path that is not a button
+	 * (press, release, tap) or an encoder (turn), and on a bank the model has no hardware for.
+	 */
+	press(control: string): ControlOutcome
+	release(control: string): ControlOutcome
+	/** A press, then a release; returns the press's outcome. */
+	tap(control: string): ControlOutcome
+	/** `delta` is a whole number of steps, negative to the left. */
+	turn(control: string, delta: number): ControlOutcome
 	/** The names directly under a node, in tree order, with `/` as the root; undefined for a leaf or an unknown path. */
 	children(path: string): string[] | undefined
 	/** Returns every value to the startup state. */
@@ -246,6 +266,24 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 		throw error
 	}
 
+	const act = (control: string, action: ControlAction): ControlOutcome => {
+		const parsed = parseControl(control)
+		if (!parsed || !tree.children(control)) throw new Error(`Not a Custom Control: ${control}`)
+		if (action.name === 'turn' && parsed.kind !== 'enc') throw new Error(`${control} is a button; press or release it`)
+		if (action.name !== 'turn' && parsed.kind === 'enc') throw new Error(`${control} is an encoder; turn it`)
+		const missing = missingHardware(model === 'compact', MODEL_NAMES[model], parsed.bank)
+		if (missing) throw new Error(missing)
+
+		const mode = leaf(`${control}/mode`).value
+		const valPath = `${control}/val`
+		const stored = Number(values.get(valPath) ?? 0)
+		const step = controlStep(parsed.kind, mode, action, stored)
+		if (step.value === undefined) return step
+		values.set(valPath, step.value)
+		notify(valPath, false)
+		return step
+	}
+
 	let stopped: Promise<void> | undefined
 
 	return {
@@ -271,6 +309,17 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 			notify(path, false)
 			const stored = formatAscii(definition, outcome.value)
 			return outcome.problem === 'clamped' ? { ascii: stored, problem: 'clamped' } : { ascii: stored }
+		},
+		press: (control) => act(control, { name: 'press' }),
+		release: (control) => act(control, { name: 'release' }),
+		tap: (control) => {
+			const pressed = act(control, { name: 'press' })
+			act(control, { name: 'release' })
+			return pressed
+		},
+		turn: (control, delta) => {
+			if (!Number.isInteger(delta) || delta === 0) throw new Error('turn takes a whole number of steps other than 0')
+			return act(control, { name: 'turn', delta })
 		},
 		silence: (on) => {
 			silenced = on

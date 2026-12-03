@@ -11,6 +11,8 @@ export type Command =
 	/** `values` is a level in dB for the strip, or one named word. */
 	| { name: 'meter'; strip: MeterStrip; index: number; values: number | Record<string, number> }
 	| { name: 'meter noise'; on: boolean }
+	| { name: 'press' | 'release' | 'tap'; control: string }
+	| { name: 'turn'; control: string; delta: number }
 	| { name: 'reset' | 'pause' | 'resume' | 'clear' | 'status' | 'help' | 'quit' | 'none' }
 	| { name: 'error'; message: string }
 
@@ -22,6 +24,10 @@ export const COMMAND_NAMES = [
 	'save',
 	'log',
 	'meter',
+	'press',
+	'release',
+	'tap',
+	'turn',
 	'pause',
 	'resume',
 	'clear',
@@ -67,6 +73,16 @@ export function parseCommand(line: string): Command {
 				: error('Usage: log <glob> | log all | log show [n]')
 		case 'meter':
 			return parseMeter(words)
+		case 'press':
+		case 'release':
+		case 'tap':
+			if (words.length !== 1) return error(`Usage: ${word} <control>`)
+			return { name: word, control: controlPath(words[0]) }
+		case 'turn': {
+			const delta = Number(words[1])
+			if (words.length !== 2 || !Number.isInteger(delta)) return error('Usage: turn <control> <±n>')
+			return { name: 'turn', control: controlPath(words[0]), delta }
+		}
 		case 'reset':
 		case 'pause':
 		case 'resume':
@@ -103,6 +119,19 @@ function parseMeter(words: string[]): Command {
 function withPath(path: string, command: (path: string) => Command): Command {
 	if (!path.startsWith('/')) return { name: 'error', message: 'A path starts with /' }
 	return command(path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path)
+}
+
+const CONTROL_ROOT = '/$ctl/user'
+
+/** A full path, or one relative to the Custom Control root such as `U1/1/bu`. */
+function controlPath(path: string): string {
+	const full = path.startsWith('/') ? path : `${CONTROL_ROOT}/${path}`
+	return full.endsWith('/') ? full.slice(0, -1) : full
+}
+
+/** The control's path relative to the Custom Control root, as the REPL prints it. */
+export function controlLabel(control: string): string {
+	return control.startsWith(`${CONTROL_ROOT}/`) ? control.slice(CONTROL_ROOT.length + 1) : control
 }
 
 /** Quotes let a value be empty or keep its outer spaces. */

@@ -48,3 +48,48 @@ export function isPresent(path: string, valueOf: (path: string) => Value | undef
 	const gated = gatedChild(path, valueOf)
 	return !gated || gated.allowed.includes(path.slice(path.lastIndexOf('/') + 1))
 }
+
+const VAL_MAX = 127
+const PUSH_MODES = new Set(['MIDICCP', 'MIDINP'])
+
+export type ControlAction = { name: 'press' } | { name: 'release' } | { name: 'turn'; delta: number }
+
+export interface ControlStep {
+	/** The new `val`; undefined when nothing changes. */
+	value?: number
+	skipped?: string
+	problem?: 'clamped'
+}
+
+/**
+ * What a console-side action on a control in `mode` does to its stored `val`. A push mode sends 127 on press and 0 on
+ * release, as a WING Compact did. Unverified defaults: a toggle mode flips between 127 and 0 on press, and an encoder
+ * turns an absolute `val` within 0..127.
+ */
+export function controlStep(kind: ControlKind, mode: Value, action: ControlAction, stored: number): ControlStep {
+	if (modeChildren(kind, mode).length === 0) return { skipped: `mode ${mode} is not a MIDI mode` }
+	const push = PUSH_MODES.has(String(mode))
+	switch (action.name) {
+		case 'press':
+			return { value: push || stored === 0 ? VAL_MAX : 0 }
+		case 'release':
+			return push ? { value: 0 } : { skipped: 'toggle mode' }
+		case 'turn': {
+			const target = stored + action.delta
+			const value = Math.min(Math.max(target, 0), VAL_MAX)
+			if (value === stored) return { skipped: 'at limit' }
+			return value === target ? { value } : { value, problem: 'clamped' }
+		}
+	}
+}
+
+/**
+ * Why the console model lacks a bank, or undefined when it has it. The tree is the same on every model, as on the
+ * console, so only the console-side actions check this.
+ */
+export function missingHardware(compact: boolean, modelName: string, bank: string): string | undefined {
+	const layer = /^\d+$/.test(bank)
+	if (compact && layer) return `${modelName} has no layer banks (1..16)`
+	if (!compact && !layer) return `${modelName} has no Compact banks (${bank})`
+	return undefined
+}

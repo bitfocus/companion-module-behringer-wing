@@ -217,6 +217,33 @@ describe('meter', () => {
 	})
 })
 
+describe('press, release, tap and turn', () => {
+	test('print the value pushed, or why nothing was sent', () => {
+		expect(run('press U1/1/bu')).toEqual(['U1/1/bu: nothing sent (mode OFF is not a MIDI mode)'])
+
+		emulator.edit('/$ctl/user/U1/1/bu/mode', 'MIDICCP')
+		expect(run('press U1/1/bu')).toEqual(['U1/1/bu val = 127'])
+		expect(run('release /$ctl/user/U1/1/bu')).toEqual(['U1/1/bu val = 0'])
+		expect(run('tap U1/1/bu')).toEqual(['U1/1/bu val = 127', 'U1/1/bu val = 0'])
+	})
+
+	test('turn says when the value was clamped', async () => {
+		await emulator.stop()
+		emulator = await startEmulator({ model: 'full' })
+		session = createSession(emulator, (line) => printed.push(line))
+		emulator.edit('/$ctl/user/3/2/enc/mode', 'MIDICC')
+		emulator.edit('/$ctl/user/3/2/enc/val', '126')
+
+		expect(run('turn 3/2/enc +3')).toEqual(['3/2/enc val = 127 (clamped into range)'])
+		expect(run('turn 3/2/enc 1')).toEqual(['3/2/enc: nothing sent (at limit)'])
+	})
+
+	test('prints why a control cannot be pressed', () => {
+		expect(run('press U9/1/bu')).toEqual(['Not a Custom Control: /$ctl/user/U9/1/bu'])
+		expect(run('tap 1/1/bu')).toEqual(['wing-compact has no layer banks (1..16)'])
+	})
+})
+
 describe('status, help and quit', () => {
 	test('status shows the model, bind address and holder', () => {
 		expect(run('status')).toEqual([
@@ -243,6 +270,10 @@ describe('status, help and quit', () => {
 			'clear',
 			'status',
 			'meter',
+			'press',
+			'release',
+			'tap',
+			'turn',
 			'quit',
 		]) {
 			expect(help).toContain(command)

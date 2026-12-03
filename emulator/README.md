@@ -1,6 +1,6 @@
 # WING Emulator
 
-A stand-in WING for testing the module on localhost without a console. It answers OSC on UDP like a console and serves meters over the WING native protocol. It is not part of the Companion package.
+A stand-in WING for testing the module, and the WING Custom Control surface plugin, on localhost without a console. It answers OSC on UDP like a console and serves meters over the WING native protocol. It is not part of the Companion package.
 
 ## Start
 
@@ -30,10 +30,33 @@ yarn emulator [--model full|rack|compact] [--state <file>] [--host <ip>] [--port
 | `meter <strip> <n> <dB>`       | Level of one strip's meters: `ch`, `aux`, `bus`, `main`, `mtx`, `dca`, `fx`, `mon` or `rta`. `-oo` is silence |
 | `meter <strip> <n> <word> <v>` | One meter word, such as `meter ch 1 gateLed 1` or `meter ch 1 outputLeft -6`                                  |
 | `meter noise on\|off`          | Levels drop by up to 3 dB at random in each packet                                                            |
+| `press <control>`              | A console-side press of a Custom Control button, such as `/$ctl/user/U1/1/bu` or `U1/1/bu`                    |
+| `release <control>`            | A console-side release                                                                                        |
+| `tap <control>`                | A press, then a release                                                                                       |
+| `turn <control> <±n>`          | Turns a Custom Control encoder by n steps, such as `turn 3/2/enc -1`                                          |
 | `pause` / `resume`             | Stop and restart the live print; logging goes on                                                              |
 | `clear`                        | Empty the log                                                                                                 |
 | `status`                       | Model, bind address, Subscription holder, native port and live meter reports                                  |
 | `help` / `quit`                |                                                                                                               |
+
+## Custom Controls
+
+A Custom Control button (`/$ctl/user/<bank>/<1..4>/bu` or `bd`) or encoder (`…/enc`) has `ch`, `cc` or `note`, and `val` only while its `mode` is a MIDI mode ("WING Remote Protocols" V3.0.5-1, pp. 128–131):
+
+| Control    | Mode                 | Children            |
+| ---------- | -------------------- | ------------------- |
+| `bu`, `bd` | `MIDICCP`, `MIDICCT` | `ch`, `cc`, `val`   |
+| `bu`, `bd` | `MIDINP`, `MIDINT`   | `ch`, `note`, `val` |
+| `enc`      | `MIDICC`             | `ch`, `cc`, `val`   |
+
+In any other mode the children are absent: a Get or Set gets no reply and is logged as unknown, and a node Get lists only `mode`, `name` and `$fname`. Their values are kept and come back with the mode. A mode change sends only the `mode` event.
+
+`press`, `release`, `tap` and `turn` act at the console and push the new `val` to the Subscription holder like an edit. The banks follow the model: `compact` has `U1`–`U4`, `MM` and `D1`–`D4` with `bu` only, `full` and `rack` have layers `1`–`16`. The behaviour beyond a push-mode press is not checked on a console yet, so these are fixed defaults:
+
+- Push modes (`MIDICCP`, `MIDINP`): a press stores and sends 127, a release 0.
+- Toggle modes (`MIDICCT`, `MIDINT`): each press flips `val` between 127 and 0. A release sends nothing.
+- `MIDICC` encoders: a turn adds its steps to the absolute `val`, within 0–127, and sends only a change.
+- Any other mode: nothing is stored or sent.
 
 ## Meters
 
@@ -58,7 +81,7 @@ Levels and keys start at silence (-128 dB), the other words at 0. In the live pr
 
 ## Tests
 
-Tests start an Emulator with `startEmulator()` from `emulator/src/index.ts`, which picks free ports. Besides the calls the REPL uses, it has `setMeter(strip, index, dB or words)`, `meterNoise(on)` and these test-only faults:
+Tests start an Emulator with `startEmulator()` from `emulator/src/index.ts`, which picks free ports. Besides the calls the REPL uses, it has `setMeter(strip, index, dB or words)`, `meterNoise(on)`, `press(control)`, `release(control)`, `tap(control)`, `turn(control, delta)` and these test-only faults:
 
 - `silence(on)`: nothing goes out, meter packets included
 - `restart(ms)`: as well as forgetting the Subscription holder, closes native connections and closes new ones at once until it ends

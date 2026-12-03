@@ -1,7 +1,8 @@
 import { writeFileSync } from 'node:fs'
 import type { Emulator } from '../index.ts'
 import { createFilter, formatEntry, formatStatus } from './format.ts'
-import { parseCommand, type Command } from './parse.ts'
+import type { ControlOutcome } from '../index.ts'
+import { controlLabel, parseCommand, type Command } from './parse.ts'
 
 export interface Session {
 	/** Runs one typed line; returns `quit` when the caller should stop the Emulator and exit. */
@@ -22,6 +23,10 @@ const HELP = [
 	'meter <strip> <n> <dB>        meter levels of one strip (ch, aux, bus, main, mtx, dca, fx, mon, rta); -oo is silence',
 	'meter <strip> <n> <word> <v>  one meter word, e.g. meter ch 1 gateLed 1',
 	'meter noise on|off            levels jitter by up to 3 dB in each packet',
+	'press <control>               a console-side press of a Custom Control button: /$ctl/user/U1/1/bu or U1/1/bu',
+	'release <control>             a console-side release',
+	'tap <control>                 a press, then a release',
+	'turn <control> <±n>           turns a Custom Control encoder by n steps, e.g. turn 3/2/enc -1',
 	'pause / resume                stop and restart the live print; logging goes on',
 	'clear                         empty the log',
 	'status                        model, bind address, Subscription holder, native port and meter reports',
@@ -97,6 +102,23 @@ export function createSession(emulator: Emulator, print: (line: string) => void,
 				emulator.meterNoise(command.on)
 				print(`Meter noise ${command.on ? 'on' : 'off'}`)
 				return
+			case 'press':
+			case 'release':
+			case 'tap': {
+				const { name, control } = command
+				const actions = name === 'tap' ? (['press', 'release'] as const) : [name]
+				for (const action of actions) {
+					const outcome = tryRead(() => emulator[action](control))
+					if (!outcome) return
+					print(formatOutcome(control, outcome))
+				}
+				return
+			}
+			case 'turn': {
+				const outcome = tryRead(() => emulator.turn(command.control, command.delta))
+				if (outcome) print(formatOutcome(command.control, outcome))
+				return
+			}
 			case 'pause':
 				paused = true
 				print('Live print paused')
@@ -157,6 +179,12 @@ export function createSession(emulator: Emulator, print: (line: string) => void,
 		},
 		dispose: unsubscribe,
 	}
+}
+
+function formatOutcome(control: string, outcome: ControlOutcome): string {
+	const label = controlLabel(control)
+	if (outcome.value === undefined) return `${label}: nothing sent (${outcome.skipped})`
+	return `${label} val = ${outcome.value}${outcome.problem === 'clamped' ? ' (clamped into range)' : ''}`
 }
 
 function formatDb(value: number): string {

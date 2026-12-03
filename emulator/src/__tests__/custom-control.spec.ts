@@ -44,6 +44,22 @@ async function listed(path: string): Promise<unknown[]> {
 	return (await other.next()).args.map((arg) => arg.value)
 }
 
+test('MIDICCP adds ch, cc and val, and a press pushes val 127 then 0', async () => {
+	await setMode(BU, 'MIDICCP')
+	await sendApplied(emulator, other, `${BU}/ch`, { type: 'i', value: 16 })
+	await sendApplied(emulator, other, `${BU}/cc`, { type: 'i', value: 1 })
+	await sendApplied(emulator, other, `${BU}/val`, { type: 'i', value: 127 })
+	module.send('/*S')
+	await subscribed()
+
+	emulator.tap(BU)
+
+	expect(await module.quiet()).toEqual([
+		{ address: `${BU}/val`, args: [{ type: 'i', value: 127 }] },
+		{ address: `${BU}/val`, args: [{ type: 'i', value: 0 }] },
+	])
+})
+
 describe('mode children', () => {
 	test.each(['val', 'ch', 'cc'])('%s is absent while the mode is OFF: no reply, logged unknown', async (name) => {
 		const path = `${BU}/${name}`
@@ -161,5 +177,146 @@ describe('mode children', () => {
 
 		expect(emulator.edit(`${node}/note`, '60')).toEqual({ ascii: '60' })
 		expect(emulator.children(node)).toEqual(['mode', 'name', '$fname', 'ch', 'note', 'val'])
+	})
+})
+
+describe('press, release and turn', () => {
+	const val = (value: number): { address: string; args: { type: 'i'; value: number }[] } => ({
+		address: `${BU}/val`,
+		args: [{ type: 'i', value }],
+	})
+
+	beforeEach(async () => {
+		module.send('/*S')
+		await subscribed()
+	})
+
+	test('MIDICCP: press pushes 127 and release 0, to the holder only', async () => {
+		emulator.edit(`${BU}/mode`, 'MIDICCP')
+		await module.quiet()
+
+		expect(emulator.press(BU)).toEqual({ value: 127 })
+		expect(emulator.get(`${BU}/val`).value).toBe(127)
+		expect(emulator.release(BU)).toEqual({ value: 0 })
+
+		expect(await module.quiet()).toEqual([val(127), val(0)])
+		expect(await other.quiet()).toEqual([])
+		expect(emulator.get(`${BU}/val`).value).toBe(0)
+	})
+
+	test('MIDINP pushes like MIDICCP', async () => {
+		emulator.edit(`${BU}/mode`, 'MIDINP')
+		await module.quiet()
+
+		emulator.tap(BU)
+
+		expect(await module.quiet()).toEqual([val(127), val(0)])
+	})
+
+	test('a button in a mode that is not a MIDI mode pushes nothing', async () => {
+		expect(emulator.press(BU)).toEqual({ skipped: 'mode OFF is not a MIDI mode' })
+		emulator.edit(`${BU}/mode`, 'MUTE')
+		await module.quiet()
+		expect(emulator.tap(BU)).toEqual({ skipped: 'mode MUTE is not a MIDI mode' })
+
+		expect(await module.quiet()).toEqual([])
+	})
+
+	test('MIDICCT: each press flips val between 127 and 0, and release pushes nothing', async () => {
+		emulator.edit(`${BU}/mode`, 'MIDICCT')
+		await module.quiet()
+
+		for (let n = 0; n < 4; n++) emulator.press(BU)
+		expect(emulator.release(BU)).toEqual({ skipped: 'toggle mode' })
+
+		expect(await module.quiet()).toEqual([val(127), val(0), val(127), val(0)])
+	})
+
+	test('without a holder the value still changes, and silence sends nothing', async () => {
+		emulator.edit(`${BU}/mode`, 'MIDICCP')
+		await module.quiet()
+		emulator.silence(true)
+		emulator.press(BU)
+		expect(await module.quiet()).toEqual([])
+		emulator.silence(false)
+
+		await emulator.stop()
+		emulator = await startEmulator()
+		emulator.edit(`${BU}/mode`, 'MIDICCP')
+		emulator.press(BU)
+
+		expect(emulator.get(`${BU}/val`).value).toBe(127)
+		expect(emulator.log).toEqual([])
+	})
+
+	test.each([
+		['/$ctl/user/U1/1', 'Not a Custom Control: /$ctl/user/U1/1'],
+		['/$ctl/user/U1/1/bu/val', 'Not a Custom Control: /$ctl/user/U1/1/bu/val'],
+		['/$ctl/user/17/1/bu', 'Not a Custom Control: /$ctl/user/17/1/bu'],
+		['/ch/1', 'Not a Custom Control: /ch/1'],
+		['/$ctl/user/1/1/enc', '/$ctl/user/1/1/enc is an encoder; turn it'],
+	])('press on %s throws', (path, message) => {
+		expect(() => emulator.press(path)).toThrow(message)
+	})
+
+	test('turn on a button throws', () => {
+		expect(() => emulator.turn(BU, 1)).toThrow(`${BU} is a button; press or release it`)
+	})
+})
+
+describe('turn on a full console', () => {
+	beforeEach(async () => {
+		await emulator.stop()
+		emulator = await startEmulator({ model: 'full' })
+		await module.close()
+		module = await connectClient(emulator.port)
+		module.send('/*S')
+		await subscribed()
+	})
+
+	test('an encoder in MIDICC turns val within 0..127 and pushes only changes', async () => {
+		emulator.edit(`${ENC}/mode`, 'MIDICC')
+		await module.quiet()
+
+		expect(emulator.turn(ENC, +3)).toEqual({ value: 3 })
+		expect(emulator.turn(ENC, -10)).toEqual({ value: 0, problem: 'clamped' })
+		expect(emulator.turn(ENC, -1)).toEqual({ skipped: 'at limit' })
+		emulator.edit(`${ENC}/val`, '126')
+		await module.quiet()
+		expect(emulator.turn(ENC, 5)).toEqual({ value: 127, problem: 'clamped' })
+
+		expect(await module.quiet()).toEqual([{ address: `${ENC}/val`, args: [{ type: 'i', value: 127 }] }])
+	})
+
+	test('an encoder in another mode pushes nothing', () => {
+		expect(emulator.turn(ENC, 1)).toEqual({ skipped: 'mode OFF is not a MIDI mode' })
+	})
+
+	test.each([0, 1.5])('turn by %d throws', (delta) => {
+		expect(() => emulator.turn(ENC, delta)).toThrow('turn takes a whole number of steps other than 0')
+	})
+})
+
+describe('hardware of the model', () => {
+	test.each([
+		['/$ctl/user/1/1/bd', 'wing-compact has no layer banks (1..16)'],
+		['/$ctl/user/U1/1/bd', 'Not a Custom Control: /$ctl/user/U1/1/bd'],
+	])('a Compact refuses a press on %s', (path, message) => {
+		expect(() => emulator.press(path)).toThrow(message)
+	})
+
+	test('a Compact has no encoders', () => {
+		expect(() => emulator.turn(ENC, 1)).toThrow('wing-compact has no layer banks (1..16)')
+	})
+
+	test.each(['full', 'rack'] as const)('%s presses layer buttons but not the Compact banks', async (model) => {
+		const console = await startEmulator({ model })
+		try {
+			console.edit('/$ctl/user/1/1/bd/mode', 'MIDICCP')
+			expect(console.press('/$ctl/user/1/1/bd')).toEqual({ value: 127 })
+			expect(() => console.press(BU)).toThrow(/has no Compact banks \(U1\)$/)
+		} finally {
+			await console.stop()
+		}
 	})
 })
