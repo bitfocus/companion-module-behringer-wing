@@ -593,7 +593,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 			options: [
 				GetDropdown('Selection', 'sel', allChannels),
 				GetDropdown('Band', 'band', EqBandChoices),
-				GetDropdown('Parameter', 'parameter', EqBandParameterChoices),
+				{ ...GetDropdown('Parameter', 'parameter', EqBandParameterChoices), disableAutoExpression: true },
 				...EqBandValueFields('parameter'),
 			],
 			callback: async (event) => {
@@ -619,7 +619,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 			options: [
 				GetDropdown('Selection', 'sel', allChannels),
 				GetDropdown('Band', 'band', EqBandChoices),
-				GetDropdown('Parameter', 'parameter', EqBandParameterChoices),
+				{ ...GetDropdown('Parameter', 'parameter', EqBandParameterChoices), disableAutoExpression: true },
 				...EqBandDeltaFields('parameter'),
 			],
 			callback: async (event) => {

@@ -112,6 +112,7 @@ export function createOscActions(self: InstanceBaseExt<WingConfig>): CompanionAc
 					label: 'Argument Type',
 					id: 'type',
 					default: 'auto',
+					disableAutoExpression: true,
 					choices: [
 						{ id: 'none', label: 'None (get)' },
 						{ id: 'auto', label: 'Auto' },

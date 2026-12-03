@@ -1,4 +1,4 @@
-actions 104 7efc734eef163ad8
+actions 104 5b4532fae670bc87
 feedbacks 23 75064cb49f80d8cd
 variables 5772 2c1fcef1895d9ed5
 presetSections 6 9aaab5ef267009e0
@@ -33,8 +33,8 @@ actions/set-delay 4ca19c07bdf3
 actions/set-delay-amount 78ad2e160daf
 actions/set-gate-on 00bd85fb97ac
 actions/set-eq-on 19aaa9b5bd0e
-actions/set-eq-band 292f63c7aecb
-actions/delta-eq-band 20b697b0110a
+actions/set-eq-band 32a4765cee78
+actions/delta-eq-band 6b0967bf5efd
 actions/set-dynamics-on c3df73347e9f
 actions/set-send-fader b7eeb9467ccc
 actions/store-send-fader 90ae9a4ed72c
@@ -48,7 +48,7 @@ actions/restore-send-panorama b98f151c734a
 actions/delta-send-panorama 75a1a6071c6e
 actions/undo-send-panorama 1ac85a624b2d
 actions/set-insert-on 6e7a3e1cc789
-actions/send-osc 08d23a2dd59e
+actions/send-osc 0b845997b210
 actions/read-osc-value 34c3def3b80c
 actions/set-osc-value df7706279b24
 actions/adjust-osc-value 399ea0a82156
