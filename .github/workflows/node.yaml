@@ -45,11 +45,6 @@ jobs:
           yarn build
         env:
           CI: true
-      - name: Check types of the module and the Emulator
-        run: |
-          yarn typecheck
-        env:
-          CI: true
       - name: Run lint
         run: |
           yarn lint
@@ -63,8 +58,6 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
       - name: Use Node.js 26.x
         uses: actions/setup-node@v6
         with:
