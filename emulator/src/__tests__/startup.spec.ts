@@ -130,7 +130,7 @@ describe('startup state', () => {
 
 describe('model', () => {
 	test.each([
-		['full', 'wing'],
+		['full', 'ngc-full'],
 		['rack', 'wing-rack'],
 		['compact', 'wing-compact'],
 	] as const)('%s answers /? as %s on the same tree', async (model, name) => {

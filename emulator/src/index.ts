@@ -109,9 +109,10 @@ export interface Emulator {
 	stop(): Promise<void>
 }
 
-/** `wing-compact` is what a WING Compact reports; the other two follow its pattern unconfirmed. */
+/** `wing-compact` is what a WING Compact reports and `ngc-full` what the protocol document gives for the full console. */
 const MODEL_NAMES: Record<Model, string> = {
-	full: 'wing',
+	full: 'ngc-full',
+	// Unconfirmed: no console or document shows the Rack's string.
 	rack: 'wing-rack',
 	compact: 'wing-compact',
 }
