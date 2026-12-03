@@ -261,14 +261,18 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 			defaultStyle: { bgcolor: combineRgb(255, 0, 0), color: combineRgb(0, 0, 0) },
 			paths: (event) => {
 				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				return [resolveSel(sel, 'preInsertOn') ?? '', resolveSel(sel, 'postInsertOn') ?? '']
+				return [resolveSel(sel, 'preInsertOn'), resolveSel(sel, 'postInsertOn')].filter((p) => p !== undefined)
 			},
-			callback: (event, [preCmd, postCmd]) => {
+			callback: (event) => {
+				const sel = ActionUtil.getStringWithVariables(event, 'sel')
 				const insert = ActionUtil.getStringWithVariables(event, 'insert')
 				const on = ActionUtil.getNumberWithVariables(event, 'on')
+				// Auxes have no post-insert, so a missing path reads as off
+				const isOn = (cmd: string | undefined): boolean =>
+					(cmd === undefined ? 0 : (StateUtil.getNumberFromState(cmd, state) ?? 0)) == on
 
-				const preOn = (StateUtil.getNumberFromState(preCmd, state) ?? 0) == on
-				const postOn = (StateUtil.getNumberFromState(postCmd, state) ?? 0) == on
+				const preOn = isOn(resolveSel(sel, 'preInsertOn'))
+				const postOn = isOn(resolveSel(sel, 'postInsertOn'))
 
 				if (insert === 'pre') return preOn
 				if (insert === 'post') return postOn

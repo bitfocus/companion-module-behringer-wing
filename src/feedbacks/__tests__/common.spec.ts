@@ -109,8 +109,18 @@ describe('Insert On feedback', () => {
 	})
 
 	// Auxes have no post-insert, so there is no second path to watch
-	it.fails('does not subscribe or request an empty path for an aux', async () => {
+	it('does not subscribe or request an empty path for an aux', async () => {
 		await fb.run({ insert: 'pre', sel: '/aux/1', on: 1 })
+		expect(fake.ensureLoaded).toHaveBeenCalledWith('/aux/1/preins/on')
 		expect(fake.ensureLoaded).not.toHaveBeenCalledWith('')
+		expect(fake.subscriptions.getFeedbacks('')).toEqual([])
+	})
+
+	it('treats the missing aux post-insert as off', async () => {
+		set('/aux/1/preins/on', 1)
+		expect(await fb.run({ insert: 'pre', sel: '/aux/1', on: 1 })).toBe(true)
+		expect(await fb.run({ insert: 'post', sel: '/aux/1', on: 0 })).toBe(true)
+		expect(await fb.run({ insert: 'both', sel: '/aux/1', on: 1 })).toBe(false)
+		expect(await fb.run({ insert: 'either', sel: '/aux/1', on: 1 })).toBe(true)
 	})
 })
