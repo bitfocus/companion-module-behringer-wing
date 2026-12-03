@@ -1,4 +1,14 @@
 import { networkInterfaces } from 'node:os'
+import {
+	controlStep,
+	isPresent,
+	missingHardware,
+	parseControl,
+	type ControlAction,
+	type ControlOutcome,
+} from './custom-control.ts'
+
+export type { ControlOutcome } from './custom-control.ts'
 import { eventArgs, formatAscii, getReplyArgs, rawValue, reported } from './format.ts'
 import { createMeterStore, type MeterStrip } from './meters.ts'
 import { openNativeServer, type MeterFault, type MeterReport } from './native-server.ts'
@@ -52,6 +62,8 @@ export interface EmulatorStatus {
 	nativePort: number
 	/** The live meter reports, one per connection and report id. */
 	meters: MeterReport[]
+	/** Open native connections, each of which gets the console-side changes; absent when there are none. */
+	nativeClients?: number
 	holder?: {
 		/** `ip:port` of the Subscription holder. */
 		peer: string
@@ -71,6 +83,17 @@ export interface Emulator {
 	 * Throws with the reason on a path that is not in the tree or a value the parameter does not accept.
 	 */
 	edit(path: string, ascii: string): EditOutcome
+	/**
+	 * Console-side actions on a Custom Control, the node such as `/$ctl/user/U1/1/bu`. A control in a MIDI mode stores
+	 * the new `…/val` and pushes it like an edit; any other mode does nothing. Throw on a path that is not a button
+	 * (press, release, tap) or an encoder (turn), and on a bank the model has no hardware for.
+	 */
+	press(control: string): ControlOutcome
+	release(control: string): ControlOutcome
+	/** A press, then a release; returns the press's outcome. */
+	tap(control: string): ControlOutcome
+	/** `delta` is a whole number of steps, negative to the left. */
+	turn(control: string, delta: number): ControlOutcome
 	/** The names directly under a node, in tree order, with `/` as the root; undefined for a leaf or an unknown path. */
 	children(path: string): string[] | undefined
 	/** Returns every value to the startup state. */
@@ -109,9 +132,10 @@ export interface Emulator {
 	stop(): Promise<void>
 }
 
-/** `wing-compact` is what a WING Compact reports; the other two follow its pattern unconfirmed. */
+/** `wing-compact` is what a WING Compact reports and `ngc-full` what the protocol document gives for the full console. */
 const MODEL_NAMES: Record<Model, string> = {
-	full: 'wing',
+	full: 'ngc-full',
+	// Unconfirmed: no console or document shows the Rack's string.
 	rack: 'wing-rack',
 	compact: 'wing-compact',
 }
@@ -134,16 +158,23 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 	const tree = loadTree()
 	const values = createValueStore(tree, resolveState(tree, options.state ?? {}))
 
+	const present = (path: string): boolean => isPresent(path, (modePath) => values.get(modePath))
+
+	/** Leaves only, and only those the current modes of their controls show. */
 	const find = (path: string): { definition: Definition; value: Value } | undefined => {
 		const definition = tree.lookup(path)
 		const value = values.get(path)
-		return definition && value !== undefined ? { definition, value } : undefined
+		if (!definition || value === undefined || !present(path)) return undefined
+		return { definition, value }
 	}
 	const leaf = (path: string): { definition: Definition; value: Value } => {
 		const found = find(path)
 		if (!found) throw new Error(`Unknown path ${path}`)
 		return found
 	}
+
+	const childrenOf = (path: string): string[] | undefined =>
+		tree.children(path)?.filter((name) => present(`${path}/${name}`))
 
 	const log = createMessageLog()
 	const subscription = createSubscription()
@@ -157,12 +188,15 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 	/**
 	 * Tells the holder about a change: one at the console on the path and its `$`-twin, a client's Set on the twin only.
 	 * Unlike a real console, it never drops a twin event, and a twin carries the parent's value instead of the effective
-	 * one after DCAs, mute groups and linked sources.
+	 * one after DCAs, mute groups and linked sources. A change at the console also goes to every native client.
 	 */
 	const notify = (path: string, fromClient: boolean): void => {
 		const holder = subscription.holder
-		if (!holder) return
+		// Unverified whether the console also pushes client Sets natively; the Emulator does not.
+		if (!holder && fromClient) return
 		const { definition, value } = leaf(path)
+		if (!fromClient) native.push(path, eventArgs(definition, value)[0])
+		if (!holder) return
 		if (!fromClient) send(holder, { address: path, args: eventArgs(definition, value) })
 		const twin = twinPath(path)
 		const twinDefinition = twin && tree.lookup(twin)
@@ -186,7 +220,7 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 			subscription.take(peer)
 			return {}
 		}
-		const children = tree.children(message.address)
+		const children = childrenOf(message.address)
 		if (children) return respondToNode(tree, values, message, children)
 		const found = find(message.address)
 		if (!found) return { problem: 'unknown' }
@@ -228,6 +262,10 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 		native = await openNativeServer({
 			host,
 			port: options.nativePort ?? 0,
+			tree: {
+				children: (path) => (path === '/' ? topLevelNames(tree) : childrenOf(path)),
+				lookup: (path) => find(path)?.definition,
+			},
 			meters,
 			log,
 			silenced: () => silenced || restarting !== undefined,
@@ -235,6 +273,24 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 	} catch (error) {
 		await transport.close()
 		throw error
+	}
+
+	const act = (control: string, action: ControlAction): ControlOutcome => {
+		const parsed = parseControl(control)
+		if (!parsed || !tree.children(control)) throw new Error(`Not a Custom Control: ${control}`)
+		if (action.name === 'turn' && parsed.kind !== 'enc') throw new Error(`${control} is a button; press or release it`)
+		if (action.name !== 'turn' && parsed.kind === 'enc') throw new Error(`${control} is an encoder; turn it`)
+		const missing = missingHardware(model === 'compact', MODEL_NAMES[model], parsed.bank)
+		if (missing) throw new Error(missing)
+
+		const mode = leaf(`${control}/mode`).value
+		const valPath = `${control}/val`
+		const stored = Number(values.get(valPath) ?? 0)
+		const step = controlStep(parsed.kind, mode, action, stored)
+		if (step.value === undefined) return step
+		values.set(valPath, step.value)
+		notify(valPath, false)
+		return step
 	}
 
 	let stopped: Promise<void> | undefined
@@ -263,6 +319,17 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 			const stored = formatAscii(definition, outcome.value)
 			return outcome.problem === 'clamped' ? { ascii: stored, problem: 'clamped' } : { ascii: stored }
 		},
+		press: (control) => act(control, { name: 'press' }),
+		release: (control) => act(control, { name: 'release' }),
+		tap: (control) => {
+			const pressed = act(control, { name: 'press' })
+			act(control, { name: 'release' })
+			return pressed
+		},
+		turn: (control, delta) => {
+			if (!Number.isInteger(delta) || delta === 0) throw new Error('turn takes a whole number of steps other than 0')
+			return act(control, { name: 'turn', delta })
+		},
 		silence: (on) => {
 			silenced = on
 		},
@@ -286,20 +353,28 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 				native.booting(false)
 			}, ms)
 		},
-		children: (path) => (path === '/' ? topLevelNames(tree) : tree.children(path)),
+		children: (path) => (path === '/' ? topLevelNames(tree) : childrenOf(path)),
 		reset: () => {
 			values.reset()
 		},
 		state: () =>
-			Object.fromEntries([...values.changed()].map(([path, value]) => [path, reported(leaf(path).definition, value)])),
+			// Values a mode hides are kept: they are stored, and come back when the mode does.
+			Object.fromEntries(
+				[...values.changed()].flatMap(([path, value]) => {
+					const definition = tree.lookup(path)
+					return definition ? [[path, reported(definition, value)]] : []
+				}),
+			),
 		status: () => {
 			const { holder, renewedAt } = subscription
+			const nativeClients = native.clients()
 			return {
 				model,
 				host,
 				port: transport.port,
 				nativePort: native.port,
 				meters: native.reports(),
+				...(nativeClients > 0 && { nativeClients }),
 				...(holder && renewedAt !== undefined && { holder: { peer: peerLabel(holder), renewedAt } }),
 			}
 		},
