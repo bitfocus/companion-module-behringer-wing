@@ -17,6 +17,11 @@ const PLAIN_TWIN: Partial<Record<StripParam, StripParam>> = { effectiveFader: 'f
  */
 export const STATE_REGET_INTERVAL = 500
 
+interface InFlightRequest {
+	settle: (answered: boolean) => void
+	answered: Promise<boolean>
+}
+
 /**
  * Manages the internal state of the Behringer Wing, processes OSC messages, and emits state updates.
  * Handles request queueing and state synchronization.
@@ -26,7 +31,8 @@ export class StateHandler extends EventEmitter {
 	private logger: ModuleLogger | undefined
 	state?: WingState
 
-	private inFlightRequests: { [path: string]: () => void } = {}
+	private inFlightRequests = new Map<string, InFlightRequest>()
+	private readonly waiters = new Set<(answered: boolean) => void>()
 	private readonly regets = new Map<string, { timer: NodeJS.Timeout; pending: boolean }>()
 	private readonly requestQueue: PQueue = new PQueue({
 		concurrency: 100,
@@ -115,21 +121,20 @@ export class StateHandler extends EventEmitter {
 		for (const msg of msgs) {
 			const { address, args } = msg
 
-			const wasExpected = !!this.inFlightRequests[msg.address]
-			if (this.inFlightRequests[msg.address]) {
-				this.logger?.debug(`Received answer for request ${msg.address}`)
-				this.inFlightRequests[msg.address]()
-				delete this.inFlightRequests[msg.address]
-			}
-
+			const inFlight = this.inFlightRequests.get(address)
 			const value = args as osc.MetaArgument[]
 			this.state?.set(address, value)
+			if (inFlight) {
+				this.logger?.debug(`Received answer for request ${address}`)
+				this.inFlightRequests.delete(address)
+				inFlight.settle(true)
+			}
 
 			const stringValue = value[0].value
 			this.logger?.debug(`State updated for ${address}: ${stringValue}`)
 
 			const hadStructuralChange = this.updateLists(msg)
-			if (!wasExpected && hadStructuralChange) {
+			if (!inFlight && hadStructuralChange) {
 				this.requestUpdate()
 			}
 		}
@@ -184,27 +189,53 @@ export class StateHandler extends EventEmitter {
 	 * @param arg Optional argument for the request.
 	 */
 	ensureLoaded(path: string, arg?: string | number): void {
-		this.requestQueue
-			.add(async () => {
-				if (this.inFlightRequests[path]) {
+		void this.request(path, arg)
+	}
+
+	/**
+	 * Get the value at `path` from the console and wait for the reply, joining a request already in flight.
+	 * @returns true once the reply is in the state; false when no reply arrived within the request timeout,
+	 * or when the state was cleared meanwhile.
+	 */
+	async getAndWait(path: string): Promise<boolean> {
+		return new Promise<boolean>((resolve) => {
+			const settle = (answered: boolean): void => {
+				this.waiters.delete(settle)
+				resolve(answered)
+			}
+			this.waiters.add(settle)
+			void this.request(path).then(settle)
+		})
+	}
+
+	private async request(path: string, arg?: string | number): Promise<boolean> {
+		try {
+			const request = await this.requestQueue.add(async () => {
+				const inFlight = this.inFlightRequests.get(path)
+				if (inFlight) {
 					this.logger?.debug(`Request already in flight for ${path}, skipping`)
-					return
+					// Waiting outside the queue keeps a duplicate from holding a slot or timing out on its own
+					return inFlight
 				}
 
 				this.logger?.debug(`Requesting ${path}`)
-
-				const p = new Promise<void>((resolve) => {
-					this.inFlightRequests[path] = resolve
-				})
+				let settle: (answered: boolean) => void = () => {}
+				const answered = new Promise<boolean>((resolve) => (settle = resolve))
+				const ownRequest = { settle, answered }
+				this.inFlightRequests.set(path, ownRequest)
 
 				this.emit('request', path, arg)
-				await p
+				await answered
+				return ownRequest
 			})
-			.catch((_e: unknown) => {
-				delete this.inFlightRequests[path]
-				this.emit('request-failed', path)
-				this.logger?.warn(`Request failed for ${path} after timeout (${_e})`)
-			})
+			return (await request?.answered) ?? false
+		} catch (e: unknown) {
+			this.inFlightRequests.get(path)?.settle(false)
+			this.inFlightRequests.delete(path)
+			this.emit('request-failed', path)
+			this.logger?.warn(`Request failed for ${path} after timeout (${e})`)
+			return false
+		}
 	}
 
 	/**
@@ -214,8 +245,10 @@ export class StateHandler extends EventEmitter {
 	clearState(): void {
 		this.state?.cancelVariableRequests()
 		this.requestQueue.clear()
-		Object.values(this.inFlightRequests).forEach((settle) => settle())
-		this.inFlightRequests = {}
+		// Cleared queue tasks never run, so their waiters would wait forever
+		this.waiters.forEach((settle) => settle(false))
+		this.inFlightRequests.forEach((request) => request.settle(true))
+		this.inFlightRequests.clear()
 		this.regets.forEach((reget) => clearTimeout(reget.timer))
 		this.regets.clear()
 		this.state = new WingState(this.model)
