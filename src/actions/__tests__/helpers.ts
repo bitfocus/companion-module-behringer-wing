@@ -8,7 +8,8 @@ type SubscribeHook = (event: CompanionActionInfo, context: never) => void | Prom
 export interface ActionHarness {
 	fake: FakeInstance
 	actions: CompanionActionDefinitions
-	run: (actionId: string, options?: CompanionOptionValues) => Promise<void>
+	/** Runs the action's callback and returns its result */
+	run: (actionId: string, options?: CompanionOptionValues) => Promise<unknown>
 	subscribe: (actionId: string, options: CompanionOptionValues) => Promise<void>
 }
 
@@ -22,8 +23,8 @@ export function setupActions(model?: WingModel): ActionHarness {
 		return def
 	}
 
-	const run = async (actionId: string, options: CompanionOptionValues = {}): Promise<void> => {
-		await definition(actionId).callback(actionEvent(actionId, options), callbackContext)
+	const run = async (actionId: string, options: CompanionOptionValues = {}): Promise<unknown> => {
+		return definition(actionId).callback(actionEvent(actionId, options), callbackContext)
 	}
 
 	const subscribe = async (actionId: string, options: CompanionOptionValues): Promise<void> => {

@@ -1,4 +1,10 @@
-import type { CompanionBooleanFeedbackDefinition, CompanionFeedbackInfo } from '@companion-module/base'
+import type {
+	CompanionBooleanFeedbackDefinition,
+	CompanionFeedbackDefinitionBase,
+	CompanionFeedbackInfo,
+	CompanionValueFeedbackDefinition,
+	JsonValue,
+} from '@companion-module/base'
 import type { InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import type { WingState, WingSubscriptions } from '../state/index.js'
@@ -27,6 +33,8 @@ export enum FeedbackId {
 	ActiveScene = 'active-scene',
 	SofActive = 'sof-active',
 	FxTempo = 'fx-tempo',
+	OscValueMatches = 'osc-value-matches',
+	OscValue = 'osc-value',
 }
 
 export interface FeedbackContext {
@@ -52,21 +60,27 @@ export type WingFeedbackDefinition = Omit<CompanionBooleanFeedbackDefinition, 'c
 	callback: (event: CompanionFeedbackInfo, paths: string[]) => boolean
 }
 
+export type WingValueFeedbackDefinition = Omit<CompanionValueFeedbackDefinition, 'callback' | 'unsubscribe'> & {
+	/** The desk paths the feedback value depends on, for the given options */
+	paths: (event: CompanionFeedbackInfo) => string[]
+	/** Called to get the feedback value, with the paths returned by `paths` for the current options */
+	callback: (event: CompanionFeedbackInfo, paths: string[]) => JsonValue
+}
+
 /**
- * Create a boolean feedback that keeps its path subscriptions in sync with its options.
+ * Wrap a feedback callback so that it keeps the feedback's path subscriptions in sync with its options.
  *
  * API v2 feedbacks have no subscribe hook, so subscriptions are set up in the callback:
  * paths only used by `previousOptions` are dropped, and the current paths are (re-)registered.
  * Registering is idempotent, and only paths new to this feedback instance are requested from the desk.
  * Re-registering on every run also restores subscriptions after the feedback handler is recreated.
  */
-export function createFeedback(
+function withSubscriptions<T>(
 	ctx: FeedbackContext,
-	definition: WingFeedbackDefinition,
-): CompanionBooleanFeedbackDefinition {
-	const { paths, callback, ...rest } = definition
+	paths: (event: CompanionFeedbackInfo) => string[],
+	callback: (event: CompanionFeedbackInfo, paths: string[]) => T,
+): Pick<CompanionFeedbackDefinitionBase, 'unsubscribe'> & { callback: (event: CompanionFeedbackInfo) => T } {
 	return {
-		...rest,
 		callback: (event) => {
 			const currentPaths = paths(event)
 			const current = new Set(currentPaths)
@@ -86,6 +100,24 @@ export function createFeedback(
 			}
 		},
 	}
+}
+
+/** Create a boolean feedback that keeps its path subscriptions in sync with its options. */
+export function createFeedback(
+	ctx: FeedbackContext,
+	definition: WingFeedbackDefinition,
+): CompanionBooleanFeedbackDefinition {
+	const { paths, callback, ...rest } = definition
+	return { ...rest, ...withSubscriptions(ctx, paths, callback) }
+}
+
+/** Create a value feedback that keeps its path subscriptions in sync with its options. */
+export function createValueFeedback(
+	ctx: FeedbackContext,
+	definition: WingValueFeedbackDefinition,
+): CompanionValueFeedbackDefinition {
+	const { paths, callback, ...rest } = definition
+	return { ...rest, ...withSubscriptions(ctx, paths, callback) }
 }
 
 /**

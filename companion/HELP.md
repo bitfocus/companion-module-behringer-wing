@@ -52,7 +52,9 @@ Don't point two subscribing clients (for example two Companion connections, or C
 
 ## OSC
 
-The actions in the OSC category reach any console parameter by its OSC path, including those without a dedicated action. A path must start with `/`, e.g. `/ch/1/fdr`; the hash form (e.g. `/#f50f69f8`) works too. Paths and values can contain variables. A path that is empty or does not start with `/` sends nothing and logs a warning.
+The actions and feedbacks in the OSC category reach any console parameter by its OSC path, including those without a dedicated action or feedback. A path must start with `/`, e.g. `/ch/1/fdr`; the hash form (e.g. `/#f50f69f8`) works too. Paths and values can contain variables. A path that is empty or does not start with `/` does nothing and logs a warning.
+
+### Send OSC
 
 **Send OSC** sends one message. Its **Argument Type** decides what it sends:
 
@@ -63,6 +65,14 @@ The actions in the OSC category reach any console parameter by its OSC path, inc
 - **String**: The value as text.
 
 Example: Path `/ch/1/mute`, Argument Type **Integer**, Value `-1` toggles the mute of channel 1. `-1` as an Integer toggles any on/off parameter.
+
+### Reading values
+
+- **OSC Value** (feedback): the current value. A number in the parameter's own units (e.g. dB for `/ch/1/fdr`) if the console reports one, otherwise its text (e.g. a name).
+- **OSC Value Matches** (feedback): true while the value matches. If the entered value is a number, the comparison uses the number with Equal, Not equal, Less, Less or equal, Greater, or Greater or equal. Otherwise it uses the text with Equal, Not equal or Contains. Less and greater with text are always false. Contains always compares text. With no value known yet, the feedback is false.
+- **Read OSC Value** (action): gets the value from the console and returns it as the action result, so you can store it in a custom variable. If the console does not answer within the Request Timeout, it returns the last known value (or nothing) and logs a warning.
+
+Each feedback gets its path from the console once, when it is added or its path changes, and then follows the console's change events. There is no polling, so a value goes stale while another client (a Rival, see [Subscription](#subscription)) holds the console's subscription. It is current again once the module renews its subscription and the value next changes.
 
 ## Troubleshooting
 
@@ -178,6 +188,7 @@ If you continue to experience issues, you can open an issue on the [GitHub repos
 | Matrix        | Set Direct Input Source            | Set the source of a direct input on a matrix                                                    |
 | Matrix        | Store Direct Input Level           | Store the fader level of a direct input on a matrix                                             |
 | Matrix        | Undo Direct Input Level Adjustment | Undo the previous level adjustment of a direct input on a matrix                                |
+| OSC           | Read OSC Value                     | Get the value at any console path and return it as the action result.                           |
 | OSC           | Send OSC                           | Send an OSC message to any console path, with or without an argument.                           |
 | USB Player    | USB: Playback Action               | Start, stop, pause, jump to previous or next in the USB player.                                 |
 | USB Player    | USB: Record Action                 | Start, stop, pause or create a new file in the USB recorder.                                    |
@@ -185,7 +196,7 @@ If you continue to experience issues, you can open an issue on the [GitHub repos
 
 ### Supported Feedbacks
 
-All feedbacks are boolean feedbacks: they change the button style while their condition is true.
+All feedbacks except "OSC Value" are boolean feedbacks: they change the button style while their condition is true. "OSC Value" is a value feedback: use it in expressions or local variables.
 
 | Category      | Name                  | Description                                                                                 |
 | ------------- | --------------------- | ------------------------------------------------------------------------------------------- |
@@ -208,6 +219,8 @@ All feedbacks are boolean feedbacks: they change the button style while their co
 | FX            | FX Tempo              | Blink in the tempo of the delay time of an FX slot.                                         |
 | IO            | Main/Alt Input Source | React to the selected input source group (Main or Alt).                                     |
 | IO            | AES Status            | Status of an AES connection.                                                                |
+| OSC           | OSC Value Matches     | React to the value at any console path compared to a number or text.                        |
+| OSC           | OSC Value             | The value at any console path: a number in its units, or text.                              |
 | USB Player    | USB Recorder State    | React to the current state of the USB Recorder.                                             |
 | USB Player    | USB Player State      | React to the current state of the USB Player.                                               |
 

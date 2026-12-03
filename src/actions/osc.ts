@@ -1,12 +1,14 @@
-import type { CompanionActionDefinitions } from '@companion-module/base'
+import type { CompanionActionDefinitions, JsonValue } from '@companion-module/base'
 import type { CompanionActionWithCallback } from './common.js'
 import type { InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
-import { getStringWithVariables } from './utils.js'
+import { getOscPath, getStringWithVariables } from './utils.js'
 import { getTextField } from '../choices/common.js'
+import { StateUtil } from '../state/index.js'
 
 export enum OscActionId {
 	SendOsc = 'send-osc',
+	ReadOscValue = 'read-osc-value',
 }
 
 export type OscArgumentType = 'none' | 'auto' | 'int' | 'float' | 'string'
@@ -43,6 +45,7 @@ export function encodeOscArgument(type: OscArgumentType, value: string): Encoded
 
 export function createOscActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions {
 	const send = self.connection!.sendCommand.bind(self.connection)
+	const stateHandler = self.stateHandler!
 	const logger = self.logger
 
 	const actions: { [id in OscActionId]: CompanionActionWithCallback | undefined } = {
@@ -71,9 +74,9 @@ export function createOscActions(self: InstanceBaseExt<WingConfig>): CompanionAc
 				},
 			],
 			callback: async (event) => {
-				const path = getStringWithVariables(event, 'path').trim()
-				if (!path.startsWith('/')) {
-					logger?.warn(`Send OSC skipped: the path "${path}" does not start with /`)
+				const { path, warning } = getOscPath(event)
+				if (warning) {
+					logger?.warn(warning)
 					return
 				}
 				const type = getStringWithVariables(event, 'type', 'auto') as OscArgumentType
@@ -83,6 +86,24 @@ export function createOscActions(self: InstanceBaseExt<WingConfig>): CompanionAc
 					return
 				}
 				await send(path, encoded.argument, encoded.preferFloat)
+			},
+		},
+		[OscActionId.ReadOscValue]: {
+			name: 'Read OSC Value',
+			description: 'Get the value at any console path and return it as the action result.',
+			options: [getTextField('Path', 'path', '', 'A console path, e.g. /ch/1/fdr. The hash form /#… works too.')],
+			hasResult: true,
+			callback: async (event): Promise<JsonValue> => {
+				const { path, warning } = getOscPath(event)
+				if (warning) {
+					logger?.warn(warning)
+					return null
+				}
+				if (!(await stateHandler.getAndWait(path))) {
+					logger?.warn(`Read OSC Value: no answer for ${path}, returning the stored value`)
+				}
+				const value = StateUtil.getOscValue(path, stateHandler.state!)
+				return value.number ?? value.text ?? null
 			},
 		},
 	}

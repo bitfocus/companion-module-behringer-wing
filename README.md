@@ -31,6 +31,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - "Set EQ Band" and "Adjust EQ Band" actions set or adjust the gain, frequency or Q of a WING EQ band on channels, auxes, buses, matrices and mains. Frequency adjusts in octaves, so a rotary encoder can sweep e.g. a matrix low-pass or high-pass. Mains, matrices and buses have no separate low-cut/high-cut filter; their low and high EQ bands do that job (#250)
 - "FX Tap Tempo" action sets the delay time of an FX slot from the interval between button presses, averaged over the last four presses. Works with the Stereo Delay, Ultratap Delay, Tape Delay and Delay/Reverb models. The "FX Tempo" feedback blinks in the slot's delay time, and an FX preset per slot combines both on one button (#244)
 - "Variable groups to skip" advanced option to skip groups of variables, such as sends, talkback assigns or WING Live cards. Skipped groups are not created or fetched, which makes the variable list faster and reduces traffic with the console. No group is skipped by default, so existing connections keep all variables (#204)
+- "OSC Value Matches" and "OSC Value" feedbacks react to the value at any console path: compare it to a number or text, or use it in expressions. "Read OSC Value" action gets the value at a path and returns it as the action result, e.g. for a custom variable. See "OSC" in the help
 
 ### Changed
 

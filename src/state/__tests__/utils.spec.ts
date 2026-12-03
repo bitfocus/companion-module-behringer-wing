@@ -68,4 +68,45 @@ describe('state utils', () => {
 			expect(StateUtil.restoreValueForCommand('/unknown', state)).toBeUndefined()
 		})
 	})
+
+	describe('getOscValue', () => {
+		it('reads a float change event as number and text', () => {
+			state.set('/ch/1/fdr', [{ type: 'f', value: -3 }])
+			expect(StateUtil.getOscValue('/ch/1/fdr', state)).toEqual({ number: -3, text: '-3' })
+		})
+
+		it('reads an integer change event as number and text', () => {
+			state.set('/ch/1/mute', [{ type: 'i', value: 1 }])
+			expect(StateUtil.getOscValue('/ch/1/mute', state)).toEqual({ number: 1, text: '1' })
+		})
+
+		it('reads a string change event as text only, without parsing it', () => {
+			state.set('/ch/1/name', [{ type: 's', value: 'Kick' }])
+			state.set('/ch/1/in/set/g', [{ type: 's', value: '12.5' }])
+			expect(StateUtil.getOscValue('/ch/1/name', state)).toEqual({ text: 'Kick' })
+			expect(StateUtil.getOscValue('/ch/1/in/set/g', state)).toEqual({ text: '12.5' })
+		})
+
+		it('takes the text and the value in its units from a ,sff get reply', () => {
+			state.set('/ch/1/fdr', [
+				{ type: 's', value: '-3.0' },
+				{ type: 'f', value: 0.68 },
+				{ type: 'f', value: -3 },
+			])
+			expect(StateUtil.getOscValue('/ch/1/fdr', state)).toEqual({ number: -3, text: '-3.0' })
+		})
+
+		it('takes the text and the integer value from a ,sfi get reply', () => {
+			state.set('/ch/1/mute', [
+				{ type: 's', value: 'ON' },
+				{ type: 'f', value: 1 },
+				{ type: 'i', value: 1 },
+			])
+			expect(StateUtil.getOscValue('/ch/1/mute', state)).toEqual({ number: 1, text: 'ON' })
+		})
+
+		it('returns nothing for a path with no stored value', () => {
+			expect(StateUtil.getOscValue('/nothing', state)).toEqual({})
+		})
+	})
 })
