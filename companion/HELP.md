@@ -30,6 +30,8 @@ If you find any missing features that you would like to see implemented, please 
 - **Fader Update Rate**: Specifies how often the module sends fader level updates to the console when using smooth fader movements. Lower values result in smoother fades but increase network traffic.
 - **Variable Update Rate**: Specifies the rate at which received console information is processed and variables are updated. Higher values reduce CPU usage but may result in slower variable updates.
 - **Fetch variables on startup**: Requests the values of all variables when the module connects to the console. If disabled, variables fill in as the console reports changes.
+- **Meters**: The strip types to create live meter variables for. None by default. See [Meters](#meters).
+- **Meter Update Rate**: The shortest time between two updates of the meter variables. Lower values make meters smoother but increase CPU usage in Companion.
 
 ### Advanced options
 
@@ -41,6 +43,7 @@ These fields are shown when **Show advanced options** is enabled. There is no gu
 - **Variable groups to skip**: The groups of variables the module does not create, fetch or update: choose from channel, aux, bus and main sends, talkback assigns, USB player and recorder, WING Live cards, show control and GPIO. No group is skipped by default. Skip groups you do not use to make the variable list faster and to reduce traffic with the console. Variables for names, levels, mutes, pan, gain, colors and other basic strip settings, and the status variables, are always created. Changes apply without a restart.
 - **Subscription Interval (ms)**: How often the module renews its subscription. The console drops a subscription that is not renewed within 10 seconds.
 - **Console Port**: The UDP port the module sends to. A WING always uses 2223, so only change this to connect to the WING Emulator. Console discovery always uses 2223.
+- **Console Meter Port**: The TCP port the module asks for meters on. A WING always uses 2222, so only change this to connect to the WING Emulator.
 - **Enable OSC Forwarding**, **OSC Forwarding Host** and **OSC Forwarding Port**: Forward every OSC message received from the console to another host and port, for example to another application that needs the subscription data.
 
 ## Subscription
@@ -49,6 +52,14 @@ This module uses a subscription to receive updates from the console. When any ch
 Unlike other Behringer consoles, the WING series only supports one active subscription at a time, with the most recent one being the **only** receiver.
 
 Don't point two subscribing clients (for example two Companion connections, or Companion and another OSC application) at the same desk, or some of the data will not be coherent. To give another application the same data, use OSC Forwarding (see Advanced options).
+
+## Meters
+
+When you select strip types under **Meters**, the module creates meter variables for every strip of those types: the input and output level of the left and right side, in dB. Channels, auxes, buses, mains and matrices have meters. Values are rounded to 0.5 dB, and anything at or below -90 dB shows as -90. The variables stay empty until the first meter values arrive or the first attempt to get them fails.
+
+Meters use **one extra network connection** to the console, besides the OSC connection: a TCP connection that asks for the meters, and UDP packets that carry them. The console allows a limited number of these connections, shared with WING Edit and other apps. If the meters cannot start or stop later, the module sets them to -90 and keeps trying on its own. Meter problems never change the connection status, since OSC control keeps working without meters.
+
+The **Meters** presets show a meter for every strip of the selected types. To show a meter on another button, add a gauge element to the button and set its value to an expression with the meter variable. Choose the range and colors on the gauge, for example -60 to 0 dB with green, yellow and red. Meter variables also work in expressions and triggers, for example to light a button when a level goes above -6 dB.
 
 ## Troubleshooting
 
@@ -63,6 +74,8 @@ If you experience issues with the module not receiving updates from the console,
 1. Restart the Companion connection to re-establish the subscription.
 2. Ensure that no other application is actively subscribed to the console.
 3. Check the network connection between the Companion host and the console.
+
+If the meter variables stay at -90 while the console shows signal, the console may have no free connection left (close WING Edit or other apps on other computers to test), or a firewall on the Companion host may block the UDP packets the console sends. The Companion log shows a warning with the reason when meters stop.
 
 If you continue to experience issues, you can open an issue on the [GitHub repository](https://github.com/bitfocus/companion-module-behringer-wing/issues) for further assistance.
 
@@ -206,6 +219,7 @@ All feedbacks are boolean feedbacks: they change the button style while their co
 - **Boost & Center**: A button for every channel and aux.
 - **Control**: Talkback A and B, and Lights (Bright and Dark).
 - **FX**: A Tap Tempo button for every FX slot, which blinks in the slot's delay time.
+- **Meters**: A button for every strip of the types selected under **Meters**, with the strip name and two gauges for the left and right output level. The gauges go from -60 to 0 dB: green, yellow from -18 dB and red from -6 dB. To change the range or colors, edit the gauge elements on the button after you add the preset.
 
 The strip buttons show the console's name for the strip, or "Mute CH 1" style text while the name is empty.
 

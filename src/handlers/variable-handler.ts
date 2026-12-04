@@ -7,7 +7,7 @@ import * as ActionUtil from '../actions/utils.js'
 import { IoCommands } from '../commands/io.js'
 import debounceFn, { type DebouncedFunction } from 'debounce-fn'
 import type { ModuleLogger } from '@companion-module/base'
-import { AllVariableGroups, getAllVariables } from '../variables/index.js'
+import { DefaultVariableGroups, getAllVariables } from '../variables/index.js'
 
 const RE_NAME = /^\/(ch|aux|bus|mtx|main|dca|mgrp)\/(\d+)\/\$?name$/
 const STRIPS_WITH_SHOWN_VALUES = new Set(['ch', 'aux', 'mtx', 'main'])
@@ -58,9 +58,9 @@ export class VariableHandler extends EventEmitter {
 	/**
 	 * Define the variables of the given groups, replacing all earlier definitions.
 	 * Emits 'create-variables' with the definitions. Later updates skip the variables of the groups left out.
-	 * @param groups variable groups to define, all by default
+	 * @param groups variable groups to define, by default those that are not opt-in
 	 */
-	setupVariables(groups: readonly string[] = AllVariableGroups): void {
+	setupVariables(groups: readonly string[] = DefaultVariableGroups): void {
 		this.logger?.info('Setting up variables')
 		const vars = getAllVariables(this.model, groups)
 		this.variables = Object.fromEntries(vars.map((v) => [v.variableId, { name: v.name }]))

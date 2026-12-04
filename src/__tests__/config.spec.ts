@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createFakeInstance } from './mock/instance.js'
-import { GetConfigFields, consolePort, loadedVariableGroups } from '../config.js'
+import { GetConfigFields, consolePort, loadedVariableGroups, meterKinds, meterPort } from '../config.js'
 import { getDeskModel } from '../models/index.js'
 import { WingFull } from '../models/full.js'
 import type { WingModel } from '../models/types.js'
@@ -140,9 +140,93 @@ describe('loadedVariableGroups', () => {
 		).toEqual([])
 	})
 
+	it('loads an opt-in meter group only when it is listed in the meter groups', () => {
+		expect(loadedVariableGroups({})).not.toContain('meters-ch')
+		expect(loadedVariableGroups({ meterGroups: [] })).not.toContain('meters-ch')
+		expect(loadedVariableGroups({ meterGroups: ['meters-ch'] })).toContain('meters-ch')
+		expect(loadedVariableGroups({ meterGroups: ['meters-ch'], skippedVariableGroups: ['gpio'] })).toEqual([
+			'channel-sends',
+			'aux-sends',
+			'bus-sends',
+			'main-sends',
+			'talkback',
+			'usb',
+			'wlive',
+			'show-control',
+			'meters-ch',
+		])
+	})
+
 	it('loads every group when the value is missing, so configs need no upgrade', () => {
 		expect(loadedVariableGroups({})).toHaveLength(9)
 		expect(loadedVariableGroups({ skippedVariableGroups: [] })).toHaveLength(9)
+	})
+})
+
+describe('meter fields', () => {
+	const all = fields()
+	const ids = all.map((f) => f.id)
+	const field = (id: string) => all.find((f) => f.id === id)
+
+	it('offers the meter groups in the main section, none selected by default', () => {
+		const meters = field('meterGroups')
+		expect(meters).toMatchObject({ type: 'multidropdown', label: 'Meters', default: [] })
+		expect(meters?.isVisibleExpression).toBeUndefined()
+		expect(meters?.type === 'multidropdown' && meters.choices).toEqual([
+			{ id: 'meters-ch', label: 'Channel meters' },
+			{ id: 'meters-aux', label: 'Aux meters' },
+			{ id: 'meters-bus', label: 'Bus meters' },
+			{ id: 'meters-main', label: 'Main meters' },
+			{ id: 'meters-mtx', label: 'Matrix meters' },
+		])
+		expect(meters?.tooltip).toMatch(/extra network connection/)
+		expect(ids.indexOf('meterGroups')).toBe(ids.indexOf('prefetchVariablesOnStartup') + 1)
+	})
+
+	it('has a meter update rate from 50 to 1000 ms, 10 updates/sec by default', () => {
+		expect(field('meterUpdateRate')).toMatchObject({ type: 'number', min: 50, max: 1000, default: 100 })
+		expect(field('meterUpdateRate')?.label).toBe('Meter Update Rate (10 updates/sec)')
+		expect(fields({ meterUpdateRate: 250 }).find((f) => f.id === 'meterUpdateRate')?.label).toContain('4 updates/sec')
+		expect(ids.indexOf('meterUpdateRate')).toBe(ids.indexOf('meterGroups') + 1)
+	})
+
+	it('has an advanced meter port next to the console port, defaulting to 2222', () => {
+		const port = field('meterPort')
+		expect(port).toMatchObject({
+			type: 'number',
+			label: 'Console Meter Port',
+			min: 1,
+			max: 65535,
+			default: 2222,
+			isVisibleExpression: `$(options:show-advanced-options) == true`,
+		})
+		expect(port?.tooltip).toMatch(/2222/)
+		expect(port?.tooltip).toMatch(/Emulator/)
+		expect(ids.indexOf('meterPort')).toBe(ids.indexOf('consolePort') + 1)
+	})
+})
+
+describe('meterKinds', () => {
+	it('gives the strip kinds of the enabled meter groups', () => {
+		expect(meterKinds({ meterGroups: ['meters-ch'] })).toEqual(['ch'])
+	})
+
+	it('gives the kinds in group order, whatever order they were picked in', () => {
+		expect(meterKinds({ meterGroups: ['meters-mtx', 'meters-aux', 'meters-ch', 'meters-main', 'meters-bus'] })).toEqual(
+			['ch', 'aux', 'bus', 'main', 'mtx'],
+		)
+	})
+
+	it('gives none when no meter group is enabled or the value is missing', () => {
+		expect(meterKinds({ meterGroups: [] })).toEqual([])
+		expect(meterKinds({})).toEqual([])
+	})
+})
+
+describe('meterPort', () => {
+	it('uses the configured port and falls back to 2222', () => {
+		expect(meterPort({ meterPort: 45678 })).toBe(45678)
+		expect(meterPort({})).toBe(2222)
 	})
 })
 

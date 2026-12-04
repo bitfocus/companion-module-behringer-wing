@@ -96,7 +96,7 @@ export interface Emulator {
 	turn(control: string, delta: number): ControlOutcome
 	/** The names directly under a node, in tree order, with `/` as the root; undefined for a leaf or an unknown path. */
 	children(path: string): string[] | undefined
-	/** Returns every value to the startup state. */
+	/** Returns every value to the startup state, with every meter silent and meter noise off. */
 	reset(): void
 	/** The current values that differ from the baseline, in the state-file format, so they load back through `state`. */
 	state(): StartupState
@@ -356,6 +356,8 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 		children: (path) => (path === '/' ? topLevelNames(tree) : childrenOf(path)),
 		reset: () => {
 			values.reset()
+			meters.reset()
+			meters.noise(false)
 		},
 		state: () =>
 			// Values a mode hides are kept: they are stored, and come back when the mode does.

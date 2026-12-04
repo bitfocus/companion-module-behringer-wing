@@ -2,7 +2,14 @@ import type { SomeCompanionConfigField, CompanionVariableValues, ModuleLogger } 
 import { InstanceBase, InstanceStatus, Regex, createModuleLogger } from '@companion-module/base'
 import type { InstanceBaseExt, WingTypes } from './types.js'
 import type { WingConfig } from './config.js'
-import { GetConfigFields, consolePort, loadedVariableGroups } from './config.js'
+import {
+	GetConfigFields,
+	consolePort,
+	loadedVariableGroups,
+	meterKinds,
+	meterPort,
+	meterUpdateRateDefault,
+} from './config.js'
 import { createActions } from './actions/index.js'
 import { GetFeedbacksList } from './feedbacks/index.js'
 import type { OscMessage } from 'osc'
@@ -19,6 +26,9 @@ import { StateHandler } from './handlers/state-handler.js'
 import { FeedbackHandler } from './handlers/feedback-handler.js'
 import { VariableHandler } from './handlers/variable-handler.js'
 import { OscForwarder } from './handlers/osc-forwarder.js'
+import { MeterHandler } from './handlers/meter-handler.js'
+import { buildMeterPlan } from './meters/plan.js'
+import { meterFloorValues } from './meters/protocol.js'
 import debounceFn, { type DebouncedFunction } from 'debounce-fn'
 import { UpgradeScripts } from './upgrades.js'
 
@@ -39,6 +49,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 	transitions: WingTransitions
 	tapTempo: TapTempo
 	oscForwarder: OscForwarder | undefined
+	meterHandler: MeterHandler | undefined
 	logger: ModuleLogger | undefined
 
 	constructor(internal: unknown) {
@@ -80,6 +91,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 		this.setupVariableHandler()
 		this.transitions.setUpdateRate(config.fadeUpdateRate ?? 50)
 		this.setupOscForwarder()
+		this.setupMeterHandler()
 		this.updateActions()
 		this.updateFeedbacks()
 	}
@@ -92,14 +104,19 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 		this.oscForwarder?.close()
 		this.oscForwarder = undefined
 		this.variableHandler?.destroy()
+		this.meterHandler?.destroy()
+		this.meterHandler = undefined
 	}
 
 	async configUpdated(config: WingConfig): Promise<void> {
+		const meterKindsBefore = this.config ? meterKinds(this.config).join() : ''
 		this.config = config
 		this.model = getDeskModel(this.config.model)
 
 		this.stop()
 		this.start(config)
+		// Presets otherwise follow only console updates, so the Meters section would lag behind the config.
+		if (meterKinds(config).join() !== meterKindsBefore) this.updatePresets()
 	}
 
 	getConfigFields(): SomeCompanionConfigField[] {
@@ -112,6 +129,11 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 
 	updateFeedbacks(): void {
 		this.setFeedbackDefinitions(GetFeedbacksList(this))
+	}
+
+	updatePresets(): void {
+		const [presetSections, presetDefinitions] = GetPresets(this)
+		this.setPresetDefinitions(presetSections, presetDefinitions)
 	}
 
 	private setupDeviceDetector(): void {
@@ -132,10 +154,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 	private setupConnectionHandler(): void {
 		this.connection = new ConnectionHandler(this.logger)
 
-		const ipPattern = Regex.IP.replace(/^\/|\/$/g, '')
-		const ipRegex = new RegExp(ipPattern)
-
-		if (!ipRegex.test(this.config.host ?? '')) {
+		if (!isValidHost(this.config.host)) {
 			this.updateStatus(InstanceStatus.BadConfig, 'No host configured')
 		}
 
@@ -152,6 +171,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 			this.updateStatus(InstanceStatus.Ok)
 			this.logger?.info(`Console at ${this.config.host} is answering`)
 			if (recovered) {
+				this.meterHandler?.retryNow()
 				this.connection?.resubscribe()
 				this.runStartupSteps()
 			}
@@ -214,8 +234,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 		this.stateHandler.on('update', () => {
 			this.updateActions()
 			this.updateFeedbacks()
-			const [presetSections, presetDefinitions] = GetPresets(this)
-			this.setPresetDefinitions(presetSections, presetDefinitions)
+			this.updatePresets()
 			this.setActionDefinitions(createActions(this))
 			this.setFeedbackDefinitions(GetFeedbacksList(this))
 			this.checkAllFeedbacks()
@@ -255,6 +274,29 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 		this.variableHandler?.setupVariables(loadedVariableGroups(this.config))
 	}
 
+	/** Opens the Meter Stream when a meter group is enabled. It runs apart from OSC, which works without it. */
+	private setupMeterHandler(): void {
+		const kinds = meterKinds(this.config)
+		if (kinds.length === 0) return
+		const plan = buildMeterPlan(kinds, this.model)
+		if (!isValidHost(this.config.host)) {
+			// Levels from an earlier config would otherwise stay frozen on the gauges.
+			this.setVariableValues(meterFloorValues(plan))
+			return
+		}
+		this.meterHandler = new MeterHandler({
+			host: this.config.host,
+			port: meterPort(this.config),
+			plan,
+			updateRate: this.config.meterUpdateRate ?? meterUpdateRateDefault,
+			logger: this.logger,
+		})
+		this.meterHandler.on('update-variables', (updates: CompanionVariableValues) => {
+			this.setVariableValues(updates)
+		})
+		this.meterHandler.start()
+	}
+
 	private setupOscForwarder(): void {
 		if (!this.oscForwarder) {
 			this.oscForwarder = new OscForwarder(this.logger)
@@ -265,4 +307,10 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 			this.config.oscForwardingPort,
 		)
 	}
+}
+
+const ipRegex = new RegExp(Regex.IP.replace(/^\/|\/$/g, ''))
+
+function isValidHost(host: string | undefined): host is string {
+	return ipRegex.test(host ?? '')
 }

@@ -92,6 +92,27 @@ describe('meter stream', () => {
 		expect(levels(client.packets[0])[0]).toBe(-20)
 	})
 
+	test('reset returns the meters to silence and turns noise off', async () => {
+		emulator.setMeter('ch', 1, -10)
+		emulator.meterNoise(true)
+		emulator.reset()
+		const client = await subscribe(1, [1])
+
+		await packetsIn(client, 100)
+		for (const packet of client.packets) expect(levels(packet).slice(0, 4)).toEqual([-128, -128, -128, -128])
+	})
+
+	test('reset stops the noise on meters set afterwards', async () => {
+		emulator.meterNoise(true)
+		emulator.reset()
+		emulator.setMeter('ch', 1, -10)
+		const client = await subscribe(1, [1])
+
+		await packetsIn(client, 200)
+		expect(client.packets.length).toBeGreaterThan(0)
+		for (const packet of client.packets) expect(levels(packet)[0]).toBe(-10)
+	})
+
 	test('stops 5 s after the last renewal', async () => {
 		const client = await subscribe(1, [1])
 		vi.advanceTimersByTime(4_000)
