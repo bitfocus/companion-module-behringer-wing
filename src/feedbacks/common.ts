@@ -69,11 +69,22 @@ const levelComparisonOptions = [
 			getIdLabelPair('ge', 'Greater or equal'),
 			getIdLabelPair('lt', 'Less than'),
 			getIdLabelPair('le', 'Less or equal'),
+			getIdLabelPair('unity', 'At unity (0 dB)'),
+			getIdLabelPair('down', 'At -oo'),
 		],
 		'gt',
-		'Equal allows a difference of up to 0.05 dB',
+		'Equal and At unity allow a difference of up to 0.05 dB',
 	),
-	GetNumberField('Level (dB)', 'level', -144, 10, 0.1, 0, true, '-144 dB means the fader is fully down'),
+	GetNumberField(
+		'Level (dB)',
+		'level',
+		-144,
+		10,
+		0.1,
+		0,
+		true,
+		'-144 dB means the fader is fully down. Not used by At unity and At -oo',
+	),
 ]
 
 const PROCESSES = {
@@ -148,9 +159,12 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 		if (!cmd) return false
 		const level = StateUtil.getNumberFromState(cmd, state)
 		if (level === undefined) return false
+		const comparison = ActionUtil.getStringWithVariables(event, 'comparison')
+		if (comparison === 'unity') return compareLevel(level, 'eq', 0)
+		if (comparison === 'down') return compareLevel(level, 'eq', FADER_DOWN_DB)
 		const threshold = ActionUtil.getNumberWithVariables(event, 'level', NaN)
 		if (isNaN(threshold)) return false
-		return compareLevel(level, ActionUtil.getStringWithVariables(event, 'comparison'), threshold)
+		return compareLevel(level, comparison, threshold)
 	}
 
 	return {
@@ -220,7 +234,8 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 		[FeedbackId.FaderLevel]: createFeedback(ctx, {
 			type: 'boolean',
 			name: 'Fader Level',
-			description: 'React to a strip, matrix direct input or monitor level compared to a level in dB',
+			description:
+				'React to a strip, matrix direct input or monitor level compared to a level in dB, or at unity or -oo',
 			options: [GetDropdown('Selection', 'sel', faderLevelChoices), ...levelComparisonOptions],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			paths: (event) => {
@@ -232,7 +247,7 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 		[FeedbackId.SendLevel]: createFeedback(ctx, {
 			type: 'boolean',
 			name: 'Send Level',
-			description: "React to a send's level compared to a level in dB",
+			description: "React to a send's level compared to a level in dB, or at unity or -oo",
 			options: [...GetSendSourceDestinationFields(allSendSources, sendDestinations), ...levelComparisonOptions],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			paths: (event) => {

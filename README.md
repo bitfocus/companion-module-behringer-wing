@@ -24,6 +24,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - "Strip Look" feedback gives a button the colour and name of a channel, aux, bus, matrix, main or DCA, and follows changes on the console. It can apply the colour, the name or both, and picks black or white text to stay readable, which you can turn off to keep the button's own text colour (#333)
 - "Fader Level" and "Send Level" feedbacks are true when a fader or send is above, below or at a level in dB (#205)
 - "Fade Running" feedback is true while a fade started by this module (a level with a fade time) is still running on a fader or send, or on any target, so a button can show it is busy (#341)
+- "Fader Level" and "Send Level" feedbacks can test "At unity (0 dB)" and "At -oo" without entering a level. At unity allows 0.05 dB for the console's rounding (#336)
 - "Console Port" advanced option, to connect to the WING Emulator instead of a console
 - Status variables `last_msg_received_timestamp`, `last_msg_path` and `last_msg_value` for the last message received from the console
 - Effective level variables (`ch1_effective_level`, and the same for auxes, buses, matrices and mains) hold a strip's level as affected by DCAs and, for a linked main, by Main Link. The `_level` variables hold the fader position

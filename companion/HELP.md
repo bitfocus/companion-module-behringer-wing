@@ -221,8 +221,8 @@ Most feedbacks are boolean feedbacks: they change the button style while their c
 | Cards         | WLive Playback State  | React to the playback state of a WLive Card.                                                                                   |
 | Common        | Mute                  | React to a change in a channel's mute state, optionally including DCA and mute group mutes.                                    |
 | Common        | Send Mute             | React to a change in a channel's send mute state.                                                                              |
-| Common        | Fader Level           | React to a strip, matrix direct input or monitor level compared to a level in dB.                                              |
-| Common        | Send Level            | React to a send's level compared to a level in dB.                                                                             |
+| Common        | Fader Level           | React to a strip, matrix direct input or monitor level compared to a level in dB, or at unity or -oo.                          |
+| Common        | Send Level            | React to a send's level compared to a level in dB, or at unity or -oo.                                                         |
 | Common        | Fade Running          | React while a fade started by this module runs on a fader or send, or on any target.                                           |
 | Common        | Solo                  | React to a change in a channel's solo state.                                                                                   |
 | Common        | Insert On             | React to a change for an insert on a channel, aux, bus, matrix or main.                                                        |
