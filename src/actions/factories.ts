@@ -105,6 +105,8 @@ export interface NumericFamily {
 	 * and false when subscribing, so invalid targets are reported once per press rather than per option change.
 	 */
 	path: (event: CompanionActionInfo, log: boolean) => string | undefined
+	/** Learn reads the first path. */
+	setPaths?: (event: CompanionActionInfo, log: boolean) => string[]
 	/** Option id of the Set value, also the id `learn` fills in. */
 	valueId: string
 	/** Set value field plus its fade fields. */
@@ -160,15 +162,28 @@ export function numericFamily(ctx: FamilyContext, f: NumericFamily): Record<Fami
 		}),
 	}
 
+	const setPaths =
+		f.setPaths ??
+		((event: CompanionActionInfo, log: boolean) => {
+			const cmd = f.path(event, log)
+			return cmd === undefined ? [] : [cmd]
+		})
+
 	return {
 		set: {
 			...f.text.set,
 			options: [...(f.setTargetOptions ?? f.targetOptions), ...f.setFields],
-			callback: withPath((cmd, event) => run(cmd, event, ActionUtil.getNumberWithVariables(event, f.valueId))),
-			...subscription,
+			callback: async (event) => {
+				const value = ActionUtil.getNumberWithVariables(event, f.valueId)
+				for (const cmd of setPaths(event, true)) run(cmd, event, value)
+			},
+			subscribe: (event) => {
+				for (const cmd of setPaths(event, false)) ctx.ensureLoaded(cmd)
+			},
+			optionsToMonitorForSubscribe: f.optionsToMonitorForSubscribe,
 			...(f.learn && {
 				learn: async (event: CompanionActionInfo) => {
-					const cmd = f.path(event, false)
+					const [cmd] = setPaths(event, false)
 					if (cmd === undefined) return undefined
 					return { [f.valueId]: StateUtil.getNumberFromState(cmd, state) }
 				},

@@ -286,4 +286,17 @@ export const UpgradeScripts: CompanionStaticUpgradeScript<WingConfig>[] = [
 		}
 		return { updatedConfig: null, updatedActions, updatedFeedbacks: [] }
 	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
+	// From of the Set Send actions became a multi-select (v3.0.0). Expressions stay: the actions read their text as a
+	// comma-separated list.
+	((_context, props): CompanionStaticUpgradeResult<WingConfig, undefined> => {
+		const multiSource = ['set-send-fader', 'set-send-panorama', 'set-send-mute', 'set-send-tap']
+		const updatedActions = props.actions.filter((action) => {
+			const src = action.options.src
+			return multiSource.includes(action.actionId) && src?.isExpression === false && typeof src.value === 'string'
+		})
+		for (const action of updatedActions) {
+			action.options.src = { isExpression: false, value: [action.options.src!.value as string] }
+		}
+		return { updatedConfig: null, updatedActions, updatedFeedbacks: [] }
+	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
 ]

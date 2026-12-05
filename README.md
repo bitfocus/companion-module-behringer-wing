@@ -47,6 +47,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - "Connection State" feedback shows whether the module is connected, still connecting or timed out, or connected to a console of another model than the configured one. The model comes from the console's own identity reply
 - "Copy Strip Settings" action copies the EQ, dynamics, gate and filter of a strip, any combination of them and with their models, to other strips of the same type
 - The Emulator answers node data: `,s *` on a node returns its settings as one `name=value` string, and a `name=value` string sent to a node sets several parameters at once
+- "Set Send Level", "Set Send Panorama", "Set Send Mute" and "Set Send Tap" take one or more sources in From, so one press sets e.g. all channels to Bus 3 post-fader. Sources that can't send to the destination are skipped with one warning, and the rest are still set. Existing actions are converted to a one-source list by an upgrade script. In expression mode, From takes a list or comma-separated text such as `/ch/1,/ch/2` (#372)
 
 ### Changed
 

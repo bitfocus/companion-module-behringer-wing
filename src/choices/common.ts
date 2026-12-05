@@ -1,6 +1,7 @@
 import type {
 	CompanionInputFieldCheckbox,
 	CompanionInputFieldDropdown,
+	CompanionInputFieldMultiDropdown,
 	CompanionInputFieldNumber,
 	CompanionInputFieldStaticText,
 	CompanionInputFieldTextInput,
@@ -231,6 +232,29 @@ export function GetSendSourceDestinationFields(
 		GetDropdown('To', 'dest', sendDestinations, undefined, MainSendNote),
 		{ type: 'static-text', id: 'send_dest_note', label: '', value: MainSendNote },
 	]
+}
+
+/** An expression may give a comma-separated text, which Companion rejects without `allowInvalidValues`. */
+export function GetSendSourcesDropdown(sendSources: DropdownChoice[]): CompanionInputFieldMultiDropdown {
+	return {
+		type: 'multidropdown',
+		label: 'From',
+		id: 'src',
+		choices: sendSources,
+		default: sendSources.length > 0 ? [sendSources[0].id] : [],
+		minSelection: 1,
+		sortSelection: true,
+		allowInvalidValues: true,
+		expressionDescription: `A list, or a text such as "/ch/1,/ch/2". ${GetChoiceIdDescription(sendSources)}`,
+	}
+}
+
+export function GetSendSourcesDestinationFields(
+	sendSources: DropdownChoice[],
+	sendDestinations: DropdownChoice[],
+): [CompanionInputFieldMultiDropdown, CompanionInputFieldDropdown, CompanionInputFieldStaticText] {
+	const [, dest, note] = GetSendSourceDestinationFields(sendSources, sendDestinations)
+	return [GetSendSourcesDropdown(sendSources), dest, note]
 }
 
 export function GetColorDropdown(id: string, label?: string): CompanionInputFieldDropdown {

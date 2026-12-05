@@ -1,4 +1,4 @@
-actions 107 fc07578f23655b65
+actions 107 58dc16750d8579a5
 feedbacks 32 de538b89a1ebae33
 variables 5770 dad674ec5da5d649
 presetSections 6 9aaab5ef267009e0
@@ -36,14 +36,14 @@ actions/set-eq-on 19aaa9b5bd0e
 actions/set-eq-band 32a4765cee78
 actions/delta-eq-band 6b0967bf5efd
 actions/set-dynamics-on c3df73347e9f
-actions/set-send-fader b7eeb9467ccc
+actions/set-send-fader 7acf79c5e88d
 actions/store-send-fader 90ae9a4ed72c
 actions/restore-send-fader 05cf202ed733
 actions/delta-send-fader f5a688f80c8f
 actions/undo-send-fader 21c68384824c
-actions/set-send-mute 4e4125d4ce7e
-actions/set-send-tap d02906fd37a2
-actions/set-send-panorama ef39d0890b9a
+actions/set-send-mute a3b119d7f726
+actions/set-send-tap 303760687763
+actions/set-send-panorama a42660cfd10f
 actions/store-send-panorama b78f641468a9
 actions/restore-send-panorama b98f151c734a
 actions/delta-send-panorama 75a1a6071c6e
