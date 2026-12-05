@@ -225,6 +225,7 @@ All feedbacks except "OSC Value" are boolean feedbacks: they change the button s
 | Common        | Send Level            | React to a send's level compared to a level in dB.                                          |
 | Common        | Solo                  | React to a change in a channel's solo state.                                                |
 | Common        | Insert On             | React to a change for an insert on a channel, aux, bus, matrix or main.                     |
+| Common        | Changed Since Stored  | React when a level, gain or OSC Value has moved away from what its Store action saved.      |
 | Configuration | Solo Dim              | React to the dim state of the solo output.                                                  |
 | Configuration | Solo Mono             | React to the mono state of the solo output.                                                 |
 | Configuration | Solo LR Swap          | React to the left-right channel swap state of the solo output.                              |
