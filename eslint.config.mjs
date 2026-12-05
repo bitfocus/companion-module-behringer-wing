@@ -7,8 +7,8 @@ const baseConfig = await generateEslintConfig({
 export default [
 	...baseConfig,
 	{
-		// Test-only dependencies are not part of the published package
-		files: ['**/__tests__/**/*', 'test/**/*', 'vitest.config.mjs'],
+		// Test and Live Run dependencies are not part of the published package
+		files: ['**/__tests__/**/*', 'test/**/*', 'live/**/*', 'vitest.config.mjs'],
 		rules: {
 			'n/no-unpublished-import': 'off',
 		},

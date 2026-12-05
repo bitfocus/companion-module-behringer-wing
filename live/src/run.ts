@@ -1,0 +1,361 @@
+import { InstanceStatus } from '@companion-module/base'
+import { startEmulator, type Emulator } from '../../emulator/src/index.ts'
+import { startModuleHost, type ModuleHost } from '../../test/harness/module-host.ts'
+import type { ConsoleModel } from './console.ts'
+import { readDefinitions } from './definitions.ts'
+import { openOscClient, type OscClient, type Reading } from './osc-client.ts'
+import { planCases, selectCases, type CaseStep, type LiveCase, type Options, type Selection } from './plan.ts'
+import type { Sandbox } from './sandbox.ts'
+import type { SnapshotStore } from './snapshot.ts'
+
+export type CaseStatus = 'pass' | 'fail' | 'unverified'
+
+export interface Check {
+	step: string
+	path: string
+	before: string
+	expected: string
+	actual: string
+	ok: boolean
+}
+
+export interface CaseResult {
+	id: string
+	category: LiveCase['category']
+	tier: LiveCase['tier']
+	actions: { actionId: string; name: string; options: Options }[]
+	status: CaseStatus
+	reason?: string
+	checks: Check[]
+	/** Warnings and errors the module logged while the case ran on the console. */
+	logs: string[]
+	/** Reported apart from the status: whether the matching feedback showed the value afterwards. */
+	feedback?: 'followed' | 'did not follow'
+	durationMs: number
+}
+
+export interface RunResult {
+	cases: CaseResult[]
+	skipped: { id: string; category: LiveCase['category']; tier: LiveCase['tier']; actions: string[]; reason: string }[]
+	restore: { ok: boolean; failed: string[] }
+	aborted: boolean
+	durationMs: number
+}
+
+export interface RunOptions {
+	target: { host: string; port: number }
+	model: ConsoleModel
+	sandbox: Sandbox
+	selection: Selection
+	/** On disk for a console, so `--restore` works after a hard kill; absent, the snapshot stays in memory. */
+	snapshots?: SnapshotStore
+	setPaceMs?: number
+	getTimeoutMs?: number
+	getRetries?: number
+	signal?: AbortSignal
+	onCase?: (result: CaseResult) => void
+}
+
+/** Enough for the module's 20 ms message debounce and a reply on a local network. */
+const SETTLE_MS = 150
+
+const sleep = async (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+
+async function startHost(port: number, host: string, model: ConsoleModel): Promise<ModuleHost> {
+	const moduleHost = await startModuleHost({
+		consolePort: port,
+		consoleHost: host,
+		// Variables are not checked yet, so their prefetch would only add load on the console.
+		config: { model: model as never, prefetchVariablesOnStartup: false },
+		passTime: sleep,
+		deviceDetector: false,
+	})
+	await moduleHost.until(() => moduleHost.status.status === InstanceStatus.Ok, { timeout: 10_000 })
+	return moduleHost
+}
+
+function parseNumber(text: string): number | undefined {
+	const trimmed = text.trim()
+	if (trimmed === '-oo') return -Infinity
+	const kilo = /^(\d+)k(\d*)$/.exec(trimmed)
+	if (kilo) return Number(`${kilo[1]}.${kilo[2] || '0'}`) * 1000
+	const parsed = Number(trimmed)
+	return trimmed === '' || Number.isNaN(parsed) ? undefined : parsed
+}
+
+/** The console rounds its ascii text, so numbers match within the last printed digit. */
+export function sameValue(expected: string, actual: string): boolean {
+	if (expected === actual) return true
+	const [a, b] = [parseNumber(expected), parseNumber(actual)]
+	if (a === undefined || b === undefined) return false
+	if (a === b) return true
+	return Math.abs(a - b) <= Math.max(0.051, Math.abs(a) * 0.005)
+}
+
+const fadeOf = (step: CaseStep): number =>
+	typeof step.options.fadeDuration === 'number' ? step.options.fadeDuration : 0
+
+const isSet = (entry: { direction: string; address: string; args: unknown[] }): boolean =>
+	entry.direction === 'in' && entry.args.length > 0 && entry.address !== '/?' && !entry.address.startsWith('/*')
+
+interface Oracle {
+	emulator: Emulator
+	host: ModuleHost
+}
+
+/** Returns the Emulator to its startup state and makes its module re-read what changed, since a reset sends no event. */
+async function resetOracle(oracle: Oracle): Promise<void> {
+	const dirty = Object.keys(oracle.emulator.state())
+	oracle.emulator.reset()
+	await Promise.all(dirty.map(async (path) => oracle.host.instance.stateHandler?.getAndWait(path)))
+}
+
+async function press(host: ModuleHost, step: CaseStep, options: Options): Promise<string | undefined> {
+	try {
+		await host.placeAction(step.actionId, options).press()
+		await host.advance(fadeOf(step) + SETTLE_MS)
+		return undefined
+	} catch (error) {
+		return error instanceof Error ? error.message : String(error)
+	}
+}
+
+/** The paths a case sets, found by pressing it on the Emulator from its startup state. */
+async function discoverPaths(oracle: Oracle, planned: LiveCase): Promise<{ paths: string[]; unknown: string[] }> {
+	await resetOracle(oracle)
+	const seen = new Set<string>()
+	const stop = oracle.emulator.onLog((entry) => {
+		if (isSet(entry)) seen.add(entry.address)
+	})
+	for (const step of planned.steps) await press(oracle.host, step, withDelta(step, 1))
+	stop()
+	const paths: string[] = []
+	const unknown: string[] = []
+	for (const path of seen) {
+		try {
+			oracle.emulator.get(path)
+			paths.push(path)
+		} catch {
+			// `/$ctl/lib` and similar nodes are asked for by the module, not set
+			if (oracle.emulator.children(path) === undefined) unknown.push(path)
+		}
+	}
+	return { paths, unknown }
+}
+
+function withDelta(step: CaseStep, sign: number): Options {
+	if (!step.delta) return step.options
+	return { ...step.options, [step.delta.option]: sign * step.delta.magnitude }
+}
+
+/** Away from the nearer end: an Adjust that clamps cannot be undone exactly. */
+function deltaSign(before: string | undefined): number {
+	const value = before === undefined ? undefined : parseNumber(before)
+	return value !== undefined && value > 0 ? -1 : 1
+}
+
+interface Expectation {
+	steps: { step: CaseStep; options: Options; values: Map<string, string> }[]
+	error?: string
+}
+
+async function seedOracle(oracle: Oracle, readings: Reading[]): Promise<void> {
+	await resetOracle(oracle)
+	for (const reading of readings) oracle.emulator.edit(reading.path, reading.ascii)
+	await oracle.host.advance(SETTLE_MS)
+	await Promise.all(readings.map(async (r) => oracle.host.instance.stateHandler?.getAndWait(r.path)))
+}
+
+/** Presses the case on the Emulator, seeded with the console's values, and keeps what each step left on each path. */
+async function expectOnOracle(oracle: Oracle, planned: LiveCase, readings: Reading[]): Promise<Expectation> {
+	const sign = deltaSign(readings[0]?.ascii)
+	const pressAll = async (firstOptions?: Options): Promise<Expectation> => {
+		await seedOracle(oracle, readings)
+		const steps: Expectation['steps'] = []
+		for (const [index, step] of planned.steps.entries()) {
+			const options = index === 0 && firstOptions ? firstOptions : withDelta(step, sign)
+			const error = await press(oracle.host, step, options)
+			if (error) return { steps, error }
+			const values = new Map(readings.map((r) => [r.path, oracle.emulator.get(r.path).ascii]))
+			steps.push({ step, options, values })
+		}
+		return { steps }
+	}
+	const first = await pressAll()
+	const onlyStep = planned.steps.length === 1 ? planned.steps[0] : undefined
+	const changedNothing = readings.every((r) => first.steps[0]?.values.get(r.path) === r.ascii)
+	if (!first.error && onlyStep?.alternative && changedNothing) return pressAll(onlyStep.alternative)
+	return first
+}
+
+/**
+ * One Live Run: plans the cases on an Emulator, snapshots every path they touch on the target, runs each case through
+ * the real module and reads it back with its own OSC client, then puts every path back and checks it.
+ */
+export async function runLive(options: RunOptions): Promise<RunResult> {
+	options.snapshots?.assertNonePending()
+	const started = Date.now()
+	const aborted = (): boolean => options.signal?.aborted === true
+
+	const oracleEmulator = await startEmulator({ model: options.model })
+	let oracleHost: ModuleHost | undefined
+	let target: ModuleHost | undefined
+	let client: OscClient | undefined
+	const snapshot = new Map<string, Reading>()
+	const cases: CaseResult[] = []
+	let restore: RunResult['restore'] = { ok: true, failed: [] }
+	let skipped: RunResult['skipped'] | undefined
+
+	try {
+		oracleHost = await startHost(oracleEmulator.port, '127.0.0.1', options.model)
+		const oracle: Oracle = { emulator: oracleEmulator, host: oracleHost }
+		const selected = selectCases(planCases(readDefinitions(oracleHost.instance), options.sandbox), options.selection)
+		skipped = selected.skipped.map(({ case: c, reason }) => ({
+			id: c.id,
+			category: c.category,
+			tier: c.tier,
+			actions: c.steps.map((s) => s.actionId),
+			reason,
+		}))
+
+		const discovered = new Map<string, { paths: string[]; unknown: string[] }>()
+		for (const planned of selected.run) discovered.set(planned.id, await discoverPaths(oracle, planned))
+		await resetOracle(oracle)
+
+		client = await openOscClient({
+			host: options.target.host,
+			port: options.target.port,
+			setPaceMs: options.setPaceMs,
+			timeoutMs: options.getTimeoutMs,
+			retries: options.getRetries,
+		})
+		const unreadable = new Set<string>()
+		const allPaths = new Set([...discovered.values()].flatMap((d) => d.paths))
+		for (const path of allPaths) {
+			const reading = await client.get(path).catch(() => undefined)
+			if (reading) snapshot.set(path, reading)
+			else unreadable.add(path)
+		}
+		options.snapshots?.save({
+			host: options.target.host,
+			port: options.target.port,
+			takenAt: new Date().toISOString(),
+			readings: [...snapshot.values()],
+		})
+
+		target = await startHost(options.target.port, options.target.host, options.model)
+
+		for (const planned of selected.run) {
+			if (aborted()) break
+			const result = await runCase(planned, discovered.get(planned.id)!, unreadable, snapshot, oracle, target, client)
+			cases.push(result)
+			options.onCase?.(result)
+		}
+	} finally {
+		if (client) {
+			const failed: string[] = []
+			for (const reading of snapshot.values()) {
+				if (!(await client.restore(reading))) failed.push(reading.path)
+			}
+			restore = { ok: failed.length === 0, failed }
+			if (restore.ok) options.snapshots?.markRestored()
+			await client.close()
+		}
+		await target?.stop()
+		await oracleHost?.stop()
+		await oracleEmulator.stop()
+	}
+	return { cases, skipped: skipped ?? [], restore, aborted: aborted(), durationMs: Date.now() - started }
+}
+
+async function runCase(
+	planned: LiveCase,
+	discovered: { paths: string[]; unknown: string[] },
+	unreadable: Set<string>,
+	snapshot: Map<string, Reading>,
+	oracle: Oracle,
+	target: ModuleHost,
+	client: OscClient,
+): Promise<CaseResult> {
+	const started = Date.now()
+	const base = {
+		id: planned.id,
+		category: planned.category,
+		tier: planned.tier,
+		actions: planned.steps.map((s) => ({ actionId: s.actionId, name: s.name, options: s.options })),
+		checks: [] as Check[],
+		logs: [] as string[],
+	}
+	const done = (status: CaseStatus, reason?: string, extra: Partial<CaseResult> = {}): CaseResult => ({
+		...base,
+		status,
+		...(reason && { reason }),
+		...extra,
+		durationMs: Date.now() - started,
+	})
+
+	if (discovered.unknown.length > 0) {
+		return done('unverified', `the Emulator does not know ${discovered.unknown.join(', ')}`)
+	}
+	if (discovered.paths.length === 0) return done('unverified', 'the action set nothing on the Emulator')
+	const missing = discovered.paths.filter((p) => unreadable.has(p))
+	if (missing.length > 0) return done('unverified', `the console did not answer for ${missing.join(', ')}`)
+
+	const readings = discovered.paths.map((p) => snapshot.get(p)!)
+	const expectation = await expectOnOracle(oracle, planned, readings)
+	if (expectation.error) return done('fail', `the press threw on the Emulator: ${expectation.error}`)
+
+	const sync = async (): Promise<void> => {
+		await Promise.all(readings.map(async (r) => target.instance.stateHandler?.getAndWait(r.path)))
+	}
+	await sync()
+	const logStart = target.logs.length
+	let failure: string | undefined
+	try {
+		for (const { step, options, values } of expectation.steps) {
+			const error = await press(target, step, options)
+			if (error) {
+				failure = `the press threw: ${error}`
+				break
+			}
+			for (const reading of readings) {
+				const actual = await client.get(reading.path).then(
+					(r) => r.ascii,
+					() => '(no reply)',
+				)
+				const expected = values.get(reading.path)!
+				base.checks.push({
+					step: step.actionId,
+					path: reading.path,
+					before: reading.ascii,
+					expected,
+					actual,
+					ok: sameValue(expected, actual),
+				})
+			}
+		}
+		base.logs.push(
+			...target.logs
+				.slice(logStart)
+				.filter((l) => l.level === 'warn' || l.level === 'error')
+				.map((l) => `${l.level}: ${l.message}`),
+		)
+
+		let feedback: CaseResult['feedback']
+		if (planned.feedback && !failure) {
+			const placed = target.placeFeedback(planned.feedback.feedbackId, planned.feedback.options)
+			await target.advance(SETTLE_MS * 2)
+			feedback = placed.value === true ? 'followed' : 'did not follow'
+		}
+
+		const extra = feedback ? { feedback } : {}
+		if (failure) return done('fail', failure, extra)
+		const wrong = base.checks.filter((c) => !c.ok)
+		if (wrong.length > 0) return done('fail', `${wrong.length} read-back(s) differ from the Emulator`, extra)
+		if (base.logs.length > 0) return done('fail', 'the module logged a warning or error', extra)
+		return done('pass', undefined, extra)
+	} finally {
+		for (const reading of readings) await client.restore(reading)
+		await sync()
+	}
+}
