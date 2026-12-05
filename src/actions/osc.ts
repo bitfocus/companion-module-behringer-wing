@@ -106,6 +106,8 @@ export function createOscActions(self: InstanceBaseExt<WingConfig>): CompanionAc
 		await stateHandler.getAndWait(path)
 		return StateUtil.getOscValue(path, stateHandler.state!).number
 	}
+	// A slower answer to an earlier Adjust must not replace the change a later one recorded.
+	const latestAdjust = new Map<string, symbol>()
 	const noNumber = (action: string, path: string) => logger?.warn(`${action} skipped: no number known for ${path}`)
 
 	const actions: { [id in OscActionId]: CompanionActionWithCallback | undefined } = {
@@ -195,12 +197,17 @@ export function createOscActions(self: InstanceBaseExt<WingConfig>): CompanionAc
 			callback: withPath(async (path, event) => {
 				const current = await numberAt(path)
 				if (current === undefined) return noNumber('Adjust OSC Value', path)
-				const delta = getNumberWithVariables(event, 'delta')
-				const target = current + delta
+				const target = current + getNumberWithVariables(event, 'delta')
 				const state = stateHandler.state!
-				state.storeDelta(path, delta)
+				const adjust = Symbol()
+				latestAdjust.set(path, adjust)
 				transitions.run(path, current, target, 0)
 				state.set(path, [{ type: 'f', value: target }])
+				// The console clamps to a range the module does not know for an arbitrary path.
+				await stateHandler.getAndWait(path)
+				if (latestAdjust.get(path) !== adjust) return
+				latestAdjust.delete(path)
+				state.storeDelta(path, (StateUtil.getOscValue(path, state).number ?? target) - current)
 			}),
 			...subscription,
 		},

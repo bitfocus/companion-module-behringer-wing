@@ -204,16 +204,16 @@ describe('Set OSC Value family', () => {
 			['/ch/1/in/set/trim', 3.5, true],
 			['/ch/1/in/set/trim', 2, true],
 		])
-		expect(h.fake.getAndWait).not.toHaveBeenCalled()
+		expect(h.fake.getAndWait.mock.calls).toEqual([['/ch/1/in/set/trim']])
 	})
 
-	it('Adjust with nothing stored gets the value first', async () => {
+	it('Adjust with nothing stored gets the value first, then what the console kept', async () => {
 		h.fake.getAndWait.mockImplementation(async (path) => {
 			h.fake.setDesk(path, -10)
 			return true
 		})
 		await h.run(OscActionId.AdjustOscValue, { path: '/ch/1/fdr', delta: -2 })
-		expect(h.fake.getAndWait.mock.calls).toEqual([['/ch/1/fdr']])
+		expect(h.fake.getAndWait.mock.calls).toEqual([['/ch/1/fdr'], ['/ch/1/fdr']])
 		expect(h.fake.sendCommand.mock.calls).toEqual([['/ch/1/fdr', -12, true]])
 	})
 

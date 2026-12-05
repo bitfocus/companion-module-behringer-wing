@@ -71,8 +71,8 @@ Example: Path `/ch/1/mute`, Argument Type **Integer**, Value `-1` toggles the mu
 These actions work on numbers only, in the parameter's own units (e.g. dB for `/ch/1/fdr`). They send the number as a float and do not clamp it: the console limits it to the parameter's range. A path that holds only text, such as a name, sends nothing and logs a warning.
 
 - **Set OSC Value**: sets the number, with an optional fade. Fades move linearly in the parameter's units. **Learn** fills in the current value.
-- **Adjust OSC Value**: adds an amount to the current value at once, and remembers the amount for Undo.
-- **Undo OSC Adjust**: takes back the last Adjust on that path, with an optional fade. Only the last Adjust per path is remembered.
+- **Adjust OSC Value**: adds an amount to the current value at once. It then asks the console for the value it kept, and remembers the change for Undo.
+- **Undo OSC Adjust**: takes back the change the last Adjust made on that path, with an optional fade. If the console stopped the Adjust at the end of the range, Undo returns to the value before Adjust. Only the last Adjust per path is remembered.
 - **Store OSC Value**: remembers the current value for a later Restore.
 - **Restore OSC Value**: sets the stored value again, with an optional fade. A stored value is restored once; store it again for the next Restore.
 

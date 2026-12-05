@@ -73,6 +73,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - Fades no longer report a false "Illegal value for fader" error for normal dB values. A fade to a value outside -144 to +10 dB is logged as a warning in the Companion log
 - The `desk_ip` and `desk_name` variables are filled with the console's IP address and name (#185)
 - Channel, aux, matrix and main color variables no longer jump between the strip's own color and its input source's color. Like the name variables, they hold the color the console shows (#285)
+- Undo after an Adjust that hit the end of the range returns to the value before Adjust. Before, Undo took back the full amount asked for: a fader at +3.7 dB adjusted by +57 dB stopped at +10 dB, and Undo then moved it to -47 dB. This applies to gain, fader level, panorama, send level, send panorama, matrix direct input level and Adjust OSC Value. Adjust now also stops at the end of the range itself, so a fade to the limit takes the full fade time. If the value moved between Adjust and Undo, Undo keeps that move
 - Fader and mute changes made by other OSC clients (or by the module itself) now reach the `_level` and `_mute` variables and the feedbacks that read them, such as "Mute" and "Fader Level" (#285)
 - "Set Channel EQ Model" with Mach EQ4 sets the model. Existing actions are updated by an upgrade script
 - Disabling or reconfiguring the connection while it still loads the variables on startup no longer causes "Not running" errors in the log

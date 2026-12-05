@@ -79,6 +79,17 @@ export interface FamilyContext {
 	logger: ModuleLogger | undefined
 }
 
+/** Keeps a value within `min`..`max`, as the console does. */
+export const withinRange =
+	(min: number, max: number) =>
+	(value: number): number =>
+		Math.min(Math.max(value, min), max)
+
+/** The level a fader or send ends at on the console: at most +10 dB, and -oo (-144 dB) at or below -90 dB. */
+export function faderLevel(db: number): number {
+	return db <= -90 ? -144 : Math.min(db, 10)
+}
+
 export type FamilyRole = 'set' | 'store' | 'restore' | 'delta' | 'undo'
 
 export interface NumericFamily {
@@ -104,13 +115,15 @@ export interface NumericFamily {
 	mapLinearToDb: boolean
 	/** Adjust starts from at least this value, so a step up from -oo is audible. */
 	floor?: number
+	/** The value the console keeps when sent `value`. */
+	clamp: (value: number) => number
 	learn: boolean
 	restoreSubscribes: boolean
 }
 
 /**
  * Builds the Set / Store / Restore / Adjust / Undo actions for one numeric parameter.
- * Store keeps the current value for a later Restore; Adjust remembers its delta for Undo.
+ * Store keeps the current value for a later Restore; Adjust remembers the change it made for Undo.
  * Set, Restore, Adjust and Undo fade with the event's fade options and update state immediately.
  * Restore with nothing stored warns on `ctx.logger` and sends nothing.
  * The caller places the returned definitions under its own action ids.
@@ -170,12 +183,16 @@ export function numericFamily(ctx: FamilyContext, f: NumericFamily): Record<Fami
 			...f.text.delta,
 			options: [...f.targetOptions, ...f.deltaFields],
 			callback: withPath((cmd, event) => {
-				let current = StateUtil.getNumberFromState(cmd, state)
+				const current = StateUtil.getNumberFromState(cmd, state)
 				const delta = ActionUtil.getNumberWithVariables(event, f.deltaOptionId)
-				state.storeDelta(cmd, delta)
-				if (current === undefined) return
-				if (f.floor !== undefined && current < f.floor) current = f.floor
-				run(cmd, event, current + delta)
+				if (current === undefined) {
+					state.storeDelta(cmd, 0)
+					return
+				}
+				const start = f.floor !== undefined && current < f.floor ? f.floor : current
+				const target = f.clamp(start + delta)
+				state.storeDelta(cmd, target - current)
+				run(cmd, event, target)
 			}),
 			...subscription,
 		},
@@ -185,7 +202,7 @@ export function numericFamily(ctx: FamilyContext, f: NumericFamily): Record<Fami
 			callback: withPath((cmd, event) => {
 				const current = StateUtil.getNumberFromState(cmd, state)
 				const delta = state.restoreDelta(cmd)
-				if (current !== undefined) run(cmd, event, current - delta)
+				if (current !== undefined) run(cmd, event, f.clamp(current - delta))
 			}),
 			...subscription,
 		},
