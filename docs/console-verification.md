@@ -27,17 +27,17 @@ A check applies to the module version in its row. Many rows were checked on olde
 
 ## Consoles
 
-| Id  | Model                     | Firmware                    | Notes                                                                                               |
-| --- | ------------------------- | --------------------------- | --------------------------------------------------------------------------------------------------- |
-| C1  | WING Compact              | 3.1.1 (`3.1.1-0-g054c7f4b`) | Maintainer test console. Channel 40 is safe to change; it is in DCA 16.                             |
-| M1  | WING Full or WING Compact | unknown                     | Co-maintainer elliotmatson's consoles (he has Full and Compact, see #212). Model per check unknown. |
-| R1  | WING Rack                 | unknown                     | GitHub user irowan (#150, #191, #194, #216).                                                        |
-| R2  | WING Rack                 | 3.1                         | GitHub user nmalexandersen (#162).                                                                  |
-| R3  | WING Rack                 | 3.1                         | GitHub user ldhall1856 (#212).                                                                      |
-| K1  | WING Compact              | 3.1                         | GitHub user leonreucher (#227).                                                                     |
-| K2  | WING Compact              | 3.1                         | GitHub user jm4783git (#194).                                                                       |
-| K3  | WING Compact              | "latest" (unknown)          | GitHub user MaikPfaffenrath (#200).                                                                 |
-| X1  | unknown                   | unknown                     | GitHub user MrTeslaM3 (#125).                                                                       |
+| Id  | Model                     | Firmware                    | Notes                                                                                            |
+| --- | ------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------ |
+| C1  | WING Compact              | 3.1.1 (`3.1.1-0-g054c7f4b`) | Maintainer test console. Channel 40 is safe to change; it is in DCA 16.                          |
+| M1  | WING Full or WING Compact | unknown                     | Co-maintainer elliotmatson's consoles (a Full and a Compact, see #212). Model per check unknown. |
+| R1  | WING Rack                 | unknown                     | GitHub user irowan (#150, #191, #194, #216).                                                     |
+| R2  | WING Rack                 | 3.1                         | GitHub user nmalexandersen (#162).                                                               |
+| R3  | WING Rack                 | 3.1                         | GitHub user ldhall1856 (#212).                                                                   |
+| K1  | WING Compact              | 3.1                         | GitHub user leonreucher (#227).                                                                  |
+| K2  | WING Compact              | 3.1                         | GitHub user jm4783git (#194).                                                                    |
+| K3  | WING Compact              | "latest" (unknown)          | GitHub user MaikPfaffenrath (#200).                                                              |
+| X1  | unknown                   | unknown                     | GitHub user MrTeslaM3 (#125).                                                                    |
 
 "3.0.0-alpha.3 dev" means unreleased code on `main` on that date; the exact commit was not recorded.
 
