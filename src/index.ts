@@ -4,11 +4,11 @@ import type { InstanceBaseExt, WingTypes } from './types.js'
 import type { WingConfig } from './config.js'
 import { GetConfigFields, consolePort, loadedVariableGroups } from './config.js'
 import { createActions } from './actions/index.js'
-import { GetFeedbacksList } from './feedbacks/index.js'
-import { FeedbackId } from './feedbacks/utils.js'
+import { FeedbackId, GetFeedbacksList } from './feedbacks/index.js'
 import type { OscMessage } from 'osc'
 import { WingTransitions } from './handlers/transitions.js'
 import { TapTempo } from './handlers/tap-tempo.js'
+import { ConnectionStatus } from './handlers/connection-status.js'
 import type { WingDeviceDetectorInterface } from './handlers/device-detector.js'
 import { WingDeviceDetectorInstance } from './handlers/device-detector.js'
 import type { ModelSpec } from './models/types.js'
@@ -39,6 +39,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 	variableHandler: VariableHandler | undefined
 	transitions: WingTransitions
 	tapTempo: TapTempo
+	connectionStatus: ConnectionStatus
 	oscForwarder: OscForwarder | undefined
 	logger: ModuleLogger | undefined
 	private readonly onNoDeviceDetected = (): void => {
@@ -52,6 +53,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 		this.model = getDeskModel(WingModel.Full) // later populated correctly
 		this.transitions = new WingTransitions(this, () => this.checkFeedbacks(FeedbackId.FadeRunning))
 		this.tapTempo = new TapTempo((ids) => this.checkFeedbacksById(...ids))
+		this.connectionStatus = new ConnectionStatus(() => this.checkFeedbacks(FeedbackId.ConnectionState))
 		this.debounceHandleMessages = debounceFn(
 			() => {
 				this.handleMessages()
@@ -140,6 +142,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 
 	private setupConnectionHandler(): void {
 		this.connection = new ConnectionHandler(this.logger)
+		this.connectionStatus.reset(this.model.id)
 
 		const ipPattern = Regex.IP.replace(/^\/|\/$/g, '')
 		const ipRegex = new RegExp(ipPattern)
@@ -159,6 +162,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 
 		this.connection?.on('alive', (recovered: boolean) => {
 			this.updateStatus(InstanceStatus.Ok)
+			this.connectionStatus.setAnswering(true)
 			this.logger?.info(`Console at ${this.config.host} is answering`)
 			if (recovered) {
 				this.connection?.resubscribe()
@@ -168,20 +172,27 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 
 		this.connection?.on('timeout', () => {
 			this.updateStatus(InstanceStatus.Disconnected, `No answer from console at ${this.config.host}`)
+			this.connectionStatus.setAnswering(false)
 			this.logger?.warn(`No answer from console at ${this.config.host}`)
 		})
 
 		this.connection?.on('error', (err: Error) => {
 			this.logger?.error(JSON.stringify(err))
 			this.updateStatus(InstanceStatus.ConnectionFailure, err.message)
+			this.connectionStatus.setAnswering(false)
 		})
 
 		this.connection?.on('close', () => {
 			this.updateStatus(InstanceStatus.Disconnected, 'OSC connection closed')
+			this.connectionStatus.setAnswering(false)
 			this.stateHandler?.clearState()
 		})
 
 		this.connection?.on('message', (msg: OscMessage) => {
+			const identity = (msg.args as { value?: unknown }[] | undefined)?.[0]?.value
+			if ((msg.address === '/?' || msg.address === '/*') && typeof identity === 'string') {
+				this.connectionStatus.reportIdentity(identity)
+			}
 			this.messages.add(msg)
 			this.oscForwarder?.send(msg)
 			this.debounceHandleMessages()

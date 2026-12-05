@@ -57,12 +57,18 @@ async function settle(client: MeterClient): Promise<void> {
 	}
 }
 
-/** Advances fake time and returns how many packets the client got for that time alone. */
+/**
+ * Advances fake time and returns how many packets the client got for that time alone.
+ * Steps through the time so each burst fits the socket's receive buffer; the Linux default
+ * drops datagrams beyond about 220 queued.
+ */
 async function packetsIn(client: MeterClient, ms: number): Promise<number> {
 	await settle(client)
 	client.packets.length = 0
-	vi.advanceTimersByTime(ms)
-	await settle(client)
+	for (let left = ms; left > 0; left -= 500) {
+		vi.advanceTimersByTime(Math.min(500, left))
+		await settle(client)
+	}
 	return client.packets.length
 }
 
@@ -97,13 +103,7 @@ describe('meter stream', () => {
 		vi.advanceTimersByTime(4_000)
 		await renew(client, 1)
 
-		// A burst this large can outlast settle() on a busy runner, so wait for the full count first.
-		await settle(client)
-		client.packets.length = 0
-		vi.advanceTimersByTime(4_900)
-		await client.received(245)
-		await settle(client)
-		expect(client.packets.length).toBe(245)
+		expect(await packetsIn(client, 4_900)).toBe(245)
 		const expired = emulator.waitFor({ address: 'meters:expire' }, { newOnly: true })
 		expect(await packetsIn(client, 200)).toBeLessThan(10)
 		await expired

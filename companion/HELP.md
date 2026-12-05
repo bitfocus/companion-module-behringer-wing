@@ -215,33 +215,34 @@ If you continue to experience issues, you can open an issue on the [GitHub repos
 
 All feedbacks except "OSC Value" are boolean feedbacks: they change the button style while their condition is true. "OSC Value" is a value feedback: use it in expressions or local variables.
 
-| Category      | Name                  | Description                                                                                        |
-| ------------- | --------------------- | -------------------------------------------------------------------------------------------------- |
-| Cards         | WLive SD State        | React to the state of the WLive SD Cards.                                                          |
-| Cards         | WLive Playback State  | React to the playback state of a WLive Card.                                                       |
-| Common        | Mute                  | React to a change in a channel's mute state, optionally including DCA and mute group mutes.        |
-| Common        | Send Mute             | React to a change in a channel's send mute state.                                                  |
-| Common        | Fader Level           | React to a strip, matrix direct input or monitor level compared to a level in dB.                  |
-| Common        | Send Level            | React to a send's level compared to a level in dB.                                                 |
-| Common        | Fade Running          | React while a fade started by this module runs on a fader or send, or on any target.               |
-| Common        | Solo                  | React to a change in a channel's solo state.                                                       |
-| Common        | Insert On             | React to a change for an insert on a channel, aux, bus, matrix or main.                            |
-| Common        | Processing On         | React to a strip's gate, dynamics, EQ, low cut, high cut, phase invert or 48V being on. See below. |
-| Configuration | Solo Dim              | React to the dim state of the solo output.                                                         |
-| Configuration | Solo Mono             | React to the mono state of the solo output.                                                        |
-| Configuration | Solo LR Swap          | React to the left-right channel swap state of the solo output.                                     |
-| Configuration | Talkback              | React to the status of a talkback channel.                                                         |
-| Configuration | Talkback Assign       | React to the assignment of a talkback channel to a bus, matrix or main.                            |
-| Control       | GPIO State            | React to a change in a GPIO's state.                                                               |
-| Control       | Active Scene          | React to the currently active scene.                                                               |
-| Control       | SOF Active            | React to the Sends on Fader mode.                                                                  |
-| FX            | FX Tempo              | Blink in the tempo of the delay time of an FX slot.                                                |
-| IO            | Main/Alt Input Source | React to the selected input source group (Main or Alt).                                            |
-| IO            | AES Status            | Status of an AES connection.                                                                       |
-| OSC           | OSC Value Matches     | React to the value at any console path compared to a number or text.                               |
-| OSC           | OSC Value             | The value at any console path: a number in its units, or text.                                     |
-| USB Player    | USB Recorder State    | React to the current state of the USB Recorder.                                                    |
-| USB Player    | USB Player State      | React to the current state of the USB Player.                                                      |
+| Category      | Name                  | Description                                                                                                                    |
+| ------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Cards         | WLive SD State        | React to the state of the WLive SD Cards.                                                                                      |
+| Cards         | WLive Playback State  | React to the playback state of a WLive Card.                                                                                   |
+| Common        | Mute                  | React to a change in a channel's mute state, optionally including DCA and mute group mutes.                                    |
+| Common        | Send Mute             | React to a change in a channel's send mute state.                                                                              |
+| Common        | Fader Level           | React to a strip, matrix direct input or monitor level compared to a level in dB.                                              |
+| Common        | Send Level            | React to a send's level compared to a level in dB.                                                                             |
+| Common        | Fade Running          | React while a fade started by this module runs on a fader or send, or on any target.                                           |
+| Common        | Solo                  | React to a change in a channel's solo state.                                                                                   |
+| Common        | Insert On             | React to a change for an insert on a channel, aux, bus, matrix or main.                                                        |
+| Common        | Processing On         | React to a strip's gate, dynamics, EQ, low cut, high cut, phase invert or 48V being on. See below.                             |
+| Connection    | Connection State      | React to whether the module is connected, connecting or timed out, or connected to a console of another model than configured. |
+| Configuration | Solo Dim              | React to the dim state of the solo output.                                                                                     |
+| Configuration | Solo Mono             | React to the mono state of the solo output.                                                                                    |
+| Configuration | Solo LR Swap          | React to the left-right channel swap state of the solo output.                                                                 |
+| Configuration | Talkback              | React to the status of a talkback channel.                                                                                     |
+| Configuration | Talkback Assign       | React to the assignment of a talkback channel to a bus, matrix or main.                                                        |
+| Control       | GPIO State            | React to a change in a GPIO's state.                                                                                           |
+| Control       | Active Scene          | React to the currently active scene.                                                                                           |
+| Control       | SOF Active            | React to the Sends on Fader mode.                                                                                              |
+| FX            | FX Tempo              | Blink in the tempo of the delay time of an FX slot.                                                                            |
+| IO            | Main/Alt Input Source | React to the selected input source group (Main or Alt).                                                                        |
+| IO            | AES Status            | Status of an AES connection.                                                                                                   |
+| OSC           | OSC Value Matches     | React to the value at any console path compared to a number or text.                                                           |
+| OSC           | OSC Value             | The value at any console path: a number in its units, or text.                                                                 |
+| USB Player    | USB Recorder State    | React to the current state of the USB Recorder.                                                                                |
+| USB Player    | USB Player State      | React to the current state of the USB Player.                                                                                  |
 
 "Processing On" knows which strips have which process: gate, low cut and high cut exist on channels only, and 48V on channels and auxes. Dynamics, EQ and phase invert exist on channels, auxes, buses, matrices and mains. 48V follows the phantom power of the strip's current input source. A strip that doesn't have the chosen process reads as off and logs one warning.
 

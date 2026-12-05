@@ -35,6 +35,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - "OSC Value Matches" and "OSC Value" feedbacks react to the value at any console path: compare it to a number or text, or use it in expressions. "Read OSC Value" action gets the value at a path and returns it as the action result, e.g. for a custom variable. See "OSC" in the help
 - "Set OSC Value", "Adjust OSC Value", "Undo OSC Adjust", "Store OSC Value" and "Restore OSC Value" actions set, adjust, store and restore the number at any console path, with optional fades. They share their stored values and undo with the dedicated actions, so Store OSC Value on `/ch/1/fdr` can be restored by Restore Level on Ch 1. Numbers only, no clamping. See "OSC" in the help
 - "Processing On" feedback is true while a strip's gate, dynamics, EQ, low cut, high cut, phase invert or 48 V phantom power is on. Gate, low cut and high cut exist on channels only, 48 V on channels and auxes (following the strip's input source). A process the strip doesn't have reads as false and logs a warning (#334)
+- "Connection State" feedback shows whether the module is connected, still connecting or timed out, or connected to a console of another model than the configured one. The model comes from the console's own identity reply
 
 ### Changed
 

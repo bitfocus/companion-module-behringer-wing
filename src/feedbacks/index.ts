@@ -9,6 +9,7 @@ import { createUsbPlayerFeedbacks } from './usbplayer.js'
 import { createCardsFeedbacks } from './cards.js'
 import { createFxFeedbacks } from './fx.js'
 import { createOscFeedbacks } from './osc.js'
+import { createConnectionFeedbacks } from './connection.js'
 import { FeedbackId } from './utils.js'
 
 export { FeedbackId }
@@ -23,6 +24,7 @@ export function GetFeedbacksList(self: InstanceBaseExt<WingConfig>): CompanionFe
 		...createConfigurationFeedbacks(self),
 		...createFxFeedbacks(self),
 		...createOscFeedbacks(self),
+		...createConnectionFeedbacks(self),
 	}
 
 	return feedbacks
