@@ -220,8 +220,7 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 			subscription.take(peer)
 			return {}
 		}
-		const children = childrenOf(message.address)
-		if (children) return respondToNode(tree, values, message, children)
+		if (childrenOf(message.address)) return respondToNode(tree, values, message, childrenOf)
 		const found = find(message.address)
 		if (!found) return { problem: 'unknown' }
 		const { definition, value } = found
@@ -234,7 +233,7 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 		const outcome = applySet(definition, message.args[0], value)
 		if (outcome.value === undefined) return { problem: outcome.problem }
 		values.set(message.address, outcome.value)
-		return { problem: outcome.problem, changed: message.address }
+		return { problem: outcome.problem, changed: [message.address] }
 	}
 
 	const receive = (message: Message, peer: Peer): void => {
@@ -248,7 +247,7 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 			...(problem && { problem }),
 		})
 		if (reply) send(peer, reply)
-		if (changed) notify(changed, true)
+		changed?.forEach((path) => notify(path, true))
 	}
 
 	const transport = await openTransport(host, options.port ?? 0, (data, peer) => {
@@ -393,8 +392,7 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 interface Response {
 	reply?: Message
 	problem?: Problem
-	/** The path a successful Set wrote. */
-	changed?: string
+	changed?: string[]
 }
 
 /** The `$` sibling whose event follows a change to `path`; none when `path` is itself a twin. */
