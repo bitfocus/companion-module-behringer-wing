@@ -270,8 +270,7 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 		[FeedbackId.FaderLevel]: createFeedback(ctx, {
 			type: 'boolean',
 			name: 'Fader Level',
-			description:
-				'React to a strip, matrix direct input or monitor level compared to a level in dB, or at unity or -oo',
+			description: 'React to a strip, matrix direct input or monitor level compared to a level',
 			options: [GetDropdown('Selection', 'sel', faderLevelChoices), ...levelComparisonOptions],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			paths: (event) => {
@@ -283,7 +282,7 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 		[FeedbackId.SendLevel]: createFeedback(ctx, {
 			type: 'boolean',
 			name: 'Send Level',
-			description: "React to a send's level compared to a level in dB, or at unity or -oo",
+			description: "React to a send's level compared to a level",
 			options: [...GetSendSourceDestinationFields(allSendSources, sendDestinations), ...levelComparisonOptions],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			paths: (event) => {
@@ -356,7 +355,7 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 		[FeedbackId.SendPanLink]: createFeedback(ctx, {
 			type: 'boolean',
 			name: 'Send Pan Link',
-			description: "React to whether a send has its own pan or follows the strip's pan, straight or mirrored",
+			description: "React to a send's pan link",
 			options: [...sendPanTargets, GetSendPanLinkDropdown('link')],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			...sendSwitchFeedback('plink', 'Send Pan Link', 'link'),
@@ -556,7 +555,7 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 		[FeedbackId.ProcessingOn]: createFeedback(ctx, {
 			type: 'boolean',
 			name: 'Processing On',
-			description: 'React to a process on a strip being switched on, such as its gate, EQ or 48V phantom power',
+			description: 'React to a process on a strip being switched on',
 			options: [
 				GetDropdown('Selection', 'sel', [...allChannels]),
 				GetDropdown(

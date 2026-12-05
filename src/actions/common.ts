@@ -416,7 +416,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		},
 		[CommonActions.SetAutoSourceSwitch]: setter(send, {
 			name: 'Set Channel/Aux Auto Source Switch',
-			description: 'Enable or disable the global switching between main and alt inputs on a channel or aux',
+			description: 'Set whether a channel or aux follows the global switching between main and alt inputs',
 			options: [
 				GetDropdown('Channel', 'channel', inputs),
 				GetDropdown('Auto Source Switch', 'auto_source', [
@@ -430,7 +430,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		}),
 		[CommonActions.SetMainAlt]: setter(send, {
 			name: 'Set Channel/Aux Main/Alt',
-			description: 'Set whether a channel or aux is using the main or alt input',
+			description: 'Set which input a channel or aux is using',
 			options: [
 				GetDropdown('Channel', 'channel', inputs),
 				GetDropdown('Source', 'main_alt', [
@@ -444,7 +444,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		}),
 		[CommonActions.SetScribbleLight]: setter(send, {
 			name: 'Set Scribble Light',
-			description: 'Set or toggle the scribble light state of a channel, aux, bus, dca, matrix, or main.',
+			description: 'Set the scribble light state of a channel, aux, bus, dca, matrix, or main.',
 			options: [GetDropdown('Selection', 'sel', strips), GetOnOffToggleDropdown('led', 'Scribble Light', true)],
 			path: strip('scribbleLight'),
 			value: num('led'),
@@ -486,7 +486,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		////////////////////////////////////////////////////////////////
 		[CommonActions.SetMute]: setter(send, {
 			name: 'Set Mute',
-			description: 'Set or toggle the mute state of a channel, aux, bus, dca, matrix or main.',
+			description: 'Set the mute state of a channel, aux, bus, dca, matrix or main.',
 			options: [
 				GetDropdown('Selection', 'sel', [...strips, ...state.namedChoices.mutegroups]),
 				GetMuteDropdown('mute', 'Mute', true),
@@ -537,7 +537,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		////////////////////////////////////////////////////////////////
 		[CommonActions.SetDelay]: setter(send, {
 			name: 'Set Delay',
-			description: 'Enable or disable the delay of a channel, bus, matrix or main.',
+			description: 'Set the on-state of the delay of a channel, bus, matrix or main.',
 			options: [
 				GetDropdown('Selection', 'sel', [
 					...state.namedChoices.channels,
@@ -610,7 +610,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		////////////////////////////////////////////////////////////////
 		[CommonActions.SetGateOn]: setter(send, {
 			name: 'Set Gate On',
-			description: 'Enable, disable or toggle the on-state of a gate on a channel',
+			description: 'Set the on-state of a gate on a channel',
 			options: [
 				GetDropdown('Selection', 'sel', state.namedChoices.channels),
 				GetOnOffToggleDropdown('enable', 'Enable', true),
@@ -623,14 +623,14 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		////////////////////////////////////////////////////////////////
 		[CommonActions.SetEqOn]: setter(send, {
 			name: 'Set EQ On',
-			description: 'Enable, disable or toggle the on-state of an EQ on a channel, bus, aux, matrix or main.',
+			description: 'Set the on-state of an EQ on a channel, bus, aux, matrix or main.',
 			options: [GetDropdown('Selection', 'sel', allChannels), GetOnOffToggleDropdown('enable', 'Enable', true)],
 			path: strip('eqOn'),
 			value: num('enable'),
 		}),
 		[CommonActions.SetEqBand]: {
 			name: 'Set EQ Band',
-			description: 'Set the gain, frequency or Q of a WING EQ band on a channel, aux, bus, matrix or main.',
+			description: 'Set a parameter of a WING EQ band on a channel, aux, bus, matrix or main.',
 			options: [
 				GetDropdown('Selection', 'sel', allChannels),
 				GetDropdown('Band', 'band', EqBandChoices),
@@ -656,7 +656,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		},
 		[CommonActions.DeltaEqBand]: {
 			name: 'Adjust EQ Band',
-			description: 'Adjust gain, frequency (octaves) or Q of a WING EQ band of a channel, aux, bus, matrix or main.',
+			description: 'Adjust a parameter of a WING EQ band of a channel, aux, bus, matrix or main.',
 			options: [
 				GetDropdown('Selection', 'sel', allChannels),
 				GetDropdown('Band', 'band', EqBandChoices),
@@ -683,7 +683,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		////////////////////////////////////////////////////////////////
 		[CommonActions.SetDynamicsOn]: setter(send, {
 			name: 'Set Dynamics On',
-			description: 'Enable, disable or toggle the on-state of dynamics on a channel, bus, aux, matrix or main.',
+			description: 'Set the on-state of dynamics on a channel, bus, aux, matrix or main.',
 			options: [GetDropdown('Selection', 'sel', allChannels), GetOnOffToggleDropdown('enable', 'Enable', true)],
 			path: strip('dynamicsOn'),
 			value: num('enable'),
@@ -698,7 +698,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		[CommonActions.UndoDeltaSendFader]: sendLevel.undo,
 		[CommonActions.SetSendMute]: {
 			name: 'Set Send Mute',
-			description: 'Set or toggle the mute state of the sends from one or more sources to a destination.',
+			description: 'Set the mute state of the sends from one or more sources to a destination.',
 			options: [
 				...GetSendSourcesDestinationFields(allSendSources, sendDestinations),
 				GetMuteDropdown('mute', 'Mute', true),
@@ -714,7 +714,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		},
 		[CommonActions.SetSendTap]: {
 			name: 'Set Send Tap',
-			description: 'Set where the sends from one or more sources tap their signal: pre or post fader, or the group.',
+			description: 'Set where the sends from one or more sources tap their signal.',
 			options: [...GetSendSourcesDestinationFields(allSendSources, sendDestinations), GetSendTapDropdown()],
 			callback: async (event) => {
 				const tap = ActionUtil.getStringWithVariables(event, 'tap')
@@ -733,8 +733,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		[CommonActions.UndoDeltaSendPanorama]: sendPan.undo,
 		[CommonActions.SetSendPanLink]: {
 			name: 'Set Send Pan Link',
-			description:
-				'Set the pan link of the sends from one or more channels or auxes to a bus or matrix: off, linked or reversed.',
+			description: 'Set the pan link of the sends from one or more channels or auxes to a bus or matrix.',
 			options: [...sendPanSetTargets, GetSendPanLinkDropdown('link')],
 			callback: async (event) => {
 				await setSendSwitch(event, 'plink', ActionUtil.getNumberWithVariables(event, 'link'))
@@ -742,8 +741,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		},
 		[CommonActions.SetSendPreAlwaysOn]: {
 			name: 'Set Send Pre Always On',
-			description:
-				'Set or toggle the pre always on switch of the sends from one or more channels or auxes to a bus or matrix.',
+			description: 'Set the pre always on switch of the sends from one or more channels or auxes to a bus or matrix.',
 			options: [...sendPanSetTargets, GetOnOffToggleDropdown('pon', 'Pre Always On', true)],
 			callback: async (event) => {
 				await setSendSwitch(event, 'pon', ActionUtil.getNumberWithVariables(event, 'pon'))
@@ -751,7 +749,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		},
 		[CommonActions.SetInsertOn]: {
 			name: 'Set Insert On',
-			description: 'Enable or disable an insert for a channel, aux, bus, matrix or main.',
+			description: 'Set the on-state of an insert for a channel, aux, bus, matrix or main.',
 			options: [
 				GetDropdown('Insert', 'insert', [
 					getIdLabelPair('pre', 'Pre-Insert'),
