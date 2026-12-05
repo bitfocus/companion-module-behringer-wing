@@ -57,38 +57,52 @@ const STRIP_KINDS: [RegExp, string][] = [
 const stripKind = (value: unknown): string | undefined =>
 	typeof value === 'string' ? STRIP_KINDS.find(([pattern]) => pattern.test(value))?.[1] : undefined
 
-/** The strip kind, the send, and the fade an action ran with, in the words the table uses for its variants. */
-export function docVariant(actionId: string, options: Record<string, unknown>): string {
+/** The strip kind or the send, Toggle, and the fade a step ran with, in the words the table uses for its variants. */
+export function generatedVariant(options: Record<string, unknown>, toggle = false): string {
 	const parts: string[] = []
 	const source = stripKind(options.src)
 	const destination = stripKind(options.dest)
 	if (source && destination) parts.push(`${source} to ${destination.toLowerCase()}`)
 	else {
-		const strip = stripKind(options.sel) ?? stripKind(options.channel)
+		const strip = stripKind(options.sel) ?? stripKind(options.channel) ?? destination
 		if (strip) parts.push(strip)
 	}
+	if (toggle) parts.push('toggle')
 	if ('fadeDuration' in options) parts.push(Number(options.fadeDuration) > 0 ? 'with fade' : 'no fade')
-	const generated = parts.join(', ')
-	return overrideOf(actionId).docVariants?.[generated] ?? generated
+	const text = parts.join(', ')
+	return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
-/** One outcome per table row a run covered; unverified cases leave their rows alone, and a failure outweighs a pass. */
+/**
+ * One outcome per table row a run covered; unverified cases leave their rows alone, and a failure outweighs a pass.
+ * A row that several generated variants map to passes only once each of them passed in the run.
+ */
 export function docOutcomes(results: CaseResult[]): DocOutcome[] {
-	const outcomes = new Map<string, DocOutcome>()
+	const rows = new Map<string, { outcome: DocOutcome; mapping: Record<string, string>; seen: Map<string, string> }>()
 	for (const result of results) {
 		if (result.status === 'unverified') continue
 		for (const action of result.actions) {
-			const outcome: DocOutcome = {
-				category: result.category,
-				action: action.name,
-				variant: docVariant(action.actionId, action.options),
-				status: result.status,
+			const generated = generatedVariant(action.options, action.toggle)
+			const mapping = overrideOf(action.actionId).docVariants ?? {}
+			const variant = mapping[generated] ?? generated
+			const key = `${result.category}|${action.name}|${variant}`
+			const row = rows.get(key) ?? {
+				outcome: { category: result.category, action: action.name, variant, status: result.status },
+				mapping,
+				seen: new Map<string, string>(),
 			}
-			const key = `${outcome.category}|${outcome.action}|${outcome.variant}`
-			if (outcomes.get(key)?.status !== 'fail') outcomes.set(key, outcome)
+			if (row.seen.get(generated) !== 'fail') row.seen.set(generated, result.status)
+			rows.set(key, row)
 		}
 	}
-	return [...outcomes.values()]
+	const outcomes: DocOutcome[] = []
+	for (const { outcome, mapping, seen } of rows.values()) {
+		const required = Object.keys(mapping).filter((generated) => mapping[generated] === outcome.variant)
+		const failed = [...seen.values()].includes('fail')
+		if (!failed && required.some((generated) => !seen.has(generated))) continue
+		outcomes.push({ ...outcome, status: failed ? 'fail' : 'pass' })
+	}
+	return outcomes
 }
 
 interface Table {

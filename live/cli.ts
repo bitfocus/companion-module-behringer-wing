@@ -12,6 +12,7 @@ import {
 	type ConsoleIdentity,
 	type ConsoleModel,
 } from './src/console.ts'
+import { confirmOutputsOff } from './src/confirm.ts'
 import { openOscClient } from './src/osc-client.ts'
 import { formatCaseLine, formatPlan, summarize, writeReport, type Report } from './src/report.ts'
 import { planOnly, runLive } from './src/run.ts'
@@ -37,13 +38,13 @@ and puts the console back as it was. See live/README.md.
   --model <m>           full, compact or rack; refuses a console of another model
   --only <glob>         case ids to run, such as 'set-fader*' (repeatable)
   --category <c>        common, osc, channel, matrix, usbplayer, cards, config, control, io, fx (repeatable)
-  --tier disruptive     also run the disruptive cases
   --sandbox <file>      JSON with the Sandbox fields to change (see live/README.md)
   --pace <ms>           wait after each Set (default 50)
   --get-timeout <ms>    per Get try (default 300)
   --get-retries <n>     extra tries per Get (default 3)
   --list                print the plan and exit; contacts no console
   --restore             put back the snapshot a killed run left
+  --yes                 skip the Enter confirmation that the outputs are off (console runs only)
   --update-doc          write the results into docs/console-verification.md (console runs only)
   --help`
 
@@ -115,7 +116,6 @@ async function main(): Promise<number> {
 			model: { type: 'string' },
 			only: { type: 'string', multiple: true },
 			category: { type: 'string', multiple: true },
-			tier: { type: 'string' },
 			sandbox: { type: 'string' },
 			pace: { type: 'string' },
 			'get-timeout': { type: 'string' },
@@ -123,6 +123,7 @@ async function main(): Promise<number> {
 			list: { type: 'boolean' },
 			restore: { type: 'boolean' },
 			'update-doc': { type: 'boolean' },
+			yes: { type: 'boolean' },
 			help: { type: 'boolean' },
 		},
 	})
@@ -134,14 +135,12 @@ async function main(): Promise<number> {
 
 	const model = values.model as ConsoleModel | undefined
 	if (model && !['full', 'compact', 'rack'].includes(model)) fail(`Unknown model ${model}`)
-	if (values.tier && values.tier !== 'safe' && values.tier !== 'disruptive') fail('--tier takes safe or disruptive')
 	if (values['update-doc'] && values.emulator)
 		fail('--update-doc records console checks; an Emulator run does not count.')
 	const sandbox = loadSandbox(values.sandbox)
 	const selection = {
 		...(values.only && { only: values.only }),
 		...(values.category && { category: values.category }),
-		...(values.tier && { tier: values.tier as 'safe' | 'disruptive' }),
 	}
 
 	if (values.list) {
@@ -173,6 +172,11 @@ async function main(): Promise<number> {
 	if (!check.ok) fail(check.reason)
 	for (const warning of check.warnings) console.warn(`Warning: ${warning}`)
 	const consoleModel = identity.model!
+	if (!values.emulator) {
+		await confirmOutputsOff({ yes: values.yes === true, input: process.stdin, output: process.stdout }).catch(
+			(error: Error) => fail(error.message),
+		)
+	}
 
 	const settings = {
 		sandbox,

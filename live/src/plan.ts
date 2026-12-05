@@ -1,6 +1,7 @@
 import type { CompanionOptionValues, JsonValue } from '@companion-module/base'
+import { sendSelPath } from '../../src/paths/resolve.ts'
 import type { Category, Definition, Definitions, OptionDefinition } from './definitions.ts'
-import { overrideOf, tierOf, type Tier } from './overrides.ts'
+import { overrideOf } from './overrides.ts'
 import type { Sandbox } from './sandbox.ts'
 
 export type Options = CompanionOptionValues
@@ -13,18 +14,22 @@ export interface CaseStep {
 	alternative?: Options
 	/** An Adjust's delta: its sign is chosen at run time so the value moves away from the nearer end of its range. */
 	delta?: { option: string; magnitude: number }
+	/** Presses the action's Toggle choice. */
+	toggle?: boolean
 }
 
 export interface LiveCase {
 	id: string
 	category: Category
-	tier: Tier
-	tierReason?: string
+	/** Why the case is never pressed: it destroys what the snapshot cannot restore. */
+	destructive?: string
 	steps: CaseStep[]
 	/** Checked after the last step and reported on its own; it never decides pass or fail. */
 	feedback?: { feedbackId: string; options: Options }
 	/** Listed but never pressed. */
 	skip?: string
+	/** Sets a known value, then toggles twice: the first Toggle must change it, the second bring it back. */
+	toggle?: boolean
 	notes: string[]
 }
 
@@ -54,6 +59,11 @@ const STORE_FAMILIES: [string, string, string][] = [
 	['matrix_direct_in_store_fader', 'matrix_direct_in_set_fader', 'matrix_direct_in_recall_fader'],
 	['store-gain', 'set-gain', 'restore-gain'],
 ]
+
+/** Adjusts with no Undo; the delta option is the one the action's parameter dropdown shows. */
+const LONE_ADJUSTS: Record<string, (options: Options) => string> = {
+	'delta-eq-band': (options) => (typeof options.parameter === 'string' ? options.parameter : 'gain'),
+}
 
 const SANDBOX_KEYS: Record<string, keyof Sandbox> = {
 	mon: 'monitor',
@@ -85,9 +95,74 @@ function pickNumber(option: OptionDefinition): number {
 	return Number((Math.round(value / step) * step).toFixed(6))
 }
 
+// Exact label: GPIO modes such as "Toggle Normally Open" are definite values.
+const isToggle = (choice: { label: string }): boolean => /^toggle$/i.test(choice.label.trim())
+
 /** Definite choices only: a Toggle would make the expected value depend on what was there before. */
 function definiteChoices(option: OptionDefinition): (string | number)[] {
-	return (option.choices ?? []).filter((choice) => !/toggle/i.test(choice.label)).map((choice) => choice.id)
+	return (option.choices ?? []).filter((choice) => !isToggle(choice)).map((choice) => choice.id)
+}
+
+function toggleOf(definition: Definition): { option: string; value: string | number } | undefined {
+	for (const option of definition.options) {
+		const choice = option.type === 'dropdown' ? option.choices?.find(isToggle) : undefined
+		if (choice) return { option: option.id, value: choice.id }
+	}
+	return undefined
+}
+
+/** A step-sized tenth of the option's maximum, so an Adjust moves clearly but stays well inside the range. */
+function deltaMagnitude(option: OptionDefinition | undefined): number {
+	const step = option?.step ?? 1
+	return Number(Math.max(step, Math.round(((option?.max ?? 10) * 0.1) / step) * step).toFixed(6))
+}
+
+interface Target {
+	/** Empty for the first target, so the ids of the Sandbox's first strip stay as they were. */
+	suffix: string
+	options: Options
+	skip?: string
+}
+
+const kindOf = (path: string): string => path.split('/')[1] ?? path
+
+/** Every Sandbox strip the action's selector offers, or every source and destination pair the WING has a send for. */
+function targetsOf(definition: Definition, sandbox: Sandbox): Target[] {
+	const offered = (id: string): string[] => {
+		const option = definition.options.find((o) => o.id === id && o.type === 'dropdown')
+		const ids = (option?.choices ?? []).map((choice) => String(choice.id))
+		return sandbox.strips.filter((strip) => ids.includes(strip))
+	}
+	const sources = offered('src')
+	const destinations = offered('dest')
+	if (sources.length > 0 && destinations.length > 0) {
+		const pairs = new Map<string, [string, string]>()
+		for (const src of sources) {
+			for (const dest of destinations) {
+				if (sendSelPath(src, dest, 'on') === undefined) continue
+				const kinds = `${kindOf(src)}:${kindOf(dest)}`
+				const known = pairs.get(kinds)
+				if (!known || (known[0] === known[1] && src !== dest)) pairs.set(kinds, [src, dest])
+			}
+		}
+		return [...pairs].map(([kinds, [src, dest]], index) => ({
+			suffix: index === 0 ? '' : `@${kinds}`,
+			options: { src, dest },
+			...(src === dest && { skip: `a ${kindOf(src)} cannot send to itself; needs a second Sandbox ${kindOf(src)}` }),
+		}))
+	}
+	for (const id of ['sel', 'channel', 'dest']) {
+		const strips = offered(id).filter(
+			(strip, index, all) => all.findIndex((s) => kindOf(s) === kindOf(strip)) === index,
+		)
+		if (strips.length > 0) {
+			return strips.map((strip, index) => ({
+				suffix: index === 0 ? '' : `@${kindOf(strip)}`,
+				options: { [id]: strip },
+			}))
+		}
+	}
+	return [{ suffix: '', options: {} }]
 }
 
 function generateStep(
@@ -96,6 +171,7 @@ function generateStep(
 	sandbox: Sandbox,
 	fadeMs: number,
 	notes: string[],
+	target: Options,
 ): CaseStep {
 	const options: Options = {}
 	let alternative: Options | undefined
@@ -130,6 +206,7 @@ function generateStep(
 				break
 		}
 	}
+	for (const [id, value] of Object.entries(target)) if (id in options) options[id] = value
 	const override = overrideOf(actionId).options?.(sandbox)
 	if (override) Object.assign(options, override)
 	return {
@@ -163,7 +240,10 @@ function matchFeedback(
 	return undefined
 }
 
-/** Every action the module defines, as Live Cases: families folded into one case each, plus one fade case per fading Set. */
+/**
+ * Every action the module defines, as Live Cases: families folded into one case each, one case per Sandbox strip kind
+ * or send the action takes, and, on the first of them, one fade case per fading Set and one Toggle case.
+ */
 export function planCases(definitions: Definitions, sandbox: Sandbox): LiveCase[] {
 	const { actions, feedbacks, categories } = definitions
 	const partners = new Set([
@@ -172,18 +252,17 @@ export function planCases(definitions: Definitions, sandbox: Sandbox): LiveCase[
 	])
 	const cases: LiveCase[] = []
 
-	const makeCase = (id: string, actionIds: string[], fadeMs: number): LiveCase | undefined => {
+	const makeCase = (id: string, actionIds: string[], fadeMs: number, target: Target): LiveCase | undefined => {
 		if (!actionIds.every((a) => actions[a])) return undefined
 		const notes: string[] = []
-		const steps = actionIds.map((a) => generateStep(a, actions[a], sandbox, fadeMs, notes))
+		const steps = actionIds.map((a) => generateStep(a, actions[a], sandbox, fadeMs, notes, target.options))
 		const primary = actionIds[0]
-		const { tier, reason } = tierOf(primary)
-		const skip = actionIds.map((a) => overrideOf(a).skip).find((s) => s !== undefined)
+		const { destructive } = overrideOf(primary)
+		const skip = [...actionIds.map((a) => overrideOf(a).skip), target.skip].find((s) => s !== undefined)
 		return {
 			id,
 			category: categories[primary] ?? 'common',
-			tier,
-			...(reason && { tierReason: reason }),
+			...(destructive && { destructive }),
 			steps,
 			...(skip && { skip }),
 			notes,
@@ -192,30 +271,53 @@ export function planCases(definitions: Definitions, sandbox: Sandbox): LiveCase[
 
 	for (const actionId of Object.keys(actions)) {
 		if (partners.has(actionId)) continue
+		const definition = actions[actionId]
 		const adjust = ADJUST_FAMILIES.find(([a]) => a === actionId)
 		const store = STORE_FAMILIES.find(([s]) => s === actionId)
 		const actionIds = adjust ? [adjust[0], adjust[1]] : store ? [...store] : [actionId]
-		const planned = makeCase(actionId, actionIds, 0)
-		if (!planned) continue
-		if (adjust) {
-			const option = actions[actionId].options.find((o) => o.id === adjust[2])
-			const magnitude = Math.max(
-				option?.step ?? 1,
-				Math.round(((option?.max ?? 10) * 0.1) / (option?.step ?? 1)) * (option?.step ?? 1),
-			)
-			planned.steps[0].delta = { option: adjust[2], magnitude }
+		const single = !adjust && !store
+		const targets = targetsOf(definition, sandbox)
+		const variants: LiveCase[] = []
+		for (const target of targets) {
+			const planned = makeCase(`${actionId}${target.suffix}`, actionIds, 0, target)
+			if (!planned) continue
+			const first = planned.steps[0]
+			const deltaOption = adjust?.[2] ?? LONE_ADJUSTS[actionId]?.(first.options)
+			if (deltaOption) {
+				const magnitude = deltaMagnitude(definition.options.find((o) => o.id === deltaOption))
+				first.delta = { option: deltaOption, magnitude }
+				first.options[deltaOption] = magnitude
+				if (first.alternative) first.alternative[deltaOption] = magnitude
+			}
+			if (single) {
+				const feedback = matchFeedback(definition, first, feedbacks)
+				if (feedback) planned.feedback = feedback
+			}
+			variants.push(planned)
 		}
-		if (!adjust && !store) {
-			const feedback = matchFeedback(actions[actionId], planned.steps[0], feedbacks)
-			if (feedback) planned.feedback = feedback
-		}
-		cases.push(planned)
-
-		const fades = actions[actionId].options.some((o) => o.id === 'fadeDuration')
-		if (fades && !adjust && !store) {
-			const fade = makeCase(`${actionId}#fade`, [actionId], FADE_MS)
+		const [base, ...others] = variants
+		if (!base) continue
+		cases.push(base)
+		if (single && definition.options.some((o) => o.id === 'fadeDuration')) {
+			const fade = makeCase(`${actionId}#fade`, [actionId], FADE_MS, targets[0])
 			if (fade) cases.push(fade)
 		}
+		const toggle = single ? toggleOf(definition) : undefined
+		if (toggle) {
+			const [first] = base.steps
+			const known: CaseStep = { actionId, name: first.name, options: first.options }
+			const pressed: CaseStep = { ...known, options: { ...known.options, [toggle.option]: toggle.value }, toggle: true }
+			cases.push({
+				id: `${actionId}#toggle`,
+				category: base.category,
+				...(base.destructive && { destructive: base.destructive }),
+				steps: [known, pressed, pressed],
+				...(base.skip && { skip: base.skip }),
+				toggle: true,
+				notes: base.notes,
+			})
+		}
+		cases.push(...others)
 	}
 	return cases
 }
@@ -224,8 +326,6 @@ export interface Selection {
 	/** Globs on the case id, `*` for any run of characters. */
 	only?: string[]
 	category?: string[]
-	/** `disruptive` adds the disruptive cases to the safe ones. */
-	tier?: 'safe' | 'disruptive'
 }
 
 export interface Selected {
@@ -245,10 +345,8 @@ export function selectCases(cases: LiveCase[], selection: Selection): Selected {
 	for (const each of cases) {
 		if (globs && !globs.some((g) => g.test(each.id))) continue
 		if (selection.category && !selection.category.includes(each.category)) continue
-		if (each.tier === 'never') skipped.push({ case: each, reason: `never: ${each.tierReason ?? ''}`.trim() })
-		else if (each.tier === 'disruptive' && selection.tier !== 'disruptive') {
-			skipped.push({ case: each, reason: `disruptive (${each.tierReason ?? ''}); needs --tier disruptive` })
-		} else if (each.skip) skipped.push({ case: each, reason: `precondition: ${each.skip}` })
+		if (each.destructive) skipped.push({ case: each, reason: `destructive: ${each.destructive}` })
+		else if (each.skip) skipped.push({ case: each, reason: `precondition: ${each.skip}` })
 		else run.push(each)
 	}
 	return { run, skipped }

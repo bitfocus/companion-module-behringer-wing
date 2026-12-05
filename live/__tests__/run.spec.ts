@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { startEmulator, type Emulator } from '../../emulator/src/index.ts'
-import { runLive, type RunOptions } from '../src/run.ts'
+import { runLive, toggleProblem, type RunOptions } from '../src/run.ts'
 import { openSnapshotStore } from '../src/snapshot.ts'
 import { DEFAULT_SANDBOX } from '../src/sandbox.ts'
 
@@ -42,6 +42,28 @@ describe('a Live Run against an Emulator', () => {
 		expect(result.cases.find((c) => c.id === 'set-mute')?.feedback).toBe('followed')
 		expect(result.restore).toEqual({ ok: true, failed: [] })
 		expect(target.state()).toEqual(before)
+	})
+
+	it('passes a Toggle case that flips the value and flips it back', async () => {
+		target.edit('/ch/40/mute', '0')
+		const result = await runLive(options({ selection: { only: ['set-mute#toggle'] } }))
+		expect(result.cases[0]).toMatchObject({ id: 'set-mute#toggle', status: 'pass' })
+		expect(result.cases[0].checks.map((c) => [c.step, c.path, c.expected, c.actual])).toEqual([
+			['set-mute', '/ch/40/mute', '1', '1'],
+			['set-mute', '/ch/40/mute', '0', '0'],
+			['set-mute', '/ch/40/mute', '1', '1'],
+		])
+	})
+
+	it('passes the cases of the other Sandbox strips and sends', async () => {
+		const result = await runLive(
+			options({ selection: { only: ['set-fader@dca', 'set-mute@main', 'set-send-fader@main:mtx'] } }),
+		)
+		expect(result.cases.map((c) => [c.id, c.status])).toEqual([
+			['set-mute@main', 'pass'],
+			['set-fader@dca', 'pass'],
+			['set-send-fader@main:mtx', 'pass'],
+		])
 	})
 
 	it('fails a case when the console reads back something else', async () => {
@@ -101,5 +123,18 @@ describe('a Live Run against an Emulator', () => {
 		const result = await runLive(options({ selection: { only: ['set-eq-band'] } }))
 		expect(result.cases[0]).toMatchObject({ status: 'unverified', reason: expect.stringMatching(/Emulator/) })
 		expect(target.log.some((e) => e.direction === 'in' && e.address.startsWith('/ch/40/eq/1'))).toBe(false)
+	})
+})
+
+describe('toggleProblem', () => {
+	const values = (mute: string): Map<string, string> => new Map([['/ch/40/mute', mute]])
+
+	it('accepts a Toggle that flips and flips back', () => {
+		expect(toggleProblem([values('1'), values('0'), values('1')])).toBeUndefined()
+	})
+
+	it('names a Toggle that changed nothing or did not come back', () => {
+		expect(toggleProblem([values('1'), values('1'), values('1')])).toMatch(/first Toggle changed nothing/)
+		expect(toggleProblem([values('1'), values('0'), values('0')])).toMatch(/second Toggle/)
 	})
 })

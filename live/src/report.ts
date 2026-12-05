@@ -29,13 +29,14 @@ export function formatCaseLine(result: CaseResult): string {
 }
 
 export function formatPlan(run: LiveCase[], skipped: { case: LiveCase; reason: string }[]): string {
-	const lines = [`${'CASE'.padEnd(40)} ${'TIER'.padEnd(10)} ${'CATEGORY'.padEnd(10)} STEPS / SKIP REASON`]
+	const lines = [`${'CASE'.padEnd(40)} ${'TIER'.padEnd(11)} ${'CATEGORY'.padEnd(10)} STEPS / SKIP REASON`]
+	const tier = (each: LiveCase): string => (each.destructive ? 'destructive' : '').padEnd(11)
 	for (const each of run) {
 		const steps = each.steps.map((s) => `${s.actionId} ${JSON.stringify(s.options)}`).join(' → ')
-		lines.push(`${each.id.padEnd(40)} ${each.tier.padEnd(10)} ${each.category.padEnd(10)} ${steps}`)
+		lines.push(`${each.id.padEnd(40)} ${tier(each)} ${each.category.padEnd(10)} ${steps}`)
 	}
 	for (const { case: each, reason } of skipped) {
-		lines.push(`${each.id.padEnd(40)} ${each.tier.padEnd(10)} ${each.category.padEnd(10)} skipped: ${reason}`)
+		lines.push(`${each.id.padEnd(40)} ${tier(each)} ${each.category.padEnd(10)} skipped: ${reason}`)
 	}
 	lines.push('', `${run.length} to run, ${skipped.length} skipped`)
 	return lines.join('\n')
@@ -89,8 +90,8 @@ function markdown(report: Report): string {
 		lines.push('', '## Module log', '')
 		for (const c of logged) for (const line of c.logs) lines.push(`- ${c.id}: ${line}`)
 	}
-	lines.push('', '## Skipped', '', '| Case | Tier | Reason |', '| --- | --- | --- |')
-	lines.push(...result.skipped.map((s) => `| ${s.id} | ${s.tier} | ${cell(s.reason)} |`))
+	lines.push('', '## Skipped', '', '| Case | Reason |', '| --- | --- |')
+	lines.push(...result.skipped.map((s) => `| ${s.id} | ${cell(s.reason)} |`))
 	lines.push('', '## Restore', '', result.restore.ok ? 'Every snapshot path read back as before.' : '')
 	if (!result.restore.ok) lines.push(`Not restored: ${result.restore.failed.map((p) => `\`${p}\``).join(', ')}`)
 	if (report.doc) {

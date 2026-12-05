@@ -30,8 +30,7 @@ export interface Check {
 export interface CaseResult {
 	id: string
 	category: LiveCase['category']
-	tier: LiveCase['tier']
-	actions: { actionId: string; name: string; options: Options }[]
+	actions: { actionId: string; name: string; options: Options; toggle?: boolean }[]
 	status: CaseStatus
 	reason?: string
 	checks: Check[]
@@ -44,7 +43,7 @@ export interface CaseResult {
 
 export interface RunResult {
 	cases: CaseResult[]
-	skipped: { id: string; category: LiveCase['category']; tier: LiveCase['tier']; actions: string[]; reason: string }[]
+	skipped: { id: string; category: LiveCase['category']; actions: string[]; reason: string }[]
 	restore: { ok: boolean; failed: string[] }
 	aborted: boolean
 	durationMs: number
@@ -162,6 +161,17 @@ function deltaSign(before: string | undefined): number {
 	return value !== undefined && value > 0 ? -1 : 1
 }
 
+/** Why a known value, Toggle, Toggle sequence on the Emulator does not show a flip and a flip back, if it does not. */
+export function toggleProblem(values: Map<string, string>[]): string | undefined {
+	const [known, first, second] = values
+	if (!known || !first || !second) return 'the Toggle case did not run all three steps'
+	const same = (a: Map<string, string>, b: Map<string, string>): boolean =>
+		[...a].every(([path, value]) => b.get(path) === value)
+	if (same(known, first)) return 'the first Toggle changed nothing on the Emulator'
+	if (!same(known, second)) return 'the second Toggle did not bring the value back on the Emulator'
+	return undefined
+}
+
 interface Expectation {
 	steps: { step: CaseStep; options: Options; values: Map<string, string> }[]
 	error?: string
@@ -247,7 +257,6 @@ export async function runLive(options: RunOptions): Promise<RunResult> {
 		skipped = selected.skipped.map(({ case: c, reason }) => ({
 			id: c.id,
 			category: c.category,
-			tier: c.tier,
 			actions: c.steps.map((s) => s.actionId),
 			reason,
 		}))
@@ -315,8 +324,12 @@ async function runCase(
 	const base = {
 		id: planned.id,
 		category: planned.category,
-		tier: planned.tier,
-		actions: planned.steps.map((s) => ({ actionId: s.actionId, name: s.name, options: s.options })),
+		actions: planned.steps.map((s) => ({
+			actionId: s.actionId,
+			name: s.name,
+			options: s.options,
+			...(s.toggle && { toggle: true }),
+		})),
 		checks: [] as Check[],
 		logs: [] as string[],
 	}
@@ -338,6 +351,8 @@ async function runCase(
 	const readings = discovered.paths.map((p) => snapshot.get(p)!)
 	const expectation = await expectOnOracle(oracle, planned, readings)
 	if (expectation.error) return done('fail', `the press threw on the Emulator: ${expectation.error}`)
+	const toggled = planned.toggle ? toggleProblem(expectation.steps.map((s) => s.values)) : undefined
+	if (toggled) return done('fail', toggled)
 
 	const sync = async (): Promise<void> => {
 		await Promise.all(readings.map(async (r) => target.instance.stateHandler?.getAndWait(r.path)))

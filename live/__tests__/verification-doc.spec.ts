@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import type { Options } from '../src/plan.ts'
 import type { CaseResult } from '../src/run.ts'
 import { docOutcomes, updateVerificationDoc, type DocOutcome } from '../src/verification-doc.ts'
 
@@ -119,7 +120,6 @@ describe('docOutcomes', () => {
 	const result = (overrides: Partial<CaseResult>): CaseResult => ({
 		id: 'x',
 		category: 'common',
-		tier: 'safe',
 		actions: [],
 		status: 'pass',
 		checks: [],
@@ -137,8 +137,8 @@ describe('docOutcomes', () => {
 			result({
 				actions: [
 					{
-						actionId: 'set-send-fader',
-						name: 'Set Send Level',
+						actionId: 'restore-send-fader',
+						name: 'Restore Send Level',
 						options: { src: '/ch/40', dest: '/bus/16', fadeDuration: 0 },
 					},
 				],
@@ -151,6 +151,41 @@ describe('docOutcomes', () => {
 			'Channel to bus, no fade',
 			'Channel, mute/unmute',
 		])
+	})
+
+	const ran = (actionId: string, name: string, options: Options, extra: Partial<CaseResult> = {}) =>
+		result({ actions: [{ actionId, name, options }], ...extra })
+
+	it('names other strip kinds, sends and toggles in the words of the table', () => {
+		const outcomes = docOutcomes([
+			ran('set-mute', 'Set Mute', { sel: '/dca/16', mute: '1' }),
+			result({
+				actions: [
+					{ actionId: 'set-mute', name: 'Set Mute', options: { sel: '/ch/40', mute: '1' } },
+					{ actionId: 'set-mute', name: 'Set Mute', options: { sel: '/ch/40', mute: '-1' }, toggle: true },
+				],
+			}),
+			ran('set-send-fader', 'Set Send Level', { src: '/main/4', dest: '/mtx/8', fadeDuration: 0 }),
+			result({ actions: [{ actionId: 'talkback-on', name: 'Talkback On', options: { solo: '-1' }, toggle: true }] }),
+		])
+		expect(outcomes.map((o) => o.variant)).toEqual([
+			'DCA',
+			'Channel, mute/unmute',
+			'Channel, toggle',
+			'Main to matrix',
+			'Toggle',
+		])
+	})
+
+	it('verifies a row that lists several strips only once every one of them passed', () => {
+		const kinds = ['/aux/8', '/bus/16', '/mtx/8', '/main/4']
+		const levels = kinds.map((sel) => ran('set-fader', 'Set Level', { sel, fadeDuration: 0 }))
+		const row = (outcomes: DocOutcome[]) => outcomes.find((o) => o.variant === 'Aux, bus, matrix, main')
+		expect(row(docOutcomes(levels))?.status).toBe('pass')
+		expect(row(docOutcomes(levels.slice(1)))).toBeUndefined()
+		expect(docOutcomes(levels.slice(1)).map((o) => o.variant)).toEqual([])
+		const failed = [{ ...levels[0], status: 'fail' as const }, ...levels.slice(1, 2)]
+		expect(row(docOutcomes(failed))?.status).toBe('fail')
 	})
 
 	it('leaves out unverified cases and lets a failure win over a pass of the same row', () => {
