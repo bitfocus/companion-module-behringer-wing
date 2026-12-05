@@ -55,6 +55,15 @@ describe('Strip Look feedback', () => {
 		expect(fake.subscriptions.getFeedbacks('/ch/2/$name')).toEqual([FeedbackId.StripLook])
 	})
 
+	it("sets only the background when text colour is off, keeping the button's own text colour", async () => {
+		setColor('/ch/6/$col', 7)
+		fake.setDesk('/ch/6/$name', 'Keys')
+		expect(await fb.run({ sel: '/ch/6', show: 'both', textColor: false })).toEqual({
+			bgcolor: combineRgb(240, 220, 0),
+			text: 'Keys',
+		})
+	})
+
 	it('follows a rename and a colour change on the console', async () => {
 		setColor('/ch/3/$col', 5)
 		fake.setDesk('/ch/3/$name', 'Gtr')

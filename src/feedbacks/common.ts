@@ -300,11 +300,23 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 			description: "Show a strip's console colour and name on the button",
 			options: [
 				GetDropdown('Selection', 'sel', allChannelsAndDcas),
-				GetDropdown('Show', 'show', [
-					getIdLabelPair('both', 'Colour and name'),
-					getIdLabelPair('color', 'Colour only'),
-					getIdLabelPair('name', 'Name only'),
-				]),
+				{
+					...GetDropdown('Show', 'show', [
+						getIdLabelPair('both', 'Colour and name'),
+						getIdLabelPair('color', 'Colour only'),
+						getIdLabelPair('name', 'Name only'),
+					]),
+					disableAutoExpression: true,
+				},
+				{
+					...GetCheckbox(
+						'Set text colour',
+						'textColor',
+						true,
+						'Black or white text, whichever reads better on the colour',
+					),
+					isVisibleExpression: `$(options:show) != "name"`,
+				},
 			],
 			affectedProperties: ['bgcolor', 'color', 'text'],
 			paths: (event) => {
@@ -322,6 +334,8 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 					colorIndex === undefined ? undefined : Math.round(colorIndex),
 					name === undefined ? undefined : StateUtil.getStringFromState(name, state),
 					show,
+					// Buttons saved before the option existed have no value and keep setting the text colour
+					event.options.textColor !== false,
 				)
 			},
 		}),

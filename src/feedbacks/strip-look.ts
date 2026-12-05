@@ -49,15 +49,21 @@ export function consoleColorStyle(index: number): { bgcolor: number; color: numb
 /**
  * Build the button style for a strip's colour index and name.
  * @param show which parts of the look to apply
+ * @param textColor whether the colour also sets a contrasting text colour
  * @returns only the style properties that are known and selected
  */
 export function stripLookStyle(
 	colorIndex: number | undefined,
 	name: string | undefined,
 	show: string,
+	textColor: boolean,
 ): CompanionAdvancedFeedbackResult {
 	const style: CompanionAdvancedFeedbackResult = {}
-	if (show !== 'name' && colorIndex !== undefined) Object.assign(style, consoleColorStyle(colorIndex))
+	const colorStyle = show !== 'name' && colorIndex !== undefined ? consoleColorStyle(colorIndex) : undefined
+	if (colorStyle) {
+		style.bgcolor = colorStyle.bgcolor
+		if (textColor) style.color = colorStyle.color
+	}
 	if (show !== 'color' && name) style.text = name
 	return style
 }
