@@ -5,7 +5,7 @@ The WING parameter tree as data: every path with its type, range, steps, enum it
 | File                     | Kept by                                      |
 | ------------------------ | -------------------------------------------- |
 | `wing-definitions.jsonl` | `generate.ts`. Don't edit by hand.           |
-| `overlay.json`           | Hand. Real paths missing from the dump.      |
+| `overlay.json`           | Hand. Corrections to the dump.               |
 | `definitions.ts`         | `loadSchema()`, which reads both files.      |
 | `generate.ts`            | Writes `wing-definitions.jsonl` from libwing |
 
@@ -72,6 +72,17 @@ With the same crate, the output is byte-for-byte the committed file.
 ```
 
 Each entry is a definition as above plus a required `source` note saying where the path was confirmed. `{a..b}` in a path expands to every number from `a` to `b`. An overlay path that the dump already defines is an error. Add only paths confirmed on a real console or in a primary source.
+
+An optional `writable` list clears `readOnly` on paths the dump defines, for flags the dump froze from the swept console's state:
+
+```json
+{
+	"definitions": [],
+	"writable": [{ "path": "/ch/{1..40}/send/{1..16}/pan", "source": "WRP V3.0.5-1 p.44" }]
+}
+```
+
+Each entry needs a `source` note and accepts `{a..b}` ranges. A path the dump does not define is an error.
 
 ## Loading
 
