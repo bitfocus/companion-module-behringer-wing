@@ -106,156 +106,156 @@ If you continue to experience issues, you can open an issue on the [GitHub repos
 
 ### Supported Actions
 
-| Category      | Name                               | Description                                                                                                   |
-| ------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Cards         | WLive: Add Marker                  | Add a marker to a recording on a card.                                                                        |
-| Cards         | WLive: Card Action                 | Start, stop, pause or record on a card.                                                                       |
-| Cards         | WLive: Delete Marker               | Delete a marker from a recording on a card.                                                                   |
-| Cards         | WLive: Delete Session              | Delete a session on a card.                                                                                   |
-| Cards         | WLive: Edit Marker                 | Edit a marker in a recording on a card. Sets the marker number to the current position.                       |
-| Cards         | WLive: Format Card                 | Format (delete all contents) of a card.                                                                       |
-| Cards         | WLive: Goto Marker                 | Go to a marker in a recording on a card.                                                                      |
-| Cards         | WLive: Name Session                | Name the current session on a card.                                                                           |
-| Cards         | WLive: Open Session                | Open a session on a card.                                                                                     |
-| Cards         | WLive: Set Auto Input              | Set which cards should be used for auto input selection.                                                      |
-| Cards         | WLive: Set Auto Play               | Set input actions on play                                                                                     |
-| Cards         | WLive: Set Auto Record             | Set input actions on record                                                                                   |
-| Cards         | WLive: Set Auto Stop               | Set input actions on stop                                                                                     |
-| Cards         | WLive: Set Link                    | Set whether the USB cards should be linked or unlinked.                                                       |
-| Cards         | WLive: Set Position                | Set the position of a recording on a card.                                                                    |
-| Channel       | Set Channel EQ Model               | Set the EQ model for a channel.                                                                               |
-| Channel       | Set Channel Filter Model           | Set the filter model for a channel.                                                                           |
-| Channel       | Set Channel Process Order          | Set the process order of EQ, gate, dynamics and insert of a channel.                                          |
-| Common        | Adjust EQ Band                     | Adjust gain, frequency (octaves) or Q of a WING EQ band of a channel, aux, bus, matrix or main.               |
-| Common        | Adjust Fader Level                 | Adjust the level of a channel, aux, bus, dca, matrix or main.                                                 |
-| Common        | Adjust Gain                        | Adjust the input gain of a channel or aux.                                                                    |
-| Common        | Adjust Panorama                    | Adjust the panorama of a channel, aux, bus, matrix or main.                                                   |
-| Common        | Adjust Send Level                  | Adjust the send level from a destination channel strip to a source                                            |
-| Common        | Adjust Send Panorama               | Adjust the panorama of a send from a channel or aux to a bus or matrix.                                       |
-| Common        | Clear Solo                         | Clear the Solo from all channels, auxes, busses, matrices and mains.                                          |
-| Common        | Restore Gain                       | Restore the gain of a channel or aux.                                                                         |
-| Common        | Restore Level                      | Restore the fader level of a channel, aux, bus, dca, matrix or main.                                          |
-| Common        | Restore Panorama                   | Restore the panorama of a channel, aux, bus, matrix or main.                                                  |
-| Common        | Restore Send Level                 | Restore the send level from a destination channel strip to a source                                           |
-| Common        | Restore Send Panorama              | Restore the panorama of a send from a channel or aux to a bus or matrix.                                      |
-| Common        | Set Channel Icon                   | Set the icon displayed for a channel.                                                                         |
-| Common        | Set Channel/Aux Alt Connection     | Set the index of the alt connection of a channel or aux                                                       |
-| Common        | Set Channel/Aux Auto Source Switch | Enable or disable the global switching between main and alt inputs on a channel or aux                        |
-| Common        | Set Channel/Aux Main Connection    | Set the index of the main connection of a channel or aux                                                      |
-| Common        | Set Channel/Aux Main/Alt           | Set whether a channel or aux is using the main or alt input                                                   |
-| Common        | Set Delay                          | Enable or disable the delay of a channel, bus, matrix or main.                                                |
-| Common        | Set Delay Mode                     | Set the delay mode of a channel, bus, matrix or main.                                                         |
-| Common        | Set Dynamics On                    | Enable, disable or toggle the on-state of dynamics on a channel, bus, aux, matrix or main.                    |
-| Common        | Set EQ Band                        | Set the gain, frequency or Q of a WING EQ band on a channel, aux, bus, matrix or main.                        |
-| Common        | Set EQ On                          | Enable, disable or toggle the on-state of an EQ on a channel, bus, aux, matrix or main.                       |
-| Common        | Set Gain                           | Set the input gain of a channel or aux.                                                                       |
-| Common        | Set Gate On                        | Enable, disable or toggle the on-state of a gate on a channel                                                 |
-| Common        | Set Insert On                      | Enable or disable an insert for a channel, aux, bus, matrix or main.                                          |
-| Common        | Set Level                          | Set the fader level of a channel, aux, bus, dca, matrix or main to a value.                                   |
-| Common        | Set Mute                           | Set or toggle the mute state of a channel, aux, bus, dca, matrix or main.                                     |
-| Common        | Set Name                           | Set the name of a channel, aux, bus, dca, matrix, main, or a mutegroup.                                       |
-| Common        | Set Panorama                       | Set the panorama of a channel, aux, bus, matrix or main.                                                      |
-| Common        | Set Scribble Light                 | Set or toggle the scribble light state of a channel, aux, bus, dca, matrix, or main.                          |
-| Common        | Set Scribble Light Color           | Set the scribble light color of a channel, aux, bus, dca, matrix, or main.                                    |
-| Common        | Set Send Level                     | Set the level of the sends from one or more sources to a destination.                                         |
-| Common        | Set Send Mute                      | Set or toggle the mute state of the sends from one or more sources to a destination.                          |
-| Common        | Set Send Pan Link                  | Set the pan link of the sends from one or more channels or auxes to a bus or matrix: off, linked or reversed. |
-| Common        | Set Send Panorama                  | Set the panorama of the sends from one or more channels or auxes to a bus or matrix.                          |
-| Common        | Set Send Pre Always On             | Set or toggle the pre always on switch of the sends from one or more channels or auxes to a bus or matrix.    |
-| Common        | Set Send Tap                       | Set where the sends from one or more sources tap their signal: pre or post fader, or the group.               |
-| Common        | Set Solo                           | Set the solo state for a channel, aux, bux, matrix or main                                                    |
-| Common        | Store Gain                         | Store the gain of a channel or aux.                                                                           |
-| Common        | Store Level                        | Store the fader level of a channel, aux, bus, dca, matrix or main.                                            |
-| Common        | Store Panorama                     | Store the panorama of a channel, aux, bus, matrix or main.                                                    |
-| Common        | Store Send Level                   | Store the send level from a destination channel strip to a source                                             |
-| Common        | Store Send Panorama                | Store the panorama of a send from a channel or aux to a bus or matrix.                                        |
-| Common        | Undo Gain Adjust                   | Undo the previous input gain adjustment on a channel or aux.                                                  |
-| Common        | Undo Level Adjust                  | Undo the previous level adjustment on a channel, aux, bus, dca, matrix or main.                               |
-| Common        | Undo Panorama Adjust               | Undo the previous adjustment on the panorama of a channel, aux, bus, matrix or main.                          |
-| Common        | Undo Send Level Adjust             | Undo the previous send level adjustment from a destination channel strip to a source                          |
-| Common        | Undo Send Panorama Adjust          | Undo the panorama adjustment of a send from a channel or aux to a bus or matrix.                              |
-| Configuration | Set Monitor PFL Dim                | Set the PFL dim amount of a monitor channel (0 to 40 dB).                                                     |
-| Configuration | Set Monitor Source Level           | Set the source level of a monitor channel (-144 to 10 dB).                                                    |
-| Configuration | Set Solo Dim                       | Set or toggle the dim state of the solo output.                                                               |
-| Configuration | Set Solo LR Swap                   | Set the left-right channel swap of the solo channel.                                                          |
-| Configuration | Set Solo Mono                      | Set or toggle the mono state of the solo output.                                                              |
-| Configuration | Set Solo Mute                      | Set or toggle the mute state of the solo output.                                                              |
-| Configuration | Talkback Assign                    | Enable, disable or toggle the assignment of a talkback to a bus, matrix or main.                              |
-| Configuration | Talkback Bus Dim                   | Set the the bus dim amount of a talkback channel.                                                             |
-| Configuration | Talkback Individual Levels         | Enable or disable individual bus and main talkback levels.                                                    |
-| Configuration | Talkback Mode                      | Set the mode of a talkback channel.                                                                           |
-| Configuration | Talkback Monitor Dim               | Set the the monitor dim amount of a talkback channel.                                                         |
-| Configuration | Talkback On                        | Enable or disable the on state of a talkback.                                                                 |
-| Control       | Recall Scene by Number             | Recall scene in a show by its number                                                                          |
-| Control       | Send Library Action                | Trigger a library action (Select and navigate scenes in a show)                                               |
-| Control       | Set GPIO Mode                      | Configure the mode of a GPIO                                                                                  |
-| Control       | Set GPIO State                     | Set the state of a GPIO                                                                                       |
-| Control       | Set Light Intensities              | Set the intensities of console lights. (leave empty for no change)                                            |
-| Control       | Set Selected                       | Set Selected Channel Strip                                                                                    |
-| Control       | Set SOF                            | Set Sends on Fader                                                                                            |
-| Copy          | Copy Strip Settings                | Copy the EQ, dynamics, gate and/or filter of a strip to strips of the same type.                              |
-| FX            | FX Tap Tempo                       | Set the delay time of a delay FX by tapping the button in tempo                                               |
-| IO            | Copy Source Names                  | Copy the names, colours, icons and tags of a range of input sources to other source groups.                   |
-| IO            | Set Main/Alt Switch                | Sets the desk to use the configured main/alt input sources.                                                   |
-| Matrix        | Adjust Direct Input Level          | Adjust the level of a direct input on a matrix                                                                |
-| Matrix        | Invert Direct Input                | Invert the polarity of a direct input on a matrix                                                             |
-| Matrix        | Recall Direct Input Level          | Recall the level of a direct input on a matrix                                                                |
-| Matrix        | Set Direct Input Level             | Set the level of a direct input on a matrix                                                                   |
-| Matrix        | Set Direct Input Mute              | Set or toggle the direct input on a matrix                                                                    |
-| Matrix        | Set Direct Input Source            | Set the source of a direct input on a matrix                                                                  |
-| Matrix        | Store Direct Input Level           | Store the fader level of a direct input on a matrix                                                           |
-| Matrix        | Undo Direct Input Level Adjustment | Undo the previous level adjustment of a direct input on a matrix                                              |
-| OSC           | Adjust OSC Value                   | Add an amount to the number at any console path.                                                              |
-| OSC           | Read OSC Value                     | Get the value at any console path and return it as the action result.                                         |
-| OSC           | Restore OSC Value                  | Restore the stored number at any console path, with an optional fade.                                         |
-| OSC           | Send OSC                           | Send an OSC message to any console path, with or without an argument.                                         |
-| OSC           | Set OSC Value                      | Set the number at any console path, with an optional fade.                                                    |
-| OSC           | Store OSC Value                    | Store the number at any console path for a later restore.                                                     |
-| OSC           | Undo OSC Adjust                    | Undo the previous adjustment of the number at any console path.                                               |
-| USB Player    | USB: Playback Action               | Start, stop, pause, jump to previous or next in the USB player.                                               |
-| USB Player    | USB: Record Action                 | Start, stop, pause or create a new file in the USB recorder.                                                  |
-| USB Player    | USB: Set Repeat                    | Enable the repeat functionality of the USB player                                                             |
+| Category      | Name                               | Description                                                                                      |
+| ------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Cards         | WLive: Add Marker                  | Add a marker to a recording on a card.                                                           |
+| Cards         | WLive: Card Action                 | Control the transport of a card.                                                                 |
+| Cards         | WLive: Delete Marker               | Delete a marker from a recording on a card.                                                      |
+| Cards         | WLive: Delete Session              | Delete a session on a card.                                                                      |
+| Cards         | WLive: Edit Marker                 | Edit a marker in a recording on a card. Sets the marker number to the current position.          |
+| Cards         | WLive: Format Card                 | Format (delete all contents) of a card.                                                          |
+| Cards         | WLive: Goto Marker                 | Go to a marker in a recording on a card.                                                         |
+| Cards         | WLive: Name Session                | Name the current session on a card.                                                              |
+| Cards         | WLive: Open Session                | Open a session on a card.                                                                        |
+| Cards         | WLive: Set Auto Input              | Set which cards should be used for auto input selection.                                         |
+| Cards         | WLive: Set Auto Play               | Set input actions on play                                                                        |
+| Cards         | WLive: Set Auto Record             | Set input actions on record                                                                      |
+| Cards         | WLive: Set Auto Stop               | Set input actions on stop                                                                        |
+| Cards         | WLive: Set Link                    | Set the link state of the USB cards.                                                             |
+| Cards         | WLive: Set Position                | Set the position of a recording on a card.                                                       |
+| Channel       | Set Channel EQ Model               | Set the EQ model for a channel.                                                                  |
+| Channel       | Set Channel Filter Model           | Set the filter model for a channel.                                                              |
+| Channel       | Set Channel Process Order          | Set the process order of EQ, gate, dynamics and insert of a channel.                             |
+| Common        | Adjust EQ Band                     | Adjust a parameter of a WING EQ band of a channel, aux, bus, matrix or main.                     |
+| Common        | Adjust Fader Level                 | Adjust the level of a channel, aux, bus, dca, matrix or main.                                    |
+| Common        | Adjust Gain                        | Adjust the input gain of a channel or aux.                                                       |
+| Common        | Adjust Panorama                    | Adjust the panorama of a channel, aux, bus, matrix or main.                                      |
+| Common        | Adjust Send Level                  | Adjust the send level from a destination channel strip to a source                               |
+| Common        | Adjust Send Panorama               | Adjust the panorama of a send from a channel or aux to a bus or matrix.                          |
+| Common        | Clear Solo                         | Clear the Solo from all channels, auxes, busses, matrices and mains.                             |
+| Common        | Restore Gain                       | Restore the gain of a channel or aux.                                                            |
+| Common        | Restore Level                      | Restore the fader level of a channel, aux, bus, dca, matrix or main.                             |
+| Common        | Restore Panorama                   | Restore the panorama of a channel, aux, bus, matrix or main.                                     |
+| Common        | Restore Send Level                 | Restore the send level from a destination channel strip to a source                              |
+| Common        | Restore Send Panorama              | Restore the panorama of a send from a channel or aux to a bus or matrix.                         |
+| Common        | Set Channel Icon                   | Set the icon displayed for a channel.                                                            |
+| Common        | Set Channel/Aux Alt Connection     | Set the index of the alt connection of a channel or aux                                          |
+| Common        | Set Channel/Aux Auto Source Switch | Set whether a channel or aux follows the global switching between main and alt inputs            |
+| Common        | Set Channel/Aux Main Connection    | Set the index of the main connection of a channel or aux                                         |
+| Common        | Set Channel/Aux Main/Alt           | Set which input a channel or aux is using                                                        |
+| Common        | Set Delay                          | Set the on-state of the delay of a channel, bus, matrix or main.                                 |
+| Common        | Set Delay Mode                     | Set the delay mode of a channel, bus, matrix or main.                                            |
+| Common        | Set Dynamics On                    | Set the on-state of dynamics on a channel, bus, aux, matrix or main.                             |
+| Common        | Set EQ Band                        | Set a parameter of a WING EQ band on a channel, aux, bus, matrix or main.                        |
+| Common        | Set EQ On                          | Set the on-state of an EQ on a channel, bus, aux, matrix or main.                                |
+| Common        | Set Gain                           | Set the input gain of a channel or aux.                                                          |
+| Common        | Set Gate On                        | Set the on-state of a gate on a channel                                                          |
+| Common        | Set Insert On                      | Set the on-state of an insert for a channel, aux, bus, matrix or main.                           |
+| Common        | Set Level                          | Set the fader level of a channel, aux, bus, dca, matrix or main to a value.                      |
+| Common        | Set Mute                           | Set the mute state of a channel, aux, bus, dca, matrix or main.                                  |
+| Common        | Set Name                           | Set the name of a channel, aux, bus, dca, matrix, main, or a mutegroup.                          |
+| Common        | Set Panorama                       | Set the panorama of a channel, aux, bus, matrix or main.                                         |
+| Common        | Set Scribble Light                 | Set the scribble light state of a channel, aux, bus, dca, matrix, or main.                       |
+| Common        | Set Scribble Light Color           | Set the scribble light color of a channel, aux, bus, dca, matrix, or main.                       |
+| Common        | Set Send Level                     | Set the level of the sends from one or more sources to a destination.                            |
+| Common        | Set Send Mute                      | Set the mute state of the sends from one or more sources to a destination.                       |
+| Common        | Set Send Pan Link                  | Set the pan link of the sends from one or more channels or auxes to a bus or matrix.             |
+| Common        | Set Send Panorama                  | Set the panorama of the sends from one or more channels or auxes to a bus or matrix.             |
+| Common        | Set Send Pre Always On             | Set the pre always on switch of the sends from one or more channels or auxes to a bus or matrix. |
+| Common        | Set Send Tap                       | Set where the sends from one or more sources tap their signal.                                   |
+| Common        | Set Solo                           | Set the solo state for a channel, aux, bux, matrix or main                                       |
+| Common        | Store Gain                         | Store the gain of a channel or aux.                                                              |
+| Common        | Store Level                        | Store the fader level of a channel, aux, bus, dca, matrix or main.                               |
+| Common        | Store Panorama                     | Store the panorama of a channel, aux, bus, matrix or main.                                       |
+| Common        | Store Send Level                   | Store the send level from a destination channel strip to a source                                |
+| Common        | Store Send Panorama                | Store the panorama of a send from a channel or aux to a bus or matrix.                           |
+| Common        | Undo Gain Adjust                   | Undo the previous input gain adjustment on a channel or aux.                                     |
+| Common        | Undo Level Adjust                  | Undo the previous level adjustment on a channel, aux, bus, dca, matrix or main.                  |
+| Common        | Undo Panorama Adjust               | Undo the previous adjustment on the panorama of a channel, aux, bus, matrix or main.             |
+| Common        | Undo Send Level Adjust             | Undo the previous send level adjustment from a destination channel strip to a source             |
+| Common        | Undo Send Panorama Adjust          | Undo the panorama adjustment of a send from a channel or aux to a bus or matrix.                 |
+| Configuration | Set Monitor PFL Dim                | Set the PFL dim amount of a monitor channel.                                                     |
+| Configuration | Set Monitor Source Level           | Set the source level of a monitor channel.                                                       |
+| Configuration | Set Solo Dim                       | Set the dim state of the solo output.                                                            |
+| Configuration | Set Solo LR Swap                   | Set the left-right channel swap of the solo channel.                                             |
+| Configuration | Set Solo Mono                      | Set the mono state of the solo output.                                                           |
+| Configuration | Set Solo Mute                      | Set the mute state of the solo output.                                                           |
+| Configuration | Talkback Assign                    | Set the assignment of a talkback to a bus, matrix or main.                                       |
+| Configuration | Talkback Bus Dim                   | Set the the bus dim amount of a talkback channel.                                                |
+| Configuration | Talkback Individual Levels         | Set whether a talkback uses individual bus and main levels.                                      |
+| Configuration | Talkback Mode                      | Set the mode of a talkback channel.                                                              |
+| Configuration | Talkback Monitor Dim               | Set the the monitor dim amount of a talkback channel.                                            |
+| Configuration | Talkback On                        | Set the on state of a talkback.                                                                  |
+| Control       | Recall Scene by Number             | Recall scene in a show by its number                                                             |
+| Control       | Send Library Action                | Trigger a library action (Select and navigate scenes in a show)                                  |
+| Control       | Set GPIO Mode                      | Configure the mode of a GPIO                                                                     |
+| Control       | Set GPIO State                     | Set the state of a GPIO                                                                          |
+| Control       | Set Light Intensities              | Set the intensities of console lights. (leave empty for no change)                               |
+| Control       | Set Selected                       | Set Selected Channel Strip                                                                       |
+| Control       | Set SOF                            | Set Sends on Fader                                                                               |
+| Copy          | Copy Strip Settings                | Copy processing sections of a strip to strips of the same type.                                  |
+| FX            | FX Tap Tempo                       | Set the delay time of a delay FX by tapping the button in tempo                                  |
+| IO            | Copy Source Names                  | Copy the source settings of a range of input sources to other source groups.                     |
+| IO            | Set Main/Alt Switch                | Sets the desk to use the configured main/alt input sources.                                      |
+| Matrix        | Adjust Direct Input Level          | Adjust the level of a direct input on a matrix                                                   |
+| Matrix        | Invert Direct Input                | Invert the polarity of a direct input on a matrix                                                |
+| Matrix        | Recall Direct Input Level          | Recall the level of a direct input on a matrix                                                   |
+| Matrix        | Set Direct Input Level             | Set the level of a direct input on a matrix                                                      |
+| Matrix        | Set Direct Input Mute              | Set the on-state of the direct input on a matrix                                                 |
+| Matrix        | Set Direct Input Source            | Set the source of a direct input on a matrix                                                     |
+| Matrix        | Store Direct Input Level           | Store the fader level of a direct input on a matrix                                              |
+| Matrix        | Undo Direct Input Level Adjustment | Undo the previous level adjustment of a direct input on a matrix                                 |
+| OSC           | Adjust OSC Value                   | Add an amount to the number at any console path.                                                 |
+| OSC           | Read OSC Value                     | Get the value at any console path and return it as the action result.                            |
+| OSC           | Restore OSC Value                  | Restore the stored number at any console path, with an optional fade.                            |
+| OSC           | Send OSC                           | Send an OSC message to any console path.                                                         |
+| OSC           | Set OSC Value                      | Set the number at any console path, with an optional fade.                                       |
+| OSC           | Store OSC Value                    | Store the number at any console path for a later restore.                                        |
+| OSC           | Undo OSC Adjust                    | Undo the previous adjustment of the number at any console path.                                  |
+| USB Player    | USB: Playback Action               | Control the transport of the USB player.                                                         |
+| USB Player    | USB: Record Action                 | Control the transport of the USB recorder.                                                       |
+| USB Player    | USB: Set Repeat                    | Enable the repeat functionality of the USB player                                                |
 
 ### Supported Feedbacks
 
 Most feedbacks are boolean feedbacks: they change the button style while their condition is true. "OSC Value" is a value feedback: use it in expressions or local variables. "Strip Look" sets the button style itself, from the strip's console colour and name.
 
-| Category      | Name                  | Description                                                                                                                    |
-| ------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Cards         | WLive SD State        | React to the state of the WLive SD Cards.                                                                                      |
-| Cards         | WLive Playback State  | React to the playback state of a WLive Card.                                                                                   |
-| Common        | Mute                  | React to a change in a channel's mute state, optionally including DCA and mute group mutes.                                    |
-| Common        | Send Mute             | React to a change in a channel's send mute state.                                                                              |
-| Common        | Fader Level           | React to a strip, matrix direct input or monitor level compared to a level in dB, or at unity or -oo.                          |
-| Common        | Send Level            | React to a send's level compared to a level in dB, or at unity or -oo.                                                         |
-| Common        | Fade Running          | React while a fade started by this module runs on a fader or send, or on any target.                                           |
-| Common        | Send Tap              | React to whether a send is tapped pre, post or from the group.                                                                 |
-| Common        | Send Pan Link         | React to whether a channel or aux send's pan is off (its own), linked or linked reversed to the strip's pan.                   |
-| Common        | Send Pre Always On    | React to the pre always on switch of a channel or aux send to a bus or matrix.                                                 |
-| Common        | Solo                  | React to a change in a channel's solo state.                                                                                   |
-| Common        | Insert On             | React to a change for an insert on a channel, aux, bus, matrix or main.                                                        |
-| Common        | Main Assign           | React to the assignment of a channel, aux or bus to a main.                                                                    |
-| Common        | Strip Audible         | Whether a channel, aux or bus can be heard on a main: mutes, DCAs, mute groups, fader and assign.                              |
-| Common        | Processing On         | React to a strip's gate, dynamics, EQ, low cut, high cut, phase invert or 48V being on. See below.                             |
-| Common        | Changed Since Stored  | React when a level, gain or OSC Value has moved away from what its Store action saved.                                         |
-| Connection    | Connection State      | React to whether the module is connected, connecting or timed out, or connected to a console of another model than configured. |
-| Common        | Strip Look            | Give the button the colour and name of a channel, aux, bus, matrix, main or DCA.                                               |
-| Configuration | Solo Dim              | React to the dim state of the solo output.                                                                                     |
-| Configuration | Solo Mono             | React to the mono state of the solo output.                                                                                    |
-| Configuration | Solo LR Swap          | React to the left-right channel swap state of the solo output.                                                                 |
-| Configuration | Talkback              | React to the status of a talkback channel.                                                                                     |
-| Configuration | Talkback Assign       | React to the assignment of a talkback channel to a bus, matrix or main.                                                        |
-| Control       | GPIO State            | React to a change in a GPIO's state.                                                                                           |
-| Control       | Active Scene          | React to the currently active scene.                                                                                           |
-| Control       | SOF Active            | React to the Sends on Fader mode.                                                                                              |
-| Control       | Strip Selected        | React to the channel strip selected on the console.                                                                            |
-| FX            | FX Tempo              | Blink in the tempo of the delay time of an FX slot.                                                                            |
-| IO            | Main/Alt Input Source | React to the selected input source group (Main or Alt).                                                                        |
-| IO            | AES Status            | Status of an AES connection.                                                                                                   |
-| OSC           | OSC Value Matches     | React to the value at any console path compared to a number or text.                                                           |
-| OSC           | OSC Value             | The value at any console path: a number in its units, or text.                                                                 |
-| USB Player    | USB Recorder State    | React to the current state of the USB Recorder.                                                                                |
-| USB Player    | USB Player State      | React to the current state of the USB Player.                                                                                  |
+| Category      | Name                  | Description                                                                                       |
+| ------------- | --------------------- | ------------------------------------------------------------------------------------------------- |
+| Cards         | WLive SD State        | React to the state of the WLive SD Cards.                                                         |
+| Cards         | WLive Playback State  | React to the playback state of a WLive Card.                                                      |
+| Common        | Mute                  | React to a change in a channel's mute state, optionally including DCA and mute group mutes.       |
+| Common        | Send Mute             | React to a change in a channel's send mute state.                                                 |
+| Common        | Fader Level           | React to a strip, matrix direct input or monitor level compared to a level.                       |
+| Common        | Send Level            | React to a send's level compared to a level.                                                      |
+| Common        | Fade Running          | React while a fade started by this module runs on a fader or send, or on any target.              |
+| Common        | Send Tap              | React to the point a send taps its signal from.                                                   |
+| Common        | Send Pan Link         | React to the pan link of a channel or aux send to a bus or matrix.                                |
+| Common        | Send Pre Always On    | React to the pre always on switch of a channel or aux send to a bus or matrix.                    |
+| Common        | Solo                  | React to a change in a channel's solo state.                                                      |
+| Common        | Insert On             | React to a change for an insert on a channel, aux, bus, matrix or main.                           |
+| Common        | Main Assign           | React to the assignment of a channel, aux or bus to a main.                                       |
+| Common        | Strip Audible         | Whether a channel, aux or bus can be heard on a main: mutes, DCAs, mute groups, fader and assign. |
+| Common        | Processing On         | React to a process on a strip being switched on. See below.                                       |
+| Common        | Changed Since Stored  | React when a level, gain or OSC Value has moved away from what its Store action saved.            |
+| Connection    | Connection State      | React to whether the module talks to the console, and to a console of the configured model.       |
+| Common        | Strip Look            | Give the button the colour and name of a channel, aux, bus, matrix, main or DCA.                  |
+| Configuration | Solo Dim              | React to the dim state of the solo output.                                                        |
+| Configuration | Solo Mono             | React to the mono state of the solo output.                                                       |
+| Configuration | Solo LR Swap          | React to the left-right channel swap state of the solo output.                                    |
+| Configuration | Talkback              | React to the status of a talkback channel.                                                        |
+| Configuration | Talkback Assign       | React to the assignment of a talkback channel to a bus, matrix or main.                           |
+| Control       | GPIO State            | React to a change in a GPIO's state.                                                              |
+| Control       | Active Scene          | React to the currently active scene.                                                              |
+| Control       | SOF Active            | React to the Sends on Fader mode.                                                                 |
+| Control       | Strip Selected        | React to the channel strip selected on the console.                                               |
+| FX            | FX Tempo              | Blink in the tempo of the delay time of an FX slot.                                               |
+| IO            | Main/Alt Input Source | React to the selected input source group.                                                         |
+| IO            | AES Status            | Status of an AES connection.                                                                      |
+| OSC           | OSC Value Matches     | React to the value at any console path compared to a number or text.                              |
+| OSC           | OSC Value             | The value at any console path: a number in its units, or text.                                    |
+| USB Player    | USB Recorder State    | React to the current state of the USB Recorder.                                                   |
+| USB Player    | USB Player State      | React to the current state of the USB Player.                                                     |
 
 "Processing On" knows which strips have which process: gate, low cut and high cut exist on channels only, and 48V on channels and auxes. Dynamics, EQ and phase invert exist on channels, auxes, buses, matrices and mains. 48V follows the phantom power of the strip's current input source. A strip that doesn't have the chosen process reads as off and logs one warning.
 

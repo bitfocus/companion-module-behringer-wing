@@ -20,7 +20,7 @@ export function createUsbPlayerActions(self: InstanceBaseExt<WingConfig>): Compa
 	const actions: { [id in UsbPlayerActionId]: CompanionActionWithCallback | undefined } = {
 		[UsbPlayerActionId.PlaybackAction]: setter(send, {
 			name: 'USB: Playback Action',
-			description: 'Start, stop, pause, jump to previous or next in the USB player.',
+			description: 'Control the transport of the USB player.',
 			options: [GetDropdown('Action', 'action', getUsbPlayerActionChoices())],
 			path: () => Player.action,
 			value: str('action'),
@@ -37,7 +37,7 @@ export function createUsbPlayerActions(self: InstanceBaseExt<WingConfig>): Compa
 		},
 		[UsbPlayerActionId.RecordAction]: setter(send, {
 			name: 'USB: Record Action',
-			description: 'Start, stop, pause or create a new file in the USB recorder.',
+			description: 'Control the transport of the USB recorder.',
 			options: [GetDropdown('Action', 'action', getUsbRecorderActionChoices())],
 			path: () => Recorder.action,
 			value: str('action'),

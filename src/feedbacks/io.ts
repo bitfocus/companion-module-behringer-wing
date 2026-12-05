@@ -18,7 +18,7 @@ export function createIoFeedbacks(self: InstanceBaseExt<WingConfig>): CompanionF
 		[FeedbackId.MainAltSwitch]: createFeedback(ctx, {
 			type: 'boolean',
 			name: 'Main/Alt Input Source',
-			description: 'React to the selected input source group (Main or Alt).',
+			description: 'React to the selected input source group.',
 			options: [GetDropdown('Selected', 'sel', [getIdLabelPair('1', 'Main'), getIdLabelPair('0', 'Alt')])],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			paths: () => [IO.altSwitch],

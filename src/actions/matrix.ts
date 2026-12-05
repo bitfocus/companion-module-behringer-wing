@@ -63,7 +63,7 @@ export function createMatrixActions(self: InstanceBaseExt<WingConfig>): Companio
 	const actions: { [id in MatrixActions]: CompanionActionWithCallback | undefined } = {
 		[MatrixActions.MatrixDirectInOn]: setter(send, {
 			name: 'Set Direct Input Mute',
-			description: 'Set or toggle the direct input on a matrix',
+			description: 'Set the on-state of the direct input on a matrix',
 			options: [selection, GetMuteDropdown('mute', 'Mute', true)],
 			path: stripParam('directInputOn', self.logger),
 			value: num('mute'),

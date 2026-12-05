@@ -31,7 +31,7 @@ export function createCopyActions(self: InstanceBaseExt<WingConfig>): CompanionA
 	const actions: { [id in CopyActions]: CompanionActionWithCallback | undefined } = {
 		[CopyActions.CopyStripSettings]: {
 			name: 'Copy Strip Settings',
-			description: 'Copy the EQ, dynamics, gate and/or filter of a strip to strips of the same type.',
+			description: 'Copy processing sections of a strip to strips of the same type.',
 			options: [
 				{
 					type: 'multidropdown',

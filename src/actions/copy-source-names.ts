@@ -55,7 +55,7 @@ export function createCopySourceNamesActions(self: InstanceBaseExt<WingConfig>):
 	const actions: { [id in CopySourceNamesActionId]: CompanionActionWithCallback } = {
 		[CopySourceNamesActionId.CopySourceNames]: {
 			name: 'Copy Source Names',
-			description: 'Copy the names, colours, icons and tags of a range of input sources to other source groups.',
+			description: 'Copy the source settings of a range of input sources to other source groups.',
 			options: [
 				GetDropdown('From', 'from', groupChoices, 'A'),
 				GetNumberField('From Start', 'fromStart', 1, maxSize, 1, 1),

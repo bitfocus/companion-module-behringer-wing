@@ -114,7 +114,7 @@ export function createOscActions(self: InstanceBaseExt<WingConfig>): CompanionAc
 	const actions: { [id in OscActionId]: CompanionActionWithCallback | undefined } = {
 		[OscActionId.SendOsc]: {
 			name: 'Send OSC',
-			description: 'Send an OSC message to any console path, with or without an argument.',
+			description: 'Send an OSC message to any console path.',
 			options: [
 				getTextField('Path', 'path', '', 'The OSC path, e.g. /ch/1/fdr. It must start with /.'),
 				{
