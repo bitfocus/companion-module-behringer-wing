@@ -52,85 +52,85 @@ After a check on a real console, set the Status, add the model to Tested console
 
 ### Common
 
-| Action                             | Variant                              | Status       | Tested consoles | Latest firmware |
-| ---------------------------------- | ------------------------------------ | ------------ | --------------- | --------------- |
-| Set Mute                           | Strip type not stated                | Verified     | Rack            | 3.1             |
-| Set Mute                           | Channel, mute/unmute                 | Not verified |                 |                 |
-| Set Mute                           | Channel, toggle                      | Partly       | Compact         | 3.1.1           |
-| Set Mute                           | Aux, bus, matrix, main               | Not verified |                 |                 |
-| Set Mute                           | DCA                                  | Not verified |                 |                 |
-| Set Mute                           | Mute group                           | Known issue  | Compact         | unknown         |
-| Set Level                          | Strip type not stated                | Verified     | Rack            | 3.1             |
-| Set Level                          | Channel, no fade                     | Not verified |                 |                 |
-| Set Level                          | Channel, with fade                   | Not verified |                 |                 |
-| Set Level                          | Aux, bus, matrix, main               | Not verified |                 |                 |
-| Set Level                          | DCA                                  | Not verified |                 |                 |
-| Store Level                        |                                      | Not verified |                 |                 |
-| Restore Level                      | No fade, with fade                   | Not verified |                 |                 |
-| Adjust Fader Level                 | No fade, with fade                   | Not verified |                 |                 |
-| Undo Level Adjust                  |                                      | Not verified |                 |                 |
-| Set Gain                           | Channel                              | Known issue  | Rack            | 3.1             |
-| Set Gain                           | Aux                                  | Not verified |                 |                 |
-| Store Gain                         |                                      | Not verified |                 |                 |
-| Restore Gain                       |                                      | Not verified |                 |                 |
-| Adjust Gain                        |                                      | Not verified |                 |                 |
-| Undo Gain Adjust                   |                                      | Not verified |                 |                 |
-| Set Panorama                       | Channel, no fade, with fade          | Not verified |                 |                 |
-| Set Panorama                       | Aux, bus, matrix, main               | Not verified |                 |                 |
-| Store Panorama                     |                                      | Not verified |                 |                 |
-| Restore Panorama                   |                                      | Not verified |                 |                 |
-| Adjust Panorama                    |                                      | Not verified |                 |                 |
-| Undo Panorama Adjust               |                                      | Not verified |                 |                 |
-| Set Send Level                     | Channel or aux to bus                | Not verified |                 |                 |
-| Set Send Level                     | Channel or aux to matrix             | Not verified |                 |                 |
-| Set Send Level                     | Channel or aux to main               | Not verified |                 |                 |
-| Set Send Level                     | Bus to bus, matrix or main           | Not verified |                 |                 |
-| Set Send Level                     | Main to matrix                       | Not verified |                 |                 |
-| Store Send Level                   |                                      | Not verified |                 |                 |
-| Restore Send Level                 |                                      | Not verified |                 |                 |
-| Adjust Send Level                  | Up from -oo                          | Known issue  | Compact         | unknown         |
-| Adjust Send Level                  | Other levels                         | Not verified |                 |                 |
-| Undo Send Level Adjust             |                                      | Not verified |                 |                 |
-| Set Send Panorama                  | Channel or aux to bus                | Not verified |                 |                 |
-| Set Send Panorama                  | Channel or aux to matrix             | Not verified |                 |                 |
-| Store Send Panorama                |                                      | Not verified |                 |                 |
-| Restore Send Panorama              |                                      | Not verified |                 |                 |
-| Adjust Send Panorama               |                                      | Not verified |                 |                 |
-| Undo Send Panorama Adjust          |                                      | Not verified |                 |                 |
-| Set Send Mute                      | Source and destination not stated    | Verified     | Rack            | unknown         |
-| Set Send Mute                      | Channel or aux to bus, mute/unmute   | Not verified |                 |                 |
-| Set Send Mute                      | Toggle                               | Not verified |                 |                 |
-| Set Send Mute                      | To matrix, to main                   | Not verified |                 |                 |
-| Set Send Mute                      | Bus or main source                   | Not verified |                 |                 |
-| Set Send Tap                       | Channel or aux to bus or matrix      | Not verified |                 |                 |
-| Set Send Tap                       | Other sends (pre switch)             | Not verified |                 |                 |
-| Set Solo                           | Strip type not stated                | Verified     | Rack            | 3.1             |
-| Set Solo                           | On/off                               | Not verified |                 |                 |
-| Set Solo                           | Toggle                               | Not verified |                 |                 |
-| Clear Solo                         |                                      | Not verified |                 |                 |
-| Set Name                           | Channel, aux, bus, DCA, matrix, main | Not verified |                 |                 |
-| Set Name                           | On a WING Rack                       | Known issue  | Rack            | 3.1             |
-| Set Name                           | Mute group                           | Not verified |                 |                 |
-| Set Scribble Light                 | On/off, toggle                       | Not verified |                 |                 |
-| Set Scribble Light Color           | Any strip                            | Not verified |                 |                 |
-| Set Scribble Light Color           | On a WING Rack                       | Known issue  | Rack            | 3.1             |
-| Set Channel Icon                   |                                      | Not verified |                 |                 |
-| Set Channel/Aux Main Connection    |                                      | Not verified |                 |                 |
-| Set Channel/Aux Alt Connection     |                                      | Not verified |                 |                 |
-| Set Channel/Aux Auto Source Switch | On/off, toggle                       | Not verified |                 |                 |
-| Set Channel/Aux Main/Alt           | Main/alt, toggle                     | Not verified |                 |                 |
-| Set Delay                          | Channel                              | Not verified |                 |                 |
-| Set Delay                          | Bus, matrix, main                    | Not verified |                 |                 |
-| Set Delay Mode                     | Channel                              | Not verified |                 |                 |
-| Set Delay Mode                     | Bus, matrix, main                    | Not verified |                 |                 |
-| Set Gate On                        | On/off, toggle                       | Not verified |                 |                 |
-| Set EQ On                          | On/off, toggle                       | Not verified |                 |                 |
-| Set Dynamics On                    | On/off, toggle                       | Not verified |                 |                 |
-| Set EQ Band                        | Channel or aux                       | Partly       | Compact         | 3.1.1           |
-| Set EQ Band                        | Bus, matrix, main                    | Partly       | Compact         | 3.1.1           |
-| Adjust EQ Band                     | Gain, frequency, Q                   | Not verified |                 |                 |
-| Set Insert On                      | Pre insert                           | Not verified |                 |                 |
-| Set Insert On                      | Post insert                          | Not verified |                 |                 |
+| Action                          | Variant                              | Status       | Tested consoles | Latest firmware |
+| ------------------------------- | ------------------------------------ | ------------ | --------------- | --------------- |
+| Set Mute                        | Strip type not stated                | Verified     | Rack            | 3.1             |
+| Set Mute                        | Channel, mute/unmute                 | Not verified |                 |                 |
+| Set Mute                        | Channel, toggle                      | Partly       | Compact         | 3.1.1           |
+| Set Mute                        | Aux, bus, matrix, main               | Not verified |                 |                 |
+| Set Mute                        | DCA                                  | Not verified |                 |                 |
+| Set Mute                        | Mute group                           | Known issue  | Compact         | unknown         |
+| Set Level                       | Strip type not stated                | Verified     | Rack            | 3.1             |
+| Set Level                       | Channel, no fade                     | Not verified |                 |                 |
+| Set Level                       | Channel, with fade                   | Not verified |                 |                 |
+| Set Level                       | Aux, bus, matrix, main               | Not verified |                 |                 |
+| Set Level                       | DCA                                  | Not verified |                 |                 |
+| Store Level                     |                                      | Not verified |                 |                 |
+| Restore Level                   | No fade, with fade                   | Not verified |                 |                 |
+| Adjust Fader Level              | No fade, with fade                   | Not verified |                 |                 |
+| Undo Level Adjust               |                                      | Not verified |                 |                 |
+| Set Gain                        | Channel                              | Known issue  | Rack            | 3.1             |
+| Set Gain                        | Aux                                  | Not verified |                 |                 |
+| Store Gain                      |                                      | Not verified |                 |                 |
+| Restore Gain                    |                                      | Not verified |                 |                 |
+| Adjust Gain                     |                                      | Not verified |                 |                 |
+| Undo Gain Adjust                |                                      | Not verified |                 |                 |
+| Set Panorama                    | Channel, no fade, with fade          | Not verified |                 |                 |
+| Set Panorama                    | Aux, bus, matrix, main               | Not verified |                 |                 |
+| Store Panorama                  |                                      | Not verified |                 |                 |
+| Restore Panorama                |                                      | Not verified |                 |                 |
+| Adjust Panorama                 |                                      | Not verified |                 |                 |
+| Undo Panorama Adjust            |                                      | Not verified |                 |                 |
+| Set Send Level                  | Channel or aux to bus                | Not verified |                 |                 |
+| Set Send Level                  | Channel or aux to matrix             | Not verified |                 |                 |
+| Set Send Level                  | Channel or aux to main               | Not verified |                 |                 |
+| Set Send Level                  | Bus to bus, matrix or main           | Not verified |                 |                 |
+| Set Send Level                  | Main to matrix                       | Not verified |                 |                 |
+| Store Send Level                |                                      | Not verified |                 |                 |
+| Restore Send Level              |                                      | Not verified |                 |                 |
+| Adjust Send Level               | Up from -oo                          | Known issue  | Compact         | unknown         |
+| Adjust Send Level               | Other levels                         | Not verified |                 |                 |
+| Undo Send Level Adjust          |                                      | Not verified |                 |                 |
+| Set Send Panorama               | Channel or aux to bus                | Not verified |                 |                 |
+| Set Send Panorama               | Channel or aux to matrix             | Not verified |                 |                 |
+| Store Send Panorama             |                                      | Not verified |                 |                 |
+| Restore Send Panorama           |                                      | Not verified |                 |                 |
+| Adjust Send Panorama            |                                      | Not verified |                 |                 |
+| Undo Send Panorama Adjust       |                                      | Not verified |                 |                 |
+| Set Send Mute                   | Source and destination not stated    | Verified     | Rack            | unknown         |
+| Set Send Mute                   | Channel or aux to bus, mute/unmute   | Not verified |                 |                 |
+| Set Send Mute                   | Toggle                               | Not verified |                 |                 |
+| Set Send Mute                   | To matrix, to main                   | Not verified |                 |                 |
+| Set Send Mute                   | Bus or main source                   | Not verified |                 |                 |
+| Set Send Tap                    | Channel or aux to bus or matrix      | Not verified |                 |                 |
+| Set Send Tap                    | Other sends (pre switch)             | Not verified |                 |                 |
+| Set Solo                        | Strip type not stated                | Verified     | Rack            | 3.1             |
+| Set Solo                        | On/off                               | Not verified |                 |                 |
+| Set Solo                        | Toggle                               | Not verified |                 |                 |
+| Clear Solo                      |                                      | Not verified |                 |                 |
+| Set Name                        | Channel, aux, bus, DCA, matrix, main | Not verified |                 |                 |
+| Set Name                        | On a WING Rack                       | Known issue  | Rack            | 3.1             |
+| Set Name                        | Mute group                           | Not verified |                 |                 |
+| Set Scribble Light              | On/off, toggle                       | Not verified |                 |                 |
+| Set Scribble Light Color        | Any strip                            | Not verified |                 |                 |
+| Set Scribble Light Color        | On a WING Rack                       | Known issue  | Rack            | 3.1             |
+| Set Channel Icon                |                                      | Not verified |                 |                 |
+| Set Channel/Aux Main Connection |                                      | Not verified |                 |                 |
+| Set Channel/Aux Alt Connection  |                                      | Not verified |                 |                 |
+| Set Auto Source Switch          | On/off, toggle                       | Not verified |                 |                 |
+| Set Channel/Aux Main/Alt        | Main/alt, toggle                     | Not verified |                 |                 |
+| Set Delay                       | Channel                              | Not verified |                 |                 |
+| Set Delay                       | Bus, matrix, main                    | Not verified |                 |                 |
+| Set Delay Mode                  | Channel                              | Not verified |                 |                 |
+| Set Delay Mode                  | Bus, matrix, main                    | Not verified |                 |                 |
+| Set Gate On                     | On/off, toggle                       | Not verified |                 |                 |
+| Set EQ On                       | On/off, toggle                       | Not verified |                 |                 |
+| Set Dynamics On                 | On/off, toggle                       | Not verified |                 |                 |
+| Set EQ Band                     | Channel or aux                       | Partly       | Compact         | 3.1.1           |
+| Set EQ Band                     | Bus, matrix, main                    | Partly       | Compact         | 3.1.1           |
+| Adjust EQ Band                  | Gain, frequency, Q                   | Not verified |                 |                 |
+| Set Insert On                   | Pre insert                           | Not verified |                 |                 |
+| Set Insert On                   | Post insert                          | Not verified |                 |                 |
 
 ### Configuration
 
