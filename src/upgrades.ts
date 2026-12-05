@@ -299,4 +299,18 @@ export const UpgradeScripts: CompanionStaticUpgradeScript<WingConfig>[] = [
 		}
 		return { updatedConfig: null, updatedActions, updatedFeedbacks: [] }
 	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
+	// Global Main/Alt (v3.0.0): the action id lost its typo, and the feedback took the console's values (0 Main, 1 Alt)
+	// instead of inverting them. Expressions are inverted too, so they keep selecting what they did.
+	((_context, props): CompanionStaticUpgradeResult<WingConfig, undefined> => {
+		const updatedActions = props.actions.filter((action) => action.actionId === 'main-alt-swtich')
+		for (const action of updatedActions) action.actionId = 'main-alt-switch'
+		const updatedFeedbacks = props.feedbacks.filter((feedback) => feedback.feedbackId === 'main-alt-switch')
+		for (const feedback of updatedFeedbacks) {
+			const sel = feedback.options.sel
+			feedback.options.sel = sel?.isExpression
+				? { isExpression: true, value: `1 - (${String(sel.value)})` }
+				: { isExpression: false, value: sel?.value === '0' || sel?.value === 0 ? '1' : '0' }
+		}
+		return { updatedConfig: null, updatedActions, updatedFeedbacks }
+	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
 ]

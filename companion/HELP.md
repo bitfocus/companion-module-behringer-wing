@@ -197,7 +197,7 @@ If you continue to experience issues, you can open an issue on the [GitHub repos
 | FX            | FX Tap Tempo                       | Set the delay time of a delay FX by tapping the button in tempo                                  |
 | IO            | Copy Source Names                  | Copy the source settings of a range of input sources to other source groups.                     |
 | IO            | Route Outputs                      | Patch a range of sources to a range of outputs in one or more output groups.                     |
-| IO            | Set Main/Alt Switch                | Sets the desk to use the configured main/alt input sources.                                      |
+| IO            | Set Global Main/Alt                | Set the console-wide switch between the main and alt inputs.                                     |
 | IO            | Set Source Colour                  | Set the colour of an input source.                                                               |
 | IO            | Set Source Icon                    | Set the icon of an input source.                                                                 |
 | IO            | Set Source Name                    | Set the name of an input source.                                                                 |
@@ -225,42 +225,42 @@ If you continue to experience issues, you can open an issue on the [GitHub repos
 
 Most feedbacks are boolean feedbacks: they change the button style while their condition is true. "OSC Value" is a value feedback: use it in expressions or local variables. "Strip Look" sets the button style itself, from the strip's console colour and name.
 
-| Category      | Name                  | Description                                                                                       |
-| ------------- | --------------------- | ------------------------------------------------------------------------------------------------- |
-| Cards         | WLive SD State        | React to the state of the WLive SD Cards.                                                         |
-| Cards         | WLive Playback State  | React to the playback state of a WLive Card.                                                      |
-| Common        | Mute                  | React to a change in a channel's mute state, optionally including DCA and mute group mutes.       |
-| Common        | Send Mute             | React to a change in a channel's send mute state.                                                 |
-| Common        | Fader Level           | React to a strip, matrix direct input or monitor level compared to a level.                       |
-| Common        | Send Level            | React to a send's level compared to a level.                                                      |
-| Common        | Fade Running          | React while a fade started by this module runs on a fader or send, or on any target.              |
-| Common        | Send Tap              | React to the point a send taps its signal from.                                                   |
-| Common        | Send Pan Link         | React to the pan link of a channel or aux send to a bus or matrix.                                |
-| Common        | Send Pre Always On    | React to the pre always on switch of a channel or aux send to a bus or matrix.                    |
-| Common        | Solo                  | React to a change in a channel's solo state.                                                      |
-| Common        | Insert On             | React to a change for an insert on a channel, aux, bus, matrix or main.                           |
-| Common        | Main Assign           | React to the assignment of a channel, aux or bus to a main.                                       |
-| Common        | Strip Audible         | Whether a channel, aux or bus can be heard on a main: mutes, DCAs, mute groups, fader and assign. |
-| Common        | Processing On         | React to a process on a strip being switched on. See below.                                       |
-| Common        | Changed Since Stored  | React when a level, gain or OSC Value has moved away from what its Store action saved.            |
-| Connection    | Connection State      | React to whether the module talks to the console, and to a console of the configured model.       |
-| Common        | Strip Look            | Give the button the colour and name of a channel, aux, bus, matrix, main or DCA.                  |
-| Configuration | Solo Dim              | React to the dim state of the solo output.                                                        |
-| Configuration | Solo Mono             | React to the mono state of the solo output.                                                       |
-| Configuration | Solo LR Swap          | React to the left-right channel swap state of the solo output.                                    |
-| Configuration | Talkback              | React to the status of a talkback channel.                                                        |
-| Configuration | Talkback Assign       | React to the assignment of a talkback channel to a bus, matrix or main.                           |
-| Control       | GPIO State            | React to a change in a GPIO's state.                                                              |
-| Control       | Active Scene          | React to the currently active scene.                                                              |
-| Control       | SOF Active            | React to the Sends on Fader mode.                                                                 |
-| Control       | Strip Selected        | React to the channel strip selected on the console.                                               |
-| FX            | FX Tempo              | Blink in the tempo of the delay time of an FX slot.                                               |
-| IO            | Main/Alt Input Source | React to the selected input source group.                                                         |
-| IO            | AES Status            | Status of an AES connection.                                                                      |
-| OSC           | OSC Value Matches     | React to the value at any console path compared to a number or text.                              |
-| OSC           | OSC Value             | The value at any console path: a number in its units, or text.                                    |
-| USB Player    | USB Recorder State    | React to the current state of the USB Recorder.                                                   |
-| USB Player    | USB Player State      | React to the current state of the USB Player.                                                     |
+| Category      | Name                 | Description                                                                                       |
+| ------------- | -------------------- | ------------------------------------------------------------------------------------------------- |
+| Cards         | WLive SD State       | React to the state of the WLive SD Cards.                                                         |
+| Cards         | WLive Playback State | React to the playback state of a WLive Card.                                                      |
+| Common        | Mute                 | React to a change in a channel's mute state, optionally including DCA and mute group mutes.       |
+| Common        | Send Mute            | React to a change in a channel's send mute state.                                                 |
+| Common        | Fader Level          | React to a strip, matrix direct input or monitor level compared to a level.                       |
+| Common        | Send Level           | React to a send's level compared to a level.                                                      |
+| Common        | Fade Running         | React while a fade started by this module runs on a fader or send, or on any target.              |
+| Common        | Send Tap             | React to the point a send taps its signal from.                                                   |
+| Common        | Send Pan Link        | React to the pan link of a channel or aux send to a bus or matrix.                                |
+| Common        | Send Pre Always On   | React to the pre always on switch of a channel or aux send to a bus or matrix.                    |
+| Common        | Solo                 | React to a change in a channel's solo state.                                                      |
+| Common        | Insert On            | React to a change for an insert on a channel, aux, bus, matrix or main.                           |
+| Common        | Main Assign          | React to the assignment of a channel, aux or bus to a main.                                       |
+| Common        | Strip Audible        | Whether a channel, aux or bus can be heard on a main: mutes, DCAs, mute groups, fader and assign. |
+| Common        | Processing On        | React to a process on a strip being switched on. See below.                                       |
+| Common        | Changed Since Stored | React when a level, gain or OSC Value has moved away from what its Store action saved.            |
+| Connection    | Connection State     | React to whether the module talks to the console, and to a console of the configured model.       |
+| Common        | Strip Look           | Give the button the colour and name of a channel, aux, bus, matrix, main or DCA.                  |
+| Configuration | Solo Dim             | React to the dim state of the solo output.                                                        |
+| Configuration | Solo Mono            | React to the mono state of the solo output.                                                       |
+| Configuration | Solo LR Swap         | React to the left-right channel swap state of the solo output.                                    |
+| Configuration | Talkback             | React to the status of a talkback channel.                                                        |
+| Configuration | Talkback Assign      | React to the assignment of a talkback channel to a bus, matrix or main.                           |
+| Control       | GPIO State           | React to a change in a GPIO's state.                                                              |
+| Control       | Active Scene         | React to the currently active scene.                                                              |
+| Control       | SOF Active           | React to the Sends on Fader mode.                                                                 |
+| Control       | Strip Selected       | React to the channel strip selected on the console.                                               |
+| FX            | FX Tempo             | Blink in the tempo of the delay time of an FX slot.                                               |
+| IO            | Global Main/Alt      | React to the console-wide switch between the main and alt inputs.                                 |
+| IO            | AES Status           | Status of an AES connection.                                                                      |
+| OSC           | OSC Value Matches    | React to the value at any console path compared to a number or text.                              |
+| OSC           | OSC Value            | The value at any console path: a number in its units, or text.                                    |
+| USB Player    | USB Recorder State   | React to the current state of the USB Recorder.                                                   |
+| USB Player    | USB Player State     | React to the current state of the USB Player.                                                     |
 
 "Processing On" knows which strips have which process: gate, low cut and high cut exist on channels only, and 48V on channels and auxes. Dynamics, EQ and phase invert exist on channels, auxes, buses, matrices and mains. 48V follows the phantom power of the strip's current input source. A strip that doesn't have the chosen process reads as off and logs one warning.
 

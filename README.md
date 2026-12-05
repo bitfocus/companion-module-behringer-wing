@@ -68,6 +68,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - The `ws` package is pinned to 8.21.0 or newer to clear two security advisories; the module was not affected
 - Action and feedback descriptions no longer list the choices or ranges of their options
 - "Set Channel/Aux Auto Source Switch" is renamed to "Set Auto Source Switch". Existing buttons keep working (#383)
+- "Set Main/Alt Switch" and the "Main/Alt Input Source" feedback are renamed to "Set Global Main/Alt" and "Global Main/Alt". Existing buttons are upgraded and keep their meaning (#384)
 
 ### Fixed
 
