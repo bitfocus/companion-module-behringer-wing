@@ -1,5 +1,5 @@
 actions 104 5b4532fae670bc87
-feedbacks 26 65450f28a0063a77
+feedbacks 30 2424a01ab562911c
 variables 5772 2c1fcef1895d9ed5
 presetSections 6 9aaab5ef267009e0
 presets 328 21e500be6a2c8fe7
@@ -111,12 +111,14 @@ feedbacks/main-alt-switch c07bd65199de
 feedbacks/aes-status c788d6b3a065
 feedbacks/mute 10fe6858a460
 feedbacks/send-mute 7521740219ff
-feedbacks/fader-level 16b0d6d444a2
-feedbacks/send-level cbceae08a997
+feedbacks/fader-level 2402d241f03f
+feedbacks/send-level 92f66392ff76
 feedbacks/fade-running f3c257f55023
 feedbacks/send-tap 0994211f0ea4
 feedbacks/solo ae5d2c642cd5
+feedbacks/strip-look 02023fe62ff0
 feedbacks/insert-on 332cc4798339
+feedbacks/processing-on f1c402c691ff
 feedbacks/recorder-state 44e4574f174c
 feedbacks/player-state 121398ea8263
 feedbacks/wlive-sd-state 9a9058396f9b
@@ -124,6 +126,7 @@ feedbacks/wlive-playback-state a95beb32da23
 feedbacks/gpio-state 211bbdce0fbe
 feedbacks/active-scene a21e190fb720
 feedbacks/sof-active 664c7a5f7f77
+feedbacks/strip-selected 279eefe909ca
 feedbacks/solo-dim be66f3539a39
 feedbacks/solo-mono 703dffa1b0af
 feedbacks/solo-lr-swap dc2e865efff8
@@ -132,6 +135,7 @@ feedbacks/talkback-assign 358889d4c5ca
 feedbacks/fx-tempo d3cbd0dc82c0
 feedbacks/osc-value-matches 5b3bae316303
 feedbacks/osc-value 0919b8178e00
+feedbacks/changed-since-stored 9a52616b883d
 feedbacks/connection-state f8281b71062e
 variables/ch#_name b779a9f3260d
 variables/ch#_gain d22272a0ee14

@@ -25,6 +25,7 @@ import type { InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import * as ActionUtil from './utils.js'
 import { StateUtil } from '../state/index.js'
+import { FeedbackId } from '../feedbacks/utils.js'
 import { FadeDurationChoice } from '../choices/fades.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import { getSourceGroupChoices } from '../choices/common.js'
@@ -167,7 +168,13 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		await send(target.cmd, clamped)
 	}
 
-	const family = { state, transitions, ensureLoaded, logger }
+	const family = {
+		state,
+		transitions,
+		ensureLoaded,
+		logger,
+		onStoredChange: () => self.checkFeedbacks(FeedbackId.ChangedSinceStored),
+	}
 	const strips = [...allChannels, ...state.namedChoices.dcas]
 	const inputs = [...state.namedChoices.channels, ...state.namedChoices.auxes]
 
