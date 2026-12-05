@@ -13,6 +13,7 @@ import { eventArgs, formatAscii, getReplyArgs, rawValue, reported } from './form
 import { createMeterStore, type MeterStrip } from './meters.ts'
 import { openNativeServer, type MeterFault, type MeterReport } from './native-server.ts'
 import { createMessageLog, type LogEntry, type LogMatch, type Problem, type WaitOptions } from './log.ts'
+import { delayAmountPath, definitionInMode } from './delay.ts'
 import { respondToNode } from './nodes.ts'
 import { applyConsoleValue, applySet } from './set-rules.ts'
 import { loadTree } from './schema-tree.ts'
@@ -165,7 +166,7 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 		const definition = tree.lookup(path)
 		const value = values.get(path)
 		if (!definition || value === undefined || !present(path)) return undefined
-		return { definition, value }
+		return { definition: definitionInMode(path, definition, (modePath) => values.get(modePath)), value }
 	}
 	const leaf = (path: string): { definition: Definition; value: Value } => {
 		const found = find(path)
@@ -201,6 +202,17 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 		const twin = twinPath(path)
 		const twinDefinition = twin && tree.lookup(twin)
 		if (twinDefinition) send(holder, { address: twin, args: eventArgs(twinDefinition, value) })
+	}
+
+	/** After a delay mode change, holds the stored delay in the new mode's range, as a console-side change. */
+	const fitDelayToMode = (modePath: string): void => {
+		const amount = delayAmountPath(modePath)
+		if (!amount) return
+		const { definition, value } = leaf(amount)
+		const fitted = applySet(definition, { type: 'f', value: Number(value) }).value
+		if (fitted === undefined || fitted === value) return
+		values.set(amount, fitted)
+		notify(amount, false)
 	}
 
 	/** The single way out: every outgoing message is logged. */
@@ -248,7 +260,9 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 			...(problem && { problem }),
 		})
 		if (reply) send(peer, reply)
-		if (changed) notify(changed, true)
+		if (!changed) return
+		notify(changed, true)
+		fitDelayToMode(changed)
 	}
 
 	const transport = await openTransport(host, options.port ?? 0, (data, peer) => {
@@ -316,6 +330,7 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 			if (outcome.value === undefined) throw new Error(`${path} does not accept ${JSON.stringify(ascii)}`)
 			values.set(path, outcome.value)
 			notify(path, false)
+			fitDelayToMode(path)
 			const stored = formatAscii(definition, outcome.value)
 			return outcome.problem === 'clamped' ? { ascii: stored, problem: 'clamped' } : { ascii: stored }
 		},

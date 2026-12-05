@@ -58,6 +58,19 @@ In any other mode the children are absent: a Get or Set gets no reply and is log
 - `MIDICC` encoders: a turn adds its steps to the absolute `val`, within 0–127, and sends only a change.
 - Any other mode: nothing is stored or sent.
 
+## Delay modes
+
+The delay amount (`/ch|aux/<n>/in/set/dly`, `/bus|mtx|main/<n>/dly/dly`) takes the range and unit of its mode (`…/dlymode`, `…/dly/mode`). `M` keeps the definitions' range; the others come from "WING Remote Protocols" V3.1.3-a:
+
+| Mode  | Range   | Steps | Unit    |
+| ----- | ------- | ----- | ------- |
+| `M`   | 0.1–150 | 1500  | meters  |
+| `FT`  | 0.5–500 | 1000  | feet    |
+| `MS`  | 0.5–500 | 4996  | ms      |
+| `SMP` | 16–500  | 485   | samples |
+
+A mode change clamps the stored amount into the new range and sends its event when the amount changes. What a console does there (convert, clamp or reset) is not checked yet.
+
 ## Meters
 
 The Emulator serves the meter channel of the WING native protocol ("WING Remote Protocols" V3.0.5-1, pp. 82–87):
