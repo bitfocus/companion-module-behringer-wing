@@ -85,6 +85,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - Reconfiguring the connection no longer shows "Connection Failure" for requests sent before the change when "Panic on lost request" is on
 - "Set Insert On" with Post-Insert and Toggle switches the post insert off again. It used to switch it on with every press (#306)
 - "Talkback Assign" does nothing and logs a warning when its destination is not a bus, matrix or main, instead of sending to an empty address. The "Talkback Assign" feedback is false for such a destination (#308)
+- "Restore Gain", "Restore Level", "Restore Panorama", "Restore Send Level", "Restore Send Panorama" and "Recall Direct Input Level" pressed before their Store no longer fail with "Invalid option". They send nothing and log a warning such as "Restore Level skipped: nothing stored for /ch/40/fdr" (#322)
 
 ### Known issues
 

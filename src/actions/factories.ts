@@ -76,6 +76,7 @@ export interface FamilyContext {
 	state: WingState
 	transitions: WingTransitions
 	ensureLoaded: (path: string) => void
+	logger: ModuleLogger | undefined
 }
 
 export type FamilyRole = 'set' | 'store' | 'restore' | 'delta' | 'undo'
@@ -111,6 +112,7 @@ export interface NumericFamily {
  * Builds the Set / Store / Restore / Adjust / Undo actions for one numeric parameter.
  * Store keeps the current value for a later Restore; Adjust remembers its delta for Undo.
  * Set, Restore, Adjust and Undo fade with the event's fade options and update state immediately.
+ * Restore with nothing stored warns on `ctx.logger` and sends nothing.
  * The caller places the returned definitions under its own action ids.
  */
 export function numericFamily(ctx: FamilyContext, f: NumericFamily): Record<FamilyRole, CompanionActionWithCallback> {
@@ -136,7 +138,11 @@ export function numericFamily(ctx: FamilyContext, f: NumericFamily): Record<Fami
 	const restore: CompanionActionWithCallback = {
 		...f.text.restore,
 		options: [...f.targetOptions, ...FadeDurationChoice()],
-		callback: withPath((cmd, event) => run(cmd, event, StateUtil.getValueFromKey(cmd, state))),
+		callback: withPath((cmd, event) => {
+			const stored = StateUtil.getValueFromKey(cmd, state)
+			if (stored === undefined) return ctx.logger?.warn(`${f.text.restore.name} skipped: nothing stored for ${cmd}`)
+			run(cmd, event, stored)
+		}),
 	}
 
 	return {
