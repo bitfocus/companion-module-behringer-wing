@@ -223,6 +223,7 @@ All feedbacks except "OSC Value" are boolean feedbacks: they change the button s
 | Common        | Send Mute             | React to a change in a channel's send mute state.                                           |
 | Common        | Fader Level           | React to a strip, matrix direct input or monitor level compared to a level in dB.           |
 | Common        | Send Level            | React to a send's level compared to a level in dB.                                          |
+| Common        | Send Tap              | React to whether a send is tapped pre, post or from the group.                              |
 | Common        | Solo                  | React to a change in a channel's solo state.                                                |
 | Common        | Insert On             | React to a change for an insert on a channel, aux, bus, matrix or main.                     |
 | Configuration | Solo Dim              | React to the dim state of the solo output.                                                  |

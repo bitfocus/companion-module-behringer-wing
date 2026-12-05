@@ -65,15 +65,18 @@ export type KindsWith<P extends StripParam> = keyof (typeof STRIP_PARAMS)[P] & S
 export const SEND_NODE = { bus: 'send/', mtx: 'send/MX', main: 'main/' } as const
 export type SendDestKind = keyof typeof SEND_NODE
 
-/** Leaves of each send, by source kind and destination kind. Bus and main sends have no pan. */
+/**
+ * Leaves of each send, by source kind and destination kind. Bus and main sends have no pan.
+ * The tap is `mode` (PRE, POST or GRP) on channel and aux sends to busses and matrices, and a `pre` switch on all others.
+ */
 export const SEND_LEAVES = {
-	ch: { bus: ['on', 'lvl', 'pan'], mtx: ['on', 'lvl', 'pan'], main: ['on', 'lvl'] },
-	aux: { bus: ['on', 'lvl', 'pan'], mtx: ['on', 'lvl', 'pan'], main: ['on', 'lvl'] },
-	bus: { bus: ['on', 'lvl'], mtx: ['on', 'lvl'], main: ['on', 'lvl'] },
-	main: { mtx: ['on', 'lvl'] },
+	ch: { bus: ['on', 'lvl', 'pan', 'mode'], mtx: ['on', 'lvl', 'pan', 'mode'], main: ['on', 'lvl', 'pre'] },
+	aux: { bus: ['on', 'lvl', 'pan', 'mode'], mtx: ['on', 'lvl', 'pan', 'mode'], main: ['on', 'lvl', 'pre'] },
+	bus: { bus: ['on', 'lvl', 'pre'], mtx: ['on', 'lvl', 'pre'], main: ['on', 'lvl', 'pre'] },
+	main: { mtx: ['on', 'lvl', 'pre'] },
 } as const satisfies Partial<Record<StripKind, Partial<Record<SendDestKind, readonly string[]>>>>
 export type SendSourceKind = keyof typeof SEND_LEAVES
-export type SendLeaf = 'on' | 'lvl' | 'pan'
+export type SendLeaf = 'on' | 'lvl' | 'pan' | 'mode' | 'pre'
 
 /** EQ bands of the WING EQ model per kind; other EQ models have other children. */
 export const EQ_BANDS = {

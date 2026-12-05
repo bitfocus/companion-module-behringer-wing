@@ -33,6 +33,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - "Variable groups to skip" advanced option to skip groups of variables, such as sends, talkback assigns or WING Live cards. Skipped groups are not created or fetched, which makes the variable list faster and reduces traffic with the console. No group is skipped by default, so existing connections keep all variables (#204)
 - "OSC Value Matches" and "OSC Value" feedbacks react to the value at any console path: compare it to a number or text, or use it in expressions. "Read OSC Value" action gets the value at a path and returns it as the action result, e.g. for a custom variable. See "OSC" in the help
 - "Set OSC Value", "Adjust OSC Value", "Undo OSC Adjust", "Store OSC Value" and "Restore OSC Value" actions set, adjust, store and restore the number at any console path, with optional fades. They share their stored values and undo with the dedicated actions, so Store OSC Value on `/ch/1/fdr` can be restored by Restore Level on Ch 1. Numbers only, no clamping. See "OSC" in the help
+- "Send Tap" feedback is true when a send is tapped pre or post fader or, for channel and aux sends to buses and matrices, from the group (#337)
 
 ### Changed
 

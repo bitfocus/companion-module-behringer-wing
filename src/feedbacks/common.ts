@@ -97,6 +97,19 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 	// Warn once per feedback, not on every check
 	const loggedSendWarnings = new Map<string, string>()
 
+	/** @returns whether the event's send exists; logs a warning for a missing one when it changes. */
+	const isValidSend = (event: CompanionFeedbackInfo): boolean => {
+		const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
+		const warning = ActionUtil.getInvalidSendWarning(src, dest)
+		if (!warning) {
+			loggedSendWarnings.delete(event.id)
+			return true
+		}
+		if (loggedSendWarnings.get(event.id) !== warning) self.logger?.warn(warning)
+		loggedSendWarnings.set(event.id, warning)
+		return false
+	}
+
 	const faderLevelChoices = [
 		...allChannelsAndDcas,
 		...state.namedChoices.matrices.map((m) => getIdLabelPair(`${m.id}/dir`, `${m.label} Direct Input`)),
@@ -158,14 +171,7 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 				return cmd ? [cmd] : []
 			},
 			callback: (event, [cmd]) => {
-				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
-				const warning = ActionUtil.getInvalidSendWarning(src, dest)
-				if (warning) {
-					if (loggedSendWarnings.get(event.id) !== warning) self.logger?.warn(warning)
-					loggedSendWarnings.set(event.id, warning)
-					return false
-				}
-				loggedSendWarnings.delete(event.id)
+				if (!isValidSend(event)) return false
 				if (cmd === undefined) return false
 				let val = ActionUtil.getNumberWithVariables(event, 'mute')
 				// Mute states are inverted for sends
@@ -201,15 +207,38 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 				return cmd ? [cmd] : []
 			},
 			callback: (event, [cmd]) => {
-				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
-				const warning = ActionUtil.getInvalidSendWarning(src, dest)
-				if (warning) {
-					if (loggedSendWarnings.get(event.id) !== warning) self.logger?.warn(warning)
-					loggedSendWarnings.set(event.id, warning)
-					return false
-				}
-				loggedSendWarnings.delete(event.id)
+				if (!isValidSend(event)) return false
 				return stateMatchesLevelOptions(event, cmd)
+			},
+		}),
+		[FeedbackId.SendTap]: createFeedback(ctx, {
+			type: 'boolean',
+			name: 'Send Tap',
+			description: 'React to the point a send taps its signal from',
+			options: [
+				...GetSendSourceDestinationFields(allSendSources, sendDestinations),
+				GetDropdown(
+					'Tap',
+					'tap',
+					[getIdLabelPair('PRE', 'Pre'), getIdLabelPair('POST', 'Post'), getIdLabelPair('GRP', 'Group')],
+					'POST',
+					"Channel and aux sends to busses and matrices take Pre from the strip's tap point and also offer Group. Other sends are only pre or post fader.",
+				),
+			],
+			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
+			paths: (event) => {
+				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
+				if (ActionUtil.getInvalidSendWarning(src, dest)) return []
+				const cmd = sendSelPath(src, dest, 'mode') ?? sendSelPath(src, dest, 'pre')
+				return cmd ? [cmd] : []
+			},
+			callback: (event, [cmd]) => {
+				if (!isValidSend(event) || cmd === undefined) return false
+				const tap = ActionUtil.getStringWithVariables(event, 'tap')
+				if (cmd.endsWith('/mode')) return StateUtil.getStringFromState(cmd, state) === tap
+				const pre = StateUtil.getNumberFromState(cmd, state)
+				if (pre === undefined) return false
+				return tap === (pre ? 'PRE' : 'POST')
 			},
 		}),
 		[FeedbackId.Solo]: createFeedback(ctx, {
