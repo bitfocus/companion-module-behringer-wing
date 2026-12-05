@@ -2,14 +2,14 @@
 
 The WING parameter tree as data: every path with its type, range, steps, enum items and read-only flag. No values. The Emulator reads it, and the module schema will read it later. Nothing in `src/` imports it, and it is not part of the module build or the Companion package.
 
-| File                    | Kept by                                     |
-| ----------------------- | ------------------------------------------- |
-| `wing-definitions.json` | `generate.ts`. Don't edit by hand.          |
-| `overlay.json`          | Hand. Real paths missing from the dump.     |
-| `definitions.ts`        | `loadSchema()`, which reads both files.     |
-| `generate.ts`           | Writes `wing-definitions.json` from libwing |
+| File                     | Kept by                                      |
+| ------------------------ | -------------------------------------------- |
+| `wing-definitions.jsonl` | `generate.ts`. Don't edit by hand.           |
+| `overlay.json`           | Hand. Real paths missing from the dump.      |
+| `definitions.ts`         | `loadSchema()`, which reads both files.      |
+| `generate.ts`            | Writes `wing-definitions.jsonl` from libwing |
 
-## Regenerating `wing-definitions.json`
+## Regenerating `wing-definitions.jsonl`
 
 The generator reads a local copy of the [libwing](https://github.com/dannyfiresnake/libwing) crate. It never downloads anything and CI does not run it.
 
@@ -30,19 +30,15 @@ The crate is data only; nothing in it needs to run. The generator takes paths, t
 
 With the same crate, the output is byte-for-byte the committed file.
 
-## `wing-definitions.json` format
+## `wing-definitions.jsonl` format
 
 ```
-{
-"header": {"format":1,"source":"libwing","libwingVersion":"1.0.6","libwingCommit":"36d713e…","firmware":"3.0.5","console":"Wing Compact"},
-"definitions": [
-{"path":"/ch/1/fdr","type":"fader","unit":"dB"},
+{"format":1,"source":"libwing","libwingVersion":"1.0.6","libwingCommit":"36d713e…","firmware":"3.0.5","console":"Wing Compact"}
+{"path":"/ch/1/fdr","type":"fader","unit":"dB"}
 ...
-]
-}
 ```
 
-One definition per line, in dump order, nodes included. Each path appears once. Prettier ignores the file.
+[JSON Lines](https://jsonlines.org/): the header object on the first line, then one definition per line, in dump order, nodes included. Each path appears once. `parseDefinitions()` in `definitions.ts` reads it.
 
 | Field       | Types                      | Meaning                                                                    |
 | ----------- | -------------------------- | -------------------------------------------------------------------------- |

@@ -6,7 +6,7 @@ import { oscMsg } from './helpers.js'
 import { readFileSync } from 'node:fs'
 import { getAllVariables } from '../../variables/index.js'
 
-const SCHEMA_FILE = new URL('../../../schema/wing-definitions.json', import.meta.url)
+const SCHEMA_FILE = new URL('../../../schema/wing-definitions.jsonl', import.meta.url)
 
 interface SchemaEntry {
 	path: string
@@ -341,8 +341,12 @@ describe('VariableHandler', () => {
 
 	// Companion drops values of undefined variables, so an id without a definition never reaches the user
 	it('only sets variables that are defined, for every console parameter', async () => {
-		const schema = JSON.parse(readFileSync(SCHEMA_FILE, 'utf8')) as { definitions: SchemaEntry[] }
-		const messages = schema.definitions.filter((d) => d.type !== 'node').map(eventFor)
+		const definitions = readFileSync(SCHEMA_FILE, 'utf8')
+			.trim()
+			.split('\n')
+			.slice(1)
+			.map((line) => JSON.parse(line) as SchemaEntry)
+		const messages = definitions.filter((d) => d.type !== 'node').map(eventFor)
 		messages.push(oscMsg('/*', 'WING,192.168.1.10,WING-1,wing,0,3.1.1'))
 
 		const defined = new Set(getAllVariables(getDeskModel()).map((v) => v.variableId))
