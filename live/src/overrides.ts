@@ -34,6 +34,14 @@ const fixed =
 	() =>
 		paths
 const pathOption: IntentRule = (options) => [text(options.path)]
+const sourceOptions = (sandbox: Sandbox): CompanionOptionValues => {
+	const [group, source] = sandbox.source.split('.')
+	return { group, source: Number(source) }
+}
+const sourceParam = (param: string): Override => ({
+	options: sourceOptions,
+	intent: (options) => [IO.sourceParam(text(options.group), Number(options.source), param)],
+})
 const monitor =
 	(leaf: (node: number) => string): IntentRule =>
 	(options) => [leaf(Number(options.mon))]
@@ -67,7 +75,15 @@ const OVERRIDES: Record<string, Override> = {
 	},
 	'set-send-fader': {
 		docVariants: rows(
-			['Channel or aux to bus', ['Channel to bus, no fade', 'Channel to bus, with fade', 'Aux to bus, no fade']],
+			[
+				'Channel or aux to bus',
+				[
+					'Channel to bus, no fade',
+					'Channel to bus, with fade',
+					'Aux to bus, no fade',
+					'Channel and aux to bus, no fade',
+				],
+			],
 			['Channel or aux to matrix', ['Channel to matrix, no fade', 'Aux to matrix, no fade']],
 			['Channel or aux to main', ['Channel to main, no fade', 'Aux to main, no fade']],
 			['Bus to bus, matrix or main', ['Bus to bus, no fade', 'Bus to matrix, no fade', 'Bus to main, no fade']],
@@ -76,13 +92,21 @@ const OVERRIDES: Record<string, Override> = {
 	},
 	'set-send-panorama': {
 		docVariants: rows(
-			['Channel or aux to bus', ['Channel to bus, no fade', 'Channel to bus, with fade', 'Aux to bus, no fade']],
+			[
+				'Channel or aux to bus',
+				[
+					'Channel to bus, no fade',
+					'Channel to bus, with fade',
+					'Aux to bus, no fade',
+					'Channel and aux to bus, no fade',
+				],
+			],
 			['Channel or aux to matrix', ['Channel to matrix, no fade', 'Aux to matrix, no fade']],
 		),
 	},
 	'set-send-mute': {
 		docVariants: rows(
-			['Channel or aux to bus, mute/unmute', ['Channel to bus', 'Aux to bus']],
+			['Channel or aux to bus, mute/unmute', ['Channel to bus', 'Aux to bus', 'Channel and aux to bus']],
 			['Toggle', ['Channel to bus, toggle']],
 			['To matrix, to main', ['Channel to matrix', 'Channel to main', 'Aux to matrix', 'Aux to main']],
 			['Bus or main source', ['Bus to bus', 'Bus to matrix', 'Bus to main', 'Main to matrix']],
@@ -112,7 +136,7 @@ const OVERRIDES: Record<string, Override> = {
 	},
 	'talkback-on': { docVariants: rows(['On/off', ['']]), intent: talkback(ConfigurationCommands.TalkbackOn) },
 	'set-solo-mute': { docVariants: rows(['On/off, toggle', ['', 'Toggle']]), intent: fixed(Solo.mute) },
-	'main-alt-swtich': { docVariants: rows(['Main, Alt', ['']]), intent: fixed(IO.altSwitch) },
+	'main-alt-switch': { docVariants: rows(['Main, Alt', ['']]), intent: fixed(IO.altSwitch) },
 	matrix_direct_in_level_on: { docVariants: rows(['On/off, toggle', ['Matrix', 'Matrix, toggle']]) },
 
 	'send-osc': {
@@ -170,6 +194,27 @@ const OVERRIDES: Record<string, Override> = {
 	'talkback-monitor-dim': { intent: talkback(ConfigurationCommands.TalkbackMonitorDim) },
 	'talkback-bus-dim': { intent: talkback(ConfigurationCommands.TalkbackBusDim) },
 	'talkback-individual-levels': { intent: talkback(ConfigurationCommands.TalkbackIndividual) },
+	'set-source-name': sourceParam('name'),
+	'set-source-colour': sourceParam('col'),
+	'set-source-icon': sourceParam('icon'),
+	'set-source-tags': sourceParam('tags'),
+	'copy-source-names': { skip: 'writes onto real input sources; the Sandbox names one source only' },
+	'copy-strip-settings': {
+		skip: 'needs a second Sandbox strip of the same kind; the node data Set it sends is unconfirmed on a console',
+	},
+	'route-outputs': { skip: 'routes real outputs; the Sandbox names no output' },
+	'set-send-tap': {
+		docVariants: rows(
+			[
+				'Channel or aux to bus or matrix',
+				['Channel to bus', 'Channel to matrix', 'Aux to bus', 'Aux to matrix', 'Channel and aux to bus'],
+			],
+			[
+				'Other sends (pre switch)',
+				['Channel to main', 'Aux to main', 'Bus to matrix', 'Bus to main', 'Main to matrix'],
+			],
+		),
+	},
 	'set-sof': { intent: fixed(Desk.sendsOnFader) },
 	'set-selected': { intent: fixed(Desk.selectedIndex) },
 	'set-light-intensities': { skip: FREE_TEXT_VALUES },
@@ -193,7 +238,8 @@ const REVIEWED = new Set([
 	...['set-solo', 'clear-solo', 'set-link', 'set-auto-input', 'set-auto-stop', 'set-auto-play', 'set-auto-record'],
 	...['set-solo-mute', 'set-solo-dim', 'set-solo-mono', 'set-solo-swap', 'set-monitor-source-level'],
 	...['set-monitor-pfl-dim', 'set-monitor-level', 'talkback-on', 'talkback-mode', 'talkback-monitor-dim'],
-	...['talkback-bus-dim', 'talkback-individual-levels', 'set-sof', 'set-selected', 'main-alt-swtich'],
+	...['talkback-bus-dim', 'talkback-individual-levels', 'set-sof', 'set-selected', 'main-alt-switch'],
+	...['set-send-pan-link', 'set-send-pre-always-on'],
 ])
 
 /** An action added to the module after these tables were written is skipped until someone reviews it, since it might be destructive. */

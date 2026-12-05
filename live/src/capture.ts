@@ -32,6 +32,7 @@ export function capturePlan(sandbox: Sandbox, declared: string[]): CapturePlan {
 		`/cards/wlive/${sandbox.card}`,
 		`/fx/${sandbox.fx}`,
 		`/$ctl/gpio/${sandbox.gpio}`,
+		`/io/in/${sandbox.source.replace('.', '/')}`,
 		...GLOBAL_NODES,
 	]
 	const inNode = (path: string): boolean => nodes.some((node) => path.startsWith(`${node}/`))

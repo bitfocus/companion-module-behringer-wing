@@ -1,9 +1,12 @@
+import type { CompanionActionInfo } from '@companion-module/base'
+import { getSendSources } from '../../src/actions/send-sources.ts'
 import type { EqBandParameter } from '../../src/choices/eq.ts'
 import {
 	eqBandPath,
 	parseStrip,
 	resolveSel,
 	sendSelPath,
+	sendTapSelPath,
 	type SendLeaf,
 	type StripParam,
 } from '../../src/paths/index.ts'
@@ -39,10 +42,18 @@ const strip =
 		}
 	}
 
+const eachSend = (options: Options, path: (src: string, dest: string) => string | undefined): string[] => {
+	const dest = optionText(options.dest)
+	return getSendSources({ options } as CompanionActionInfo)
+		.filter((src) => src !== dest)
+		.map((src) => path(src, dest))
+		.filter((p) => p !== undefined)
+}
+
 const send =
 	(leaf: SendLeaf): IntentRule =>
 	(options) =>
-		[sendSelPath(optionText(options.src), optionText(options.dest), leaf)].filter((p) => p !== undefined)
+		eachSend(options, (src, dest) => sendSelPath(src, dest, leaf))
 
 const eqBand: IntentRule = (options) => {
 	const target = parseStrip(optionText(options.sel))
@@ -86,6 +97,9 @@ const DERIVED: Record<string, IntentRule> = {
 	'delta-eq-band': eqBand,
 	'set-insert-on': insert,
 	'set-send-mute': send('on'),
+	'set-send-tap': (options) => eachSend(options, (src, dest) => sendTapSelPath(src, dest)?.path),
+	'set-send-pan-link': send('plink'),
+	'set-send-pre-always-on': send('pon'),
 	...each(
 		['set-send-fader', 'store-send-fader', 'restore-send-fader', 'delta-send-fader', 'undo-send-fader'],
 		send('lvl'),

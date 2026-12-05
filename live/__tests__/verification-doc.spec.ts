@@ -165,7 +165,8 @@ describe('docOutcomes', () => {
 					{ actionId: 'set-mute', name: 'Set Mute', options: { sel: '/ch/40', mute: '-1' }, toggle: true },
 				],
 			}),
-			ran('set-send-fader', 'Set Send Level', { src: '/main/4', dest: '/mtx/8', fadeDuration: 0 }),
+			ran('set-send-fader', 'Set Send Level', { src: ['/main/4'], dest: '/mtx/8', fadeDuration: 0 }),
+			ran('set-send-tap', 'Set Send Tap', { src: ['/ch/40', '/aux/8'], dest: '/mtx/8', tap: 'PRE' }),
 			result({ actions: [{ actionId: 'talkback-on', name: 'Talkback On', options: { solo: '-1' }, toggle: true }] }),
 		])
 		expect(outcomes.map((o) => o.variant)).toEqual([
@@ -173,6 +174,7 @@ describe('docOutcomes', () => {
 			'Channel, mute/unmute',
 			'Channel, toggle',
 			'Main to matrix',
+			'Channel and aux to matrix',
 			'Toggle',
 		])
 	})

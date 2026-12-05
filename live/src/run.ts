@@ -262,7 +262,11 @@ async function expectOnOracle(oracle: Oracle, planned: LiveCase, readings: Readi
 	const pressed = expectation.steps.at(-1)?.options
 	if (planned.feedback && pressed && !expectation.error) {
 		const options = { ...planned.feedback.options }
-		for (const key of Object.keys(options)) if (key in pressed) options[key] = pressed[key]
+		for (const key of Object.keys(options)) {
+			if (!(key in pressed)) continue
+			const value = pressed[key]
+			options[key] = Array.isArray(value) && !Array.isArray(options[key]) ? value[0] : value
+		}
 		const placed = oracle.host.placeFeedback(planned.feedback.feedbackId, options)
 		await waitFor(oracle.host, () => placed.value === true, SETTLE_MS * 2)
 		expectation.feedback = { options, onEmulator: placed.value === true }

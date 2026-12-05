@@ -61,9 +61,24 @@ describe('planCases', () => {
 
 	it('targets a send from a Sandbox strip to a Sandbox bus', () => {
 		expect(byId(planCases(definitions, DEFAULT_SANDBOX), 'set-send-fader').steps[0]?.options).toMatchObject({
-			src: '/ch/40',
+			src: ['/ch/40'],
 			dest: '/bus/16',
 		})
+	})
+
+	it('sends from two Sandbox sources at once where From takes several', () => {
+		const sources = byId(planCases(definitions, DEFAULT_SANDBOX), 'set-send-fader#sources')
+		expect(sources.steps[0]?.options).toMatchObject({ src: ['/ch/40', '/aux/8'], dest: '/bus/16' })
+		expect(sources.intent?.sets).toEqual(['/ch/40/send/16/lvl', '/aux/8/send/16/lvl'])
+		expect(byId(planCases(definitions, DEFAULT_SANDBOX), 'store-send-fader').steps[0]?.options.src).toBe('/ch/40')
+	})
+
+	it('runs the source settings on the Sandbox source and leaves copies and routing alone', () => {
+		const cases = planCases(definitions, DEFAULT_SANDBOX)
+		expect(byId(cases, 'set-source-name').intent?.sets).toEqual(['/io/in/USR/48/name'])
+		for (const id of ['copy-source-names', 'copy-strip-settings', 'route-outputs']) {
+			expect(byId(cases, id).skip).toBeDefined()
+		}
 	})
 
 	it('points free-text OSC paths into the Sandbox', () => {
@@ -118,6 +133,7 @@ describe('planCases', () => {
 		expect(idsOf('set-send-fader')).toEqual([
 			'set-send-fader',
 			'set-send-fader#fade',
+			'set-send-fader#sources',
 			'set-send-fader@ch:mtx',
 			'set-send-fader@ch:main',
 			'set-send-fader@aux:bus',
@@ -129,12 +145,13 @@ describe('planCases', () => {
 			'set-send-fader@main:mtx',
 		])
 		expect(byId(planCases(definitions, DEFAULT_SANDBOX), 'set-send-fader@main:mtx').steps[0]?.options).toMatchObject({
-			src: '/main/4',
+			src: ['/main/4'],
 			dest: '/mtx/8',
 		})
 		expect(idsOf('set-send-panorama')).toEqual([
 			'set-send-panorama',
 			'set-send-panorama#fade',
+			'set-send-panorama#sources',
 			'set-send-panorama@ch:mtx',
 			'set-send-panorama@aux:bus',
 			'set-send-panorama@aux:mtx',
@@ -151,7 +168,7 @@ describe('planCases', () => {
 		expect(ids.filter((id) => id.startsWith('set-fader'))).toEqual(['set-fader', 'set-fader#fade', 'set-fader@bus'])
 		const busToBus = byId(cases, 'set-send-fader@bus:bus')
 		expect(busToBus.skip).toBeUndefined()
-		expect(busToBus.steps[0]?.options).toMatchObject({ src: '/bus/15', dest: '/bus/16' })
+		expect(busToBus.steps[0]?.options).toMatchObject({ src: ['/bus/15'], dest: '/bus/16' })
 	})
 
 	it('sets a known value, then presses Toggle twice', () => {

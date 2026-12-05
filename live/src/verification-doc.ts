@@ -60,7 +60,10 @@ const stripKind = (value: unknown): string | undefined =>
 /** The strip kind or the send, Toggle, and the fade a step ran with, in the words the table uses for its variants. */
 export function generatedVariant(options: Record<string, unknown>, toggle = false): string {
 	const parts: string[] = []
-	const source = stripKind(options.src)
+	const sources = (Array.isArray(options.src) ? options.src : [options.src]).map(stripKind)
+	const source = sources.every((kind) => kind !== undefined)
+		? sources.map((kind, i) => (i === 0 ? kind : kind.toLowerCase())).join(' and ')
+		: undefined
 	const destination = stripKind(options.dest)
 	if (source && destination) parts.push(`${source} to ${destination.toLowerCase()}`)
 	else {

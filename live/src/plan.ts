@@ -37,8 +37,9 @@ export interface LiveCase {
 
 export const FADE_MS = 300
 
-const SELECTOR_IDS = new Set(['sel', 'channel', 'src', 'dest', 'insert', 'tb', 'fx', 'mon', 'card', 'gpio'])
+const SELECTOR_IDS = new Set(['sel', 'channel', 'src', 'dest', 'insert', 'tb', 'fx', 'mon', 'card', 'gpio', 'group'])
 const FADE_IDS = new Set(['fadeDuration', 'fadeAlgorithm', 'fadeType'])
+const PICKERS = new Set(['dropdown', 'multidropdown'])
 
 /** Adjust, then Undo, which must bring the value back. The last field is the Adjust's delta option. */
 const ADJUST_FAMILIES: [string, string, string][] = [
@@ -130,13 +131,13 @@ const kindOf = (path: string): string => path.split('/')[1] ?? path
 
 /** Every Sandbox strip the action's selector offers, or every source and destination pair the WING has a send for. */
 function targetsOf(definition: Definition, sandbox: Sandbox): Target[] {
-	const offered = (id: string): string[] => {
-		const option = definition.options.find((o) => o.id === id && o.type === 'dropdown')
+	const offered = (id: string, types = PICKERS): string[] => {
+		const option = definition.options.find((o) => o.id === id && types.has(o.type))
 		const ids = (option?.choices ?? []).map((choice) => String(choice.id))
 		return sandbox.strips.filter((strip) => ids.includes(strip))
 	}
 	const sources = offered('src')
-	const destinations = offered('dest')
+	const destinations = offered('dest', new Set(['dropdown']))
 	if (sources.length > 0 && destinations.length > 0) {
 		const pairs = new Map<string, [string, string]>()
 		for (const src of sources) {
@@ -167,6 +168,21 @@ function targetsOf(definition: Definition, sandbox: Sandbox): Target[] {
 	return [{ suffix: '', options: {} }]
 }
 
+function twoSources(definition: Definition, base: LiveCase, sandbox: Sandbox): string[] | undefined {
+	const option = definition.options.find((o) => o.id === 'src' && o.type === 'multidropdown')
+	const dest = base.steps[0]?.options.dest
+	if (!option || typeof dest !== 'string') return undefined
+	const offered = new Set((option.choices ?? []).map((choice) => String(choice.id)))
+	const sources = sandbox.strips.filter(
+		(strip, index, all) =>
+			offered.has(strip) &&
+			strip !== dest &&
+			sendSelPath(strip, dest, 'on') !== undefined &&
+			all.findIndex((s) => kindOf(s) === kindOf(strip)) === index,
+	)
+	return sources.length >= 2 ? sources.slice(0, 2) : undefined
+}
+
 function generateStep(
 	actionId: string,
 	definition: Definition,
@@ -183,8 +199,9 @@ function generateStep(
 			if (option.id === 'fadeDuration') options[option.id] = fadeMs
 			continue
 		}
-		if (SELECTOR_IDS.has(option.id) && option.type === 'dropdown') {
-			options[option.id] = pickSelector(option, sandbox, notes)
+		if (SELECTOR_IDS.has(option.id) && PICKERS.has(option.type)) {
+			const picked = pickSelector(option, sandbox, notes)
+			options[option.id] = option.type === 'multidropdown' ? [picked ?? null] : picked
 			continue
 		}
 		switch (option.type) {
@@ -208,7 +225,9 @@ function generateStep(
 				break
 		}
 	}
-	for (const [id, value] of Object.entries(target)) if (id in options) options[id] = value
+	for (const [id, value] of Object.entries(target)) {
+		if (id in options) options[id] = Array.isArray(options[id]) && !Array.isArray(value) ? [value ?? null] : value
+	}
 	const override = overrideOf(actionId).options?.(sandbox)
 	if (override) Object.assign(options, override)
 	return {
@@ -233,8 +252,12 @@ function matchFeedback(
 		if (!selectors.every((id) => feedbackIds.includes(id))) continue
 		if (!values.some((id) => feedbackIds.includes(id))) continue
 		const options: Options = {}
-		for (const id of feedbackIds) {
-			if (id in step.options) options[id] = step.options[id]
+		for (const option of feedback.options) {
+			const { id } = option
+			const value = step.options[id]
+			if (id in step.options) {
+				options[id] = Array.isArray(value) && option.type !== 'multidropdown' ? (value[0] ?? null) : value
+			}
 			if (id === 'comparison') options[id] = 'eq'
 		}
 		return { feedbackId, options }
@@ -317,6 +340,15 @@ export function planCases(definitions: Definitions, sandbox: Sandbox): LiveCase[
 				...(base.skip && { skip: base.skip }),
 				toggle: true,
 				notes: base.notes,
+			})
+		}
+		const sources = single ? twoSources(definition, base, sandbox) : undefined
+		if (sources) {
+			const [first] = base.steps
+			cases.push({
+				...base,
+				id: `${actionId}#sources`,
+				steps: [{ ...first, options: { ...first.options, src: sources } }],
 			})
 		}
 		cases.push(...others)

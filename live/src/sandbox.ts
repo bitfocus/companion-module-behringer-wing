@@ -8,6 +8,8 @@ export interface Sandbox {
 	card: string
 	fx: string
 	gpio: string
+	/** An input source as `<group>.<number>`, such as `USR.48`. */
+	source: string
 }
 
 export const DEFAULT_SANDBOX: Sandbox = {
@@ -17,6 +19,7 @@ export const DEFAULT_SANDBOX: Sandbox = {
 	card: '1',
 	fx: '1',
 	gpio: '1',
+	source: 'USR.48',
 }
 
 /** A JSON file with any of the Sandbox fields; the rest keep their defaults. */

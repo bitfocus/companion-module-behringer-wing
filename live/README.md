@@ -32,7 +32,7 @@ Without `--host`, the tool broadcasts `WING?` on UDP 2222 and uses the console t
 1. Plans Live Cases from the definitions: one per Sandbox strip kind the action's selector offers (one per source and destination kind for sends), each with a non-default value and fade 0. Adjust and its Undo run as one case, as do Store, a change and Restore. On the first strip, each fading Set gets one more case with a fade, and each action that offers Toggle gets a case that sets a known value and presses Toggle twice: the first Toggle must change the value, the second bring it back.
 2. Declares what each case may change: the paths the module may Set, from the module's strip, send and EQ path tables (`src/intent.ts`), or from an `intent` in `src/overrides.ts` for the other actions. Planning stops with an error when an action that would run has neither.
 3. Presses every case on an Emulator to find the paths it sets. A Set outside the declared paths fails the case as a side effect (module), and the case is not pressed on the target.
-4. Captures the whole Sandbox on the target: every settable leaf of the Sandbox strips (sends included), monitor, talkback, card, FX and GPIO, plus `/cfg/solo`, `/io/altsw`, Sends on Fader, the selection and each declared path outside a strip. It asks each node for its node data (`,s *`) and reads the `$` leaves one by one beside it; when the first node gives no node data, it reads every node leaf by leaf from the schema. Writes that capture and the case paths to `.scratch/live-runs/pending-restore.json` before the first change.
+4. Captures the whole Sandbox on the target: every settable leaf of the Sandbox strips (sends included), monitor, talkback, card, FX, GPIO and input source, plus `/cfg/solo`, `/io/altsw`, Sends on Fader, the selection and each declared path outside a strip. It asks each node for its node data (`,s *`) and reads the `$` leaves one by one beside it; when the first node gives no node data, it reads every node leaf by leaf from the schema. Writes that capture and the case paths to `.scratch/live-runs/pending-restore.json` before the first change.
 5. For each case: seeds the Emulator with the target's values and presses there for the expected values, then presses through the module on the target, reads each path back and captures the Sandbox again. The case fails on a read-back that differs, a module warning or error, a Set the module sent outside the declared paths (side effect, module), or a Sandbox leaf that changed outside them (side effect, console: path, before, after). The matching feedback, where one exists, is checked afterwards and reported apart. Every changed path goes back to the snapshot before the next case; a leaf that does not is listed with the case.
 6. Restores every path, captures the Sandbox and puts back what still differs, and removes the pending snapshot only when all match. Ctrl-C stops after the current case and restores; a second Ctrl-C quits at once and leaves the snapshot for `--restore`, which sets back only what differs.
 
@@ -51,7 +51,8 @@ The tool's client only Gets and Sets on OSC port 2223. It never subscribes, so t
 	"talkback": "A",
 	"card": "1",
 	"fx": "1",
-	"gpio": "1"
+	"gpio": "1",
+	"source": "USR.48"
 }
 ```
 
@@ -65,6 +66,7 @@ The tool's client only Gets and Sets on OSC port 2223. It never subscribes, so t
 | `set-send-fader@aux:mtx` | Another source and destination kind; pairs the WING has no send for are left out |
 | `set-fader#fade`         | With a fade, on the first strip                                                  |
 | `set-mute#toggle`        | Known value, Toggle, Toggle, on the first strip                                  |
+| `set-send-fader#sources` | Two Sandbox sources at once, where From takes several: Ch 40 and Aux 8 to Bus 16 |
 
 With one strip per kind, a bus cannot send to another bus, so the `@bus:bus` cases are skipped until the Sandbox gets a second bus.
 
