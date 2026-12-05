@@ -20,8 +20,12 @@ export class WingTransitions {
 	/**
 	 * Create a new WingTransitions manager.
 	 * @param instance Module instance for OSC communication.
+	 * @param onChange Called after a fade starts, ends, is replaced or is cancelled.
 	 */
-	constructor(instance: InstanceBaseExt<WingConfig>) {
+	constructor(
+		instance: InstanceBaseExt<WingConfig>,
+		private readonly onChange: () => void,
+	) {
 		this.transitions = new Map()
 		this.instance = instance
 		this.fadeUpdateRate = 50
@@ -47,10 +51,20 @@ export class WingTransitions {
 	}
 
 	/**
+	 * Tell whether a fade is running.
+	 * @param path The faded path, or undefined for any path.
+	 */
+	public isRunning(path?: string): boolean {
+		return path === undefined ? this.transitions.size > 0 : this.transitions.has(path)
+	}
+
+	/**
 	 * Stop all running transitions and clear timers.
 	 */
 	public stopAll(): void {
+		const hadFades = this.transitions.size > 0
 		this.transitions.clear()
+		if (hadFades) this.onChange()
 
 		if (this.tickInterval) {
 			clearInterval(this.tickInterval)
@@ -77,6 +91,7 @@ export class WingTransitions {
 		for (const path of completedPaths) {
 			this.transitions.delete(path)
 		}
+		if (completedPaths.length > 0) this.onChange()
 
 		// If nothing is left, stop the timer
 		if (this.transitions.size === 0) {
@@ -106,7 +121,7 @@ export class WingTransitions {
 		const stepCount = Math.ceil(duration / interval)
 
 		if (stepCount <= 1 || typeof from !== 'number') {
-			this.transitions.delete(path)
+			if (this.transitions.delete(path)) this.onChange()
 			this.sendOsc(path, to)
 		} else {
 			// Map the transition in dB to a linear scale (=linear fader movement)
@@ -128,6 +143,7 @@ export class WingTransitions {
 			}
 
 			this.transitions.set(path, { steps })
+			this.onChange()
 
 			// Start the tick if not already running
 			if (!this.tickInterval) {
