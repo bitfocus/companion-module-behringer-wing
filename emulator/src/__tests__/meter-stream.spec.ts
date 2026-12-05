@@ -97,7 +97,13 @@ describe('meter stream', () => {
 		vi.advanceTimersByTime(4_000)
 		await renew(client, 1)
 
-		expect(await packetsIn(client, 4_900)).toBe(245)
+		// A burst this large can outlast settle() on a busy runner, so wait for the full count first.
+		await settle(client)
+		client.packets.length = 0
+		vi.advanceTimersByTime(4_900)
+		await client.received(245)
+		await settle(client)
+		expect(client.packets.length).toBe(245)
 		const expired = emulator.waitFor({ address: 'meters:expire' }, { newOnly: true })
 		expect(await packetsIn(client, 200)).toBeLessThan(10)
 		await expired
