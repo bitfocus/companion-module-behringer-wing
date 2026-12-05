@@ -8,11 +8,12 @@ import {
 	GetMuteDropdown,
 	GetNumberField,
 	GetSendSourceDestinationFields,
+	GetSendTapDropdown,
 } from '../choices/common.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import { getMonitorOptions } from '../choices/config.js'
 import * as ActionUtil from '../actions/utils.js'
-import { mainAssignSelPath, resolveSel, sendSelPath, type StripParam } from '../paths/index.js'
+import { mainAssignSelPath, resolveSel, sendSelPath, sendTapSelPath, type StripParam } from '../paths/index.js'
 import { ConfigurationCommands } from '../commands/config.js'
 import { StateUtil } from '../state/index.js'
 import {
@@ -309,22 +310,13 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 			type: 'boolean',
 			name: 'Send Tap',
 			description: 'React to the point a send taps its signal from',
-			options: [
-				...GetSendSourceDestinationFields(allSendSources, sendDestinations),
-				GetDropdown(
-					'Tap',
-					'tap',
-					[getIdLabelPair('PRE', 'Pre'), getIdLabelPair('POST', 'Post'), getIdLabelPair('GRP', 'Group')],
-					'POST',
-					"Channel and aux sends to busses and matrices take Pre from the strip's tap point and also offer Group. Other sends are only pre or post fader.",
-				),
-			],
+			options: [...GetSendSourceDestinationFields(allSendSources, sendDestinations), GetSendTapDropdown()],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			paths: (event) => {
 				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
 				if (ActionUtil.getInvalidSendWarning(src, dest)) return []
-				const cmd = sendSelPath(src, dest, 'mode') ?? sendSelPath(src, dest, 'pre')
-				return cmd ? [cmd] : []
+				const tap = sendTapSelPath(src, dest)
+				return tap ? [tap.path] : []
 			},
 			callback: (event, [cmd]) => {
 				if (!isValidSend(event) || cmd === undefined) return false

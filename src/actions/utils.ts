@@ -112,7 +112,7 @@ const SendNodeNames: Record<string, string> = {
 	mtx: 'Matrix',
 }
 
-function describeSendNode(id: string): string {
+export function describeSendNode(id: string): string {
 	const [, type, num] = id.split('/')
 	const name = SendNodeNames[type]
 	return name && num ? `${name} ${num}` : id

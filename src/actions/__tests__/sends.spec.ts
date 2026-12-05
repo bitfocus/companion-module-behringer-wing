@@ -41,6 +41,42 @@ describe('Send actions', () => {
 		})
 	})
 
+	describe('Set Send Tap', () => {
+		it.each([
+			['/ch/1', '/bus/2', 'PRE', '/ch/1/send/2/mode', 'PRE'],
+			['/ch/1', '/bus/2', 'GRP', '/ch/1/send/2/mode', 'GRP'],
+			['/aux/3', '/mtx/4', 'POST', '/aux/3/send/MX4/mode', 'POST'],
+			['/ch/5', '/main/1', 'PRE', '/ch/5/main/1/pre', 1],
+			['/ch/5', '/main/1', 'POST', '/ch/5/main/1/pre', 0],
+			['/bus/1', '/bus/3', 'PRE', '/bus/1/send/3/pre', 1],
+			['/bus/2', '/main/2', 'POST', '/bus/2/main/2/pre', 0],
+			['/main/1', '/mtx/2', 'PRE', '/main/1/send/MX2/pre', 1],
+		])('sets %s → %s to %s', async (src, dest, tap, path, value) => {
+			await h.run(CommonActions.SetSendTap, { src, dest, tap })
+			expect(h.fake.sent).toEqual([{ path, value }])
+			expect(h.fake.logger.warn).not.toHaveBeenCalled()
+		})
+
+		it.each([
+			['/ch/5', '/main/1'],
+			['/bus/1', '/mtx/2'],
+			['/main/1', '/mtx/2'],
+		])('warns and sends nothing for Group on %s → %s', async (src, dest) => {
+			await h.run(CommonActions.SetSendTap, { src, dest, tap: 'GRP' })
+			expect(h.fake.sent).toEqual([])
+			expect(h.fake.logger.warn).toHaveBeenCalledTimes(1)
+			expect(h.fake.logger.warn.mock.calls[0][0]).toContain('has no Group tap')
+		})
+
+		it('warns and sends nothing for a main to bus send', async () => {
+			await h.run(CommonActions.SetSendTap, { src: '/main/1', dest: '/bus/2', tap: 'PRE' })
+			expect(h.fake.sent).toEqual([])
+			expect(h.fake.logger.warn).toHaveBeenCalledWith(
+				'Send Main 1 → Bus 2 skipped: Main sources can only send to Matrices',
+			)
+		})
+	})
+
 	describe('Set Send Mute', () => {
 		it('inverts mute into the send on switch', async () => {
 			await h.run(CommonActions.SetSendMute, { src: '/ch/1', dest: '/bus/1', mute: '1' })

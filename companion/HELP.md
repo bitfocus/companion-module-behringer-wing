@@ -160,6 +160,7 @@ If you continue to experience issues, you can open an issue on the [GitHub repos
 | Common        | Set Send Level                     | Set the send level from a destination channel strip to a source                                 |
 | Common        | Set Send Mute                      | Set or toggle the mute state of a send from a destination channel strip to a source             |
 | Common        | Set Send Panorama                  | Set the panorama of a send from a channel or aux to a bus or matrix.                            |
+| Common        | Set Send Tap                       | Set the point a send taps its signal from: pre or post fader, or the group setting.             |
 | Common        | Set Solo                           | Set the solo state for a channel, aux, bux, matrix or main                                      |
 | Common        | Store Gain                         | Store the gain of a channel or aux.                                                             |
 | Common        | Store Level                        | Store the fader level of a channel, aux, bus, dca, matrix or main.                              |

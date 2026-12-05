@@ -160,6 +160,16 @@ export function GetOnOffToggleDropdown(
 	return { ...dropdown, choices, expressionDescription: GetChoiceIdDescription(choices) }
 }
 
+export function GetSendTapDropdown(): CompanionInputFieldDropdown {
+	return GetDropdown(
+		'Tap',
+		'tap',
+		[getIdLabelPair('PRE', 'Pre'), getIdLabelPair('POST', 'Post'), getIdLabelPair('GRP', 'Group')],
+		'POST',
+		"Channel and aux sends to busses and matrices take Pre from the strip's tap point and also offer Group. Other sends are only pre or post fader.",
+	)
+}
+
 export function GetPanoramaSlider(
 	id: string,
 	name?: string,
