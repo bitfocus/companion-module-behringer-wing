@@ -29,6 +29,7 @@ export enum FeedbackId {
 	Talkback = 'talkback',
 	TalkbackAssign = 'talkback-assign',
 	InsertOn = 'insert-on',
+	ProcessingOn = 'processing-on',
 	MainAltSwitch = 'main-alt-switch',
 	ActiveScene = 'active-scene',
 	SofActive = 'sof-active',

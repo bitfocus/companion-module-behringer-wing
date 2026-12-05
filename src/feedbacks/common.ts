@@ -12,7 +12,7 @@ import {
 import { getIdLabelPair } from '../choices/utils.js'
 import { getMonitorOptions } from '../choices/config.js'
 import * as ActionUtil from '../actions/utils.js'
-import { resolveSel, sendSelPath } from '../paths/index.js'
+import { resolveSel, sendSelPath, type StripParam } from '../paths/index.js'
 import { ConfigurationCommands } from '../commands/config.js'
 import { StateUtil } from '../state/index.js'
 import { createFeedback, FeedbackId, getFeedbackContext, stateMatchesNumberOption } from './utils.js'
@@ -63,6 +63,29 @@ const levelComparisonOptions = [
 	GetNumberField('Level (dB)', 'level', -144, 10, 0.1, 0, true, '-144 dB means the fader is fully down'),
 ]
 
+const PROCESSES = {
+	gate: { label: 'Gate', param: 'gateOn' },
+	dynamics: { label: 'Dynamics', param: 'dynamicsOn' },
+	eq: { label: 'EQ', param: 'eqOn' },
+	lowCut: { label: 'Low cut', param: 'lowCutOn' },
+	highCut: { label: 'High cut', param: 'highCutOn' },
+	phase: { label: 'Phase invert', param: 'phaseInvert' },
+	phantom: { label: '48V phantom', param: 'phantom' },
+} as const satisfies Record<string, { label: string; param: StripParam }>
+
+/**
+ * @returns the switch path of the selected process on the selected strip, or a warning when there is no such
+ * process, strip, or process on that strip
+ */
+function getProcessCommand(event: CompanionFeedbackInfo): { cmd: string } | { warning: string } {
+	const id = ActionUtil.getStringWithVariables(event, 'process')
+	const sel = ActionUtil.getStringWithVariables(event, 'sel')
+	const process = Object.hasOwn(PROCESSES, id) ? PROCESSES[id as keyof typeof PROCESSES] : undefined
+	if (!process) return { warning: `Processing On: unknown process "${id}"` }
+	const cmd = resolveSel(sel, process.param)
+	return cmd ? { cmd } : { warning: `Processing On: "${sel}" has no ${process.label}` }
+}
+
 /** Level path for a Fader Level selection: a strip, a matrix direct input or a monitor. */
 function getFaderLevelCommand(sel: string): string | undefined {
 	if (sel.endsWith('/dir')) return resolveSel(sel.slice(0, -'/dir'.length), 'directInputLevel')
@@ -96,6 +119,7 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 
 	// Warn once per feedback, not on every check
 	const loggedSendWarnings = new Map<string, string>()
+	const loggedProcessWarnings = new Map<string, string>()
 
 	const faderLevelChoices = [
 		...allChannelsAndDcas,
@@ -279,6 +303,35 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 				if (insert === 'both') return preOn && postOn
 				if (insert === 'either') return preOn || postOn
 				return false
+			},
+		}),
+		[FeedbackId.ProcessingOn]: createFeedback(ctx, {
+			type: 'boolean',
+			name: 'Processing On',
+			description: 'React to a process on a strip being switched on, such as its gate, EQ or 48V phantom power',
+			options: [
+				GetDropdown('Selection', 'sel', [...allChannels]),
+				GetDropdown(
+					'Process',
+					'process',
+					Object.entries(PROCESSES).map(([id, { label }]) => getIdLabelPair(id, label)),
+					'eq',
+				),
+			],
+			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
+			paths: (event) => {
+				const resolved = getProcessCommand(event)
+				return 'cmd' in resolved ? [resolved.cmd] : []
+			},
+			callback: (event) => {
+				const resolved = getProcessCommand(event)
+				if ('warning' in resolved) {
+					if (loggedProcessWarnings.get(event.id) !== resolved.warning) self.logger?.warn(resolved.warning)
+					loggedProcessWarnings.set(event.id, resolved.warning)
+					return false
+				}
+				loggedProcessWarnings.delete(event.id)
+				return (StateUtil.getNumberFromState(resolved.cmd, state) ?? 0) > 0
 			},
 		}),
 	}
