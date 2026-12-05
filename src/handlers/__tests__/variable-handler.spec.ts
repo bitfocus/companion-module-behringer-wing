@@ -157,6 +157,15 @@ describe('VariableHandler', () => {
 			expect(values).toMatchObject({ ch1_bus3_mute: 0, aux2_mtx1_mute: 1 })
 		})
 
+		it('reports send pan link and pre always on as the console value', async () => {
+			const values = await valuesFor(
+				oscMsg('/ch/1/send/3/plink', 2),
+				oscMsg('/aux/2/send/MX1/plink', 0),
+				oscMsg('/ch/5/send/MX8/pon', 1),
+			)
+			expect(values).toMatchObject({ ch1_bus3_pan_link: 2, aux2_mtx1_pan_link: 0, ch5_mtx8_pre_always_on: 1 })
+		})
+
 		it('reports phantom power as 1 when on and 0 when off', async () => {
 			const values = await valuesFor(oscMsg('/ch/40/in/set/$vph', 1), oscMsg('/aux/3/in/set/$vph', 0))
 			expect(values).toMatchObject({ ch40_phantom: 1, aux3_phantom: 0 })

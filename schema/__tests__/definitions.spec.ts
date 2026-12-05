@@ -118,6 +118,51 @@ describe('the overlay', () => {
 		).toThrow(/ch\/41\/send\/9\/pan/)
 	})
 
+	it('replaces the range of its ranges paths, expanding {a..b} ranges, and leaves the rest of the definition', () => {
+		const schema = withOverlay({
+			definitions: [],
+			ranges: [{ path: '/ch/{1..2}/send/MX1/plink', max: 2, source: 'example' }],
+		})
+
+		for (const path of ['/ch/1/send/MX1/plink', '/ch/2/send/MX1/plink']) {
+			expect(schema.definitions.get(path)).toEqual({ path, type: 'integer', min: 0, max: 2 })
+		}
+		expect(schema.definitions.get('/ch/3/send/MX1/plink')).toMatchObject({ max: 1 })
+	})
+
+	it('rejects ranges entries without a source note', () => {
+		expect(() => withOverlay({ definitions: [], ranges: [{ path: '/ch/1/send/1/plink', max: 2 }] })).toThrow(
+			/ch\/1\/send\/1\/plink/,
+		)
+	})
+
+	it('rejects ranges paths the dump does not define', () => {
+		expect(() =>
+			withOverlay({ definitions: [], ranges: [{ path: '/ch/41/send/1/plink', max: 2, source: 'example' }] }),
+		).toThrow(/ch\/41\/send\/1\/plink/)
+	})
+
+	it('rejects ranges on paths without a range', () => {
+		expect(() => withOverlay({ definitions: [], ranges: [{ path: '/ch/1/name', max: 2, source: 'example' }] })).toThrow(
+			/ch\/1\/name/,
+		)
+	})
+
+	it('lets every channel and aux send pan link take 2 and widens no other dump path', () => {
+		const dump = parseDefinitions(readFileSync(DEFINITIONS_PATH, 'utf8')).definitions
+		const { definitions } = loadSchema()
+		const widened = dump.filter((d) => definitions.get(d.path)?.max !== d.max).map((d) => d.path)
+
+		expect(widened).toHaveLength((40 + 8) * (16 + 8))
+		expect(widened.every((path) => /^\/(ch|aux)\/\d+\/send\/(MX)?\d+\/plink$/.test(path))).toBe(true)
+		expect(definitions.get('/aux/8/send/MX8/plink')).toEqual({
+			path: '/aux/8/send/MX8/plink',
+			type: 'integer',
+			min: 0,
+			max: 2,
+		})
+	})
+
 	it('makes every channel and aux send pan writable and no other dump path', () => {
 		const dump = parseDefinitions(readFileSync(DEFINITIONS_PATH, 'utf8')).definitions
 		const { definitions } = loadSchema()

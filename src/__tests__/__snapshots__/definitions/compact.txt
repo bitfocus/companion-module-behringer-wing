@@ -1,6 +1,6 @@
-actions 107 58dc16750d8579a5
-feedbacks 32 de538b89a1ebae33
-variables 5770 dad674ec5da5d649
+actions 109 668b19f7e75f26af
+feedbacks 34 fcd761b2fb9379c3
+variables 8074 f9a584a8e89bf65f
 presetSections 6 9aaab5ef267009e0
 presets 328 21e500be6a2c8fe7
 actions/set-main-connection fbf4dc53d615
@@ -48,6 +48,8 @@ actions/store-send-panorama b78f641468a9
 actions/restore-send-panorama b98f151c734a
 actions/delta-send-panorama 75a1a6071c6e
 actions/undo-send-panorama 1ac85a624b2d
+actions/set-send-pan-link dee3e5edfe95
+actions/set-send-pre-always-on 9afa5a40e2f0
 actions/set-insert-on 6e7a3e1cc789
 actions/send-osc 0b845997b210
 actions/read-osc-value 34c3def3b80c
@@ -118,6 +120,8 @@ feedbacks/fader-level 2402d241f03f
 feedbacks/send-level 92f66392ff76
 feedbacks/fade-running f3c257f55023
 feedbacks/send-tap 0994211f0ea4
+feedbacks/send-pan-link d69c49f2ef3f
+feedbacks/send-pre-always-on 4d0e916db8b2
 feedbacks/solo ae5d2c642cd5
 feedbacks/strip-look 02023fe62ff0
 feedbacks/insert-on 332cc4798339
@@ -191,19 +195,27 @@ variables/last_msg_value ac8f775f100d
 variables/ch#_bus#_mute b95c2c8ba55b
 variables/ch#_bus#_level 273706d76022
 variables/ch#_bus#_pan c36a3164ebd8
+variables/ch#_bus#_pan_link 8de55d88c5c0
+variables/ch#_bus#_pre_always_on 75fc0d0e3a83
 variables/ch#_main#_mute 08c662ae8404
 variables/ch#_main#_level 45cd21a5e6cb
 variables/ch#_mtx#_mute 9d0ed8bcaf94
 variables/ch#_mtx#_level 6fd1164bd592
 variables/ch#_mtx#_pan dab8c2f33087
+variables/ch#_mtx#_pan_link 36d04d188b97
+variables/ch#_mtx#_pre_always_on b4eb2fd9f96e
 variables/aux#_main#_mute a6f5ce96ff25
 variables/aux#_main#_level eece0a8558e1
 variables/aux#_bus#_mute b3161e22bd97
 variables/aux#_bus#_level 0351af353b44
 variables/aux#_bus#_pan d6bf751f3b04
+variables/aux#_bus#_pan_link 1cdfbf635f04
+variables/aux#_bus#_pre_always_on 2057fbbd64cb
 variables/aux#_mtx#_mute 5957949db633
 variables/aux#_mtx#_level ee173e842d71
 variables/aux#_mtx#_pan 7a310599ff56
+variables/aux#_mtx#_pan_link d6a4ae5342cc
+variables/aux#_mtx#_pre_always_on 21f738700658
 variables/bus#_main#_mute 9b4504dcf346
 variables/bus#_main#_level ee2f6e6e0edd
 variables/bus#_bus#_mute 68ea5889ebcb
