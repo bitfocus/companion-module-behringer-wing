@@ -330,6 +330,30 @@ describe('VariableHandler', () => {
 			expect(values).toMatchObject({ sel_index: 1, sof_mode_index: -1 })
 		})
 
+		// Events carry the int, which is one below the 1..76 strip index for selidx and one above it for sof
+		it.each([
+			[0, '/ch/1'],
+			[32, '/ch/33'],
+			[39, '/ch/40'],
+			[47, '/aux/8'],
+			[63, '/bus/16'],
+			[67, '/main/4'],
+			[75, '/mtx/8'],
+		])('names the strip of selidx event %i as %s', async (value, sel) => {
+			expect(await valuesFor(oscMsg('/$ctl/$stat/selidx', value))).toMatchObject({ sel_string: sel })
+		})
+
+		it.each([
+			[0, 'current'],
+			[1, 'off'],
+			[2, '/ch/1'],
+			[41, '/ch/40'],
+			[49, '/aux/8'],
+			[77, '/mtx/8'],
+		])('names the strip of sof event %i as %s', async (value, sel) => {
+			expect(await valuesFor(oscMsg('/$ctl/$stat/sof', value))).toMatchObject({ sof_mode_string: sel })
+		})
+
 		it('reports the main/alt switch', async () => {
 			expect(await valuesFor(oscMsg('/io/altsw', 1))).toMatchObject({ main_alt_status: 'Alt' })
 		})
