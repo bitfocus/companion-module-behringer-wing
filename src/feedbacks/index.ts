@@ -10,6 +10,7 @@ import { createCardsFeedbacks } from './cards.js'
 import { createFxFeedbacks } from './fx.js'
 import { createOscFeedbacks } from './osc.js'
 import { createStoredFeedbacks } from './stored.js'
+import { createConnectionFeedbacks } from './connection.js'
 import { FeedbackId } from './utils.js'
 
 export { FeedbackId }
@@ -25,6 +26,7 @@ export function GetFeedbacksList(self: InstanceBaseExt<WingConfig>): CompanionFe
 		...createFxFeedbacks(self),
 		...createOscFeedbacks(self),
 		...createStoredFeedbacks(self),
+		...createConnectionFeedbacks(self),
 	}
 
 	return feedbacks
