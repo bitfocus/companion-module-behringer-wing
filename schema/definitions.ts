@@ -58,10 +58,19 @@ function expandRanges(pattern: string): string[] {
 	return out
 }
 
+/** Parses a definitions file: the header on the first line, then one definition per line. */
+export function parseDefinitions(text: string): { header: SchemaHeader; definitions: Definition[] } {
+	const [header, ...definitions] = text
+		.split('\n')
+		.filter((line) => line !== '')
+		.map((line) => JSON.parse(line) as unknown)
+	return { header: header as SchemaHeader, definitions: definitions as Definition[] }
+}
+
 export function loadSchema(options: LoadSchemaOptions = {}): Schema {
-	const definitionsPath = options.definitionsPath ?? join(SCHEMA_DIR, 'wing-definitions.json')
+	const definitionsPath = options.definitionsPath ?? join(SCHEMA_DIR, 'wing-definitions.jsonl')
 	const overlayPath = options.overlayPath ?? join(SCHEMA_DIR, 'overlay.json')
-	const file = JSON.parse(readFileSync(definitionsPath, 'utf8')) as { header: SchemaHeader; definitions: Definition[] }
+	const file = parseDefinitions(readFileSync(definitionsPath, 'utf8'))
 	const overlay = JSON.parse(readFileSync(overlayPath, 'utf8')) as { definitions: Definition[] }
 
 	const definitions = new Map<string, Definition>()

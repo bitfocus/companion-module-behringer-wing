@@ -1,4 +1,4 @@
-// Writes schema/wing-definitions.json from a local copy of the libwing crate.
+// Writes schema/wing-definitions.jsonl from a local copy of the libwing crate.
 // Usage: node schema/generate.ts <crate>/propmap.jsonl <crate>/src/propmap.rs
 // See schema/README.md for how to get the crate and for the output format.
 
@@ -136,7 +136,7 @@ export function generateDefinitions(propmapJsonl: string, propmapRs: string, hea
 		lines.push(JSON.stringify(definitionFor(row, rs)))
 	}
 	const fullHeader = { format: 1, source: 'libwing', ...header }
-	return `{\n"header": ${JSON.stringify(fullHeader)},\n"definitions": [\n${lines.join(',\n')}\n]\n}\n`
+	return `${[JSON.stringify(fullHeader), ...lines].join('\n')}\n`
 }
 
 function readCrateHeader(crateRoot: string): GeneratorHeader {
@@ -160,7 +160,7 @@ function main(args: string[]): void {
 	const [jsonlPath, rsPath] = args
 	const header = readCrateHeader(dirname(jsonlPath))
 	const output = generateDefinitions(readFileSync(jsonlPath, 'utf8'), readFileSync(rsPath, 'utf8'), header)
-	const outPath = join(dirname(fileURLToPath(import.meta.url)), 'wing-definitions.json')
+	const outPath = join(dirname(fileURLToPath(import.meta.url)), 'wing-definitions.jsonl')
 	writeFileSync(outPath, output)
 	console.log(`Wrote ${outPath}`)
 }

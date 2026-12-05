@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { parseDefinitions } from '../definitions.ts'
 import { generateDefinitions } from '../generate.ts'
 
 const TYPE_NIBBLE: Record<string, number> = {
@@ -51,10 +52,6 @@ const HEADER = {
 	console: 'Wing Compact',
 }
 
-function parse(text: string): { header: Record<string, unknown>; definitions: Record<string, unknown>[] } {
-	return JSON.parse(text)
-}
-
 describe('generateDefinitions', () => {
 	it('writes the header and keeps real paths in dump order, dropping model-variant rows', () => {
 		const rows = [
@@ -70,7 +67,7 @@ describe('generateDefinitions', () => {
 			{ fullname: '/ch/1/mute', type: 'integer' },
 		])
 
-		const out = parse(generateDefinitions(jsonl(rows), rs, HEADER))
+		const out = parseDefinitions(generateDefinitions(jsonl(rows), rs, HEADER))
 
 		expect(out.header).toEqual({ format: 1, source: 'libwing', ...HEADER })
 		expect(out.definitions).toEqual([
@@ -90,7 +87,7 @@ describe('generateDefinitions', () => {
 			{ fullname: '/ch/1/$solo', type: 'integer' },
 		])
 
-		const defs = parse(generateDefinitions(jsonl(rows), rs, HEADER)).definitions
+		const defs = parseDefinitions(generateDefinitions(jsonl(rows), rs, HEADER)).definitions
 
 		expect(defs[0]).toMatchObject({ path: '/ch/1/$fdr', readOnly: true })
 		expect(defs[1]).not.toHaveProperty('readOnly')
@@ -120,7 +117,7 @@ describe('generateDefinitions', () => {
 			{ fullname: '/ch/1/gate/ratio', type: 'float enum' },
 		])
 
-		const defs = parse(generateDefinitions(jsonl(rows), rs, HEADER)).definitions
+		const defs = parseDefinitions(generateDefinitions(jsonl(rows), rs, HEADER)).definitions
 
 		expect(defs).toEqual([
 			{ path: '/cfg/mon/1/eq/lsf', type: 'log', min: 20, max: 2000.0001, steps: 641, unit: 'Hz' },
@@ -146,7 +143,7 @@ describe('generateDefinitions', () => {
 			{ fullname: '/ch/1/name', type: 'string' },
 		])
 
-		const defs = parse(generateDefinitions(jsonl(rows), rs, HEADER)).definitions
+		const defs = parseDefinitions(generateDefinitions(jsonl(rows), rs, HEADER)).definitions
 
 		expect(defs).toEqual([
 			{ path: '/cfg/solo/mode', type: 'enum', items: ['LIVE', 'SIP', 'X'], labels: ['LIVE', 'IN-PLACE', 'X'] },
