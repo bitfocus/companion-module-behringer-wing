@@ -39,6 +39,7 @@ export enum FeedbackId {
 	FxTempo = 'fx-tempo',
 	OscValueMatches = 'osc-value-matches',
 	OscValue = 'osc-value',
+	ConnectionState = 'connection-state',
 }
 
 export interface FeedbackContext {
