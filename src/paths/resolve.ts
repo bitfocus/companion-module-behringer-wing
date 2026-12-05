@@ -6,11 +6,13 @@ import {
 	SEND_LEAVES,
 	SEND_NODE,
 	STRIP_PARAMS,
+	STRIP_SECTIONS,
 	type EqBand,
 	type KindsWith,
 	type SendDestKind,
 	type SendLeaf,
 	type StripParam,
+	type StripSection,
 } from './table.js'
 
 /**
@@ -38,6 +40,11 @@ export function stripPath<P extends StripParam>(strip: Strip<KindsWith<P>>, para
 	return resolve(strip, param)!
 }
 
+export function sectionPath(strip: Strip, section: StripSection): string | undefined {
+	const node = (STRIP_SECTIONS[section] as Partial<Record<StripKind, string>>)[strip.kind]
+	return node === undefined ? undefined : `${stripId(strip)}/${node}`
+}
+
 /**
  * @returns the path of a send's leaf, or undefined when the desk has no such send or the send no such leaf
  */
@@ -56,6 +63,14 @@ export function sendSelPath(src: string, dest: string, leaf: SendLeaf): string |
 	const from = parseStrip(src)
 	const to = parseStrip(dest)
 	return from && to && sendPath(from, to, leaf)
+}
+
+/** @returns undefined when either id names no strip or the desk has no such send */
+export function sendTapSelPath(src: string, dest: string): { path: string; kind: 'mode' | 'pre' } | undefined {
+	const mode = sendSelPath(src, dest, 'mode')
+	if (mode) return { path: mode, kind: 'mode' }
+	const pre = sendSelPath(src, dest, 'pre')
+	return pre ? { path: pre, kind: 'pre' } : undefined
 }
 
 const MAIN_COUNT = 4

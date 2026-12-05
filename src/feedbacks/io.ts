@@ -17,16 +17,15 @@ export function createIoFeedbacks(self: InstanceBaseExt<WingConfig>): CompanionF
 	return {
 		[FeedbackId.MainAltSwitch]: createFeedback(ctx, {
 			type: 'boolean',
-			name: 'Main/Alt Input Source',
-			description: 'React to the selected input source group (Main or Alt).',
-			options: [GetDropdown('Selected', 'sel', [getIdLabelPair('1', 'Main'), getIdLabelPair('0', 'Alt')])],
+			name: 'Global Main/Alt',
+			description: 'React to the console-wide switch between the main and alt inputs.',
+			options: [GetDropdown('Selected', 'sel', [getIdLabelPair('0', 'Main'), getIdLabelPair('1', 'Alt')])],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			paths: () => [IO.altSwitch],
 			callback: (event, [cmd]) => {
 				const sel = ActionUtil.getStringWithVariables(event, 'sel')
 				const currentValue = StateUtil.getNumberFromState(cmd, state)
-				// Wing reports 0 for Main, 1 for Alt; invert to match UI labels
-				return typeof currentValue === 'number' && `${Number(!currentValue)}` === sel
+				return typeof currentValue === 'number' && `${currentValue}` === sel
 			},
 		}),
 		[FeedbackId.AesStatus]: createFeedback(ctx, {

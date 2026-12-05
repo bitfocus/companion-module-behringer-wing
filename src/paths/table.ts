@@ -64,6 +64,15 @@ export type StripParam = keyof typeof STRIP_PARAMS
 /** The kinds that have parameter `P`, e.g. `KindsWith<'delayOn'>` is `'ch' | 'bus' | 'mtx' | 'main'` */
 export type KindsWith<P extends StripParam> = keyof (typeof STRIP_PARAMS)[P] & StripKind
 
+/** Processing nodes whose leaves all sit directly below them, by kind. */
+export const STRIP_SECTIONS = {
+	eq: on(PROCESSED, 'eq'),
+	dyn: on(PROCESSED, 'dyn'),
+	gate: { ch: 'gate' },
+	flt: { ch: 'flt' },
+} as const satisfies Record<string, KindPaths>
+export type StripSection = keyof typeof STRIP_SECTIONS
+
 /** Send node below the source strip, by destination kind; the destination index follows the prefix. */
 export const SEND_NODE = { bus: 'send/', mtx: 'send/MX', main: 'main/' } as const
 export type SendDestKind = keyof typeof SEND_NODE
@@ -73,13 +82,21 @@ export type SendDestKind = keyof typeof SEND_NODE
  * The tap is `mode` (PRE, POST or GRP) on channel and aux sends to busses and matrices, and a `pre` switch on all others.
  */
 export const SEND_LEAVES = {
-	ch: { bus: ['on', 'lvl', 'pan', 'mode'], mtx: ['on', 'lvl', 'pan', 'mode'], main: ['on', 'lvl', 'pre'] },
-	aux: { bus: ['on', 'lvl', 'pan', 'mode'], mtx: ['on', 'lvl', 'pan', 'mode'], main: ['on', 'lvl', 'pre'] },
+	ch: {
+		bus: ['on', 'lvl', 'pan', 'mode', 'plink', 'pon'],
+		mtx: ['on', 'lvl', 'pan', 'mode', 'plink', 'pon'],
+		main: ['on', 'lvl', 'pre'],
+	},
+	aux: {
+		bus: ['on', 'lvl', 'pan', 'mode', 'plink', 'pon'],
+		mtx: ['on', 'lvl', 'pan', 'mode', 'plink', 'pon'],
+		main: ['on', 'lvl', 'pre'],
+	},
 	bus: { bus: ['on', 'lvl', 'pre'], mtx: ['on', 'lvl', 'pre'], main: ['on', 'lvl', 'pre'] },
 	main: { mtx: ['on', 'lvl', 'pre'] },
 } as const satisfies Partial<Record<StripKind, Partial<Record<SendDestKind, readonly string[]>>>>
 export type SendSourceKind = keyof typeof SEND_LEAVES
-export type SendLeaf = 'on' | 'lvl' | 'pan' | 'mode' | 'pre'
+export type SendLeaf = 'on' | 'lvl' | 'pan' | 'mode' | 'pre' | 'plink' | 'pon'
 
 /** EQ bands of the WING EQ model per kind; other EQ models have other children. */
 export const EQ_BANDS = {

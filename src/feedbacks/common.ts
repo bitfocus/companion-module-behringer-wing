@@ -7,12 +7,14 @@ import {
 	GetDropdown,
 	GetMuteDropdown,
 	GetNumberField,
+	GetSendPanLinkDropdown,
 	GetSendSourceDestinationFields,
+	GetSendTapDropdown,
 } from '../choices/common.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import { getMonitorOptions } from '../choices/config.js'
 import * as ActionUtil from '../actions/utils.js'
-import { mainAssignSelPath, resolveSel, sendSelPath, type StripParam } from '../paths/index.js'
+import { mainAssignSelPath, resolveSel, sendSelPath, sendTapSelPath, type StripParam } from '../paths/index.js'
 import { ConfigurationCommands } from '../commands/config.js'
 import { StateUtil } from '../state/index.js'
 import {
@@ -165,6 +167,31 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 
 	const mainAssignSources = [...state.namedChoices.channels, ...state.namedChoices.auxes, ...state.namedChoices.busses]
 
+	const sendPanTargets = [
+		GetDropdown('From', 'src', [...state.namedChoices.channels, ...state.namedChoices.auxes]),
+		GetDropdown('To', 'dest', [...state.namedChoices.busses, ...state.namedChoices.matrices]),
+	]
+
+	/** A send without `leaf` reads as false and warns once per change of the feedback's send. */
+	const sendSwitchFeedback = (leaf: 'plink' | 'pon', label: string, option: string) => ({
+		paths: (event: CompanionFeedbackInfo): string[] => {
+			const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
+			const cmd = sendSelPath(src, dest, leaf)
+			return cmd ? [cmd] : []
+		},
+		callback: (event: CompanionFeedbackInfo, [cmd]: string[]): boolean => {
+			if (cmd === undefined) {
+				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
+				const warning = `${label} skipped: the send from ${ActionUtil.describeSendNode(src)} to ${ActionUtil.describeSendNode(dest)} has none`
+				if (loggedSendWarnings.get(event.id) !== warning) self.logger?.warn(warning)
+				loggedSendWarnings.set(event.id, warning)
+				return false
+			}
+			loggedSendWarnings.delete(event.id)
+			return stateMatchesNumberOption(state, event, cmd, option)
+		},
+	})
+
 	const faderLevelChoices = [
 		...allChannelsAndDcas,
 		...state.namedChoices.matrices.map((m) => getIdLabelPair(`${m.id}/dir`, `${m.label} Direct Input`)),
@@ -243,8 +270,7 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 		[FeedbackId.FaderLevel]: createFeedback(ctx, {
 			type: 'boolean',
 			name: 'Fader Level',
-			description:
-				'React to a strip, matrix direct input or monitor level compared to a level in dB, or at unity or -oo',
+			description: 'React to a strip, matrix direct input or monitor level compared to a level',
 			options: [GetDropdown('Selection', 'sel', faderLevelChoices), ...levelComparisonOptions],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			paths: (event) => {
@@ -256,7 +282,7 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 		[FeedbackId.SendLevel]: createFeedback(ctx, {
 			type: 'boolean',
 			name: 'Send Level',
-			description: "React to a send's level compared to a level in dB, or at unity or -oo",
+			description: "React to a send's level compared to a level",
 			options: [...GetSendSourceDestinationFields(allSendSources, sendDestinations), ...levelComparisonOptions],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			paths: (event) => {
@@ -309,22 +335,13 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 			type: 'boolean',
 			name: 'Send Tap',
 			description: 'React to the point a send taps its signal from',
-			options: [
-				...GetSendSourceDestinationFields(allSendSources, sendDestinations),
-				GetDropdown(
-					'Tap',
-					'tap',
-					[getIdLabelPair('PRE', 'Pre'), getIdLabelPair('POST', 'Post'), getIdLabelPair('GRP', 'Group')],
-					'POST',
-					"Channel and aux sends to busses and matrices take Pre from the strip's tap point and also offer Group. Other sends are only pre or post fader.",
-				),
-			],
+			options: [...GetSendSourceDestinationFields(allSendSources, sendDestinations), GetSendTapDropdown()],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			paths: (event) => {
 				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
 				if (ActionUtil.getInvalidSendWarning(src, dest)) return []
-				const cmd = sendSelPath(src, dest, 'mode') ?? sendSelPath(src, dest, 'pre')
-				return cmd ? [cmd] : []
+				const tap = sendTapSelPath(src, dest)
+				return tap ? [tap.path] : []
 			},
 			callback: (event, [cmd]) => {
 				if (!isValidSend(event) || cmd === undefined) return false
@@ -334,6 +351,25 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 				if (pre === undefined) return false
 				return tap === (pre ? 'PRE' : 'POST')
 			},
+		}),
+		[FeedbackId.SendPanLink]: createFeedback(ctx, {
+			type: 'boolean',
+			name: 'Send Pan Link',
+			description: "React to a send's pan link",
+			options: [...sendPanTargets, GetSendPanLinkDropdown('link')],
+			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
+			...sendSwitchFeedback('plink', 'Send Pan Link', 'link'),
+		}),
+		[FeedbackId.SendPreAlwaysOn]: createFeedback(ctx, {
+			type: 'boolean',
+			name: 'Send Pre Always On',
+			description: "React to a send's pre always on switch",
+			options: [
+				...sendPanTargets,
+				GetDropdown('Pre Always On', 'pon', [getIdLabelPair('1', 'On'), getIdLabelPair('0', 'Off')]),
+			],
+			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
+			...sendSwitchFeedback('pon', 'Send Pre Always On', 'pon'),
 		}),
 		[FeedbackId.Solo]: createFeedback(ctx, {
 			type: 'boolean',
@@ -519,7 +555,7 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 		[FeedbackId.ProcessingOn]: createFeedback(ctx, {
 			type: 'boolean',
 			name: 'Processing On',
-			description: 'React to a process on a strip being switched on, such as its gate, EQ or 48V phantom power',
+			description: 'React to a process on a strip being switched on',
 			options: [
 				GetDropdown('Selection', 'sel', [...allChannels]),
 				GetDropdown(

@@ -14,6 +14,10 @@ import { createCommonActions } from './common.js'
 import { createControlActions } from './control.js'
 import { createIoActions } from './io.js'
 import { createFxActions } from './fx.js'
+import { createCopySourceNamesActions } from './copy-source-names.js'
+import { createCopyActions } from './copy.js'
+import { createSourceSettingsActions } from './source-settings.js'
+import { createRouteOutputsActions } from './route-outputs.js'
 
 export function createActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions {
 	const actions = {
@@ -30,6 +34,10 @@ export function createActions(self: InstanceBaseExt<WingConfig>): CompanionActio
 		...createControlActions(self),
 		...createIoActions(self),
 		...createFxActions(self),
+		...createCopySourceNamesActions(self),
+		...createSourceSettingsActions(self),
+		...createCopyActions(self),
+		...createRouteOutputsActions(self),
 	}
 
 	return actions

@@ -1,6 +1,7 @@
 import type {
 	CompanionInputFieldCheckbox,
 	CompanionInputFieldDropdown,
+	CompanionInputFieldMultiDropdown,
 	CompanionInputFieldNumber,
 	CompanionInputFieldStaticText,
 	CompanionInputFieldTextInput,
@@ -160,6 +161,16 @@ export function GetOnOffToggleDropdown(
 	return { ...dropdown, choices, expressionDescription: GetChoiceIdDescription(choices) }
 }
 
+export function GetSendTapDropdown(): CompanionInputFieldDropdown {
+	return GetDropdown(
+		'Tap',
+		'tap',
+		[getIdLabelPair('PRE', 'Pre'), getIdLabelPair('POST', 'Post'), getIdLabelPair('GRP', 'Group')],
+		'POST',
+		"Channel and aux sends to busses and matrices take Pre from the strip's tap point and also offer Group. Other sends are only pre or post fader.",
+	)
+}
+
 export function GetPanoramaSlider(
 	id: string,
 	name?: string,
@@ -223,6 +234,39 @@ export function GetSendSourceDestinationFields(
 	]
 }
 
+/** An expression may give a comma-separated text, which Companion rejects without `allowInvalidValues`. */
+export function GetSendSourcesDropdown(sendSources: DropdownChoice[]): CompanionInputFieldMultiDropdown {
+	return {
+		type: 'multidropdown',
+		label: 'From',
+		id: 'src',
+		choices: sendSources,
+		default: sendSources.length > 0 ? [sendSources[0].id] : [],
+		minSelection: 1,
+		sortSelection: true,
+		allowInvalidValues: true,
+		expressionDescription: `A list, or a text such as "/ch/1,/ch/2". ${GetChoiceIdDescription(sendSources)}`,
+	}
+}
+
+export function GetSendSourcesDestinationFields(
+	sendSources: DropdownChoice[],
+	sendDestinations: DropdownChoice[],
+): [CompanionInputFieldMultiDropdown, CompanionInputFieldDropdown, CompanionInputFieldStaticText] {
+	const [, dest, note] = GetSendSourceDestinationFields(sendSources, sendDestinations)
+	return [GetSendSourcesDropdown(sendSources), dest, note]
+}
+
+export function GetSendPanLinkDropdown(id: string): CompanionInputFieldDropdown {
+	return GetDropdown(
+		'Pan Link',
+		id,
+		[getIdLabelPair('0', 'Off'), getIdLabelPair('1', 'Linked'), getIdLabelPair('2', 'Linked Reversed')],
+		'0',
+		"Off gives the send its own pan. Linked follows the strip's pan, Linked Reversed follows it mirrored.",
+	)
+}
+
 export function GetColorDropdown(id: string, label?: string): CompanionInputFieldDropdown {
 	return GetDropdown(
 		label ?? 'Color',
@@ -250,6 +294,23 @@ export function GetColorDropdown(id: string, label?: string): CompanionInputFiel
 		'1',
 		'Set the color of the selected target',
 	)
+}
+
+export function getSourceColourChoices(): DropdownChoice[] {
+	return [
+		getIdLabelPair('1', 'Gray Blue'),
+		getIdLabelPair('2', 'Medium Blue'),
+		getIdLabelPair('3', 'Dark Blue'),
+		getIdLabelPair('4', 'Turquoise'),
+		getIdLabelPair('5', 'Green'),
+		getIdLabelPair('6', 'Olive Green'),
+		getIdLabelPair('7', 'Yellow'),
+		getIdLabelPair('8', 'Orange'),
+		getIdLabelPair('9', 'Red'),
+		getIdLabelPair('10', 'Coral'),
+		getIdLabelPair('11', 'Pink'),
+		getIdLabelPair('12', 'Mauve'),
+	]
 }
 
 export function getIconChoices(): DropdownChoice[] {

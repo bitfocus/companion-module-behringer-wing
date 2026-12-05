@@ -5,6 +5,7 @@ import type { WingPresetsContext } from './types.js'
 import { createChannelPresets } from './channels.js'
 import { createControlPresets } from './control.js'
 import { createFxPresets } from './fx.js'
+import { createSourceSetupPresets } from './source-setup.js'
 
 export function GetPresets(
 	instance: InstanceBaseExt<WingConfig>,
@@ -17,6 +18,7 @@ export function GetPresets(
 	createChannelPresets(context, instance.model)
 	createControlPresets(context)
 	createFxPresets(context)
+	createSourceSetupPresets(context, instance.model)
 
 	return [context.sections, context.definitions]
 }

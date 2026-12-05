@@ -58,6 +58,28 @@ In any other mode the children are absent: a Get or Set gets no reply and is log
 - `MIDICC` encoders: a turn adds its steps to the absolute `val`, within 0–127, and sends only a change.
 - Any other mode: nothing is stored or sent.
 
+## Delay modes
+
+The delay amount (`/ch|aux/<n>/in/set/dly`, `/bus|mtx|main/<n>/dly/dly`) takes the range and unit of its mode (`…/dlymode`, `…/dly/mode`). `M` keeps the definitions' range; the others come from "WING Remote Protocols" V3.1.3-a:
+
+| Mode  | Range   | Steps | Unit    |
+| ----- | ------- | ----- | ------- |
+| `M`   | 0.1–150 | 1500  | meters  |
+| `FT`  | 0.5–500 | 1000  | feet    |
+| `MS`  | 0.5–500 | 4996  | ms      |
+| `SMP` | 16–500  | 485   | samples |
+
+A mode change clamps the stored amount into the new range and sends its event when the amount changes. What a console does there (convert, clamp or reset) is not checked yet.
+
+## Node data
+
+A node answers node data as "WING Remote Protocols" V3.0.5-1, pp. 20–23, describes it:
+
+- `,s *` replies on the node's address with one string of its settable leaves, such as `on=1,mdl=SOUL,mix=100,`. Read-only and `$` leaves are left out, and each entry ends in a comma. An entry in a child node first names the steps from the previous entry's node: a leading `.` per step up, then `name.` per step down, such as `set.inv=0,.conn.grp=OFF,`.
+- Any other string sets the leaves it names, in the same notation, with values as the console's ascii text. The reply goes to the node's address plus `*`: `OK`, or `NODE NOT FOUND`, `NODE IS NOT PAR`, `VALUE ERROR`, `INCOMPLETE DATA` or `STACK EMPTY` for the first entry that fails. The entries before it stay set. Each set leaf is reported to the Subscription holder like a client's Set.
+- Not checked on a console: whether it stops at the first failing entry, which error each case gives, and whether it takes a trailing comma.
+- `,s ?` is answered only on `/$ctl/lib`, and `,s #` not at all. The root `/` does not take node data.
+
 ## Meters
 
 The Emulator serves the meter channel of the WING native protocol ("WING Remote Protocols" V3.0.5-1, pp. 82–87):

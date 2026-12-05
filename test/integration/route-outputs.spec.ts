@@ -1,0 +1,101 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { InstanceStatus } from '@companion-module/base'
+import { startEmulator, type Emulator } from '../../emulator/src/index.ts'
+import { startFakeHost, useIntegrationTimers, type FakeHost, type PlacedAction } from './fake-host.ts'
+
+let emulator: Emulator
+let host: FakeHost
+
+beforeEach(async () => {
+	useIntegrationTimers()
+	emulator = await startEmulator()
+	host = await startFakeHost({ consolePort: emulator.port, config: { prefetchVariablesOnStartup: false } })
+	await host.until(() => host.status.status === InstanceStatus.Ok)
+})
+
+afterEach(async () => {
+	await host.stop()
+	await emulator.stop()
+	vi.useRealTimers()
+})
+
+async function pressAndWait(action: PlacedAction): Promise<void> {
+	let done = false
+	void action.press().then(() => (done = true))
+	await host.until(() => done)
+}
+
+const route = (path: string) => [emulator.get(`${path}/grp`).value, emulator.get(`${path}/in`).value]
+const outputSets = (from: number) =>
+	emulator.log.slice(from).filter((e) => e.direction === 'in' && e.args.length > 0 && e.address.startsWith('/io/out/'))
+const warnings = () => host.logs.filter((line) => line.level === 'warn').map((line) => line.message)
+
+it('routes AES50 A 1-48 to USB and Card outputs 1-48 in one press', async () => {
+	await pressAndWait(
+		host.placeAction('route-outputs', { src: 'A', srcStart: 1, to: ['USB', 'CRD'], outStart: 1, count: 48 }),
+	)
+
+	await host.until(() => emulator.get('/io/out/CRD/48/in').value === 48)
+	for (const group of ['USB', 'CRD']) {
+		for (let n = 1; n <= 48; n++) {
+			expect(route(`/io/out/${group}/${n}`)).toEqual(['A', n])
+		}
+	}
+	expect(warnings()).toEqual([])
+})
+
+it('offsets the source numbers from Source Start and the outputs from Output Start', async () => {
+	await pressAndWait(host.placeAction('route-outputs', { src: 'BUS', srcStart: 3, to: ['LCL'], outStart: 5, count: 2 }))
+
+	await host.until(() => emulator.get('/io/out/LCL/6/in').value === 4)
+	expect(route('/io/out/LCL/5')).toEqual(['BUS', 3])
+	expect(route('/io/out/LCL/6')).toEqual(['BUS', 4])
+})
+
+it('takes the output groups from a comma-separated text', async () => {
+	await pressAndWait(
+		host.placeAction('route-outputs', { src: 'LCL', srcStart: 1, to: 'AES, A', outStart: 1, count: 2 }),
+	)
+
+	await host.until(() => emulator.get('/io/out/A/2/in').value === 2)
+	expect(route('/io/out/AES/2')).toEqual(['LCL', 2])
+	expect(route('/io/out/A/1')).toEqual(['LCL', 1])
+})
+
+it('sets the routes that fit and skips the rest with one warning', async () => {
+	const before = emulator.log.length
+
+	await pressAndWait(
+		host.placeAction('route-outputs', { src: 'MTX', srcStart: 15, to: ['AES', 'USB'], outStart: 1, count: 4 }),
+	)
+
+	await host.until(() => emulator.get('/io/out/USB/2/in').value === 16)
+	expect(outputSets(before).map((e) => e.address)).toEqual([
+		'/io/out/AES/1/grp',
+		'/io/out/AES/1/in',
+		'/io/out/AES/2/grp',
+		'/io/out/AES/2/in',
+		'/io/out/USB/1/grp',
+		'/io/out/USB/1/in',
+		'/io/out/USB/2/grp',
+		'/io/out/USB/2/in',
+	])
+	expect(route('/io/out/AES/2')).toEqual(['MTX', 16])
+	const warned = warnings().filter((message) => message.startsWith('Route Outputs'))
+	expect(warned).toHaveLength(1)
+	expect(warned[0]).toContain('AES')
+	expect(warned[0]).toContain('USB')
+})
+
+it('switches the outputs off without touching their source numbers', async () => {
+	emulator.edit('/io/out/LCL/1/grp', 'A')
+	emulator.edit('/io/out/LCL/1/in', '7')
+	const before = emulator.log.length
+
+	await pressAndWait(host.placeAction('route-outputs', { src: 'OFF', srcStart: 1, to: ['LCL'], outStart: 1, count: 0 }))
+
+	await host.until(() => emulator.get('/io/out/LCL/8/grp').value === 'OFF')
+	expect(route('/io/out/LCL/1')).toEqual(['OFF', 7])
+	expect(outputSets(before).every((e) => e.address.endsWith('/grp'))).toBe(true)
+	expect(outputSets(before)).toHaveLength(8)
+})

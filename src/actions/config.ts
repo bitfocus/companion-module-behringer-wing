@@ -59,21 +59,21 @@ export function createConfigurationActions(self: InstanceBaseExt<WingConfig>): C
 		////////////////////////////////////////////////////////////////
 		[ConfigActions.SetSoloMute]: setter(send, {
 			name: 'Set Solo Mute',
-			description: 'Set or toggle the mute state of the solo output.',
+			description: 'Set the mute state of the solo output.',
 			options: [GetMuteDropdown('mute', 'Mute', true)],
 			path: () => Solo.mute,
 			value: num('mute'),
 		}),
 		[ConfigActions.SetSoloDim]: setter(send, {
 			name: 'Set Solo Dim',
-			description: 'Set or toggle the dim state of the solo output.',
+			description: 'Set the dim state of the solo output.',
 			options: [GetOnOffToggleDropdown('dim', 'Dim', true)],
 			path: () => Solo.dim,
 			value: num('dim'),
 		}),
 		[ConfigActions.SetSoloMono]: setter(send, {
 			name: 'Set Solo Mono',
-			description: 'Set or toggle the mono state of the solo output.',
+			description: 'Set the mono state of the solo output.',
 			options: [GetOnOffToggleDropdown('mono', 'Mono', true)],
 			path: () => Solo.mono,
 			value: num('mono'),
@@ -108,7 +108,7 @@ export function createConfigurationActions(self: InstanceBaseExt<WingConfig>): C
 				: undefined,
 		[ConfigActions.SetMonitorSourceLevel]: {
 			name: 'Set Monitor Source Level',
-			description: 'Set the source level of a monitor channel (-144 to 10 dB).',
+			description: 'Set the source level of a monitor channel.',
 			options: [GetDropdown('Monitor', 'mon', getMonitorOptions(), '1'), ...GetFaderInputField('level')],
 			callback: async (event) => {
 				const monitor = ActionUtil.getNumberWithVariables(event, 'mon')
@@ -119,7 +119,7 @@ export function createConfigurationActions(self: InstanceBaseExt<WingConfig>): C
 		},
 		[ConfigActions.SetMonitorPflDim]: setter(send, {
 			name: 'Set Monitor PFL Dim',
-			description: 'Set the PFL dim amount of a monitor channel (0 to 40 dB).',
+			description: 'Set the PFL dim amount of a monitor channel.',
 			options: [
 				GetDropdown('Monitor', 'mon', getMonitorOptions(), '1'),
 				GetNumberField('Dim [dB]', 'dim', 0, 40, 1, 10),
@@ -134,7 +134,7 @@ export function createConfigurationActions(self: InstanceBaseExt<WingConfig>): C
 		////////////////////////////////////////////////////////////////
 		[ConfigActions.TalkbackOn]: setter(send, {
 			name: 'Talkback On',
-			description: 'Enable or disable the on state of a talkback.',
+			description: 'Set the on state of a talkback.',
 			options: [GetDropdown('Talkback', 'tb', getTalkbackOptions()), GetOnOffToggleDropdown('solo', 'Solo', true)],
 			path: (event) => ConfigurationCommands.TalkbackOn(str('tb')(event)),
 			value: num('solo'),
@@ -167,7 +167,7 @@ export function createConfigurationActions(self: InstanceBaseExt<WingConfig>): C
 		}),
 		[ConfigActions.TalkbackAssign]: setter(send, {
 			name: 'Talkback Assign',
-			description: 'Enable, disable or toggle the assignment of a talkback to a bus, matrix or main.',
+			description: 'Set the assignment of a talkback to a bus, matrix or main.',
 			options: [
 				GetDropdown('Talkback', 'tb', getTalkbackOptions()),
 				GetDropdown('Destination', 'dest', [
@@ -191,7 +191,7 @@ export function createConfigurationActions(self: InstanceBaseExt<WingConfig>): C
 		}),
 		[ConfigActions.TalkbackIndividualLevels]: setter(send, {
 			name: 'Talkback Individual Levels',
-			description: 'Enable or disable individual bus and main talkback levels.',
+			description: 'Set whether a talkback uses individual bus and main levels.',
 			options: [
 				GetDropdown('Talkback', 'tb', getTalkbackOptions()),
 				GetDropdown('Mode', 'mode', getTalkbackIndividualOptions()),

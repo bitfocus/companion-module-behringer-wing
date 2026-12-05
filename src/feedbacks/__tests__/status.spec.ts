@@ -10,22 +10,22 @@ describe('status feedbacks', () => {
 		fake = createFakeInstance()
 	})
 
-	describe('Main/Alt Input Source', () => {
-		it('treats a desk value of 0 as Main and 1 as Alt', async () => {
+	describe('Global Main/Alt', () => {
+		it('matches the console value, 0 Main and 1 Alt', async () => {
 			const fb = getFeedback(fake, FeedbackId.MainAltSwitch)
 			fake.state.set('/io/altsw', [{ type: 'i', value: 0 }])
-			expect(await fb.run({ sel: '1' })).toBe(true)
-			expect(await fb.run({ sel: '0' })).toBe(false)
-
-			fake.state.set('/io/altsw', [{ type: 'i', value: 1 }])
 			expect(await fb.run({ sel: '0' })).toBe(true)
 			expect(await fb.run({ sel: '1' })).toBe(false)
+
+			fake.state.set('/io/altsw', [{ type: 'i', value: 1 }])
+			expect(await fb.run({ sel: '1' })).toBe(true)
+			expect(await fb.run({ sel: '0' })).toBe(false)
 		})
 
 		it('is false for both choices while unknown', async () => {
 			const fb = getFeedback(fake, FeedbackId.MainAltSwitch)
-			expect(await fb.run({ sel: '1' })).toBe(false)
 			expect(await fb.run({ sel: '0' })).toBe(false)
+			expect(await fb.run({ sel: '1' })).toBe(false)
 		})
 	})
 

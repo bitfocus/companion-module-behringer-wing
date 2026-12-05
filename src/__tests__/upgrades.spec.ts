@@ -17,6 +17,8 @@ const [
 	eqParameterScript,
 	eqModelIdScript,
 	sendOscScript,
+	sendSourcesScript,
+	globalMainAltScript,
 ] = UpgradeScripts
 
 const context = { currentConfig: {} as WingConfig }
@@ -41,7 +43,7 @@ function props(
 
 describe('upgrade scripts', () => {
 	it('keeps every script in place, since Companion tracks them by index', () => {
-		expect(UpgradeScripts).toHaveLength(8)
+		expect(UpgradeScripts).toHaveLength(10)
 	})
 
 	describe('v2.2.0 recorder state', () => {
@@ -371,6 +373,93 @@ describe('upgrade scripts', () => {
 				context,
 				props({
 					actions: [action('set-mute', { sel: value('/ch/1'), mute: value('1') })],
+					feedbacks: [feedback('mute', { sel: value('/ch/1') })],
+				}),
+			)
+			expect(result.updatedActions).toEqual([])
+			expect(result.updatedFeedbacks).toEqual([])
+		})
+	})
+
+	describe('v3.0.0 several send sources', () => {
+		it.each(['set-send-fader', 'set-send-panorama', 'set-send-mute', 'set-send-tap'])(
+			'turns the single From of %s into a one-item list',
+			(actionId) => {
+				const result = sendSourcesScript(
+					context,
+					props({ actions: [action(actionId, { src: value('/ch/3'), dest: value('/bus/1') })] }),
+				)
+				expect(result.updatedActions).toHaveLength(1)
+				expect(result.updatedActions[0].options).toEqual({ src: value(['/ch/3']), dest: value('/bus/1') })
+			},
+		)
+
+		it('keeps an expression, whose text the actions read as a list', () => {
+			const src = { isExpression: true, value: '$(internal:custom_src)' }
+			const result = sendSourcesScript(context, props({ actions: [action('set-send-fader', { src })] }))
+			expect(result.updatedActions).toEqual([])
+		})
+
+		it('leaves the other send actions and the feedbacks with a single From', () => {
+			const result = sendSourcesScript(
+				context,
+				props({
+					actions: [action('store-send-fader', { src: value('/ch/1') }), action('set-send-fader', { src: value([]) })],
+					feedbacks: [feedback('send-mute', { src: value('/ch/1') })],
+				}),
+			)
+			expect(result.updatedActions).toEqual([])
+			expect(result.updatedFeedbacks).toEqual([])
+		})
+	})
+
+	describe('Global Main/Alt', () => {
+		it('moves Set Main/Alt Switch actions to the corrected id and keeps their options', () => {
+			const result = globalMainAltScript(context, props({ actions: [action('main-alt-swtich', { sel: value('1') })] }))
+			expect(result.updatedActions).toHaveLength(1)
+			expect(result.updatedActions[0].actionId).toBe('main-alt-switch')
+			expect(result.updatedActions[0].options).toEqual({ sel: value('1') })
+		})
+
+		it.each([
+			['1', '0'],
+			['0', '1'],
+			[1, '0'],
+			[0, '1'],
+		])('swaps the feedback value to the console value of the same choice (%s -> %s)', (before, after) => {
+			const result = globalMainAltScript(
+				context,
+				props({ feedbacks: [feedback('main-alt-switch', { sel: value(before) })] }),
+			)
+			expect(result.updatedFeedbacks[0].options.sel).toEqual(value(after))
+		})
+
+		it('treats a missing feedback option as the old default Main', () => {
+			const result = globalMainAltScript(context, props({ feedbacks: [feedback('main-alt-switch', {})] }))
+			expect(result.updatedFeedbacks[0].options.sel).toEqual(value('0'))
+		})
+
+		it('inverts a feedback expression', () => {
+			const result = globalMainAltScript(
+				context,
+				props({
+					feedbacks: [feedback('main-alt-switch', { sel: { isExpression: true, value: '$(internal:custom_s)' } })],
+				}),
+			)
+			expect(result.updatedFeedbacks[0].options.sel).toEqual({
+				isExpression: true,
+				value: '1 - ($(internal:custom_s))',
+			})
+		})
+
+		it('leaves the already-correct action id and other actions and feedbacks alone', () => {
+			const result = globalMainAltScript(
+				context,
+				props({
+					actions: [
+						action('main-alt-switch', { sel: value('1') }),
+						action('set-main-alt', { channel: value('/ch/1'), main_alt: value('1') }),
+					],
 					feedbacks: [feedback('mute', { sel: value('/ch/1') })],
 				}),
 			)

@@ -112,7 +112,7 @@ const SendNodeNames: Record<string, string> = {
 	mtx: 'Matrix',
 }
 
-function describeSendNode(id: string): string {
+export function describeSendNode(id: string): string {
 	const [, type, num] = id.split('/')
 	const name = SendNodeNames[type]
 	return name && num ? `${name} ${num}` : id
@@ -200,50 +200,34 @@ export function getStripIndexFromSelidx(arg: OSCMetaArgument): number {
 	return arg.type === 'i' ? index + 1 : index
 }
 
+/** Each strip type's count and the strip index just before its first strip, in the order the 1..76 numbering runs */
+const STRIP_RANGES = [
+	{ type: 'ch', offset: 0, count: 40 },
+	{ type: 'aux', offset: 40, count: 8 },
+	{ type: 'bus', offset: 48, count: 16 },
+	{ type: 'main', offset: 64, count: 4 },
+	{ type: 'mtx', offset: 68, count: 8 },
+] as const
+
+/**
+ * @param sel A strip path such as `/aux/2`, `off` or `current`
+ * @returns The 1..76 strip index, 0 for `off`, -1 for `current`; 0 for anything else
+ */
 export function getStripIndexFromString(sel: string): number {
-	const channelIndex = -1
-	if (sel === 'current') {
-		return channelIndex
-	} else if (sel == 'off') {
-		return 0
-	} else {
-		// is a channel path, get channel type and index using regex
-		const match = sel.match(/^\/(ch|aux|bus|main|mtx)\/(\d+)$/)
-		if (match) {
-			const channelType = match[1]
-			const channelNumber = match[2] ? parseInt(match[2]) : 0
-			switch (channelType) {
-				case 'ch':
-					return channelNumber
-				case 'aux':
-					return 40 + channelNumber // Aux channels start at 40
-				case 'bus':
-					return 48 + channelNumber // Bus channels start at 48
-				case 'main':
-					return 64 + channelNumber // Main channels start at 64
-				case 'mtx':
-					return 68 + channelNumber // Matrix channels start at 68
-			}
-		}
-	}
-	return 0
+	if (sel === 'current') return -1
+	const match = sel.match(/^\/(ch|aux|bus|main|mtx)\/(\d+)$/)
+	if (!match) return 0
+	const range = STRIP_RANGES.find((r) => r.type === match[1])
+	return range ? range.offset + parseInt(match[2]) : 0
 }
 
+/**
+ * @param index A 1..76 strip index, 0 or -1
+ * @returns The strip path, `off` for 0, `current` for -1; empty for an index outside these
+ */
 export function getStringFromStripIndex(index: number): string {
-	if (index === -1) {
-		return 'current'
-	} else if (index === 0) {
-		return 'off'
-	} else if (index >= 1 && index <= 32) {
-		return `/ch/${index}`
-	} else if (index >= 40 && index <= 47) {
-		return `/aux/${index - 40}`
-	} else if (index >= 48 && index <= 63) {
-		return `/bus/${index - 48}`
-	} else if (index >= 64 && index <= 67) {
-		return `/main/${index - 64}`
-	} else if (index >= 68 && index <= 71) {
-		return `/mtx/${index - 68}`
-	}
-	return ''
+	if (index === -1) return 'current'
+	if (index === 0) return 'off'
+	const range = STRIP_RANGES.find((r) => index > r.offset && index <= r.offset + r.count)
+	return range ? `/${range.type}/${index - range.offset}` : ''
 }

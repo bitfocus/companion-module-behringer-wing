@@ -71,6 +71,16 @@ export function getChannelSendVariables(model: ModelSpec): VariableDefinition[] 
 				name: `Channel ${ch} to Bus ${bus} Pan`,
 				path: sendPath({ kind: 'ch', index: ch }, { kind: 'bus', index: bus }, 'pan'),
 			})
+			variables.push({
+				variableId: `ch${ch}_bus${bus}_pan_link`,
+				name: `Channel ${ch} to Bus ${bus} Pan Link`,
+				path: sendPath({ kind: 'ch', index: ch }, { kind: 'bus', index: bus }, 'plink'),
+			})
+			variables.push({
+				variableId: `ch${ch}_bus${bus}_pre_always_on`,
+				name: `Channel ${ch} to Bus ${bus} Pre Always On`,
+				path: sendPath({ kind: 'ch', index: ch }, { kind: 'bus', index: bus }, 'pon'),
+			})
 		}
 		for (let main = 1; main <= model.mains; main++) {
 			variables.push({
@@ -99,6 +109,16 @@ export function getChannelSendVariables(model: ModelSpec): VariableDefinition[] 
 				variableId: `ch${ch}_mtx${mtx}_pan`,
 				name: `Channel ${ch} to Matrix ${mtx} Pan`,
 				path: sendPath({ kind: 'ch', index: ch }, { kind: 'mtx', index: mtx }, 'pan'),
+			})
+			variables.push({
+				variableId: `ch${ch}_mtx${mtx}_pan_link`,
+				name: `Channel ${ch} to Matrix ${mtx} Pan Link`,
+				path: sendPath({ kind: 'ch', index: ch }, { kind: 'mtx', index: mtx }, 'plink'),
+			})
+			variables.push({
+				variableId: `ch${ch}_mtx${mtx}_pre_always_on`,
+				name: `Channel ${ch} to Matrix ${mtx} Pre Always On`,
+				path: sendPath({ kind: 'ch', index: ch }, { kind: 'mtx', index: mtx }, 'pon'),
 			})
 		}
 	}

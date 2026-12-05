@@ -39,7 +39,7 @@ export function createCardsActions(self: InstanceBaseExt<WingConfig>): Companion
 	const actions: { [id in CardsActionId]: CompanionActionWithCallback | undefined } = {
 		[CardsActionId.SetLink]: setter(send, {
 			name: 'WLive: Set Link',
-			description: 'Set whether the USB cards should be linked or unlinked.',
+			description: 'Set the link state of the USB cards.',
 			options: [GetDropdown('Link', 'link', getCardsLinkChoices())],
 			path: () => WLive.sdLink,
 			value: str('link'),
@@ -74,7 +74,7 @@ export function createCardsActions(self: InstanceBaseExt<WingConfig>): Companion
 		}),
 		[CardsActionId.CardAction]: setter(send, {
 			name: 'WLive: Card Action',
-			description: 'Start, stop, pause or record on a card.',
+			description: 'Control the transport of a card.',
 			options: [cardField(), GetDropdown('Action', 'action', getCardsActionChoices())],
 			path: (event) => Commands.WLiveCardControl(card(event)),
 			value: str('action'),

@@ -13,6 +13,7 @@ import { eventArgs, formatAscii, getReplyArgs, rawValue, reported } from './form
 import { createMeterStore, type MeterStrip } from './meters.ts'
 import { openNativeServer, type MeterFault, type MeterReport } from './native-server.ts'
 import { createMessageLog, type LogEntry, type LogMatch, type Problem, type WaitOptions } from './log.ts'
+import { delayAmountPath, definitionInMode } from './delay.ts'
 import { respondToNode } from './nodes.ts'
 import { applyConsoleValue, applySet } from './set-rules.ts'
 import { loadTree } from './schema-tree.ts'
@@ -165,7 +166,7 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 		const definition = tree.lookup(path)
 		const value = values.get(path)
 		if (!definition || value === undefined || !present(path)) return undefined
-		return { definition, value }
+		return { definition: definitionInMode(path, definition, (modePath) => values.get(modePath)), value }
 	}
 	const leaf = (path: string): { definition: Definition; value: Value } => {
 		const found = find(path)
@@ -203,6 +204,17 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 		if (twinDefinition) send(holder, { address: twin, args: eventArgs(twinDefinition, value) })
 	}
 
+	/** After a delay mode change, holds the stored delay in the new mode's range, as a console-side change. */
+	const fitDelayToMode = (modePath: string): void => {
+		const amount = delayAmountPath(modePath)
+		if (!amount) return
+		const { definition, value } = leaf(amount)
+		const fitted = applySet(definition, { type: 'f', value: Number(value) }).value
+		if (fitted === undefined || fitted === value) return
+		values.set(amount, fitted)
+		notify(amount, false)
+	}
+
 	/** The single way out: every outgoing message is logged. */
 	const send = (peer: Peer, message: Message): void => {
 		// A message without arguments crashes the module's message handler.
@@ -220,8 +232,7 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 			subscription.take(peer)
 			return {}
 		}
-		const children = childrenOf(message.address)
-		if (children) return respondToNode(tree, values, message, children)
+		if (childrenOf(message.address)) return respondToNode(tree, values, message, childrenOf)
 		const found = find(message.address)
 		if (!found) return { problem: 'unknown' }
 		const { definition, value } = found
@@ -234,7 +245,7 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 		const outcome = applySet(definition, message.args[0], value)
 		if (outcome.value === undefined) return { problem: outcome.problem }
 		values.set(message.address, outcome.value)
-		return { problem: outcome.problem, changed: message.address }
+		return { problem: outcome.problem, changed: [message.address] }
 	}
 
 	const receive = (message: Message, peer: Peer): void => {
@@ -248,7 +259,10 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 			...(problem && { problem }),
 		})
 		if (reply) send(peer, reply)
-		if (changed) notify(changed, true)
+		changed?.forEach((path) => {
+			notify(path, true)
+			fitDelayToMode(path)
+		})
 	}
 
 	const transport = await openTransport(host, options.port ?? 0, (data, peer) => {
@@ -316,6 +330,7 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 			if (outcome.value === undefined) throw new Error(`${path} does not accept ${JSON.stringify(ascii)}`)
 			values.set(path, outcome.value)
 			notify(path, false)
+			fitDelayToMode(path)
 			const stored = formatAscii(definition, outcome.value)
 			return outcome.problem === 'clamped' ? { ascii: stored, problem: 'clamped' } : { ascii: stored }
 		},
@@ -393,8 +408,7 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 interface Response {
 	reply?: Message
 	problem?: Problem
-	/** The path a successful Set wrote. */
-	changed?: string
+	changed?: string[]
 }
 
 /** The `$` sibling whose event follows a change to `path`; none when `path` is itself a twin. */

@@ -50,11 +50,15 @@ const categoryLookup = {
 	'common.ts': 'Common',
 	'config.ts': 'Configuration',
 	'control.ts': 'Control',
+	'copy.ts': 'Copy',
+	'copy-source-names.ts': 'IO',
 	'fx.ts': 'FX',
 	'io.ts': 'IO',
 	'main.ts': 'Main',
 	'matrix.ts': 'Matrix',
 	'osc.ts': 'OSC',
+	'route-outputs.ts': 'IO',
+	'source-settings.ts': 'IO',
 	'usbplayer.ts': 'USB Player',
 }
 
