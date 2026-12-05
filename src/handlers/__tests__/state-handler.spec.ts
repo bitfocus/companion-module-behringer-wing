@@ -175,6 +175,57 @@ describe('StateHandler', () => {
 		})
 	})
 
+	describe('getAndWait', () => {
+		it('sends a Get and resolves true once the reply is stored', async () => {
+			const answered = handler.getAndWait('/ch/1/fdr')
+			await vi.advanceTimersByTimeAsync(50)
+			expect(requests).toEqual([['/ch/1/fdr', undefined]])
+
+			receive(oscMsg('/ch/1/fdr', -5))
+			await expect(answered).resolves.toBe(true)
+			expect(handler.state?.get('/ch/1/fdr')).toEqual([{ type: 'i', value: -5 }])
+		})
+
+		it('resolves false after the request timeout and reports the request as failed', async () => {
+			const answered = handler.getAndWait('/ch/1/fdr')
+			await vi.advanceTimersByTimeAsync(200)
+
+			await expect(answered).resolves.toBe(false)
+			expect(failed).toEqual(['/ch/1/fdr'])
+		})
+
+		it('waits for a request already in flight instead of sending a second Get', async () => {
+			handler.ensureLoaded('/ch/1/fdr')
+			await vi.advanceTimersByTimeAsync(50)
+			const answered = handler.getAndWait('/ch/1/fdr')
+			await vi.advanceTimersByTimeAsync(50)
+
+			receive(oscMsg('/ch/1/fdr', -5))
+			await expect(answered).resolves.toBe(true)
+			expect(requests).toHaveLength(1)
+		})
+
+		it('resolves false when the request already in flight times out', async () => {
+			handler.ensureLoaded('/ch/1/fdr')
+			await vi.advanceTimersByTimeAsync(100)
+			const answered = handler.getAndWait('/ch/1/fdr')
+			await vi.advanceTimersByTimeAsync(100)
+
+			await expect(answered).resolves.toBe(false)
+			expect(failed).toEqual(['/ch/1/fdr'])
+		})
+
+		it('resolves false when clearState drops the request before it is sent', async () => {
+			Array.from({ length: 150 }, (_, i) => handler.ensureLoaded(`/ch/${i + 1}/fdr`))
+			const answered = handler.getAndWait('/bus/1/fdr')
+			await vi.advanceTimersByTimeAsync(0)
+
+			handler.clearState()
+			await expect(answered).resolves.toBe(false)
+			expect(requests.map(([path]) => path)).not.toContain('/bus/1/fdr')
+		})
+	})
+
 	describe('effective-value events', () => {
 		const requested = () => requests.map(([path]) => path)
 

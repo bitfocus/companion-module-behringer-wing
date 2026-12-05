@@ -2,9 +2,9 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { loadSchema } from '../definitions.ts'
+import { loadSchema, parseDefinitions } from '../definitions.ts'
 
-const DEFINITIONS_PATH = join(import.meta.dirname, '..', 'wing-definitions.json')
+const DEFINITIONS_PATH = join(import.meta.dirname, '..', 'wing-definitions.jsonl')
 
 describe('the committed definitions file', () => {
 	const schema = loadSchema()
@@ -21,7 +21,7 @@ describe('the committed definitions file', () => {
 	})
 
 	it('lists each path once', () => {
-		const raw = JSON.parse(readFileSync(DEFINITIONS_PATH, 'utf8')) as { definitions: { path: string }[] }
+		const raw = parseDefinitions(readFileSync(DEFINITIONS_PATH, 'utf8'))
 		const paths = raw.definitions.map((d) => d.path)
 
 		expect(new Set(paths).size).toBe(paths.length)

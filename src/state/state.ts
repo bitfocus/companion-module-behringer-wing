@@ -5,9 +5,14 @@ import type { DropdownChoice } from '@companion-module/base'
 import type { ModelSpec } from '../models/types.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import * as Commands from '../commands/index.js'
+import { stripId, stripPath } from '../paths/index.js'
 import { getAllVariables } from '../variables/index.js'
 import { loadedVariableGroups } from '../config.js'
 import type { ConnectionHandler } from '../handlers/connection-handler.js'
+import { WLive } from '../commands/cards.js'
+import { Desk, Library } from '../commands/control.js'
+import { IO } from '../commands/io.js'
+import { Player, Recorder } from '../commands/usbplayer.js'
 
 type SendCommand = ConnectionHandler['sendCommand']
 
@@ -154,57 +159,103 @@ export class WingState implements IStoredChannelSubject {
 
 		this.namedChoices.channels = []
 		for (let ch = 1; ch <= model.channels; ch++) {
-			this.names.channels.push(this.getRealName(Commands.Channel.RealName(ch)) ?? `Channel ${ch}`)
+			this.names.channels.push(this.getRealName(stripPath({ kind: 'ch', index: ch }, 'shownName')) ?? `Channel ${ch}`)
 			this.namedChoices.channels.push(
-				this.getNameForChoice(ch, Commands.Channel.Node(ch), Commands.Channel.RealName(ch), 'Channel', 'CH'),
+				this.getNameForChoice(
+					ch,
+					stripId({ kind: 'ch', index: ch }),
+					stripPath({ kind: 'ch', index: ch }, 'shownName'),
+					'Channel',
+					'CH',
+				),
 			)
 		}
 
 		this.namedChoices.auxes = []
 		for (let aux = 1; aux <= model.auxes; aux++) {
-			this.names.auxes.push(this.getRealName(Commands.Aux.RealName(aux)) ?? `Aux ${aux}`)
+			this.names.auxes.push(this.getRealName(stripPath({ kind: 'aux', index: aux }, 'shownName')) ?? `Aux ${aux}`)
 			this.namedChoices.auxes.push(
-				this.getNameForChoice(aux, Commands.Aux.Node(aux), Commands.Aux.RealName(aux), 'Aux', 'A'),
+				this.getNameForChoice(
+					aux,
+					stripId({ kind: 'aux', index: aux }),
+					stripPath({ kind: 'aux', index: aux }, 'shownName'),
+					'Aux',
+					'A',
+				),
 			)
 		}
 
 		this.namedChoices.busses = []
 		for (let bus = 1; bus <= model.busses; bus++) {
-			this.names.busses.push(this.getRealName(Commands.Bus.Name(bus)) ?? `Bus ${bus}`)
+			this.names.busses.push(this.getRealName(stripPath({ kind: 'bus', index: bus }, 'name')) ?? `Bus ${bus}`)
 			this.namedChoices.busses.push(
-				this.getNameForChoice(bus, Commands.Bus.Node(bus), Commands.Bus.Name(bus), 'Bus', 'B'),
+				this.getNameForChoice(
+					bus,
+					stripId({ kind: 'bus', index: bus }),
+					stripPath({ kind: 'bus', index: bus }, 'name'),
+					'Bus',
+					'B',
+				),
 			)
 		}
 
 		this.namedChoices.matrices = []
 		for (let matrix = 1; matrix <= model.matrices; matrix++) {
-			this.names.matrices.push(this.getRealName(Commands.Matrix.RealName(matrix)) ?? `Matrix ${matrix}`)
+			this.names.matrices.push(
+				this.getRealName(stripPath({ kind: 'mtx', index: matrix }, 'shownName')) ?? `Matrix ${matrix}`,
+			)
 			this.namedChoices.matrices.push(
-				this.getNameForChoice(matrix, Commands.Matrix.Node(matrix), Commands.Matrix.RealName(matrix), 'Matrix', 'MX'),
+				this.getNameForChoice(
+					matrix,
+					stripId({ kind: 'mtx', index: matrix }),
+					stripPath({ kind: 'mtx', index: matrix }, 'shownName'),
+					'Matrix',
+					'MX',
+				),
 			)
 		}
 
 		this.namedChoices.mains = []
 		for (let main = 1; main <= model.mains; main++) {
-			this.names.mains.push(this.getRealName(Commands.Main.RealName(main)) ?? `Main ${main}`)
+			this.names.mains.push(this.getRealName(stripPath({ kind: 'main', index: main }, 'shownName')) ?? `Main ${main}`)
 			this.namedChoices.mains.push(
-				this.getNameForChoice(main, Commands.Main.Node(main), Commands.Main.RealName(main), 'Main', 'M'),
+				this.getNameForChoice(
+					main,
+					stripId({ kind: 'main', index: main }),
+					stripPath({ kind: 'main', index: main }, 'shownName'),
+					'Main',
+					'M',
+				),
 			)
 		}
 
 		this.namedChoices.dcas = []
 		for (let dca = 1; dca <= model.dcas; dca++) {
-			this.names.dcas.push(this.getRealName(Commands.Dca.Name(dca)) ?? `DCA ${dca}`)
+			this.names.dcas.push(this.getRealName(stripPath({ kind: 'dca', index: dca }, 'name')) ?? `DCA ${dca}`)
 			this.namedChoices.dcas.push(
-				this.getNameForChoice(dca, Commands.Dca.Node(dca), Commands.Dca.Name(dca), 'DCA', 'DCA'),
+				this.getNameForChoice(
+					dca,
+					stripId({ kind: 'dca', index: dca }),
+					stripPath({ kind: 'dca', index: dca }, 'name'),
+					'DCA',
+					'DCA',
+				),
 			)
 		}
 
 		this.namedChoices.mutegroups = []
 		for (let mgrp = 1; mgrp <= model.mutegroups; mgrp++) {
-			this.names.mutegroups.push(this.getRealName(Commands.MuteGroup.Name(mgrp)) ?? `Mute Group ${mgrp}`)
+			this.names.mutegroups.push(
+				this.getRealName(stripPath({ kind: 'mgrp', index: mgrp }, 'name')) ?? `Mute Group ${mgrp}`,
+			)
 			this.namedChoices.mutegroups.push(
-				this.getNameForChoice(mgrp, Commands.MuteGroup.Node(mgrp), Commands.MuteGroup.Name(mgrp), 'Mute Group', 'MGRP'),
+				this.getNameForChoice(
+					mgrp,
+					stripId({ kind: 'mgrp', index: mgrp }),
+					stripPath({ kind: 'mgrp', index: mgrp }, 'name'),
+					'Mute Group',
+					'MGRP',
+				),
 			)
 		}
 	}
@@ -215,25 +266,25 @@ export class WingState implements IStoredChannelSubject {
 		const sendCommand = self.connection!.sendCommand.bind(self.connection)
 
 		for (let ch = 1; ch <= model.channels; ch++) {
-			void sendCommand(Commands.Channel.RealName(ch))
+			void sendCommand(stripPath({ kind: 'ch', index: ch }, 'shownName'))
 		}
 		for (let aux = 1; aux <= model.auxes; aux++) {
-			void sendCommand(Commands.Aux.RealName(aux))
+			void sendCommand(stripPath({ kind: 'aux', index: aux }, 'shownName'))
 		}
 		for (let bus = 1; bus <= model.busses; bus++) {
-			void sendCommand(Commands.Bus.Name(bus))
+			void sendCommand(stripPath({ kind: 'bus', index: bus }, 'name'))
 		}
 		for (let mtx = 1; mtx <= model.matrices; mtx++) {
-			void sendCommand(Commands.Matrix.RealName(mtx))
+			void sendCommand(stripPath({ kind: 'mtx', index: mtx }, 'shownName'))
 		}
 		for (let main = 1; main <= model.mains; main++) {
-			void sendCommand(Commands.Main.RealName(main))
+			void sendCommand(stripPath({ kind: 'main', index: main }, 'shownName'))
 		}
 		for (let dca = 1; dca <= model.dcas; dca++) {
-			void sendCommand(Commands.Dca.Name(dca))
+			void sendCommand(stripPath({ kind: 'dca', index: dca }, 'name'))
 		}
 		for (let mgrp = 1; mgrp <= model.mutegroups; mgrp++) {
-			void sendCommand(Commands.MuteGroup.Name(mgrp))
+			void sendCommand(stripPath({ kind: 'mgrp', index: mgrp }, 'name'))
 		}
 	}
 
@@ -270,20 +321,20 @@ export class WingState implements IStoredChannelSubject {
 		// Separate Stuff
 		// TODO: eventually this should be unified in the main variable definitions
 		// Desk/system status
-		void sendCommand(Commands.Io.MainAltSwitch())
+		void sendCommand(IO.altSwitch)
 
 		// Trigger library content listing (includes $scenes list)
-		void sendCommand(Commands.Control.LibraryNode(), '?')
+		void sendCommand(Library.node, '?')
 
 		if (groups.includes('show-control')) {
 			// Control Status: Sends on Fader mode and Selected strip
-			void sendCommand(`${Commands.Control.StatusNode()}/sof`)
-			void sendCommand(`${Commands.Control.StatusNode()}/selidx`)
+			void sendCommand(Desk.sendsOnFader)
+			void sendCommand(Desk.selectedIndex)
 
 			// Control Library: Active show/scene
-			void sendCommand(Commands.Control.LibraryActiveShowName())
-			void sendCommand(Commands.Control.LibraryActiveSceneIndex())
-			void sendCommand(Commands.Control.LibraryActiveSceneName())
+			void sendCommand(Library.activeShowName)
+			void sendCommand(Library.activeSceneIndex)
+			void sendCommand(Library.activeSceneName)
 		}
 
 		if (groups.includes('usb')) this.requestUsbVariables(sendCommand)
@@ -291,20 +342,20 @@ export class WingState implements IStoredChannelSubject {
 	}
 
 	private requestUsbVariables(sendCommand: SendCommand): void {
-		void sendCommand(Commands.UsbPlayer.PlayerActiveState())
-		void sendCommand(Commands.UsbPlayer.PlayerActiveFile())
-		void sendCommand(Commands.UsbPlayer.PlayerPosition())
-		void sendCommand(Commands.UsbPlayer.PlayerTotalTime())
-		void sendCommand(Commands.UsbPlayer.PlayerRepeat())
+		void sendCommand(Player.activeState)
+		void sendCommand(Player.activeFile)
+		void sendCommand(Player.position)
+		void sendCommand(Player.totalTime)
+		void sendCommand(Player.repeat)
 
-		void sendCommand(Commands.UsbPlayer.RecorderActiveState())
-		void sendCommand(Commands.UsbPlayer.RecorderActiveFile())
-		void sendCommand(Commands.UsbPlayer.RecorderTime())
+		void sendCommand(Recorder.activeState)
+		void sendCommand(Recorder.activeFile)
+		void sendCommand(Recorder.time)
 	}
 
 	private requestWliveVariables(sendCommand: SendCommand): void {
-		void sendCommand(Commands.Cards.WLiveActLink())
-		void sendCommand(Commands.Cards.WLiveSDLink())
+		void sendCommand(WLive.actLink)
+		void sendCommand(WLive.sdLink)
 
 		for (let card = 1; card <= 2; card++) {
 			void sendCommand(Commands.Cards.WLiveCardState(card))

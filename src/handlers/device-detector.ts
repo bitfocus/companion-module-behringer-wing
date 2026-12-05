@@ -15,6 +15,9 @@ export interface WingDeviceDetectorInterface {
 	unsubscribe(instanceId: string): void
 	listKnown(): DeviceInfo[]
 	addLogger(logger: ModuleLogger): void
+	removeLogger(): void
+	on(event: 'no-device-detected', listener: () => void): this
+	off(event: 'no-device-detected', listener: () => void): this
 }
 
 /**
@@ -40,6 +43,10 @@ export class WingDeviceDetector extends EventEmitter implements WingDeviceDetect
 	 */
 	public addLogger(logger: ModuleLogger): void {
 		this.logger = logger
+	}
+
+	public removeLogger(): void {
+		this.logger = undefined
 	}
 
 	/**
@@ -176,6 +183,11 @@ export class WingDeviceDetector extends EventEmitter implements WingDeviceDetect
 		}
 
 		this.knownDevices.clear()
+
+		if (this.noDeviceTimeout) {
+			clearTimeout(this.noDeviceTimeout)
+			this.noDeviceTimeout = undefined
+		}
 
 		if (this.queryTimer) {
 			clearInterval(this.queryTimer)

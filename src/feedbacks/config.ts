@@ -5,7 +5,7 @@ import type { WingConfig } from '../config.js'
 import { GetDropdown } from '../choices/common.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import { getTalkbackOptions } from '../choices/config.js'
-import { ConfigurationCommands } from '../commands/config.js'
+import { ConfigurationCommands, Solo } from '../commands/config.js'
 import * as ActionUtil from '../actions/utils.js'
 import { createFeedback, FeedbackId, getFeedbackContext, stateMatchesNumberOption } from './utils.js'
 
@@ -20,7 +20,7 @@ export function createConfigurationFeedbacks(self: InstanceBaseExt<WingConfig>):
 			description: 'React to the dim state of the solo output.',
 			options: [GetDropdown('Dim', 'dim', [getIdLabelPair('1', 'On'), getIdLabelPair('0', 'Off')])],
 			defaultStyle: { bgcolor: combineRgb(255, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: () => [ConfigurationCommands.SoloDim()],
+			paths: () => [Solo.dim],
 			callback: (event, [cmd]) => stateMatchesNumberOption(state, event, cmd, 'dim'),
 		}),
 		[FeedbackId.SoloMono]: createFeedback(ctx, {
@@ -29,7 +29,7 @@ export function createConfigurationFeedbacks(self: InstanceBaseExt<WingConfig>):
 			description: 'React to the mono state of the solo output.',
 			options: [GetDropdown('Mono', 'mono', [getIdLabelPair('1', 'On'), getIdLabelPair('0', 'Off')])],
 			defaultStyle: { bgcolor: combineRgb(255, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: () => [ConfigurationCommands.SoloMono()],
+			paths: () => [Solo.mono],
 			callback: (event, [cmd]) => stateMatchesNumberOption(state, event, cmd, 'mono'),
 		}),
 		[FeedbackId.SoloLRSwap]: createFeedback(ctx, {
@@ -38,7 +38,7 @@ export function createConfigurationFeedbacks(self: InstanceBaseExt<WingConfig>):
 			description: 'React to the left-right channel swap state of the solo output.',
 			options: [GetDropdown('Swap', 'swap', [getIdLabelPair('1', 'On'), getIdLabelPair('0', 'Off')])],
 			defaultStyle: { bgcolor: combineRgb(255, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: () => [ConfigurationCommands.SoloLRSwap()],
+			paths: () => [Solo.swap],
 			callback: (event, [cmd]) => stateMatchesNumberOption(state, event, cmd, 'swap'),
 		}),
 		[FeedbackId.Talkback]: createFeedback(ctx, {
@@ -70,9 +70,10 @@ export function createConfigurationFeedbacks(self: InstanceBaseExt<WingConfig>):
 			paths: (event) => {
 				const talkback = ActionUtil.getStringWithVariables(event, 'tb')
 				const destination = ActionUtil.getStringWithVariables(event, 'dest')
-				return [ActionUtil.getTalkbackAssignCommand(talkback, destination)]
+				const cmd = ActionUtil.getTalkbackAssignCommand(talkback, destination)
+				return cmd ? [cmd] : []
 			},
-			callback: (event, [cmd]) => stateMatchesNumberOption(state, event, cmd, 'assign'),
+			callback: (event, [cmd]) => cmd !== undefined && stateMatchesNumberOption(state, event, cmd, 'assign'),
 		}),
 	}
 }

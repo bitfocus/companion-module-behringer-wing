@@ -6,7 +6,7 @@ import { oscMsg } from './helpers.js'
 import { readFileSync } from 'node:fs'
 import { getAllVariables } from '../../variables/index.js'
 
-const SCHEMA_FILE = new URL('../../../schema/wing-definitions.json', import.meta.url)
+const SCHEMA_FILE = new URL('../../../schema/wing-definitions.jsonl', import.meta.url)
 
 interface SchemaEntry {
 	path: string
@@ -92,13 +92,33 @@ describe('VariableHandler', () => {
 			expect(sent).toHaveLength(0)
 		})
 
-		// without a maxWait the debounce postpones every update while messages keep arriving
-		it.fails('updates at least once per interval during continuous traffic', async () => {
+		it('updates at least once per interval during continuous traffic', async () => {
 			for (let t = 0; t < 1000; t += 50) {
 				receive(oscMsg('/rec/$time', t))
 				await vi.advanceTimersByTimeAsync(50)
 			}
 			expect(updates.length).toBeGreaterThanOrEqual(5)
+		})
+
+		it('updates with a rate above the probe interval while probe replies keep arriving', async () => {
+			create(5000)
+			receive(oscMsg('/ch/1/fdr', -10))
+			for (let t = 0; t < 6000; t += 2000) {
+				await vi.advanceTimersByTimeAsync(2000)
+				receive(oscMsg('/*', 'WING,192.168.1.10,PGM,ngc-full,1,3.0.5'))
+			}
+			expect(updates).toHaveLength(1)
+			expect(updates[0]).toMatchObject({ ch1_level: -10 })
+		})
+
+		it('sends nothing after destroy while traffic was holding an update back', async () => {
+			for (let t = 0; t < 80; t += 20) {
+				receive(oscMsg('/ch/1/fdr', -t))
+				await vi.advanceTimersByTimeAsync(20)
+			}
+			handler.destroy()
+			await vi.advanceTimersByTimeAsync(1000)
+			expect(updates).toHaveLength(0)
 		})
 	})
 
@@ -341,8 +361,12 @@ describe('VariableHandler', () => {
 
 	// Companion drops values of undefined variables, so an id without a definition never reaches the user
 	it('only sets variables that are defined, for every console parameter', async () => {
-		const schema = JSON.parse(readFileSync(SCHEMA_FILE, 'utf8')) as { definitions: SchemaEntry[] }
-		const messages = schema.definitions.filter((d) => d.type !== 'node').map(eventFor)
+		const definitions = readFileSync(SCHEMA_FILE, 'utf8')
+			.trim()
+			.split('\n')
+			.slice(1)
+			.map((line) => JSON.parse(line) as SchemaEntry)
+		const messages = definitions.filter((d) => d.type !== 'node').map(eventFor)
 		messages.push(oscMsg('/*', 'WING,192.168.1.10,WING-1,wing,0,3.1.1'))
 
 		const defined = new Set(getAllVariables(getDeskModel()).map((v) => v.variableId))

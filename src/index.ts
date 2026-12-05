@@ -40,6 +40,11 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 	tapTempo: TapTempo
 	oscForwarder: OscForwarder | undefined
 	logger: ModuleLogger | undefined
+	private readonly onNoDeviceDetected = (): void => {
+		this.logger?.warn(
+			'The device detector was not able to detect a console on the network. This behavior is normal when multiple network interfaces are active. The module is still functional.',
+		)
+	}
 
 	constructor(internal: unknown) {
 		super(internal)
@@ -66,7 +71,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 	}
 
 	async destroy(): Promise<void> {
-		this.deviceDetector?.unsubscribe(this.id)
+		this.releaseDeviceDetector()
 		this.transitions.stopAll()
 		this.tapTempo.stopAll()
 		this.stop()
@@ -120,13 +125,16 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 			this.deviceDetector.addLogger(this.logger)
 		}
 		this.deviceDetector.subscribe(this.id)
-		if (this.deviceDetector) {
-			;(this.deviceDetector as any).on?.('no-device-detected', () => {
-				this.logger?.warn(
-					'The device detector was not able to detect a console on the network. This behavior is normal when multiple network interfaces are active. The module is still functional.',
-				)
-			})
-		}
+		this.deviceDetector.off('no-device-detected', this.onNoDeviceDetected)
+		this.deviceDetector.on('no-device-detected', this.onNoDeviceDetected)
+	}
+
+	private releaseDeviceDetector(): void {
+		if (!this.deviceDetector) return
+		this.deviceDetector.off('no-device-detected', this.onNoDeviceDetected)
+		this.deviceDetector.removeLogger()
+		this.deviceDetector.unsubscribe(this.id)
+		this.deviceDetector = undefined
 	}
 
 	private setupConnectionHandler(): void {
@@ -141,9 +149,9 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 
 		this.connection.open('0.0.0.0', 0, this.config.host!, consolePort(this.config))
 		this.connection.setSubscriptionInterval(this.config.subscriptionInterval ?? 9000)
-		this.connection.startSubscription()
 
 		this.connection?.on('ready', () => {
+			this.connection?.startSubscription()
 			this.updateStatus(InstanceStatus.Connecting, 'Waiting for answer from console...')
 			this.runStartupSteps()
 		})

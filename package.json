@@ -14,7 +14,8 @@
 		"emulator": "node emulator/cli.ts",
 		"lint:raw": "eslint",
 		"lint": "run lint:raw .",
-		"test": "vitest run",
+		"test": "run typecheck && vitest run",
+		"test:watch": "vitest",
 		"typecheck": "tsc --noEmit -p tsconfig.json && tsc -p emulator/tsconfig.json && tsc -p schema/tsconfig.json && tsc -p test/tsconfig.json"
 	},
 	"engines": {

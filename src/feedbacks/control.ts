@@ -5,7 +5,7 @@ import type { WingConfig } from '../config.js'
 import { GetDropdown } from '../choices/common.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import { getGpios } from '../choices/control.js'
-import { ControlCommands } from '../commands/control.js'
+import { ControlCommands, Desk, Library } from '../commands/control.js'
 import * as ActionUtil from '../actions/utils.js'
 import { StateUtil } from '../state/index.js'
 import { createFeedback, FeedbackId, getFeedbackContext, stateMatchesNumberOption } from './utils.js'
@@ -33,7 +33,7 @@ export function createControlFeedbacks(self: InstanceBaseExt<WingConfig>): Compa
 			description: 'React to the currently active scene',
 			options: [GetDropdown('Scene', 'scene', state.namedChoices.scenes)],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: () => [ControlCommands.LibraryActiveSceneIndex()],
+			paths: () => [Library.activeSceneIndex],
 			callback: (event, [cmd]) => {
 				const sceneName = ActionUtil.getStringWithVariables(event, 'scene')
 				const sceneNumber = state.sceneNameToIdMap.get(sceneName) ?? 0
@@ -61,7 +61,7 @@ export function createControlFeedbacks(self: InstanceBaseExt<WingConfig>): Compa
 				),
 			],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: () => [ControlCommands.SetSof()],
+			paths: () => [Desk.sendsOnFader],
 			callback: (event, [cmd]) => {
 				const channel = ActionUtil.getStringWithVariables(event, 'channel')
 				const channelIndex = ActionUtil.getStripIndexFromString(channel)

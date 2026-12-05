@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { DropdownChoice, SomeCompanionActionInputField } from '@companion-module/base'
 import { createFakeInstance } from '../../__tests__/mock/instance.js'
 import { createActions } from '../../actions/index.js'
-import * as Commands from '../../commands/index.js'
+import { stripPath } from '../../paths/index.js'
 import { WingModel } from '../../models/types.js'
 import {
 	compareNumber,
@@ -207,9 +207,9 @@ describe('compareNumber', () => {
 describe('named strip choices', () => {
 	function seeded() {
 		const fake = createFakeInstance(WingModel.Full)
-		fake.setDesk(Commands.Channel.RealName(1), 'Kick')
-		fake.setDesk(Commands.Bus.Name(2), 'Wedges')
-		fake.setDesk(Commands.Dca.Name(3), 'Band')
+		fake.setDesk(stripPath({ kind: 'ch', index: 1 }, 'shownName'), 'Kick')
+		fake.setDesk(stripPath({ kind: 'bus', index: 2 }, 'name'), 'Wedges')
+		fake.setDesk(stripPath({ kind: 'dca', index: 3 }, 'name'), 'Band')
 		fake.state.updateNames(fake.model)
 		return fake
 	}

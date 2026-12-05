@@ -77,6 +77,12 @@ describe('Strip actions', () => {
 	})
 
 	describe('Input', () => {
+		it('skips a strip without the parameter and names it readably', async () => {
+			await h.run(CommonActions.SetAutoSourceSwitch, { channel: '/bus/1', auto_source: 1 })
+			expect(h.fake.sent).toEqual([])
+			expect(h.fake.logger.warn).toHaveBeenCalledWith('/bus/1 has no auto source switch, action skipped')
+		})
+
 		it('sets the main connection group and index', async () => {
 			await h.run(CommonActions.SetMainConnection, { channel: '/ch/1', group: 'LCL', index: 3 })
 			expect(h.fake.sent).toEqual([
@@ -95,6 +101,26 @@ describe('Strip actions', () => {
 			await h.run(CommonActions.DeltaGain, { sel: '/ch/2', gain: 3, ...instant })
 			await h.run(CommonActions.UndoDeltaGain, { sel: '/ch/2', ...instant })
 			expect(h.fake.sent.map((s) => s.value)).toEqual([13, 10])
+		})
+
+		it.each([
+			CommonActions.SetGain,
+			CommonActions.StoreGain,
+			CommonActions.RestoreGain,
+			CommonActions.DeltaGain,
+			CommonActions.UndoDeltaGain,
+		])('%s offers only channels and auxes', (actionId) => {
+			const def = h.actions[actionId]
+			if (!def) throw new Error(`No action '${actionId}'`)
+			const sel = def.options.find((o) => o.id === 'sel') as { choices: { id: string }[] }
+			const prefixes = new Set(sel.choices.map((c) => c.id.split('/')[1]))
+			expect([...prefixes]).toEqual(['ch', 'aux'])
+		})
+
+		it('skips a saved bus selection without sending', async () => {
+			h.fake.setDesk('/bus/1/in/set/$g', 0)
+			await h.run(CommonActions.DeltaGain, { sel: '/bus/1', gain: 3, ...instant })
+			expect(h.fake.sent).toEqual([])
 		})
 	})
 
@@ -127,8 +153,7 @@ describe('Strip actions', () => {
 			expect(h.fake.sent).toEqual([{ path: '/aux/1/preins/on', value: 0 }])
 		})
 
-		// Subscribing to the post insert loads the pre insert path instead
-		it.fails('loads the post insert state when subscribing to it', async () => {
+		it('loads the post insert state when subscribing to it', async () => {
 			await h.subscribe(CommonActions.SetInsertOn, { insert: 'post', sel: '/ch/1' })
 			expect(h.fake.ensureLoaded).toHaveBeenCalledWith('/ch/1/postins/on')
 		})

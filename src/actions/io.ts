@@ -1,10 +1,10 @@
 import type { CompanionActionDefinitions } from '@companion-module/base'
 import type { CompanionActionWithCallback } from './common.js'
 import type { InstanceBaseExt } from '../types.js'
+import { IO } from '../commands/io.js'
 import type { WingConfig } from '../config.js'
-import { IoCommands } from '../commands/io.js'
 import { getIdLabelPair } from '../choices/utils.js'
-import * as ActionUtil from './utils.js'
+import { num, setter } from './factories.js'
 import { GetDropdown } from '../choices/common.js'
 
 export enum IoActionId {
@@ -15,7 +15,7 @@ export function createIoActions(self: InstanceBaseExt<WingConfig>): CompanionAct
 	const send = self.connection!.sendCommand.bind(self.connection)
 
 	const actions: { [id in IoActionId]: CompanionActionWithCallback | undefined } = {
-		[IoActionId.MainAltSwitch]: {
+		[IoActionId.MainAltSwitch]: setter(send, {
 			name: 'Set Main/Alt Switch',
 			description: 'Sets the desk to use the configured main/alt input sources.',
 			options: [
@@ -25,12 +25,9 @@ export function createIoActions(self: InstanceBaseExt<WingConfig>): CompanionAct
 					getIdLabelPair('-1', 'Toggle'),
 				]),
 			],
-			callback: async (event) => {
-				const cmd = IoCommands.MainAltSwitch()
-				const val = ActionUtil.getNumberWithVariables(event, 'sel')
-				await send(cmd, val)
-			},
-		},
+			path: () => IO.altSwitch,
+			value: num('sel'),
+		}),
 	}
 	return actions
 }

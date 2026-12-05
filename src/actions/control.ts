@@ -3,13 +3,14 @@ import { Regex } from '@companion-module/base'
 import type { CompanionActionWithCallback } from './common.js'
 import type { InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
-import { ControlCommands } from '../commands/control.js'
+import { ControlCommands, Desk, Library, Lights } from '../commands/control.js'
 import { StateUtil } from '../state/index.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import { getGpioModes } from '../choices/control.js'
 import { getGpios } from '../choices/control.js'
 import { FadeDurationChoice } from '../choices/fades.js'
 import * as ActionUtil from './utils.js'
+import { num, setter, str } from './factories.js'
 import { GetDropdown, GetNumberField, GetOnOffToggleDropdown } from '../choices/common.js'
 
 export enum OtherActionId {
@@ -42,17 +43,17 @@ export function createControlActions(self: InstanceBaseExt<WingConfig>): Compani
 			callback: async (event) => {
 				const sceneName = ActionUtil.getStringWithVariables(event, 'sceneName')
 				const sceneId = state.sceneNameToIdMap.get(sceneName) ?? 0
-				await send(ControlCommands.LibrarySceneSelectionIndex(), sceneId)
-				await send(ControlCommands.LibraryAction(), 'GO')
+				await send(Library.sceneSelectionIndex, sceneId)
+				await send(Library.action, 'GO')
 			},
 			subscribe: () => {
-				subscriptions.subscribePoll(ControlCommands.LibraryScenes())
-				ensureLoaded(ControlCommands.LibraryActiveSceneIndex())
-				ensureLoaded(ControlCommands.LibraryNode(), '?')
+				subscriptions.subscribePoll(Library.scenes)
+				ensureLoaded(Library.activeSceneIndex)
+				ensureLoaded(Library.node, '?')
 			},
 			optionsToMonitorForSubscribe: [],
 			unsubscribe: () => {
-				subscriptions.unsubscribePoll(ControlCommands.LibraryScenes())
+				subscriptions.unsubscribePoll(Library.scenes)
 			},
 		},
 		[OtherActionId.RecallSceneByNumber]: {
@@ -61,16 +62,16 @@ export function createControlActions(self: InstanceBaseExt<WingConfig>): Compani
 			options: [GetNumberField('Scene Number', 'sceneId', 1, 16384)],
 			callback: async (event) => {
 				const sceneId = ActionUtil.getNumberWithVariables(event, 'sceneId')
-				await send(ControlCommands.LibrarySceneSelectionIndex(), sceneId)
-				await send(ControlCommands.LibraryAction(), 'GO')
+				await send(Library.sceneSelectionIndex, sceneId)
+				await send(Library.action, 'GO')
 			},
 			subscribe: () => {
-				ensureLoaded(ControlCommands.LibraryActiveSceneIndex())
-				ensureLoaded(ControlCommands.LibraryNode(), '?')
+				ensureLoaded(Library.activeSceneIndex)
+				ensureLoaded(Library.node, '?')
 			},
 			optionsToMonitorForSubscribe: [],
 			learn: () => {
-				const cmd = ControlCommands.LibraryActiveSceneIndex()
+				const cmd = Library.activeSceneIndex
 				const sceneId = StateUtil.getNumberFromState(cmd, state)
 				return { sceneId: sceneId }
 			},
@@ -96,48 +97,39 @@ export function createControlActions(self: InstanceBaseExt<WingConfig>): Compani
 			callback: async (event) => {
 				const act = ActionUtil.getStringWithVariables(event, 'act')
 				if (act === 'GO') {
-					await send(ControlCommands.LibrarySceneSelectionIndex(), 0) // required for 'GO' with PREV/NEXT
+					await send(Library.sceneSelectionIndex, 0) // required for 'GO' with PREV/NEXT
 				}
-				const cmd = ControlCommands.LibraryAction()
+				const cmd = Library.action
 				await send(cmd, act)
 			},
 		},
-		[OtherActionId.SetGpioMode]: {
+		[OtherActionId.SetGpioMode]: setter(send, {
 			name: 'Set GPIO Mode',
 			description: 'Configure the mode of a GPIO',
 			options: [
 				GetDropdown('Mode', 'mode', getGpioModes(), 'TGLNO'),
 				GetDropdown('GPIO', 'gpio', getGpios(model.gpio), '1'),
 			],
-			callback: async (event) => {
-				const gpio = ActionUtil.getNumberWithVariables(event, 'gpio')
-				const val = ActionUtil.getStringWithVariables(event, 'mode')
-				const cmd = ControlCommands.GpioMode(gpio)
-				await send(cmd, val)
-			},
-		},
-		[OtherActionId.SetGpioState]: {
+			path: (event) => ControlCommands.GpioMode(num('gpio')(event)),
+			value: str('mode'),
+		}),
+		[OtherActionId.SetGpioState]: setter(send, {
 			name: 'Set GPIO State',
 			description: 'Set the state of a GPIO',
 			options: [
 				GetDropdown('Selection', 'sel', getGpios(model.gpio), '1'),
 				GetOnOffToggleDropdown('state', 'State', true),
 			],
-			callback: async (event) => {
-				const sel = ActionUtil.getNumberWithVariables(event, 'sel')
-				const gpioState = ActionUtil.getNumberWithVariables(event, 'state')
-				const cmd = ControlCommands.GpioState(sel)
-
-				await send(cmd, gpioState)
-			},
-		},
+			path: (event) => ControlCommands.GpioState(num('sel')(event)),
+			value: num('state'),
+		}),
 		[OtherActionId.SaveNow]: {
 			name: 'Save',
 			description:
 				'Save console data to internal flash. CAUTION: excessive writes to the internal flash memory can cause it to wear out.',
 			options: [],
 			callback: async () => {
-				await send(ControlCommands.SaveNow(), 1)
+				await send(Desk.saveNow, 1)
 			},
 		},
 		[OtherActionId.SetSOF]: {
@@ -167,7 +159,7 @@ export function createControlActions(self: InstanceBaseExt<WingConfig>): Compani
 				),
 			],
 			callback: async (event) => {
-				const cmd = ControlCommands.SetSof()
+				const cmd = Desk.sendsOnFader
 				const toggle = event.options.toggle as boolean
 				const channel = ActionUtil.getStringWithVariables(event, 'channel')
 				const channelIndex = ActionUtil.getStripIndexFromString(channel)
@@ -207,7 +199,7 @@ export function createControlActions(self: InstanceBaseExt<WingConfig>): Compani
 				// convert channel to index
 				const channelIndex = ActionUtil.getStripIndexFromString(channel)
 				// send the SOF command with the channel index
-				await send(ControlCommands.SetSelect(), channelIndex)
+				await send(Desk.selectedIndex, channelIndex)
 			},
 		},
 		////////////////////////////////////////////////////////////////
@@ -320,17 +312,17 @@ export function createControlActions(self: InstanceBaseExt<WingConfig>): Compani
 			],
 			callback: async (event) => {
 				const lightControls = [
-					{ id: 'btns', cmd: ControlCommands.ButtonsBacklightIntensity },
-					{ id: 'leds', cmd: ControlCommands.ButtonsLEDIntensity },
-					{ id: 'meters', cmd: ControlCommands.MetersIntensity },
-					{ id: 'rgbleds', cmd: ControlCommands.ColorLEDIntensity },
-					{ id: 'chlcds', cmd: ControlCommands.ChannelLCDIntensity },
-					{ id: 'chlcdctr', cmd: ControlCommands.ChannelLCDContrast },
-					{ id: 'chedit', cmd: ControlCommands.ChannelStripIntensity },
-					{ id: 'main', cmd: ControlCommands.TouchscreenIntensity },
-					{ id: 'glow', cmd: ControlCommands.UnderConsoleLightIntensity },
-					{ id: 'patch', cmd: ControlCommands.PatchPanelLightIntensity },
-					{ id: 'lamp', cmd: ControlCommands.LampLightIntensity },
+					{ id: 'btns', cmd: Lights.buttons },
+					{ id: 'leds', cmd: Lights.leds },
+					{ id: 'meters', cmd: Lights.meters },
+					{ id: 'rgbleds', cmd: Lights.colorLeds },
+					{ id: 'chlcds', cmd: Lights.channelLcds },
+					{ id: 'chlcdctr', cmd: Lights.channelLcdContrast },
+					{ id: 'chedit', cmd: Lights.channelStrip },
+					{ id: 'main', cmd: Lights.touchscreen },
+					{ id: 'glow', cmd: Lights.underConsole },
+					{ id: 'patch', cmd: Lights.patchPanel },
+					{ id: 'lamp', cmd: Lights.lamp },
 				]
 
 				for (const control of lightControls) {
@@ -338,24 +330,24 @@ export function createControlActions(self: InstanceBaseExt<WingConfig>): Compani
 					if (value !== undefined && value !== null && value !== '') {
 						const intensity = parseFloat(value)
 						if (!isNaN(intensity)) {
-							const cmd = control.cmd()
+							const cmd = control.cmd
 							ActionUtil.runTransition(cmd, control.id, event, state, self.transitions, intensity, false)
 						}
 					}
 				}
 			},
 			subscribe: () => {
-				ensureLoaded(ControlCommands.ButtonsBacklightIntensity())
-				ensureLoaded(ControlCommands.ButtonsLEDIntensity())
-				ensureLoaded(ControlCommands.MetersIntensity())
-				ensureLoaded(ControlCommands.ColorLEDIntensity())
-				ensureLoaded(ControlCommands.ChannelLCDIntensity())
-				ensureLoaded(ControlCommands.ChannelLCDContrast())
-				ensureLoaded(ControlCommands.ChannelStripIntensity())
-				ensureLoaded(ControlCommands.TouchscreenIntensity())
-				ensureLoaded(ControlCommands.UnderConsoleLightIntensity())
-				ensureLoaded(ControlCommands.PatchPanelLightIntensity())
-				ensureLoaded(ControlCommands.LampLightIntensity())
+				ensureLoaded(Lights.buttons)
+				ensureLoaded(Lights.leds)
+				ensureLoaded(Lights.meters)
+				ensureLoaded(Lights.colorLeds)
+				ensureLoaded(Lights.channelLcds)
+				ensureLoaded(Lights.channelLcdContrast)
+				ensureLoaded(Lights.channelStrip)
+				ensureLoaded(Lights.touchscreen)
+				ensureLoaded(Lights.underConsole)
+				ensureLoaded(Lights.patchPanel)
+				ensureLoaded(Lights.lamp)
 			},
 			optionsToMonitorForSubscribe: [],
 		},

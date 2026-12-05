@@ -11,9 +11,8 @@ import {
 } from '../choices/common.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import { getMonitorOptions } from '../choices/config.js'
-import { getNodeNumber } from '../actions/utils.js'
 import * as ActionUtil from '../actions/utils.js'
-import { MatrixCommands } from '../commands/matrix.js'
+import { resolveSel, sendSelPath } from '../paths/index.js'
 import { ConfigurationCommands } from '../commands/config.js'
 import { StateUtil } from '../state/index.js'
 import { createFeedback, FeedbackId, getFeedbackContext, stateMatchesNumberOption } from './utils.js'
@@ -65,12 +64,11 @@ const levelComparisonOptions = [
 ]
 
 /** Level path for a Fader Level selection: a strip, a matrix direct input or a monitor. */
-function getFaderLevelCommand(sel: string): string {
-	const directInput = /^\/mtx\/(\d+)\/dir$/.exec(sel)
-	if (directInput) return MatrixCommands.DirectInputLevel(Number(directInput[1]))
+function getFaderLevelCommand(sel: string): string | undefined {
+	if (sel.endsWith('/dir')) return resolveSel(sel.slice(0, -'/dir'.length), 'directInputLevel')
 	const monitor = /^\/cfg\/mon\/(\d+)$/.exec(sel)
 	if (monitor) return ConfigurationCommands.MonitorLevel(Number(monitor[1]))
-	return ActionUtil.getFaderCommand(sel, ActionUtil.getNodeNumberFromID(sel))
+	return resolveSel(sel, 'fader')
 }
 
 export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): CompanionFeedbackDefinitions {
@@ -132,11 +130,12 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			paths: (event) => {
 				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const num = ActionUtil.getNodeNumberFromID(sel)
-				const effective = event.options.include_dca_mgrp === true && ActionUtil.getEffectiveMuteCommand(sel, num)
-				return [effective || ActionUtil.getMuteCommand(sel, num)]
+				const effective = event.options.include_dca_mgrp === true ? resolveSel(sel, 'effectiveMute') : undefined
+				const cmd = effective ?? resolveSel(sel, 'mute')
+				return cmd ? [cmd] : []
 			},
 			callback: (event, [cmd]) => {
+				if (cmd === undefined) return false
 				if (!cmd.endsWith('/$mute')) return stateMatchesNumberOption(state, event, cmd, 'mute')
 				const muted = StateUtil.getNumberFromState(cmd, state)
 				if (muted === undefined) return false
@@ -155,7 +154,8 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 			paths: (event) => {
 				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
 				if (ActionUtil.getInvalidSendWarning(src, dest)) return []
-				return [ActionUtil.getSendMuteCommand(src, dest)]
+				const cmd = sendSelPath(src, dest, 'on')
+				return cmd ? [cmd] : []
 			},
 			callback: (event, [cmd]) => {
 				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
@@ -166,6 +166,7 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 					return false
 				}
 				loggedSendWarnings.delete(event.id)
+				if (cmd === undefined) return false
 				let val = ActionUtil.getNumberWithVariables(event, 'mute')
 				// Mute states are inverted for sends
 				if (val != -1) {
@@ -196,7 +197,8 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 			paths: (event) => {
 				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
 				if (ActionUtil.getInvalidSendWarning(src, dest)) return []
-				return [ActionUtil.getSendLevelCommand(src, dest)]
+				const cmd = sendSelPath(src, dest, 'lvl')
+				return cmd ? [cmd] : []
 			},
 			callback: (event, [cmd]) => {
 				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
@@ -226,12 +228,10 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 			paths: (event) => {
 				const sel = ActionUtil.getStringWithVariables(event, 'sel')
 				if (sel == 'any' || sel == 'all') {
-					return allChannelsAndDcas.map((s) => {
-						const num = s.id.toString().split('/')[2] as unknown as number
-						return ActionUtil.getSoloCommand(s.id as string, num)
-					})
+					return allChannelsAndDcas.flatMap((s) => resolveSel(s.id as string, 'solo') ?? [])
 				}
-				return [ActionUtil.getSoloCommand(sel, getNodeNumber(event, 'sel'))]
+				const cmd = resolveSel(sel, 'solo')
+				return cmd ? [cmd] : []
 			},
 			callback: (event, cmds) => {
 				const sel = ActionUtil.getStringWithVariables(event, 'sel')
@@ -239,6 +239,7 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 				const isSolo = (cmd: string): boolean => StateUtil.getNumberFromState(cmd, state) == solo
 				if (sel == 'any') return cmds.some(isSolo)
 				if (sel == 'all') return cmds.every(isSolo)
+				if (cmds.length === 0) return false
 				const currentValue = StateUtil.getNumberFromState(cmds[0], state)
 				return typeof currentValue === 'number' && currentValue == solo
 			},
@@ -260,17 +261,18 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 			defaultStyle: { bgcolor: combineRgb(255, 0, 0), color: combineRgb(0, 0, 0) },
 			paths: (event) => {
 				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				return [
-					ActionUtil.getPreInsertOnCommand(sel, getNodeNumber(event, 'sel')),
-					ActionUtil.getPostInsertCommand(sel, getNodeNumber(event, 'sel')),
-				]
+				return [resolveSel(sel, 'preInsertOn'), resolveSel(sel, 'postInsertOn')].filter((p) => p !== undefined)
 			},
-			callback: (event, [preCmd, postCmd]) => {
+			callback: (event) => {
+				const sel = ActionUtil.getStringWithVariables(event, 'sel')
 				const insert = ActionUtil.getStringWithVariables(event, 'insert')
 				const on = ActionUtil.getNumberWithVariables(event, 'on')
+				// Auxes have no post-insert, so a missing path reads as off
+				const isOn = (cmd: string | undefined): boolean =>
+					(cmd === undefined ? 0 : (StateUtil.getNumberFromState(cmd, state) ?? 0)) == on
 
-				const preOn = (StateUtil.getNumberFromState(preCmd, state) ?? 0) == on
-				const postOn = (StateUtil.getNumberFromState(postCmd, state) ?? 0) == on
+				const preOn = isOn(resolveSel(sel, 'preInsertOn'))
+				const postOn = isOn(resolveSel(sel, 'postInsertOn'))
 
 				if (insert === 'pre') return preOn
 				if (insert === 'post') return postOn

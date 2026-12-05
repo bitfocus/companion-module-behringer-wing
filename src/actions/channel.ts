@@ -1,8 +1,7 @@
 import type { CompanionActionDefinitions } from '@companion-module/base'
 import { GetDropdown } from '../choices/common.js'
 import { getChannelProcessOrderChoices, getFilterModelOptions } from '../choices/channel.js'
-import { ChannelCommands as Commands } from '../commands/channel.js'
-import * as ActionUtil from './utils.js'
+import { setter, str, stripParam } from './factories.js'
 import type { CompanionActionWithCallback } from './common.js'
 import { EqModelChoice } from '../choices/eq.js'
 import type { InstanceBaseExt } from '../types.js'
@@ -20,48 +19,36 @@ export function createChannelActions(self: InstanceBaseExt<WingConfig>): Compani
 	if (!state) throw new Error('State handler or state is not available')
 
 	const actions: { [id in ChannelActions]: CompanionActionWithCallback | undefined } = {
-		[ChannelActions.SetChannelFilterModel]: {
+		[ChannelActions.SetChannelFilterModel]: setter(send, {
 			name: 'Set Channel Filter Model',
 			description: 'Set the filter model for a channel.',
 			options: [
 				GetDropdown('Channel', 'channel', state.namedChoices.channels),
 				GetDropdown('Filter', 'filter', getFilterModelOptions()),
 			],
-			callback: async (event) => {
-				const channel = ActionUtil.getStringWithVariables(event, 'channel')
-				const filter = ActionUtil.getStringWithVariables(event, 'filter')
-				const cmd = Commands.FilterModel(ActionUtil.getNodeNumberFromID(channel))
-				await send(cmd, filter)
-			},
-		},
-		[ChannelActions.SetChannelEqType]: {
+			path: stripParam('filterModel', self.logger, 'channel'),
+			value: str('filter'),
+		}),
+		[ChannelActions.SetChannelEqType]: setter(send, {
 			name: 'Set Channel EQ Model',
 			description: 'Set the EQ model for a channel.',
 			options: [
 				GetDropdown('Channel', 'channel', state.namedChoices.channels),
 				GetDropdown('EQ Model', 'model', EqModelChoice),
 			],
-			callback: async (event) => {
-				const channel = ActionUtil.getStringWithVariables(event, 'channel')
-				const model = ActionUtil.getStringWithVariables(event, 'model')
-				const cmd = Commands.EqModel(ActionUtil.getNodeNumberFromID(channel))
-				await send(cmd, model)
-			},
-		},
-		[ChannelActions.SetChannelProcessOrder]: {
+			path: stripParam('eqModel', self.logger, 'channel'),
+			value: str('model'),
+		}),
+		[ChannelActions.SetChannelProcessOrder]: setter(send, {
 			name: 'Set Channel Process Order',
 			description: 'Set the process order of EQ, gate, dynamics and insert of a channel.',
 			options: [
 				GetDropdown('Channel', 'channel', state.namedChoices.channels),
 				GetDropdown('Order', 'order', getChannelProcessOrderChoices()),
 			],
-			callback: async (event) => {
-				const channel = ActionUtil.getStringWithVariables(event, 'channel')
-				const order = ActionUtil.getStringWithVariables(event, 'order')
-				const cmd = Commands.ProcessOrder(ActionUtil.getNodeNumberFromID(channel))
-				await send(cmd, order)
-			},
-		},
+			path: stripParam('processOrder', self.logger, 'channel'),
+			value: str('order'),
+		}),
 	}
 
 	return actions

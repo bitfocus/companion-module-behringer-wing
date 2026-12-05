@@ -1,6 +1,6 @@
 import type { ModelSpec } from '../models/types.js'
 import type { VariableDefinition } from './index.js'
-import * as Commands from '../commands/index.js'
+import { sendPath, stripPath } from '../paths/index.js'
 
 export function getAuxVariables(model: ModelSpec): VariableDefinition[] {
 	const variables: VariableDefinition[] = []
@@ -9,42 +9,42 @@ export function getAuxVariables(model: ModelSpec): VariableDefinition[] {
 		variables.push({
 			variableId: `aux${aux}_name`,
 			name: `Aux ${aux} Name`,
-			path: Commands.Aux.RealName(aux),
+			path: stripPath({ kind: 'aux', index: aux }, 'shownName'),
 		})
 		variables.push({
 			variableId: `aux${aux}_gain`,
 			name: `Aux ${aux} Gain`,
-			path: Commands.Aux.InputGain(aux),
+			path: stripPath({ kind: 'aux', index: aux }, 'gain'),
 		})
 		variables.push({
 			variableId: `aux${aux}_phantom`,
 			name: `Aux ${aux} Phantom Power`,
-			path: Commands.Aux.InputPhantomPower(aux),
+			path: stripPath({ kind: 'aux', index: aux }, 'phantom'),
 		})
 		variables.push({
 			variableId: `aux${aux}_mute`,
 			name: `Aux ${aux} Mute`,
-			path: Commands.Aux.Mute(aux),
+			path: stripPath({ kind: 'aux', index: aux }, 'mute'),
 		})
 		variables.push({
 			variableId: `aux${aux}_level`,
 			name: `Aux ${aux} Level`,
-			path: Commands.Aux.Fader(aux),
+			path: stripPath({ kind: 'aux', index: aux }, 'fader'),
 		})
 		variables.push({
 			variableId: `aux${aux}_effective_level`,
 			name: `Aux ${aux} Effective Level`,
-			path: Commands.Aux.EffectiveFader(aux),
+			path: stripPath({ kind: 'aux', index: aux }, 'effectiveFader'),
 		})
 		variables.push({
 			variableId: `aux${aux}_pan`,
 			name: `Aux ${aux} Pan`,
-			path: Commands.Aux.Pan(aux),
+			path: stripPath({ kind: 'aux', index: aux }, 'pan'),
 		})
 		variables.push({
 			variableId: `aux${aux}_color`,
 			name: `Aux ${aux} Color`,
-			path: Commands.Aux.RealColor(aux),
+			path: stripPath({ kind: 'aux', index: aux }, 'shownColor'),
 		})
 	}
 
@@ -59,46 +59,46 @@ export function getAuxSendVariables(model: ModelSpec): VariableDefinition[] {
 			variables.push({
 				variableId: `aux${aux}_main${main}_mute`,
 				name: `Aux ${aux} to Main ${main} Mute`,
-				path: Commands.Aux.MainSendOn(aux, main),
+				path: sendPath({ kind: 'aux', index: aux }, { kind: 'main', index: main }, 'on'),
 			})
 			variables.push({
 				variableId: `aux${aux}_main${main}_level`,
 				name: `Aux ${aux} to Main ${main} Level`,
-				path: Commands.Aux.MainSendLevel(aux, main),
+				path: sendPath({ kind: 'aux', index: aux }, { kind: 'main', index: main }, 'lvl'),
 			})
 		}
 		for (let bus = 1; bus <= model.busses; bus++) {
 			variables.push({
 				variableId: `aux${aux}_bus${bus}_mute`,
 				name: `Aux ${aux} to Bus ${bus} Mutes`,
-				path: Commands.Aux.SendOn(aux, bus),
+				path: sendPath({ kind: 'aux', index: aux }, { kind: 'bus', index: bus }, 'on'),
 			})
 			variables.push({
 				variableId: `aux${aux}_bus${bus}_level`,
 				name: `Aux ${aux} to Bus ${bus} Level`,
-				path: Commands.Aux.SendLevel(aux, bus),
+				path: sendPath({ kind: 'aux', index: aux }, { kind: 'bus', index: bus }, 'lvl'),
 			})
 			variables.push({
 				variableId: `aux${aux}_bus${bus}_pan`,
 				name: `Aux ${aux} to Bus ${bus} Pan`,
-				path: Commands.Aux.SendPan(aux, bus),
+				path: sendPath({ kind: 'aux', index: aux }, { kind: 'bus', index: bus }, 'pan'),
 			})
 		}
 		for (let mtx = 1; mtx <= model.matrices; mtx++) {
 			variables.push({
 				variableId: `aux${aux}_mtx${mtx}_mute`,
 				name: `Aux ${aux} to Matrix ${mtx} Mute`,
-				path: Commands.Aux.MatrixSendOn(aux, mtx),
+				path: sendPath({ kind: 'aux', index: aux }, { kind: 'mtx', index: mtx }, 'on'),
 			})
 			variables.push({
 				variableId: `aux${aux}_mtx${mtx}_level`,
 				name: `Aux ${aux} to Matrix ${mtx} Level`,
-				path: Commands.Aux.MatrixSendLevel(aux, mtx),
+				path: sendPath({ kind: 'aux', index: aux }, { kind: 'mtx', index: mtx }, 'lvl'),
 			})
 			variables.push({
 				variableId: `aux${aux}_mtx${mtx}_pan`,
 				name: `Aux ${aux} to Matrix ${mtx} Pan`,
-				path: Commands.Aux.MatrixSendPan(aux, mtx),
+				path: sendPath({ kind: 'aux', index: aux }, { kind: 'mtx', index: mtx }, 'pan'),
 			})
 		}
 	}
