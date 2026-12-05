@@ -236,6 +236,41 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 				return stateMatchesLevelOptions(event, cmd)
 			},
 		}),
+		[FeedbackId.FadeRunning]: createFeedback(ctx, {
+			type: 'boolean',
+			name: 'Fade Running',
+			description: 'React while a fade started by this module is running on a fader or send',
+			options: [
+				{
+					...GetDropdown(
+						'Target',
+						'target',
+						[getIdLabelPair('any', 'Any fade'), getIdLabelPair('fader', 'Fader'), getIdLabelPair('send', 'Send')],
+						'fader',
+					),
+					disableAutoExpression: true,
+				},
+				{ ...GetDropdown('Selection', 'sel', faderLevelChoices), isVisibleExpression: `$(options:target) == 'fader'` },
+				...GetSendSourceDestinationFields(allSendSources, sendDestinations).map((field) => ({
+					...field,
+					isVisibleExpression: `$(options:target) == 'send'`,
+				})),
+			],
+			defaultStyle: { bgcolor: combineRgb(255, 255, 0), color: combineRgb(0, 0, 0) },
+			// Fades are tracked by the module, not reported by the desk
+			paths: () => [],
+			callback: (event) => {
+				const target = ActionUtil.getStringWithVariables(event, 'target')
+				if (target === 'any') return self.transitions.isRunning()
+				if (target === 'send') {
+					const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
+					const cmd = sendSelPath(src, dest, 'lvl')
+					return cmd !== undefined && self.transitions.isRunning(cmd)
+				}
+				const cmd = getFaderLevelCommand(ActionUtil.getStringWithVariables(event, 'sel'))
+				return cmd !== undefined && self.transitions.isRunning(cmd)
+			},
+		}),
 		[FeedbackId.Solo]: createFeedback(ctx, {
 			type: 'boolean',
 			name: 'Solo',
