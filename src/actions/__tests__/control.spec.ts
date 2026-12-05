@@ -136,19 +136,17 @@ describe('Configuration actions', () => {
 	})
 
 	describe('Set Monitor Level', () => {
-		it('is not offered on the full-size desk, whose monitor knobs are analog', () => {
-			expect(setupActions(WingModel.Full).actions[ConfigActions.SetMonitorLevel]).toBeUndefined()
-		})
+		it.each([WingModel.Full, WingModel.Compact])(
+			'is not offered on the %s, whose monitor knobs are analog',
+			(model) => {
+				expect(setupActions(model).actions[ConfigActions.SetMonitorLevel]).toBeUndefined()
+			},
+		)
 
 		it('sets the monitor level on the Rack', async () => {
 			const rack = setupActions(WingModel.Rack)
 			await rack.run(ConfigActions.SetMonitorLevel, { mon: '1', level: -20, ...instant })
 			expect(rack.fake.sent).toEqual([{ path: '/cfg/mon/1/lvl', value: -20 }])
-		})
-
-		// The action's description says it works on Rack and Compact, but only Rack gets it
-		it.fails('is offered on the Compact', () => {
-			expect(setupActions(WingModel.Compact).actions[ConfigActions.SetMonitorLevel]).toBeDefined()
 		})
 	})
 })

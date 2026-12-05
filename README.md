@@ -51,6 +51,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - Fader level variables such as `main2_level` no longer jump between the fader position and the effective level, e.g. with Main Link 1>2 or a strip in a DCA (#274)
 - Bus variables (name, mute, level, pan, sends, color) are filled on startup instead of staying empty until a value changes (#202)
 - "Set Name" works for mute groups (#212)
+- The "Set Monitor Level" description now says the action is only available on the WING Rack (#324)
 - The "Send Mute" feedback matches the send's mute state (#227)
 - Feedbacks and push/poll updates now update reliably
 - The connection status no longer stays at "Connecting" when the console is off or the IP is wrong. The module checks continuously that the console answers: after 5 s without an answer the status changes to "Disconnected" ("No answer from console at <host>"). When the console answers again, the status returns to OK and the variables update
