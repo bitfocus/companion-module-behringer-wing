@@ -51,13 +51,15 @@ export class VariableHandler extends EventEmitter {
 		this.model = model
 		this.logger = logger
 
+		const rate = updateRate ?? 1000
 		this.debounceUpdateVariables = debounceFn(
 			() => {
 				this.updateVariables()
 				this.messages.clear()
 			},
 			{
-				wait: updateRate ?? 1000,
+				wait: rate,
+				maxWait: rate,
 				before: false,
 				after: true,
 			},

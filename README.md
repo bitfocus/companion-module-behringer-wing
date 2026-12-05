@@ -57,6 +57,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - The "Send Mute" feedback matches the send's mute state (#227)
 - Feedbacks and push/poll updates now update reliably
 - The connection status no longer stays at "Connecting" when the console is off or the IP is wrong. The module checks continuously that the console answers: after 5 s without an answer the status changes to "Disconnected" ("No answer from console at <host>"). When the console answers again, the status returns to OK and the variables update
+- Variables update again with a "Variable Update Rate" of 2000 ms or more, and update at the set rate while a fader moves or other messages keep arriving
 - After an OSC connection error, the status returns to OK with the next message from the console instead of staying at "Connection Failure"
 - Failing to auto-detect a console on the network (e.g. with multiple network interfaces) no longer marks the module as disconnected
 - Send actions and the Send Mute feedback that use variables keep working after the upgrade
