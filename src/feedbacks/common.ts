@@ -12,7 +12,7 @@ import {
 import { getIdLabelPair } from '../choices/utils.js'
 import { getMonitorOptions } from '../choices/config.js'
 import * as ActionUtil from '../actions/utils.js'
-import { resolveSel, sendSelPath } from '../paths/index.js'
+import { mainAssignSelPath, resolveSel, sendSelPath } from '../paths/index.js'
 import { ConfigurationCommands } from '../commands/config.js'
 import { StateUtil } from '../state/index.js'
 import { createFeedback, FeedbackId, getFeedbackContext, stateMatchesNumberOption } from './utils.js'
@@ -96,6 +96,9 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 
 	// Warn once per feedback, not on every check
 	const loggedSendWarnings = new Map<string, string>()
+	const loggedMainAssignWarnings = new Map<string, string>()
+
+	const mainAssignSources = [...state.namedChoices.channels, ...state.namedChoices.auxes, ...state.namedChoices.busses]
 
 	const faderLevelChoices = [
 		...allChannelsAndDcas,
@@ -279,6 +282,35 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 				if (insert === 'both') return preOn && postOn
 				if (insert === 'either') return preOn || postOn
 				return false
+			},
+		}),
+		[FeedbackId.MainAssign]: createFeedback(ctx, {
+			type: 'boolean',
+			name: 'Main Assign',
+			description: 'React to the assignment of a channel, aux or bus to a main',
+			options: [
+				GetDropdown('Selection', 'sel', mainAssignSources),
+				GetDropdown('Main', 'main', state.namedChoices.mains),
+			],
+			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
+			paths: (event) => {
+				const cmd = mainAssignSelPath(
+					ActionUtil.getStringWithVariables(event, 'sel'),
+					ActionUtil.getStringWithVariables(event, 'main'),
+				)
+				return cmd ? [cmd] : []
+			},
+			callback: (event, [cmd]) => {
+				if (cmd === undefined) {
+					const sel = ActionUtil.getStringWithVariables(event, 'sel')
+					const main = ActionUtil.getStringWithVariables(event, 'main')
+					const warning = `Main Assign ${sel} → ${main} skipped: only channels, auxes and buses can be assigned to mains 1 to 4`
+					if (loggedMainAssignWarnings.get(event.id) !== warning) self.logger?.warn(warning)
+					loggedMainAssignWarnings.set(event.id, warning)
+					return false
+				}
+				loggedMainAssignWarnings.delete(event.id)
+				return StateUtil.getNumberFromState(cmd, state) === 1
 			},
 		}),
 	}
