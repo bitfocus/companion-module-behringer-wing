@@ -35,3 +35,12 @@ it('Send OSC sets a fader to a fractional dB value as a float, and a get reads i
 	expect(find('out', '/ch/1/fdr', 3)?.args.at(-1)).toEqual({ type: 'f', value: -3.5 })
 	await host.until(() => host.instance.stateHandler?.state?.get('/ch/1/fdr')?.at(-1)?.value === -3.5)
 })
+
+it('Send OSC with an unknown argument type warns and sends nothing', async () => {
+	emulator.clearLog()
+	await host.placeAction('send-osc', { path: '/ch/1/fdr', type: 'f', value: '-3.5' }).press()
+
+	const warning = "Send OSC to /ch/1/fdr skipped: unknown argument type 'f'"
+	await host.until(() => host.logs.some((line) => line.level === 'warn' && line.message === warning))
+	expect(emulator.log.filter((e) => e.direction === 'in' && e.address === '/ch/1/fdr')).toEqual([])
+})

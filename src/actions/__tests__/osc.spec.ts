@@ -31,6 +31,10 @@ describe('encodeOscArgument', () => {
 	] as const)('rejects %s %j as not a number', (type, value) => {
 		expect(encodeOscArgument(type, value)).toEqual({ warning: expect.stringContaining('not a number') })
 	})
+
+	it.each(['f', '', 'Float'])('rejects the unknown type %j', (type) => {
+		expect(encodeOscArgument(type, '1')).toEqual({ warning: `unknown argument type '${type}'` })
+	})
 })
 
 describe('Send OSC', () => {
@@ -72,6 +76,14 @@ describe('Send OSC', () => {
 		await h.run(OscActionId.SendOsc, { path: '/ch/1/fdr', type, value: 'loud' })
 		expect(h.fake.sent).toEqual([])
 		expect(h.fake.logger.warn).toHaveBeenCalledTimes(1)
+	})
+
+	it('warns and sends nothing for an unknown argument type', async () => {
+		await h.run(OscActionId.SendOsc, { path: '/ch/1/fdr', type: 'f', value: '1' })
+		expect(h.fake.sent).toEqual([])
+		expect(h.fake.logger.warn).toHaveBeenCalledExactlyOnceWith(
+			"Send OSC to /ch/1/fdr skipped: unknown argument type 'f'",
+		)
 	})
 
 	it('replaces the three Send Command actions', () => {
