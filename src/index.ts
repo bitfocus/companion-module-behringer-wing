@@ -149,9 +149,9 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 
 		this.connection.open('0.0.0.0', 0, this.config.host!, consolePort(this.config))
 		this.connection.setSubscriptionInterval(this.config.subscriptionInterval ?? 9000)
-		this.connection.startSubscription()
 
 		this.connection?.on('ready', () => {
+			this.connection?.startSubscription()
 			this.updateStatus(InstanceStatus.Connecting, 'Waiting for answer from console...')
 			this.runStartupSteps()
 		})
