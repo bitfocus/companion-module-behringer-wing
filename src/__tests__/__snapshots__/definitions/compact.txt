@@ -1,8 +1,8 @@
-actions 109 ecf6849035d6e79f
+actions 113 e7b131c862c7a964
 feedbacks 34 20312fa816f54e52
 variables 8074 f9a584a8e89bf65f
-presetSections 6 9aaab5ef267009e0
-presets 328 21e500be6a2c8fe7
+presetSections 7 6adafc9fbece14ab
+presets 341 200e386003965a57
 actions/set-main-connection fbf4dc53d615
 actions/set-alt-connection 5c40c72bfb92
 actions/set-auto-source-switch 82f8ccdbd413
@@ -111,6 +111,10 @@ actions/set-light-intensities ac1b9636d7a2
 actions/main-alt-swtich cf034847590d
 actions/fx-tap-tempo b60153b6ef53
 actions/copy-source-names d2cbd8b80097
+actions/set-source-name d5bd3872f53f
+actions/set-source-colour 641185a91544
+actions/set-source-icon 1bda5bc85f9f
+actions/set-source-tags a294a6a42415
 actions/copy-strip-settings b53d54a0eb89
 feedbacks/main-alt-switch cb9cea69262a
 feedbacks/aes-status c788d6b3a065
@@ -287,6 +291,7 @@ presetSections/sof 9b6b7adb531c
 presetSections/boost-center 698433332813
 presetSections/control dbb1811b519a
 presetSections/fx 305410867ba7
+presetSections/source-setup 84327d7cc300
 presets/ch1-mute 0a8cedb3b240
 presets/ch2-mute a8f7efc3a915
 presets/ch3-mute 26c9fd6766c1
@@ -615,3 +620,16 @@ presets/fx13-tap-tempo 6c51c1b9d7fc
 presets/fx14-tap-tempo d76308f4dbec
 presets/fx15-tap-tempo 7c9223612008
 presets/fx16-tap-tempo ff86314b9600
+presets/source-setup-lcl 8d37c37df531
+presets/source-setup-aux 5dcc677db0d4
+presets/source-setup-a 9648403f51db
+presets/source-setup-b 611dea0902e1
+presets/source-setup-c 26512c8dae46
+presets/source-setup-sc 631d839be3ed
+presets/source-setup-usb f02374ade2e8
+presets/source-setup-crd 8e3e098b6f10
+presets/source-setup-mod 551b77a2d627
+presets/source-setup-play 033b056884c5
+presets/source-setup-aes 0e72de9d7618
+presets/source-setup-usr 599e991bd820
+presets/source-setup-osc cb59c81d0060

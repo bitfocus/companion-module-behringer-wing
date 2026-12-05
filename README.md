@@ -49,6 +49,8 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - "Copy Strip Settings" action copies the EQ, dynamics, gate and filter of a strip to strips of the same type
 - The Emulator answers node data (`,s *` and `name=value` strings)
 - "Set Send Level", "Set Send Panorama", "Set Send Mute" and "Set Send Tap" take one or more sources. Existing buttons are upgraded (#372)
+- "Set Source Name", "Set Source Colour", "Set Source Icon" and "Set Source Tags" actions set one input source (#379)
+- "Source Setup" presets name a whole input source group in one press, e.g. A1–A48 or Dante 1–Dante 64 (#379)
 
 ### Changed
 

@@ -197,6 +197,10 @@ If you continue to experience issues, you can open an issue on the [GitHub repos
 | FX            | FX Tap Tempo                       | Set the delay time of a delay FX by tapping the button in tempo                                  |
 | IO            | Copy Source Names                  | Copy the source settings of a range of input sources to other source groups.                     |
 | IO            | Set Main/Alt Switch                | Sets the desk to use the configured main/alt input sources.                                      |
+| IO            | Set Source Colour                  | Set the colour of an input source.                                                               |
+| IO            | Set Source Icon                    | Set the icon of an input source.                                                                 |
+| IO            | Set Source Name                    | Set the name of an input source.                                                                 |
+| IO            | Set Source Tags                    | Set the tags of an input source.                                                                 |
 | Matrix        | Adjust Direct Input Level          | Adjust the level of a direct input on a matrix                                                   |
 | Matrix        | Invert Direct Input                | Invert the polarity of a direct input on a matrix                                                |
 | Matrix        | Recall Direct Input Level          | Recall the level of a direct input on a matrix                                                   |
@@ -266,6 +270,7 @@ Most feedbacks are boolean feedbacks: they change the button style while their c
 - **Boost & Center**: A button for every channel and aux.
 - **Control**: Talkback A and B, and Lights (Bright and Dark).
 - **FX**: A Tap Tempo button for every FX slot, which blinks in the slot's delay time.
+- **Source Setup**: A button for every input source group that names its sources prefix + number, e.g. A1–A48 or Dante 1–Dante 64. Change the button's local variables `prefix`, `first` and `last` to name another range.
 
 The strip buttons show the console's name for the strip, or "Mute CH 1" style text while the name is empty.
 

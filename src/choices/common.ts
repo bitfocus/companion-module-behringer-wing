@@ -296,6 +296,23 @@ export function GetColorDropdown(id: string, label?: string): CompanionInputFiel
 	)
 }
 
+export function getSourceColourChoices(): DropdownChoice[] {
+	return [
+		getIdLabelPair('1', 'Gray Blue'),
+		getIdLabelPair('2', 'Medium Blue'),
+		getIdLabelPair('3', 'Dark Blue'),
+		getIdLabelPair('4', 'Turquoise'),
+		getIdLabelPair('5', 'Green'),
+		getIdLabelPair('6', 'Olive Green'),
+		getIdLabelPair('7', 'Yellow'),
+		getIdLabelPair('8', 'Orange'),
+		getIdLabelPair('9', 'Red'),
+		getIdLabelPair('10', 'Coral'),
+		getIdLabelPair('11', 'Pink'),
+		getIdLabelPair('12', 'Mauve'),
+	]
+}
+
 export function getIconChoices(): DropdownChoice[] {
 	return [
 		// General
