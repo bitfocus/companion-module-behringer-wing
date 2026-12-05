@@ -7,12 +7,15 @@ import {
 	SEND_LEAVES,
 	STRIP_KINDS,
 	STRIP_PARAMS,
+	STRIP_SECTIONS,
 	eqBandPath,
 	resolve,
+	sectionPath,
 	sendPath,
 	type Strip,
 	type StripKind,
 	type StripParam,
+	type StripSection,
 } from '../../src/paths/index.ts'
 
 const { definitions } = loadSchema()
@@ -81,6 +84,26 @@ describe('every path the table produces exists in the schema', () => {
 			}
 		}
 		expect(missing).toEqual([])
+	})
+})
+
+describe('sections', () => {
+	it('name exactly the flat processing nodes the schema has, for every strip', () => {
+		const tableNodes: string[] = []
+		const schemaNodes: string[] = []
+		for (const section of Object.keys(STRIP_SECTIONS) as StripSection[]) {
+			for (const strip of STRIP_KINDS.flatMap(strips)) {
+				const path = sectionPath(strip, section)
+				if (path !== undefined) tableNodes.push(path)
+				const candidate = `/${strip.kind}/${strip.index}/${section}`
+				if (definitions.get(candidate)?.type === 'node') schemaNodes.push(candidate)
+			}
+		}
+		expect(tableNodes).toEqual(schemaNodes)
+		const nested = [...definitions.keys()].filter((path) =>
+			tableNodes.some((node) => path.startsWith(`${node}/`) && path.slice(node.length + 1).includes('/')),
+		)
+		expect(nested).toEqual([])
 	})
 })
 
