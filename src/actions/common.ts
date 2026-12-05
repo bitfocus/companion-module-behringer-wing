@@ -18,11 +18,14 @@ import {
 	GetFaderDeltaInputField,
 	GetPanoramaDeltaSlider,
 	GetSendSourceDestinationFields,
+	GetSendSourcesDestinationFields,
+	GetSendSourcesDropdown,
 	GetSendTapDropdown,
 } from '../choices/common.js'
 import { faderLevel, num, numericFamily, setter, str, stripParam, withinRange } from './factories.js'
 import { eqBandPath, parseStrip, resolveSel, sendSelPath, type SendLeaf, type StripParam } from '../paths/index.js'
 import { sendTapCommand } from './send-tap.js'
+import { eachPickedSend, sendLeafTarget } from './send-sources.js'
 import type { InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import * as ActionUtil from './utils.js'
@@ -140,6 +143,14 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 	}
 
 	const strip = (param: StripParam, optionId = 'sel') => stripParam(param, logger, optionId)
+
+	const pickedSendPaths =
+		(leaf: SendLeaf) =>
+		(event: CompanionActionInfo, log: boolean): string[] => {
+			const { commands, warning } = eachPickedSend(event, (src, dest) => sendLeafTarget(src, dest, leaf))
+			if (log && warning) logger?.warn(warning)
+			return commands.map(({ path }) => path)
+		}
 
 	const sendTarget =
 		(leaf: SendLeaf) =>
@@ -266,7 +277,10 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 
 	const sendLevel = numericFamily(family, {
 		text: {
-			set: { name: 'Set Send Level', description: 'Set the send level from a destination channel strip to a source' },
+			set: {
+				name: 'Set Send Level',
+				description: 'Set the level of the sends from one or more sources to a destination.',
+			},
 			store: {
 				name: 'Store Send Level',
 				description: 'Store the send level from a destination channel strip to a source',
@@ -285,12 +299,14 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 			},
 		},
 		targetOptions: GetSendSourceDestinationFields(allSendSources, sendDestinations),
+		setTargetOptions: GetSendSourcesDestinationFields(allSendSources, sendDestinations),
 		optionsToMonitorForSubscribe: ['src', 'dest'],
 		path: (event, log) => {
 			const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
 			const invalid = log ? skipInvalidSend(src, dest) : ActionUtil.getInvalidSendWarning(src, dest) !== undefined
 			return invalid ? undefined : sendTarget('lvl')(event, log)
 		},
+		setPaths: pickedSendPaths('lvl'),
 		valueId: 'level',
 		setFields: GetFaderInputField('level'),
 		deltaFields: GetFaderDeltaInputField('delta', 'Adjust'),
@@ -302,11 +318,12 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		restoreSubscribes: false,
 	})
 
+	const sendPanDestination = GetDropdown('To', 'dest', [...state.namedChoices.busses, ...state.namedChoices.matrices])
 	const sendPan = numericFamily(family, {
 		text: {
 			set: {
 				name: 'Set Send Panorama',
-				description: 'Set the panorama of a send from a channel or aux to a bus or matrix.',
+				description: 'Set the panorama of the sends from one or more channels or auxes to a bus or matrix.',
 			},
 			store: {
 				name: 'Store Send Panorama',
@@ -325,12 +342,11 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 				description: 'Undo the panorama adjustment of a send from a channel or aux to a bus or matrix.',
 			},
 		},
-		targetOptions: [
-			GetDropdown('From', 'src', inputs),
-			GetDropdown('To', 'dest', [...state.namedChoices.busses, ...state.namedChoices.matrices]),
-		],
+		targetOptions: [GetDropdown('From', 'src', inputs), sendPanDestination],
+		setTargetOptions: [GetSendSourcesDropdown(inputs), sendPanDestination],
 		optionsToMonitorForSubscribe: ['src', 'dest'],
 		path: sendTarget('pan'),
+		setPaths: pickedSendPaths('pan'),
 		valueId: 'pan',
 		setFields: GetPanoramaSlider('pan'),
 		deltaFields: GetPanoramaDeltaSlider('delta', 'Panorama'),
@@ -672,37 +688,29 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		[CommonActions.UndoDeltaSendFader]: sendLevel.undo,
 		[CommonActions.SetSendMute]: {
 			name: 'Set Send Mute',
-			description: 'Set or toggle the mute state of a send from a destination channel strip to a source',
+			description: 'Set or toggle the mute state of the sends from one or more sources to a destination.',
 			options: [
-				...GetSendSourceDestinationFields(allSendSources, sendDestinations),
+				...GetSendSourcesDestinationFields(allSendSources, sendDestinations),
 				GetMuteDropdown('mute', 'Mute', true),
 			],
 			callback: async (event) => {
-				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
-				if (skipInvalidSend(src, dest)) return
-				const cmd = sendTarget('on')(event)
-				if (cmd === undefined) return
 				let val = ActionUtil.getNumberWithVariables(event, 'mute')
 				// Mute states are inverted for sends
 				if (val != -1) {
 					val = val == 0 ? 1 : 0
 				}
-				await send(cmd, val)
+				for (const cmd of pickedSendPaths('on')(event, true)) await send(cmd, val)
 			},
 		},
 		[CommonActions.SetSendTap]: {
 			name: 'Set Send Tap',
-			description: 'Set the point a send taps its signal from: pre or post fader, or the group setting.',
-			options: [...GetSendSourceDestinationFields(allSendSources, sendDestinations), GetSendTapDropdown()],
+			description: 'Set where the sends from one or more sources tap their signal: pre or post fader, or the group.',
+			options: [...GetSendSourcesDestinationFields(allSendSources, sendDestinations), GetSendTapDropdown()],
 			callback: async (event) => {
-				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
 				const tap = ActionUtil.getStringWithVariables(event, 'tap')
-				const command = sendTapCommand(src, dest, tap)
-				if ('warning' in command) {
-					logger?.warn(command.warning)
-					return
-				}
-				await send(command.path, command.value)
+				const { commands, warning } = eachPickedSend(event, (src, dest) => sendTapCommand(src, dest, tap))
+				if (warning) logger?.warn(warning)
+				for (const { path, value } of commands) await send(path, value)
 			},
 		},
 		////////////////////////////////////////////////////////////////

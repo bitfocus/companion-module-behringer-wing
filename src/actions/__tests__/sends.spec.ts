@@ -104,6 +104,102 @@ describe('Send actions', () => {
 		})
 	})
 
+	describe('Several sources at once (#372)', () => {
+		it('sets the level of each picked source to the destination', async () => {
+			await h.run(CommonActions.SetSendFader, {
+				src: ['/ch/1', '/aux/2', '/bus/3'],
+				dest: '/bus/4',
+				level: -10,
+				...instant,
+			})
+			expect(h.fake.sent).toEqual([
+				{ path: '/ch/1/send/4/lvl', value: -10 },
+				{ path: '/aux/2/send/4/lvl', value: -10 },
+				{ path: '/bus/3/send/4/lvl', value: -10 },
+			])
+		})
+
+		it('takes the sources as comma-separated text, as an expression gives them', async () => {
+			await h.run(CommonActions.SetSendPanorama, { src: '/ch/1, /ch/2', dest: '/mtx/1', pan: 0, ...instant })
+			expect(h.fake.sent).toEqual([
+				{ path: '/ch/1/send/MX1/pan', value: 0 },
+				{ path: '/ch/2/send/MX1/pan', value: 0 },
+			])
+		})
+
+		it('sets the rest and warns once for all the sources that cannot send', async () => {
+			await h.run(CommonActions.SetSendFader, {
+				src: ['/main/1', '/ch/1', '/main/2'],
+				dest: '/bus/1',
+				level: -10,
+				...instant,
+			})
+			expect(h.fake.sent).toEqual([{ path: '/ch/1/send/1/lvl', value: -10 }])
+			expect(h.fake.logger.warn).toHaveBeenCalledTimes(1)
+			expect(h.fake.logger.warn).toHaveBeenCalledWith(
+				'Sends Main 1 → Bus 1, Main 2 → Bus 1 skipped: Main sources can only send to Matrices',
+			)
+		})
+
+		it('names each reason for a skip in the one warning', async () => {
+			await h.run(CommonActions.SetSendPanorama, {
+				src: ['/ch/1', '/bus/2', '/main/1'],
+				dest: '/bus/3',
+				pan: 0,
+				...instant,
+			})
+			expect(h.fake.sent).toEqual([{ path: '/ch/1/send/3/pan', value: 0 }])
+			expect(h.fake.logger.warn).toHaveBeenCalledTimes(1)
+			expect(h.fake.logger.warn).toHaveBeenCalledWith(
+				'Send Bus 2 → Bus 3 skipped: it has no pan; Send Main 1 → Bus 3 skipped: Main sources can only send to Matrices',
+			)
+		})
+
+		it('skips a bus sending to itself without a warning', async () => {
+			await h.run(CommonActions.SetSendMute, { src: ['/bus/1', '/bus/2'], dest: '/bus/1', mute: '0' })
+			expect(h.fake.sent).toEqual([{ path: '/bus/2/send/1/on', value: 1 }])
+			expect(h.fake.logger.warn).not.toHaveBeenCalled()
+		})
+
+		it('mutes each picked send, and toggles each on its own', async () => {
+			await h.run(CommonActions.SetSendMute, { src: ['/ch/1', '/ch/2'], dest: '/mtx/1', mute: '1' })
+			await h.run(CommonActions.SetSendMute, { src: ['/ch/1', '/ch/2'], dest: '/mtx/1', mute: '-1' })
+			expect(h.fake.sent).toEqual([
+				{ path: '/ch/1/send/MX1/on', value: 0 },
+				{ path: '/ch/2/send/MX1/on', value: 0 },
+				{ path: '/ch/1/send/MX1/on', value: -1 },
+				{ path: '/ch/2/send/MX1/on', value: -1 },
+			])
+		})
+
+		it('sets the tap of each picked send, as each send takes it', async () => {
+			await h.run(CommonActions.SetSendTap, { src: ['/ch/1', '/bus/2', '/main/1'], dest: '/mtx/3', tap: 'PRE' })
+			expect(h.fake.sent).toEqual([
+				{ path: '/ch/1/send/MX3/mode', value: 'PRE' },
+				{ path: '/bus/2/send/MX3/pre', value: 1 },
+				{ path: '/main/1/send/MX3/pre', value: 1 },
+			])
+		})
+
+		it('loads every picked send from the desk when subscribed', async () => {
+			await h.subscribe(CommonActions.SetSendFader, { src: ['/ch/3', '/main/1', '/aux/1'], dest: '/mtx/2' })
+			expect(h.fake.ensureLoaded.mock.calls.map(([path]) => path)).toEqual([
+				'/ch/3/send/MX2/lvl',
+				'/main/1/send/MX2/lvl',
+				'/aux/1/send/MX2/lvl',
+			])
+			expect(h.fake.logger.warn).not.toHaveBeenCalled()
+		})
+
+		it('learns the panorama of the first picked send', async () => {
+			h.fake.setDesk('/ch/4/send/1/pan', 30)
+			h.fake.setDesk('/ch/5/send/1/pan', -30)
+			expect(await h.learn(CommonActions.SetSendPanorama, { src: ['/ch/4', '/ch/5'], dest: '/bus/1' })).toEqual({
+				pan: 30,
+			})
+		})
+	})
+
 	describe('Adjust, store and restore send level', () => {
 		it('adjusts from -90 dB when the send is at -oo', async () => {
 			h.fake.setDesk('/ch/1/main/1/lvl', -144)
