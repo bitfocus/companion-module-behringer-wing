@@ -41,8 +41,8 @@ function formatArg(arg: osc.MetaArgument): string {
 	}
 }
 
-/** The module sends these every 2 s and 9 s; `status` covers what they tell. */
-const HIDDEN_BY_DEFAULT = new Set(['/?', '/*', '/*S'])
+/** The module sends these every few seconds; `status` covers what they tell. */
+const HIDDEN_BY_DEFAULT = new Set(['/?', '/*', '/*S', 'meters:renew'])
 
 /**
  * Which addresses the live print shows. No pattern hides `/?` and `/*S`, `all` shows everything, and anything else
@@ -62,5 +62,19 @@ export function formatStatus(status: EmulatorStatus, now: number): string[] {
 	const holder = status.holder
 		? `${status.holder.peer}, renewed ${((now - status.holder.renewedAt) / 1000).toFixed(1)} s ago`
 		: 'none'
-	return [`Model         ${status.model}`, `Bind address  ${status.host}:${status.port}`, `Subscription  ${holder}`]
+	const meters = status.meters.map(
+		(report) =>
+			`${report.peer} id ${report.id}, ${report.meters} meter${report.meters === 1 ? '' : 's'} to UDP ${report.udpPort ?? '(no port yet)'}, renewed ${((now - report.renewedAt) / 1000).toFixed(1)} s ago`,
+	)
+	const count = status.nativeClients ?? 0
+	const clients = count === 0 ? '' : `, ${count} client${count === 1 ? '' : 's'}`
+	return [
+		`Model         ${status.model}`,
+		`Bind address  ${status.host}:${status.port}`,
+		`Subscription  ${holder}`,
+		`Native port   ${status.host}:${status.nativePort}${clients}`,
+		...(meters.length === 0
+			? ['Meters        none']
+			: meters.map((line, i) => `${i === 0 ? 'Meters' : ''}`.padEnd(14) + line)),
+	]
 }

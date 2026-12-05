@@ -204,19 +204,78 @@ describe('log show and clear', () => {
 	})
 })
 
+describe('meter', () => {
+	test('sets a strip level or one word and says so', () => {
+		expect(run('meter ch 1 -10')).toEqual(['ch 1 meters at -10'])
+		expect(run('meter bus 2 -oo')).toEqual(['bus 2 meters at -oo'])
+		expect(run('meter ch 1 gateLed 1')).toEqual(['ch 1 gateLed = 1'])
+		expect(run('meter noise on')).toEqual(['Meter noise on'])
+	})
+
+	test('prints why a meter cannot be set', () => {
+		expect(run('meter ch 41 -10')).toEqual(['ch meters go from 1 to 40'])
+	})
+})
+
+describe('press, release, tap and turn', () => {
+	test('print the value pushed, or why nothing was sent', () => {
+		expect(run('press U1/1/bu')).toEqual(['U1/1/bu: nothing sent (mode OFF is not a MIDI mode)'])
+
+		emulator.edit('/$ctl/user/U1/1/bu/mode', 'MIDICCP')
+		expect(run('press U1/1/bu')).toEqual(['U1/1/bu val = 127'])
+		expect(run('release /$ctl/user/U1/1/bu')).toEqual(['U1/1/bu val = 0'])
+		expect(run('tap U1/1/bu')).toEqual(['U1/1/bu val = 127', 'U1/1/bu val = 0'])
+	})
+
+	test('turn says when the value was clamped', async () => {
+		await emulator.stop()
+		emulator = await startEmulator({ model: 'full' })
+		session = createSession(emulator, (line) => printed.push(line))
+		emulator.edit('/$ctl/user/3/2/enc/mode', 'MIDICC')
+		emulator.edit('/$ctl/user/3/2/enc/val', '126')
+
+		expect(run('turn 3/2/enc +3')).toEqual(['3/2/enc val = 127 (clamped into range)'])
+		expect(run('turn 3/2/enc 1')).toEqual(['3/2/enc: nothing sent (at limit)'])
+	})
+
+	test('prints why a control cannot be pressed', () => {
+		expect(run('press U9/1/bu')).toEqual(['Not a Custom Control: /$ctl/user/U9/1/bu'])
+		expect(run('tap 1/1/bu')).toEqual(['wing-compact has no layer banks (1..16)'])
+	})
+})
+
 describe('status, help and quit', () => {
 	test('status shows the model, bind address and holder', () => {
 		expect(run('status')).toEqual([
 			'Model         compact',
 			`Bind address  127.0.0.1:${emulator.port}`,
 			'Subscription  none',
+			`Native port   127.0.0.1:${emulator.nativePort}`,
+			'Meters        none',
 		])
 	})
 
 	test('help names every command', () => {
 		const help = run('help').join('\n')
 
-		for (const command of ['get', 'set', 'ls', 'reset', 'save', 'log', 'pause', 'resume', 'clear', 'status', 'quit']) {
+		for (const command of [
+			'get',
+			'set',
+			'ls',
+			'reset',
+			'save',
+			'log',
+			'pause',
+			'resume',
+			'clear',
+			'status',
+			'meter',
+			'press',
+			'release',
+			'tap',
+			'turn',
+			'quit',
+		]) {
 			expect(help).toContain(command)
 		}
 	})

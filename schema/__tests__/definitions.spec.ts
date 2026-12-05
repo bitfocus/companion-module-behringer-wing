@@ -94,17 +94,39 @@ describe('the overlay', () => {
 		).toThrow(/ch\/1\/fdr/)
 	})
 
-	it('adds only the main and matrix EQ bands and the FX delay times in the repo', () => {
+	it('adds only the main and matrix EQ bands, the FX delay times and the Custom Control MIDI children in the repo', () => {
 		const schema = loadSchema()
 		const overlaid = [...schema.definitions.values()].filter((definition) => definition.source !== undefined)
-		expect(schema.definitions.size).toBe(32852 + 4 * 24 + 8 * 24 + 16)
+		// MIDI children: ch, cc, note, val on 16 layers x 4 bu and bd plus 9 Compact banks x 4 bu; ch, cc, val on 16 x 4 enc
+		const customControl = (16 * 4 * 2 + 9 * 4) * 4 + 16 * 4 * 3
+		expect(schema.definitions.size).toBe(32852 + 4 * 24 + 8 * 24 + 16 + customControl)
 		expect(
 			overlaid.every(
 				(definition) =>
-					/^\/(main|mtx)\/\d+\/eq\/[l1-6h][gfq]$/.test(definition.path) || /^\/fx\/\d+\/time$/.test(definition.path),
+					/^\/(main|mtx)\/\d+\/eq\/[l1-6h][gfq]$/.test(definition.path) ||
+					/^\/fx\/\d+\/time$/.test(definition.path) ||
+					/^\/\$ctl\/user\/(\d+|U[1-4]|MM|D[1-4])\/[1-4]\/(bu|bd|enc)\/(ch|cc|note|val)$/.test(definition.path),
 			),
 		).toBe(true)
 		expect(schema.definitions.get('/mtx/8/eq/hf')).toMatchObject({ type: 'log', min: 20, unit: 'Hz' })
 		expect(schema.definitions.get('/fx/16/time')).toMatchObject({ type: 'linear', min: 1, max: 3000, unit: 'ms' })
+	})
+
+	it.each([
+		['/$ctl/user/16/4/bd/ch', 1, 16],
+		['/$ctl/user/1/1/bu/note', 0, 127],
+		['/$ctl/user/U1/1/bu/val', 0, 127],
+		['/$ctl/user/MM/4/bu/cc', 0, 127],
+		['/$ctl/user/D4/1/bu/val', 0, 127],
+		['/$ctl/user/3/2/enc/val', 0, 127],
+	])('defines the Custom Control MIDI child %s as an integer %i..%i', (path, min, max) => {
+		expect(loadSchema().definitions.get(path)).toMatchObject({ type: 'integer', min, max })
+	})
+
+	it('gives encoders no note and the Compact banks no bd or enc', () => {
+		const { definitions } = loadSchema()
+		expect(definitions.has('/$ctl/user/1/1/enc/note')).toBe(false)
+		expect(definitions.has('/$ctl/user/U1/1/bd/val')).toBe(false)
+		expect(definitions.has('/$ctl/user/MM/1/enc/val')).toBe(false)
 	})
 })

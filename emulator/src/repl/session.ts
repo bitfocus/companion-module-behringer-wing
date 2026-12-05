@@ -1,7 +1,8 @@
 import { writeFileSync } from 'node:fs'
 import type { Emulator } from '../index.ts'
 import { createFilter, formatEntry, formatStatus } from './format.ts'
-import { parseCommand, type Command } from './parse.ts'
+import type { ControlOutcome } from '../index.ts'
+import { controlLabel, parseCommand, type Command } from './parse.ts'
 
 export interface Session {
 	/** Runs one typed line; returns `quit` when the caller should stop the Emulator and exit. */
@@ -11,17 +12,24 @@ export interface Session {
 }
 
 const HELP = [
-	'get <path>           the value as ascii text plus the raw value',
-	'set <path> <value>   a change at the console surface, typed as ascii text (-6.0, -oo, 1, an enum name)',
-	'ls [node]            the children of a node, or the top level',
-	'reset                every value back to the startup state',
-	'save <file>          the values that differ from the baseline, as a state file for --state',
-	'log <glob>           live-print only matching addresses; * matches anything, ? one character',
-	'log all              live-print everything, including /? and /*S',
-	'log show [n]         reprint the last n matching log entries (default 50)',
-	'pause / resume       stop and restart the live print; logging goes on',
-	'clear                empty the log',
-	'status               model, bind address, Subscription holder and its last renewal',
+	'get <path>                    the value as ascii text plus the raw value',
+	'set <path> <value>            a change at the console surface, typed as ascii text (-6.0, -oo, 1, an enum name)',
+	'ls [node]                     the children of a node, or the top level',
+	'reset                         every value back to the startup state',
+	'save <file>                   the values that differ from the baseline, as a state file for --state',
+	'log <glob>                    live-print only matching addresses; * matches anything, ? one character',
+	'log all                       live-print everything, including /?, /*S and meter renewals',
+	'log show [n]                  reprint the last n matching log entries (default 50)',
+	'meter <strip> <n> <dB>        meter levels of one strip (ch, aux, bus, main, mtx, dca, fx, mon, rta); -oo is silence',
+	'meter <strip> <n> <word> <v>  one meter word, e.g. meter ch 1 gateLed 1',
+	'meter noise on|off            levels jitter by up to 3 dB in each packet',
+	'press <control>               a console-side press of a Custom Control button: /$ctl/user/U1/1/bu or U1/1/bu',
+	'release <control>             a console-side release',
+	'tap <control>                 a press, then a release',
+	'turn <control> <±n>           turns a Custom Control encoder by n steps, e.g. turn 3/2/enc -1',
+	'pause / resume                stop and restart the live print; logging goes on',
+	'clear                         empty the log',
+	'status                        model, bind address, Subscription holder, native port and clients, and meter reports',
 	'help / quit',
 ]
 
@@ -77,6 +85,38 @@ export function createSession(emulator: Emulator, print: (line: string) => void,
 				const lines = emulator.log.filter((entry) => show(entry.address)).slice(-command.count)
 				if (lines.length === 0) print('No messages')
 				for (const entry of lines) print(formatEntry(entry))
+				return
+			}
+			case 'meter': {
+				const { strip, index, values } = command
+				const done = tryRead(() => {
+					emulator.setMeter(strip, index, values)
+					return true
+				})
+				if (!done) return
+				if (typeof values === 'number') print(`${strip} ${index} meters at ${formatDb(values)}`)
+				else for (const [word, value] of Object.entries(values)) print(`${strip} ${index} ${word} = ${formatDb(value)}`)
+				return
+			}
+			case 'meter noise':
+				emulator.meterNoise(command.on)
+				print(`Meter noise ${command.on ? 'on' : 'off'}`)
+				return
+			case 'press':
+			case 'release':
+			case 'tap': {
+				const { name, control } = command
+				const actions = name === 'tap' ? (['press', 'release'] as const) : [name]
+				for (const action of actions) {
+					const outcome = tryRead(() => emulator[action](control))
+					if (!outcome) return
+					print(formatOutcome(control, outcome))
+				}
+				return
+			}
+			case 'turn': {
+				const outcome = tryRead(() => emulator.turn(command.control, command.delta))
+				if (outcome) print(formatOutcome(command.control, outcome))
 				return
 			}
 			case 'pause':
@@ -139,4 +179,14 @@ export function createSession(emulator: Emulator, print: (line: string) => void,
 		},
 		dispose: unsubscribe,
 	}
+}
+
+function formatOutcome(control: string, outcome: ControlOutcome): string {
+	const label = controlLabel(control)
+	if (outcome.value === undefined) return `${label}: nothing sent (${outcome.skipped})`
+	return `${label} val = ${outcome.value}${outcome.problem === 'clamped' ? ' (clamped into range)' : ''}`
+}
+
+function formatDb(value: number): string {
+	return value === -Infinity ? '-oo' : String(value)
 }

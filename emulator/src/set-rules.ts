@@ -2,7 +2,7 @@ import type osc from 'osc'
 import type { Problem } from './log.ts'
 import { snapToStep } from './steps.ts'
 import { FADER_FLOOR } from './schema-tree.ts'
-import type { Definition, FloatDefinition, IntDefinition, Value } from './tree.ts'
+import { clampToRange, type Definition, type FloatDefinition, type IntDefinition, type Value } from './tree.ts'
 
 export interface SetOutcome {
 	/** Undefined when the Set is ignored. */
@@ -53,7 +53,7 @@ export function applyConsoleValue(definition: Definition, arg: osc.MetaArgument)
 
 function storeNumber(definition: FloatDefinition | IntDefinition, parsed: number): SetOutcome {
 	const rounded = definition.type === 'int' ? Math.round(parsed) : parsed
-	const clamped = Math.min(Math.max(rounded, definition.min), definition.max)
+	const clamped = clampToRange(definition, rounded)
 	let value = definition.type === 'float' ? snapToStep(definition, clamped) : clamped
 	if (definition.type === 'float' && definition.scale === 'fader' && value <= FADER_FLOOR) value = definition.min
 	return clamped === rounded ? { value } : { value, problem: 'clamped' }

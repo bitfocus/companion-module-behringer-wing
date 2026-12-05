@@ -8,11 +8,29 @@ test.each<[string, [string[], string]]>([
 	[
 		'',
 		[
-			['get ', 'set ', 'ls ', 'reset ', 'save ', 'log ', 'pause ', 'resume ', 'clear ', 'status ', 'help ', 'quit '],
+			[
+				'get ',
+				'set ',
+				'ls ',
+				'reset ',
+				'save ',
+				'log ',
+				'meter ',
+				'press ',
+				'release ',
+				'tap ',
+				'turn ',
+				'pause ',
+				'resume ',
+				'clear ',
+				'status ',
+				'help ',
+				'quit ',
+			],
 			'',
 		],
 	],
-	['re', [['reset ', 'resume '], 're']],
+	['re', [['reset ', 'release ', 'resume '], 're']],
 	['get ', [['/ch/'], '']],
 	['get /', [['/ch/'], '/']],
 	['ls /c', [['/ch/'], '/c']],
@@ -22,6 +40,8 @@ test.each<[string, [string[], string]]>([
 	['get /nope/x', [[], '/nope/x']],
 	['set /ch/1/mute 1', [[], '1']],
 	['save /ch', [[], '/ch']],
+	['press /c', [['/ch/'], '/c']],
+	['turn /ch/1/e', [['/ch/1/eq/'], '/ch/1/e']],
 ])('%j', (line, expected) => {
 	expect(complete(line, children)).toEqual(expected)
 })

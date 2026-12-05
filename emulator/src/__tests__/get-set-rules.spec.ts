@@ -296,3 +296,54 @@ describe('toggle', () => {
 		expect(emulator.get('/$ctl/$stat/pageidx').value).toBe(0)
 	})
 })
+
+describe('ranges written high to low', () => {
+	const dims = [
+		'/cfg/mon/1/dim',
+		'/cfg/mon/2/dim',
+		'/cfg/mon/1/pfldim',
+		'/cfg/mon/2/pfldim',
+		'/cfg/talk/A/mondim',
+		'/cfg/talk/B/mondim',
+		'/cfg/talk/A/busdim',
+		'/cfg/talk/B/busdim',
+	]
+
+	test.each(dims)('%s stores a value inside the range', async (path) => {
+		const logged = emulator.waitFor({ address: path, direction: 'in' })
+		client.send(path, { type: 'f', value: 21 })
+
+		expect((await logged).problem).toBeUndefined()
+		expect(emulator.get(path)).toMatchObject({ value: 21, ascii: '21.0' })
+	})
+
+	test.each([
+		['above the higher bound', 50, 40],
+		['below the lower bound', -5, 0],
+	] as const)('a value %s is clamped to it', async (_name, sent, stored) => {
+		const logged = emulator.waitFor({ address: '/cfg/mon/1/pfldim', direction: 'in' })
+		client.send('/cfg/mon/1/pfldim', { type: 'f', value: sent })
+
+		expect(await logged).toMatchObject({ problem: 'clamped' })
+		expect(emulator.get('/cfg/mon/1/pfldim').value).toBe(stored)
+	})
+
+	test('a value snaps to the nearest step', async () => {
+		await sendApplied(emulator, client, '/cfg/talk/A/mondim', { type: 'f', value: 12.4 })
+
+		expect(emulator.get('/cfg/talk/A/mondim')).toMatchObject({ value: 12, ascii: '12.0' })
+	})
+
+	test.each([
+		[40, 0],
+		[10, 0.75],
+		[0, 1],
+	])('raw runs from the written min to the written max: %d dB is %d', async (value, raw) => {
+		client.send('/cfg/mon/1/dim', { type: 'f', value })
+		client.send('/cfg/mon/1/dim')
+
+		const reply = await client.next()
+		expect(reply.args[1]?.value).toBeCloseTo(raw, 5)
+		expect(reply.args[2]?.value).toBe(value)
+	})
+})
