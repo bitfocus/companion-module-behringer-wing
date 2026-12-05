@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CommonActions } from '../common.js'
+import { MatrixActions } from '../matrix.js'
 import { instant, setupActions, type ActionHarness } from './helpers.js'
 
 describe('Fader actions', () => {
@@ -132,11 +133,26 @@ describe('Fader actions', () => {
 			await h.run(CommonActions.RestoreFader, { sel: '/ch/7', ...instant })
 			expect(h.fake.sent).toEqual([{ path: '/ch/7/fdr', value: -20 }])
 		})
+	})
 
-		// Without a stored value the restore falls back to a 'level' option it does not have and throws
-		it.fails('does nothing when restoring without a stored value', async () => {
-			await h.run(CommonActions.RestoreFader, { sel: '/ch/7', ...instant })
+	describe('Restore before Store', () => {
+		it.each([
+			[CommonActions.RestoreGain, 'Restore Gain', { sel: '/ch/7' }, '/ch/7/in/set/$g'],
+			[CommonActions.RestoreFader, 'Restore Level', { sel: '/ch/7' }, '/ch/7/fdr'],
+			[CommonActions.RestorePanorama, 'Restore Panorama', { sel: '/bus/2' }, '/bus/2/pan'],
+			[CommonActions.RestoreSendFader, 'Restore Send Level', { src: '/ch/1', dest: '/bus/1' }, '/ch/1/send/1/lvl'],
+			[
+				CommonActions.RestoreSendPanorama,
+				'Restore Send Panorama',
+				{ src: '/ch/1', dest: '/bus/1' },
+				'/ch/1/send/1/pan',
+			],
+			[MatrixActions.MatrixDirectInRecallFader, 'Recall Direct Input Level', { sel: '/mtx/8' }, '/mtx/8/dir/lvl'],
+		])('%s warns and sends nothing', async (actionId, name, options, path) => {
+			h.fake.setDesk(path, -10)
+			await h.run(actionId, { ...options, ...instant })
 			expect(h.fake.sent).toEqual([])
+			expect(h.fake.logger.warn).toHaveBeenCalledExactlyOnceWith(`${name} skipped: nothing stored for ${path}`)
 		})
 	})
 })

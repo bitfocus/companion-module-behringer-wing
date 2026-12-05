@@ -33,7 +33,7 @@ export function createMatrixActions(self: InstanceBaseExt<WingConfig>): Companio
 	const selection = GetDropdown('Selection', 'sel', state.namedChoices.matrices)
 
 	const level = numericFamily(
-		{ state, transitions, ensureLoaded },
+		{ state, transitions, ensureLoaded, logger: self.logger },
 		{
 			text: {
 				set: { name: 'Set Direct Input Level', description: 'Set the level of a direct input on a matrix' },

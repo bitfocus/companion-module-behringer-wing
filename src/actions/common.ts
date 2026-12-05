@@ -167,7 +167,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		await send(target.cmd, clamped)
 	}
 
-	const family = { state, transitions, ensureLoaded }
+	const family = { state, transitions, ensureLoaded, logger }
 	const strips = [...allChannels, ...state.namedChoices.dcas]
 	const inputs = [...state.namedChoices.channels, ...state.namedChoices.auxes]
 
