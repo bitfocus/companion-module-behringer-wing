@@ -42,6 +42,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - "Processing On" feedback is true while a strip's gate, dynamics, EQ, low cut, high cut, phase invert or 48 V phantom power is on. Gate, low cut and high cut exist on channels only, 48 V on channels and auxes (following the strip's input source). A process the strip doesn't have reads as false and logs a warning (#334)
 - "Changed Since Stored" feedback is true when a level, gain or OSC Value has moved away from what its Store action saved, so a button shows that Restore would change something. It is false while nothing is stored and after Restore (#340)
 - "Strip Selected" feedback is true while the chosen channel, aux, bus, main or matrix is the strip selected on the console, so a row of "Set Selected" buttons shows the current selection (#335)
+- "Copy Source Names" action copies the names, and optionally the colours, icons and tags, of a range of input sources to one or more other source groups, e.g. AES50 A 1–48 to USB and Expansion Card (Dante) 1–48. See "Copy Source Names" in the help
 - "Connection State" feedback shows whether the module is connected, still connecting or timed out, or connected to a console of another model than the configured one. The model comes from the console's own identity reply
 
 ### Changed
