@@ -1,4 +1,4 @@
-actions 113 970d7d53101199fe
+actions 114 a76a7200927c8784
 feedbacks 34 20312fa816f54e52
 variables 8076 3eb2a5fcfa66d831
 presetSections 7 6adafc9fbece14ab
@@ -116,6 +116,7 @@ actions/set-source-colour 641185a91544
 actions/set-source-icon 1bda5bc85f9f
 actions/set-source-tags a294a6a42415
 actions/copy-strip-settings b53d54a0eb89
+actions/route-outputs 182cd450b5c0
 feedbacks/main-alt-switch cb9cea69262a
 feedbacks/aes-status c788d6b3a065
 feedbacks/mute 10fe6858a460

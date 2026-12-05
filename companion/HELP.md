@@ -196,6 +196,7 @@ If you continue to experience issues, you can open an issue on the [GitHub repos
 | Copy          | Copy Strip Settings                | Copy processing sections of a strip to strips of the same type.                                  |
 | FX            | FX Tap Tempo                       | Set the delay time of a delay FX by tapping the button in tempo                                  |
 | IO            | Copy Source Names                  | Copy the source settings of a range of input sources to other source groups.                     |
+| IO            | Route Outputs                      | Patch a range of sources to a range of outputs in one or more output groups.                     |
 | IO            | Set Main/Alt Switch                | Sets the desk to use the configured main/alt input sources.                                      |
 | IO            | Set Source Colour                  | Set the colour of an input source.                                                               |
 | IO            | Set Source Icon                    | Set the icon of an input source.                                                                 |
