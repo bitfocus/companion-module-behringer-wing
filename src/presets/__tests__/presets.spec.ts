@@ -14,13 +14,26 @@ interface PresetRef {
 	options: Record<string, unknown>
 }
 
+interface LooseAction {
+	actionId: string
+	options: Record<string, unknown>
+	children?: Record<string, (LooseAction | { feedbackId: string })[]>
+}
+
 interface LoosePreset {
 	style: { text?: string }
-	steps: {
-		down: { actionId: string; options: Record<string, unknown> }[]
-		up: { actionId: string; options: Record<string, unknown> }[]
-	}[]
+	steps: { down: LooseAction[]; up: LooseAction[] }[]
 	feedbacks: { feedbackId: string; options: Record<string, unknown> }[]
+}
+
+/** The module's own actions, also those nested in Companion's internal logic actions such as a while loop. */
+function moduleActions(entries: LooseAction[]): LooseAction[] {
+	return entries.flatMap((entry) => {
+		const nested = Object.values(entry.children ?? {})
+			.flat()
+			.filter((child): child is LooseAction => 'actionId' in child)
+		return [...(entry.actionId.startsWith('internal:') ? [] : [entry]), ...moduleActions(nested)]
+	})
 }
 
 interface LooseGroup {
@@ -38,7 +51,7 @@ function load(model: WingModel) {
 	const refs: PresetRef[] = []
 	for (const [presetId, preset] of Object.entries(presets)) {
 		for (const step of preset.steps) {
-			for (const a of [...step.down, ...step.up]) {
+			for (const a of moduleActions([...step.down, ...step.up])) {
 				refs.push({ presetId, kind: 'action', id: a.actionId, options: a.options })
 			}
 		}
@@ -77,6 +90,7 @@ describe.each(models)('presets for the %s desk', (model) => {
 			(definitionOf(ref)?.options ?? []).flatMap((field) => {
 				if (!(field.id in ref.options)) return []
 				const value = ref.options[field.id]
+				if (typeof value === 'object' && value !== null && 'isExpression' in value) return []
 				if (field.type === 'dropdown' && !field.allowCustom) {
 					const ids = field.choices.map((c) => c.id)
 					return ids.includes(value as string) ? [] : [`${ref.presetId}: ${ref.id}.${field.id}=${String(value)}`]
@@ -171,5 +185,35 @@ describe('FX presets (#244)', () => {
 		expect(preset.style.text).toBe('TAP FX 12')
 		expect(preset.steps).toEqual([{ down: [{ actionId: 'fx-tap-tempo', options: { fx: '12' } }], up: [] }])
 		expect(preset.feedbacks.map((f) => [f.feedbackId, f.options])).toEqual([['fx-tempo', { fx: '12' }]])
+	})
+})
+
+describe('Source Setup presets (#379)', () => {
+	const { fake, groups, presets } = load(WingModel.Full)
+
+	it('offer one preset per input source group', () => {
+		expect(groups.find((g) => g.id === 'source-setup-names')?.presets).toEqual(
+			['LCL', 'AUX', 'A', 'B', 'C', 'SC', 'USB', 'CRD', 'MOD', 'PLAY', 'AES', 'USR', 'OSC'].map(
+				(group) => `source-setup-${group.toLowerCase()}`,
+			),
+		)
+	})
+
+	it.each([
+		['a', 'A', 48],
+		['b', 'B', 48],
+		['c', 'C', 48],
+		['crd', 'Dante ', 64],
+		['aes', 'AES ', fake.model.aesIns],
+	])('source-setup-%s names the whole group %s1 onwards by default', (group, prefix, last) => {
+		const preset = presets[`source-setup-${group}`] as unknown as {
+			localVariables: { variableName: string; startupValue: unknown }[]
+		}
+		expect(Object.fromEntries(preset.localVariables.map((v) => [v.variableName, v.startupValue]))).toEqual({
+			prefix,
+			first: 1,
+			last,
+			n: 1,
+		})
 	})
 })

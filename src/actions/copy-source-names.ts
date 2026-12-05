@@ -19,7 +19,7 @@ const SOURCE_PARAMS = [
 	{ option: 'tags', param: 'tags', kind: 'text' },
 ] as const
 
-function sourceGroupSizes(model: ModelSpec): Record<string, number> {
+export function sourceGroupSizes(model: ModelSpec): Record<string, number> {
 	return {
 		LCL: model.localInputs,
 		AUX: model.localAuxIn ?? 8,
