@@ -7,6 +7,7 @@ import {
 	GetDropdown,
 	GetMuteDropdown,
 	GetNumberField,
+	GetSendPanLinkDropdown,
 	GetSendSourceDestinationFields,
 	GetSendTapDropdown,
 } from '../choices/common.js'
@@ -165,6 +166,31 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 	}
 
 	const mainAssignSources = [...state.namedChoices.channels, ...state.namedChoices.auxes, ...state.namedChoices.busses]
+
+	const sendPanTargets = [
+		GetDropdown('From', 'src', [...state.namedChoices.channels, ...state.namedChoices.auxes]),
+		GetDropdown('To', 'dest', [...state.namedChoices.busses, ...state.namedChoices.matrices]),
+	]
+
+	/** A send without `leaf` reads as false and warns once per change of the feedback's send. */
+	const sendSwitchFeedback = (leaf: 'plink' | 'pon', label: string, option: string) => ({
+		paths: (event: CompanionFeedbackInfo): string[] => {
+			const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
+			const cmd = sendSelPath(src, dest, leaf)
+			return cmd ? [cmd] : []
+		},
+		callback: (event: CompanionFeedbackInfo, [cmd]: string[]): boolean => {
+			if (cmd === undefined) {
+				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
+				const warning = `${label} skipped: the send from ${ActionUtil.describeSendNode(src)} to ${ActionUtil.describeSendNode(dest)} has none`
+				if (loggedSendWarnings.get(event.id) !== warning) self.logger?.warn(warning)
+				loggedSendWarnings.set(event.id, warning)
+				return false
+			}
+			loggedSendWarnings.delete(event.id)
+			return stateMatchesNumberOption(state, event, cmd, option)
+		},
+	})
 
 	const faderLevelChoices = [
 		...allChannelsAndDcas,
@@ -326,6 +352,25 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 				if (pre === undefined) return false
 				return tap === (pre ? 'PRE' : 'POST')
 			},
+		}),
+		[FeedbackId.SendPanLink]: createFeedback(ctx, {
+			type: 'boolean',
+			name: 'Send Pan Link',
+			description: "React to whether a send has its own pan or follows the strip's pan, straight or mirrored",
+			options: [...sendPanTargets, GetSendPanLinkDropdown('link')],
+			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
+			...sendSwitchFeedback('plink', 'Send Pan Link', 'link'),
+		}),
+		[FeedbackId.SendPreAlwaysOn]: createFeedback(ctx, {
+			type: 'boolean',
+			name: 'Send Pre Always On',
+			description: "React to a send's pre always on switch",
+			options: [
+				...sendPanTargets,
+				GetDropdown('Pre Always On', 'pon', [getIdLabelPair('1', 'On'), getIdLabelPair('0', 'Off')]),
+			],
+			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
+			...sendSwitchFeedback('pon', 'Send Pre Always On', 'pon'),
 		}),
 		[FeedbackId.Solo]: createFeedback(ctx, {
 			type: 'boolean',

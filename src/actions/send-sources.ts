@@ -4,7 +4,15 @@ import { describeSendNode, getInvalidSendWarning, getStringWithVariables, option
 
 export type SendCommand<T> = T | { warning: string }
 
-const LeafNames: Record<SendLeaf, string> = { on: 'mute', lvl: 'level', pan: 'pan', mode: 'mode', pre: 'pre switch' }
+const LeafNames: Record<SendLeaf, string> = {
+	on: 'mute',
+	lvl: 'level',
+	pan: 'pan',
+	mode: 'mode',
+	pre: 'pre switch',
+	plink: 'pan link',
+	pon: 'pre always on',
+}
 
 /** An expression gives the sources as one comma-separated text. */
 export function getSendSources(event: CompanionActionInfo): string[] {

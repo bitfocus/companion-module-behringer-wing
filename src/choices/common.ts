@@ -257,6 +257,16 @@ export function GetSendSourcesDestinationFields(
 	return [GetSendSourcesDropdown(sendSources), dest, note]
 }
 
+export function GetSendPanLinkDropdown(id: string): CompanionInputFieldDropdown {
+	return GetDropdown(
+		'Pan Link',
+		id,
+		[getIdLabelPair('0', 'Off'), getIdLabelPair('1', 'Linked'), getIdLabelPair('2', 'Linked Reversed')],
+		'0',
+		"Off gives the send its own pan. Linked follows the strip's pan, Linked Reversed follows it mirrored.",
+	)
+}
+
 export function GetColorDropdown(id: string, label?: string): CompanionInputFieldDropdown {
 	return GetDropdown(
 		label ?? 'Color',

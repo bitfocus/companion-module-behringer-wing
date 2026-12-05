@@ -21,6 +21,7 @@ import {
 	GetSendSourcesDestinationFields,
 	GetSendSourcesDropdown,
 	GetSendTapDropdown,
+	GetSendPanLinkDropdown,
 } from '../choices/common.js'
 import { faderLevel, num, numericFamily, setter, str, stripParam, withinRange } from './factories.js'
 import { eqBandPath, parseStrip, resolveSel, sendSelPath, type SendLeaf, type StripParam } from '../paths/index.js'
@@ -103,6 +104,8 @@ export enum CommonActions {
 	RestoreSendPanorama = 'restore-send-panorama',
 	DeltaSendPanorama = 'delta-send-panorama',
 	UndoDeltaSendPanorama = 'undo-send-panorama',
+	SetSendPanLink = 'set-send-pan-link',
+	SetSendPreAlwaysOn = 'set-send-pre-always-on',
 
 	// Inserts
 	SetInsertOn = 'set-insert-on',
@@ -160,6 +163,12 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 			if (cmd === undefined && log) logger?.warn(`Nothing sent: no send ${leaf} from ${src} to ${dest}`)
 			return cmd
 		}
+
+	const setSendSwitch = async (event: CompanionActionInfo, leaf: 'plink' | 'pon', value: number): Promise<void> => {
+		const { commands, warning } = eachPickedSend(event, (src, dest) => sendLeafTarget(src, dest, leaf))
+		if (warning) logger?.warn(warning)
+		for (const { path } of commands) await send(path, value)
+	}
 
 	const eqBandTarget = (event: CompanionActionInfo): { cmd: string; parameter: EqBandParameter } | undefined => {
 		const sel = ActionUtil.getStringWithVariables(event, 'sel')
@@ -319,6 +328,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 	})
 
 	const sendPanDestination = GetDropdown('To', 'dest', [...state.namedChoices.busses, ...state.namedChoices.matrices])
+	const sendPanSetTargets = [GetSendSourcesDropdown(inputs), sendPanDestination]
 	const sendPan = numericFamily(family, {
 		text: {
 			set: {
@@ -721,6 +731,24 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		[CommonActions.RestoreSendPanorama]: sendPan.restore,
 		[CommonActions.DeltaSendPanorama]: sendPan.delta,
 		[CommonActions.UndoDeltaSendPanorama]: sendPan.undo,
+		[CommonActions.SetSendPanLink]: {
+			name: 'Set Send Pan Link',
+			description:
+				'Set the pan link of the sends from one or more channels or auxes to a bus or matrix: off, linked or reversed.',
+			options: [...sendPanSetTargets, GetSendPanLinkDropdown('link')],
+			callback: async (event) => {
+				await setSendSwitch(event, 'plink', ActionUtil.getNumberWithVariables(event, 'link'))
+			},
+		},
+		[CommonActions.SetSendPreAlwaysOn]: {
+			name: 'Set Send Pre Always On',
+			description:
+				'Set or toggle the pre always on switch of the sends from one or more channels or auxes to a bus or matrix.',
+			options: [...sendPanSetTargets, GetOnOffToggleDropdown('pon', 'Pre Always On', true)],
+			callback: async (event) => {
+				await setSendSwitch(event, 'pon', ActionUtil.getNumberWithVariables(event, 'pon'))
+			},
+		},
 		[CommonActions.SetInsertOn]: {
 			name: 'Set Insert On',
 			description: 'Enable or disable an insert for a channel, aux, bus, matrix or main.',

@@ -336,5 +336,27 @@
 			"path": "/aux/{1..8}/send/{1..16}/pan",
 			"source": "WRP V3.0.5-1 p.44 and p.48 list every channel and aux send pan as a settable F -100..100 with no $ prefix; the dump's read-only bit on 117 of them follows no bus or send pattern, so it is the swept console's state, not a fixed rule"
 		}
+	],
+	"ranges": [
+		{
+			"path": "/ch/{1..40}/send/{1..16}/plink",
+			"max": 2,
+			"source": "WRP V3.0.5-1 p.44 and p.48 and the schema list plink as 0..1, but the console shows a third state, LINK REVERSED, assumed to be 2 (open console check in docs/console-verification.md)"
+		},
+		{
+			"path": "/ch/{1..40}/send/MX{1..8}/plink",
+			"max": 2,
+			"source": "WRP V3.0.5-1 p.44 and p.48 and the schema list plink as 0..1, but the console shows a third state, LINK REVERSED, assumed to be 2 (open console check in docs/console-verification.md)"
+		},
+		{
+			"path": "/aux/{1..8}/send/{1..16}/plink",
+			"max": 2,
+			"source": "WRP V3.0.5-1 p.44 and p.48 and the schema list plink as 0..1, but the console shows a third state, LINK REVERSED, assumed to be 2 (open console check in docs/console-verification.md)"
+		},
+		{
+			"path": "/aux/{1..8}/send/MX{1..8}/plink",
+			"max": 2,
+			"source": "WRP V3.0.5-1 p.44 and p.48 and the schema list plink as 0..1, but the console shows a third state, LINK REVERSED, assumed to be 2 (open console check in docs/console-verification.md)"
+		}
 	]
 }

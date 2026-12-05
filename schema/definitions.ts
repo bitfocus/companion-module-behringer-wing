@@ -74,6 +74,7 @@ export function loadSchema(options: LoadSchemaOptions = {}): Schema {
 	const overlay = JSON.parse(readFileSync(overlayPath, 'utf8')) as {
 		definitions: Definition[]
 		writable?: { path: string; source?: string }[]
+		ranges?: { path: string; min?: number; max?: number; source?: string }[]
 	}
 
 	const definitions = new Map<string, Definition>()
@@ -94,6 +95,16 @@ export function loadSchema(options: LoadSchemaOptions = {}): Schema {
 			if (!def) throw new Error(`overlay writable ${path}: not defined`)
 			const { readOnly: _readOnly, ...writable } = def
 			definitions.set(path, writable)
+		}
+	}
+
+	for (const entry of overlay.ranges ?? []) {
+		if (!entry.source) throw new Error(`overlay ranges ${entry.path}: missing source note`)
+		for (const path of expandRanges(entry.path)) {
+			const def = definitions.get(path)
+			if (!def) throw new Error(`overlay ranges ${path}: not defined`)
+			if (def.min === undefined || def.max === undefined) throw new Error(`overlay ranges ${path}: has no range`)
+			definitions.set(path, { ...def, min: entry.min ?? def.min, max: entry.max ?? def.max })
 		}
 	}
 	return { header: file.header, definitions }

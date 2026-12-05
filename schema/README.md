@@ -84,6 +84,17 @@ An optional `writable` list clears `readOnly` on paths the dump defines, for fla
 
 Each entry needs a `source` note and accepts `{a..b}` ranges. A path the dump does not define is an error.
 
+An optional `ranges` list replaces `min` and `max` on paths the dump defines with a range, for values the dump leaves out:
+
+```json
+{
+	"definitions": [],
+	"ranges": [{ "path": "/ch/{1..40}/send/{1..16}/plink", "max": 2, "source": "LINK REVERSED, assumed" }]
+}
+```
+
+Each entry needs a `source` note and accepts `{a..b}` ranges. A bound left out keeps the dump's. A path the dump does not define, or defines without a range, is an error. An entry that rests on an assumption says so in its `source` and has an open check in `docs/console-verification.md`.
+
 ## Loading
 
 ```ts
