@@ -64,6 +64,15 @@ export type StripParam = keyof typeof STRIP_PARAMS
 /** The kinds that have parameter `P`, e.g. `KindsWith<'delayOn'>` is `'ch' | 'bus' | 'mtx' | 'main'` */
 export type KindsWith<P extends StripParam> = keyof (typeof STRIP_PARAMS)[P] & StripKind
 
+/** Processing nodes whose leaves all sit directly below them, by kind. */
+export const STRIP_SECTIONS = {
+	eq: on(PROCESSED, 'eq'),
+	dyn: on(PROCESSED, 'dyn'),
+	gate: { ch: 'gate' },
+	flt: { ch: 'flt' },
+} as const satisfies Record<string, KindPaths>
+export type StripSection = keyof typeof STRIP_SECTIONS
+
 /** Send node below the source strip, by destination kind; the destination index follows the prefix. */
 export const SEND_NODE = { bus: 'send/', mtx: 'send/MX', main: 'main/' } as const
 export type SendDestKind = keyof typeof SEND_NODE

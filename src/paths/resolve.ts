@@ -6,11 +6,13 @@ import {
 	SEND_LEAVES,
 	SEND_NODE,
 	STRIP_PARAMS,
+	STRIP_SECTIONS,
 	type EqBand,
 	type KindsWith,
 	type SendDestKind,
 	type SendLeaf,
 	type StripParam,
+	type StripSection,
 } from './table.js'
 
 /**
@@ -36,6 +38,11 @@ export function resolveSel(sel: string, param: StripParam): string | undefined {
  */
 export function stripPath<P extends StripParam>(strip: Strip<KindsWith<P>>, param: P): string {
 	return resolve(strip, param)!
+}
+
+export function sectionPath(strip: Strip, section: StripSection): string | undefined {
+	const node = (STRIP_SECTIONS[section] as Partial<Record<StripKind, string>>)[strip.kind]
+	return node === undefined ? undefined : `${stripId(strip)}/${node}`
 }
 
 /**
