@@ -22,10 +22,16 @@ const LEVEL_TOLERANCE_DB = 0.05
 // The console reports a fully closed fader as -oo, and the state stores it as -140
 const FADER_DOWN_DB = -140
 
+export function levelsEqual(a: number, b: number): boolean {
+	const aDown = a <= FADER_DOWN_DB
+	const bDown = b <= FADER_DOWN_DB
+	return aDown || bDown ? aDown && bDown : Math.abs(a - b) <= LEVEL_TOLERANCE_DB
+}
+
 function compareLevel(level: number, comparison: string, threshold: number): boolean {
 	const down = level <= FADER_DOWN_DB
 	const thresholdDown = threshold <= FADER_DOWN_DB
-	const equal = down || thresholdDown ? down && thresholdDown : Math.abs(level - threshold) <= LEVEL_TOLERANCE_DB
+	const equal = levelsEqual(level, threshold)
 	const below = down ? !thresholdDown : !thresholdDown && level < threshold
 	switch (comparison) {
 		case 'eq':
