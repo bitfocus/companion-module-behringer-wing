@@ -1,4 +1,4 @@
-actions 109 c66f234ad6e54fb3
+actions 109 e30d3b53a7af513d
 feedbacks 34 20312fa816f54e52
 variables 8076 3eb2a5fcfa66d831
 presetSections 6 9aaab5ef267009e0
@@ -110,7 +110,7 @@ actions/set-selected 76ad25129eac
 actions/set-light-intensities ac1b9636d7a2
 actions/main-alt-swtich cf034847590d
 actions/fx-tap-tempo b60153b6ef53
-actions/copy-source-names d2cbd8b80097
+actions/copy-source-names 84e78bf4c4e6
 actions/copy-strip-settings b53d54a0eb89
 feedbacks/main-alt-switch cb9cea69262a
 feedbacks/aes-status c788d6b3a065

@@ -44,6 +44,27 @@ it('copies the names and colours of AES50 A 1-48 to USB and Card', async () => {
 	expect(host.instance.stateHandler?.state?.get('/io/in/USB/7/name')?.[0]?.value).toBe('Mic 7')
 })
 
+it('adds the prefix and postfix to the copied names', async () => {
+	emulator.edit('/io/in/A/1/name', 'Kick')
+	emulator.edit('/io/in/A/2/name', 'Lead Vocal Left')
+
+	await pressAndWait(
+		host.placeAction('copy-source-names', {
+			from: 'A',
+			fromStart: 1,
+			to: ['USB'],
+			toStart: 1,
+			count: 2,
+			prefix: 'R ',
+			postfix: ' 2',
+		}),
+	)
+
+	await host.until(() => emulator.get('/io/in/USB/2/name').value !== '')
+	expect(emulator.get('/io/in/USB/1/name').value).toBe('R Kick 2')
+	expect(emulator.get('/io/in/USB/2/name').value).toBe('R Lead Vocal Lef')
+})
+
 it('sets nothing and warns when the console does not answer the reads', async () => {
 	emulator.edit('/io/in/A/1/name', 'Kick')
 	emulator.edit('/io/in/USB/1/name', 'Old')

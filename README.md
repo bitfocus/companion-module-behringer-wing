@@ -45,6 +45,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - "Changed Since Stored" feedback is true when a level, gain or OSC Value has moved away from what its Store action saved, so a button shows that Restore would change something. It is false while nothing is stored and after Restore (#340)
 - "Strip Selected" feedback is true while the chosen channel, aux, bus, main or matrix is the strip selected on the console, so a row of "Set Selected" buttons shows the current selection (#335)
 - "Copy Source Names" action copies the names, and optionally the colours, icons and tags, of a range of input sources to one or more other source groups, e.g. AES50 A 1–48 to USB and Expansion Card (Dante) 1–48. See "Copy Source Names" in the help
+- "Copy Source Names" can put a prefix and a postfix around each copied name, e.g. `USB ` + `Kick`. A name longer than the 16 characters a source name holds is cut at the end
 - "Connection State" feedback shows whether the module is connected, still connecting or timed out, or connected to a console of another model than the configured one. The model comes from the console's own identity reply
 - "Copy Strip Settings" action copies the EQ, dynamics, gate and filter of a strip, any combination of them and with their models, to other strips of the same type
 - The Emulator answers node data: `,s *` on a node returns its settings as one `name=value` string, and a `name=value` string sent to a node sets several parameters at once

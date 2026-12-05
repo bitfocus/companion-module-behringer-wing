@@ -118,6 +118,51 @@ describe('Copy Source Names', () => {
 		])
 	})
 
+	describe('prefix and postfix', () => {
+		it('wrap each copied name', async () => {
+			const { fake, run } = setupActions()
+			fake.setDesk('/io/in/A/1/name', 'Kick')
+			fake.setDesk('/io/in/A/1/tags', '#drums')
+
+			await run(COPY, {
+				from: 'A',
+				fromStart: 1,
+				to: ['USB'],
+				toStart: 1,
+				count: 1,
+				...namesOnly,
+				tags: true,
+				prefix: 'REC ',
+				postfix: ' L',
+			})
+
+			expect(fake.sent).toEqual([
+				{ path: '/io/in/USB/1/name', value: 'REC Kick L' },
+				{ path: '/io/in/USB/1/tags', value: '#drums' },
+			])
+			expect(fake.state.get('/io/in/USB/1/name')?.[0]).toEqual({ type: 's', value: 'REC Kick L' })
+		})
+
+		it('cut the name to the 16 characters a source name holds', async () => {
+			const { fake, run } = setupActions()
+			fake.setDesk('/io/in/A/1/name', 'Lead Vocal Left')
+
+			await run(COPY, { from: 'A', fromStart: 1, to: ['USB'], toStart: 1, count: 1, ...namesOnly, prefix: 'USB ' })
+
+			expect(fake.sent).toEqual([{ path: '/io/in/USB/1/name', value: 'USB Lead Vocal L' }])
+		})
+
+		it('skip a destination that already has the wrapped name', async () => {
+			const { fake, run } = setupActions()
+			fake.setDesk('/io/in/A/1/name', 'Kick')
+			fake.setDesk('/io/in/USB/1/name', 'Kick REC')
+
+			await run(COPY, { from: 'A', fromStart: 1, to: ['USB'], toStart: 1, count: 1, ...namesOnly, postfix: ' REC' })
+
+			expect(fake.sent).toEqual([])
+		})
+	})
+
 	describe('range', () => {
 		const seedNames = (fake: ReturnType<typeof setupActions>['fake'], group: string, size: number) => {
 			for (let n = 1; n <= size; n++) fake.setDesk(`/io/in/${group}/${n}/name`, `${group} ${n}`)

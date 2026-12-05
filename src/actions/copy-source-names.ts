@@ -5,7 +5,7 @@ import type { WingConfig } from '../config.js'
 import type { ModelSpec } from '../models/types.js'
 import { IO } from '../commands/io.js'
 import { StateUtil } from '../state/index.js'
-import { GetCheckbox, GetDropdown, GetNumberField, getSourceGroupChoices } from '../choices/common.js'
+import { GetCheckbox, GetDropdown, GetNumberField, getSourceGroupChoices, getTextField } from '../choices/common.js'
 import { getNumberWithVariables, getStringWithVariables, optionToString } from './utils.js'
 
 export enum CopySourceNamesActionId {
@@ -18,6 +18,8 @@ const SOURCE_PARAMS = [
 	{ option: 'icon', param: 'icon', kind: 'number' },
 	{ option: 'tags', param: 'tags', kind: 'text' },
 ] as const
+
+const SOURCE_NAME_MAX_LENGTH = 16
 
 function sourceGroupSizes(model: ModelSpec): Record<string, number> {
 	return {
@@ -86,7 +88,9 @@ export function createCopySourceNamesActions(self: InstanceBaseExt<WingConfig>):
 					false,
 					'0 copies as many as fit. Each destination gets at most as many as it has room for.',
 				),
-				GetCheckbox('Name', 'name', true),
+				{ ...GetCheckbox('Name', 'name', true), disableAutoExpression: true },
+				{ ...getTextField('Prefix', 'prefix'), isVisibleExpression: `$(options:name) == true` },
+				{ ...getTextField('Postfix', 'postfix'), isVisibleExpression: `$(options:name) == true` },
 				GetCheckbox('Colour', 'colour', true),
 				GetCheckbox('Icon', 'icon', false),
 				GetCheckbox('Tags', 'tags', false),
@@ -97,6 +101,9 @@ export function createCopySourceNamesActions(self: InstanceBaseExt<WingConfig>):
 				const toStart = getNumberWithVariables(event, 'toStart')
 				const count = getNumberWithVariables(event, 'count')
 				const params = SOURCE_PARAMS.filter(({ option }) => event.options[option] === true)
+				const prefix = getStringWithVariables(event, 'prefix')
+				const postfix = getStringWithVariables(event, 'postfix')
+				const wrapName = (name: string) => `${prefix}${name}${postfix}`.slice(0, SOURCE_NAME_MAX_LENGTH)
 
 				const roomFrom = (group: string, start: number) => Math.max(0, (sizes[group] ?? 0) - start + 1)
 				if (sizes[from] === undefined) {
@@ -132,7 +139,8 @@ export function createCopySourceNamesActions(self: InstanceBaseExt<WingConfig>):
 				for (const [group, length] of lengths) {
 					for (let offset = 0; offset < length; offset++) {
 						for (const { param, kind } of params) {
-							const value = valueAt(sourcePath(offset, param), kind)!
+							const sourceValue = valueAt(sourcePath(offset, param), kind)!
+							const value = param === 'name' ? wrapName(String(sourceValue)) : sourceValue
 							const path = IO.sourceParam(group, toStart + offset, param)
 							if (valueAt(path, kind) === value) continue
 							await send(path, value)
