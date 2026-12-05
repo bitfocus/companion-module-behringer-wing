@@ -1,5 +1,5 @@
 actions 104 599ccc3cab1d07db
-feedbacks 25 2364309b01935f00
+feedbacks 26 e5cd928d9c204946
 variables 5770 dad674ec5da5d649
 presetSections 6 9aaab5ef267009e0
 presets 328 21e500be6a2c8fe7
@@ -123,6 +123,7 @@ feedbacks/wlive-playback-state a95beb32da23
 feedbacks/gpio-state 211bbdce0fbe
 feedbacks/active-scene a21e190fb720
 feedbacks/sof-active 664c7a5f7f77
+feedbacks/strip-selected 279eefe909ca
 feedbacks/solo-dim be66f3539a39
 feedbacks/solo-mono 703dffa1b0af
 feedbacks/solo-lr-swap dc2e865efff8
