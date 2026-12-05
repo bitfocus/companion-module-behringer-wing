@@ -32,6 +32,7 @@ export enum FeedbackId {
 	MainAltSwitch = 'main-alt-switch',
 	ActiveScene = 'active-scene',
 	SofActive = 'sof-active',
+	StripSelected = 'strip-selected',
 	FxTempo = 'fx-tempo',
 	OscValueMatches = 'osc-value-matches',
 	OscValue = 'osc-value',

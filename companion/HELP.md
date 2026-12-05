@@ -233,6 +233,7 @@ All feedbacks except "OSC Value" are boolean feedbacks: they change the button s
 | Control       | GPIO State            | React to a change in a GPIO's state.                                                        |
 | Control       | Active Scene          | React to the currently active scene.                                                        |
 | Control       | SOF Active            | React to the Sends on Fader mode.                                                           |
+| Control       | Strip Selected        | React to the channel strip selected on the console.                                         |
 | FX            | FX Tempo              | Blink in the tempo of the delay time of an FX slot.                                         |
 | IO            | Main/Alt Input Source | React to the selected input source group (Main or Alt).                                     |
 | IO            | AES Status            | Status of an AES connection.                                                                |

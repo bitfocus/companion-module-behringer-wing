@@ -473,12 +473,7 @@ export class VariableHandler extends EventEmitter {
 					{ name: 'sof_mode_string', value: ActionUtil.getStringFromStripIndex(index) },
 				]
 			} else if (subcommand === 'selidx') {
-				let index = Number(args.value)
-				// is arg a string or number?
-				if (args.type === 'i') {
-					// recieved an int, which start at 0 instead of 1
-					index = index + 1
-				}
+				const index = ActionUtil.getStripIndexFromSelidx(args)
 				return [
 					{ name: 'sel_index', value: index },
 					{ name: 'sel_string', value: ActionUtil.getStringFromStripIndex(index) },
