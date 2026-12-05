@@ -30,6 +30,7 @@ export enum FeedbackId {
 	TalkbackAssign = 'talkback-assign',
 	InsertOn = 'insert-on',
 	MainAssign = 'main-assign',
+	StripAudible = 'strip-audible',
 	MainAltSwitch = 'main-alt-switch',
 	ActiveScene = 'active-scene',
 	SofActive = 'sof-active',
