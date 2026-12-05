@@ -213,7 +213,7 @@ If you continue to experience issues, you can open an issue on the [GitHub repos
 
 ### Supported Feedbacks
 
-All feedbacks except "OSC Value" are boolean feedbacks: they change the button style while their condition is true. "OSC Value" is a value feedback: use it in expressions or local variables.
+Most feedbacks are boolean feedbacks: they change the button style while their condition is true. "OSC Value" is a value feedback: use it in expressions or local variables. "Strip Look" sets the button style itself, from the strip's console colour and name.
 
 | Category      | Name                  | Description                                                                                                                    |
 | ------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -228,6 +228,7 @@ All feedbacks except "OSC Value" are boolean feedbacks: they change the button s
 | Common        | Insert On             | React to a change for an insert on a channel, aux, bus, matrix or main.                                                        |
 | Common        | Changed Since Stored  | React when a level, gain or OSC Value has moved away from what its Store action saved.                                         |
 | Connection    | Connection State      | React to whether the module is connected, connecting or timed out, or connected to a console of another model than configured. |
+| Common        | Strip Look            | Give the button the colour and name of a channel, aux, bus, matrix, main or DCA.                                               |
 | Configuration | Solo Dim              | React to the dim state of the solo output.                                                                                     |
 | Configuration | Solo Mono             | React to the mono state of the solo output.                                                                                    |
 | Configuration | Solo LR Swap          | React to the left-right channel swap state of the solo output.                                                                 |

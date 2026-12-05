@@ -15,7 +15,14 @@ import * as ActionUtil from '../actions/utils.js'
 import { resolveSel, sendSelPath } from '../paths/index.js'
 import { ConfigurationCommands } from '../commands/config.js'
 import { StateUtil } from '../state/index.js'
-import { createFeedback, FeedbackId, getFeedbackContext, stateMatchesNumberOption } from './utils.js'
+import {
+	createAdvancedFeedback,
+	createFeedback,
+	FeedbackId,
+	getFeedbackContext,
+	stateMatchesNumberOption,
+} from './utils.js'
+import { stripLookStyle } from './strip-look.js'
 
 // Matches the console's 0.1 dB display step, so a level shown as "-10.0" counts as equal to -10
 const LEVEL_TOLERANCE_DB = 0.05
@@ -68,6 +75,14 @@ const levelComparisonOptions = [
 	),
 	GetNumberField('Level (dB)', 'level', -144, 10, 0.1, 0, true, '-144 dB means the fader is fully down'),
 ]
+
+// Prefer the shown colour and name, so a linked source's look counts
+function getStripLookPaths(sel: string, show: string): { color?: string; name?: string } {
+	return {
+		color: show === 'name' ? undefined : (resolveSel(sel, 'shownColor') ?? resolveSel(sel, 'color')),
+		name: show === 'color' ? undefined : (resolveSel(sel, 'shownName') ?? resolveSel(sel, 'name')),
+	}
+}
 
 /** Level path for a Fader Level selection: a strip, a matrix direct input or a monitor. */
 function getFaderLevelCommand(sel: string): string | undefined {
@@ -283,6 +298,51 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 				if (cmds.length === 0) return false
 				const currentValue = StateUtil.getNumberFromState(cmds[0], state)
 				return typeof currentValue === 'number' && currentValue == solo
+			},
+		}),
+		[FeedbackId.StripLook]: createAdvancedFeedback(ctx, {
+			type: 'advanced',
+			name: 'Strip Look',
+			description: "Show a strip's console colour and name on the button",
+			options: [
+				GetDropdown('Selection', 'sel', allChannelsAndDcas),
+				{
+					...GetDropdown('Show', 'show', [
+						getIdLabelPair('both', 'Colour and name'),
+						getIdLabelPair('color', 'Colour only'),
+						getIdLabelPair('name', 'Name only'),
+					]),
+					disableAutoExpression: true,
+				},
+				{
+					...GetCheckbox(
+						'Set text colour',
+						'textColor',
+						true,
+						'Black or white text, whichever reads better on the colour',
+					),
+					isVisibleExpression: `$(options:show) != "name"`,
+				},
+			],
+			affectedProperties: ['bgcolor', 'color', 'text'],
+			paths: (event) => {
+				const { color, name } = getStripLookPaths(
+					ActionUtil.getStringWithVariables(event, 'sel'),
+					ActionUtil.getStringWithVariables(event, 'show'),
+				)
+				return [color, name].filter((p) => p !== undefined)
+			},
+			callback: (event) => {
+				const show = ActionUtil.getStringWithVariables(event, 'show')
+				const { color, name } = getStripLookPaths(ActionUtil.getStringWithVariables(event, 'sel'), show)
+				const colorIndex = color === undefined ? undefined : StateUtil.getNumberFromState(color, state)
+				return stripLookStyle(
+					colorIndex === undefined ? undefined : Math.round(colorIndex),
+					name === undefined ? undefined : StateUtil.getStringFromState(name, state),
+					show,
+					// Buttons saved before the option existed have no value and keep setting the text colour
+					event.options.textColor !== false,
+				)
 			},
 		}),
 		[FeedbackId.InsertOn]: createFeedback(ctx, {
