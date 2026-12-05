@@ -3,6 +3,7 @@ import type { CompanionActionEvent, CompanionFeedbackInfo, CompanionOptionValues
 import { WingState, WingSubscriptions } from '../../state/index.js'
 import { WingTransitions } from '../../handlers/transitions.js'
 import { TapTempo } from '../../handlers/tap-tempo.js'
+import { ConnectionStatus } from '../../handlers/connection-status.js'
 import { getDeskModel } from '../../models/index.js'
 import type { ModelSpec, WingModel } from '../../models/types.js'
 import type { InstanceBaseExt } from '../../types.js'
@@ -23,6 +24,8 @@ export interface FakeInstance {
 	model: ModelSpec
 	state: WingState
 	subscriptions: WingSubscriptions
+	/** Starts as for a fresh connection to a console of the fake's model */
+	connectionStatus: ConnectionStatus
 	/** Every command sent to the desk, in order; `sendCommand.mock.calls` also has the prefer-float flag */
 	sent: SentCommand[]
 	sendCommand: Mock<(path: string, value?: number | string, preferFloat?: boolean) => Promise<void>>
@@ -62,12 +65,26 @@ export function createFakeInstance(modelId?: WingModel): FakeInstance {
 	} as unknown as InstanceBaseExt<WingConfig>
 	self.transitions = new WingTransitions(self)
 	self.tapTempo = new TapTempo((ids) => self.checkFeedbacksById(...ids))
+	self.connectionStatus = new ConnectionStatus(() => self.checkFeedbacks('connection-state'))
+	self.connectionStatus.reset(model.id)
 
 	function setDesk(path: string, value: number | string): void {
 		state.set(path, [typeof value === 'number' ? { type: 'f', value } : { type: 's', value }])
 	}
 
-	return { self, model, state, subscriptions, sent, sendCommand, ensureLoaded, getAndWait, logger, setDesk }
+	return {
+		self,
+		model,
+		state,
+		subscriptions,
+		connectionStatus: self.connectionStatus,
+		sent,
+		sendCommand,
+		ensureLoaded,
+		getAndWait,
+		logger,
+		setDesk,
+	}
 }
 
 /** Build an action event. Companion resolves expressions before the callback, so options are plain values. */
