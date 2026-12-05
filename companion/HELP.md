@@ -213,7 +213,7 @@ If you continue to experience issues, you can open an issue on the [GitHub repos
 
 ### Supported Feedbacks
 
-All feedbacks except "OSC Value" are boolean feedbacks: they change the button style while their condition is true. "OSC Value" is a value feedback: use it in expressions or local variables.
+Most feedbacks are boolean feedbacks: they change the button style while their condition is true. "OSC Value" is a value feedback: use it in expressions or local variables. "Strip Look" sets the button style itself, from the strip's console colour and name.
 
 | Category      | Name                  | Description                                                                                                                    |
 | ------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -221,13 +221,18 @@ All feedbacks except "OSC Value" are boolean feedbacks: they change the button s
 | Cards         | WLive Playback State  | React to the playback state of a WLive Card.                                                                                   |
 | Common        | Mute                  | React to a change in a channel's mute state, optionally including DCA and mute group mutes.                                    |
 | Common        | Send Mute             | React to a change in a channel's send mute state.                                                                              |
-| Common        | Fader Level           | React to a strip, matrix direct input or monitor level compared to a level in dB.                                              |
-| Common        | Send Level            | React to a send's level compared to a level in dB.                                                                             |
+| Common        | Fader Level           | React to a strip, matrix direct input or monitor level compared to a level in dB, or at unity or -oo.                          |
+| Common        | Send Level            | React to a send's level compared to a level in dB, or at unity or -oo.                                                         |
 | Common        | Fade Running          | React while a fade started by this module runs on a fader or send, or on any target.                                           |
+| Common        | Send Tap              | React to whether a send is tapped pre, post or from the group.                                                                 |
 | Common        | Solo                  | React to a change in a channel's solo state.                                                                                   |
 | Common        | Insert On             | React to a change for an insert on a channel, aux, bus, matrix or main.                                                        |
+| Common        | Main Assign           | React to the assignment of a channel, aux or bus to a main.                                                                    |
+| Common        | Strip Audible         | Whether a channel, aux or bus can be heard on a main: mutes, DCAs, mute groups, fader and assign.                              |
+| Common        | Processing On         | React to a strip's gate, dynamics, EQ, low cut, high cut, phase invert or 48V being on. See below.                             |
 | Common        | Changed Since Stored  | React when a level, gain or OSC Value has moved away from what its Store action saved.                                         |
 | Connection    | Connection State      | React to whether the module is connected, connecting or timed out, or connected to a console of another model than configured. |
+| Common        | Strip Look            | Give the button the colour and name of a channel, aux, bus, matrix, main or DCA.                                               |
 | Configuration | Solo Dim              | React to the dim state of the solo output.                                                                                     |
 | Configuration | Solo Mono             | React to the mono state of the solo output.                                                                                    |
 | Configuration | Solo LR Swap          | React to the left-right channel swap state of the solo output.                                                                 |
@@ -244,6 +249,8 @@ All feedbacks except "OSC Value" are boolean feedbacks: they change the button s
 | OSC           | OSC Value             | The value at any console path: a number in its units, or text.                                                                 |
 | USB Player    | USB Recorder State    | React to the current state of the USB Recorder.                                                                                |
 | USB Player    | USB Player State      | React to the current state of the USB Player.                                                                                  |
+
+"Processing On" knows which strips have which process: gate, low cut and high cut exist on channels only, and 48V on channels and auxes. Dynamics, EQ and phase invert exist on channels, auxes, buses, matrices and mains. 48V follows the phantom power of the strip's current input source. A strip that doesn't have the chosen process reads as off and logs one warning.
 
 ### Presets
 

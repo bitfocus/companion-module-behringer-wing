@@ -12,10 +12,17 @@ import {
 import { getIdLabelPair } from '../choices/utils.js'
 import { getMonitorOptions } from '../choices/config.js'
 import * as ActionUtil from '../actions/utils.js'
-import { resolveSel, sendSelPath } from '../paths/index.js'
+import { mainAssignSelPath, resolveSel, sendSelPath, type StripParam } from '../paths/index.js'
 import { ConfigurationCommands } from '../commands/config.js'
 import { StateUtil } from '../state/index.js'
-import { createFeedback, FeedbackId, getFeedbackContext, stateMatchesNumberOption } from './utils.js'
+import {
+	createAdvancedFeedback,
+	createFeedback,
+	FeedbackId,
+	getFeedbackContext,
+	stateMatchesNumberOption,
+} from './utils.js'
+import { stripLookStyle } from './strip-look.js'
 
 // Matches the console's 0.1 dB display step, so a level shown as "-10.0" counts as equal to -10
 const LEVEL_TOLERANCE_DB = 0.05
@@ -62,12 +69,50 @@ const levelComparisonOptions = [
 			getIdLabelPair('ge', 'Greater or equal'),
 			getIdLabelPair('lt', 'Less than'),
 			getIdLabelPair('le', 'Less or equal'),
+			getIdLabelPair('unity', 'At unity (0 dB)'),
+			getIdLabelPair('down', 'At -oo'),
 		],
 		'gt',
-		'Equal allows a difference of up to 0.05 dB',
+		'Equal and At unity allow a difference of up to 0.05 dB',
 	),
-	GetNumberField('Level (dB)', 'level', -144, 10, 0.1, 0, true, '-144 dB means the fader is fully down'),
+	GetNumberField(
+		'Level (dB)',
+		'level',
+		-144,
+		10,
+		0.1,
+		0,
+		true,
+		'-144 dB means the fader is fully down. Not used by At unity and At -oo',
+	),
 ]
+
+const PROCESSES = {
+	gate: { label: 'Gate', param: 'gateOn' },
+	dynamics: { label: 'Dynamics', param: 'dynamicsOn' },
+	eq: { label: 'EQ', param: 'eqOn' },
+	lowCut: { label: 'Low cut', param: 'lowCutOn' },
+	highCut: { label: 'High cut', param: 'highCutOn' },
+	phase: { label: 'Phase invert', param: 'phaseInvert' },
+	phantom: { label: '48V phantom', param: 'phantom' },
+} as const satisfies Record<string, { label: string; param: StripParam }>
+
+function getProcessCommand(event: CompanionFeedbackInfo): { cmd: string } | { warning: string } {
+	const id = ActionUtil.getStringWithVariables(event, 'process')
+	const sel = ActionUtil.getStringWithVariables(event, 'sel')
+	const process = Object.hasOwn(PROCESSES, id) ? PROCESSES[id as keyof typeof PROCESSES] : undefined
+	if (!process) return { warning: `Processing On: unknown process "${id}"` }
+	const cmd = resolveSel(sel, process.param)
+	return cmd ? { cmd } : { warning: `Processing On: "${sel}" has no ${process.label}` }
+}
+
+// Prefer the shown colour and name, so a linked source's look counts
+function getStripLookPaths(sel: string, show: string): { color?: string; name?: string } {
+	return {
+		color: show === 'name' ? undefined : (resolveSel(sel, 'shownColor') ?? resolveSel(sel, 'color')),
+		name: show === 'color' ? undefined : (resolveSel(sel, 'shownName') ?? resolveSel(sel, 'name')),
+	}
+}
 
 /** Level path for a Fader Level selection: a strip, a matrix direct input or a monitor. */
 function getFaderLevelCommand(sel: string): string | undefined {
@@ -102,6 +147,23 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 
 	// Warn once per feedback, not on every check
 	const loggedSendWarnings = new Map<string, string>()
+	const loggedProcessWarnings = new Map<string, string>()
+	const loggedMainAssignWarnings = new Map<string, string>()
+
+	// Also logs a missing send's warning, once per change
+	const isValidSend = (event: CompanionFeedbackInfo): boolean => {
+		const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
+		const warning = ActionUtil.getInvalidSendWarning(src, dest)
+		if (!warning) {
+			loggedSendWarnings.delete(event.id)
+			return true
+		}
+		if (loggedSendWarnings.get(event.id) !== warning) self.logger?.warn(warning)
+		loggedSendWarnings.set(event.id, warning)
+		return false
+	}
+
+	const mainAssignSources = [...state.namedChoices.channels, ...state.namedChoices.auxes, ...state.namedChoices.busses]
 
 	const faderLevelChoices = [
 		...allChannelsAndDcas,
@@ -113,9 +175,12 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 		if (!cmd) return false
 		const level = StateUtil.getNumberFromState(cmd, state)
 		if (level === undefined) return false
+		const comparison = ActionUtil.getStringWithVariables(event, 'comparison')
+		if (comparison === 'unity') return compareLevel(level, 'eq', 0)
+		if (comparison === 'down') return compareLevel(level, 'eq', FADER_DOWN_DB)
 		const threshold = ActionUtil.getNumberWithVariables(event, 'level', NaN)
 		if (isNaN(threshold)) return false
-		return compareLevel(level, ActionUtil.getStringWithVariables(event, 'comparison'), threshold)
+		return compareLevel(level, comparison, threshold)
 	}
 
 	return {
@@ -164,14 +229,7 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 				return cmd ? [cmd] : []
 			},
 			callback: (event, [cmd]) => {
-				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
-				const warning = ActionUtil.getInvalidSendWarning(src, dest)
-				if (warning) {
-					if (loggedSendWarnings.get(event.id) !== warning) self.logger?.warn(warning)
-					loggedSendWarnings.set(event.id, warning)
-					return false
-				}
-				loggedSendWarnings.delete(event.id)
+				if (!isValidSend(event)) return false
 				if (cmd === undefined) return false
 				let val = ActionUtil.getNumberWithVariables(event, 'mute')
 				// Mute states are inverted for sends
@@ -185,7 +243,8 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 		[FeedbackId.FaderLevel]: createFeedback(ctx, {
 			type: 'boolean',
 			name: 'Fader Level',
-			description: 'React to a strip, matrix direct input or monitor level compared to a level in dB',
+			description:
+				'React to a strip, matrix direct input or monitor level compared to a level in dB, or at unity or -oo',
 			options: [GetDropdown('Selection', 'sel', faderLevelChoices), ...levelComparisonOptions],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			paths: (event) => {
@@ -197,7 +256,7 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 		[FeedbackId.SendLevel]: createFeedback(ctx, {
 			type: 'boolean',
 			name: 'Send Level',
-			description: "React to a send's level compared to a level in dB",
+			description: "React to a send's level compared to a level in dB, or at unity or -oo",
 			options: [...GetSendSourceDestinationFields(allSendSources, sendDestinations), ...levelComparisonOptions],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			paths: (event) => {
@@ -207,14 +266,7 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 				return cmd ? [cmd] : []
 			},
 			callback: (event, [cmd]) => {
-				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
-				const warning = ActionUtil.getInvalidSendWarning(src, dest)
-				if (warning) {
-					if (loggedSendWarnings.get(event.id) !== warning) self.logger?.warn(warning)
-					loggedSendWarnings.set(event.id, warning)
-					return false
-				}
-				loggedSendWarnings.delete(event.id)
+				if (!isValidSend(event)) return false
 				return stateMatchesLevelOptions(event, cmd)
 			},
 		}),
@@ -253,6 +305,36 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 				return cmd !== undefined && self.transitions.isRunning(cmd)
 			},
 		}),
+		[FeedbackId.SendTap]: createFeedback(ctx, {
+			type: 'boolean',
+			name: 'Send Tap',
+			description: 'React to the point a send taps its signal from',
+			options: [
+				...GetSendSourceDestinationFields(allSendSources, sendDestinations),
+				GetDropdown(
+					'Tap',
+					'tap',
+					[getIdLabelPair('PRE', 'Pre'), getIdLabelPair('POST', 'Post'), getIdLabelPair('GRP', 'Group')],
+					'POST',
+					"Channel and aux sends to busses and matrices take Pre from the strip's tap point and also offer Group. Other sends are only pre or post fader.",
+				),
+			],
+			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
+			paths: (event) => {
+				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
+				if (ActionUtil.getInvalidSendWarning(src, dest)) return []
+				const cmd = sendSelPath(src, dest, 'mode') ?? sendSelPath(src, dest, 'pre')
+				return cmd ? [cmd] : []
+			},
+			callback: (event, [cmd]) => {
+				if (!isValidSend(event) || cmd === undefined) return false
+				const tap = ActionUtil.getStringWithVariables(event, 'tap')
+				if (cmd.endsWith('/mode')) return StateUtil.getStringFromState(cmd, state) === tap
+				const pre = StateUtil.getNumberFromState(cmd, state)
+				if (pre === undefined) return false
+				return tap === (pre ? 'PRE' : 'POST')
+			},
+		}),
 		[FeedbackId.Solo]: createFeedback(ctx, {
 			type: 'boolean',
 			name: 'Solo',
@@ -283,6 +365,51 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 				if (cmds.length === 0) return false
 				const currentValue = StateUtil.getNumberFromState(cmds[0], state)
 				return typeof currentValue === 'number' && currentValue == solo
+			},
+		}),
+		[FeedbackId.StripLook]: createAdvancedFeedback(ctx, {
+			type: 'advanced',
+			name: 'Strip Look',
+			description: "Show a strip's console colour and name on the button",
+			options: [
+				GetDropdown('Selection', 'sel', allChannelsAndDcas),
+				{
+					...GetDropdown('Show', 'show', [
+						getIdLabelPair('both', 'Colour and name'),
+						getIdLabelPair('color', 'Colour only'),
+						getIdLabelPair('name', 'Name only'),
+					]),
+					disableAutoExpression: true,
+				},
+				{
+					...GetCheckbox(
+						'Set text colour',
+						'textColor',
+						true,
+						'Black or white text, whichever reads better on the colour',
+					),
+					isVisibleExpression: `$(options:show) != "name"`,
+				},
+			],
+			affectedProperties: ['bgcolor', 'color', 'text'],
+			paths: (event) => {
+				const { color, name } = getStripLookPaths(
+					ActionUtil.getStringWithVariables(event, 'sel'),
+					ActionUtil.getStringWithVariables(event, 'show'),
+				)
+				return [color, name].filter((p) => p !== undefined)
+			},
+			callback: (event) => {
+				const show = ActionUtil.getStringWithVariables(event, 'show')
+				const { color, name } = getStripLookPaths(ActionUtil.getStringWithVariables(event, 'sel'), show)
+				const colorIndex = color === undefined ? undefined : StateUtil.getNumberFromState(color, state)
+				return stripLookStyle(
+					colorIndex === undefined ? undefined : Math.round(colorIndex),
+					name === undefined ? undefined : StateUtil.getStringFromState(name, state),
+					show,
+					// Buttons saved before the option existed have no value and keep setting the text colour
+					event.options.textColor !== false,
+				)
 			},
 		}),
 		[FeedbackId.InsertOn]: createFeedback(ctx, {
@@ -320,6 +447,102 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 				if (insert === 'both') return preOn && postOn
 				if (insert === 'either') return preOn || postOn
 				return false
+			},
+		}),
+		[FeedbackId.MainAssign]: createFeedback(ctx, {
+			type: 'boolean',
+			name: 'Main Assign',
+			description: 'React to the assignment of a channel, aux or bus to a main',
+			options: [
+				GetDropdown('Selection', 'sel', mainAssignSources),
+				GetDropdown('Main', 'main', state.namedChoices.mains),
+			],
+			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
+			paths: (event) => {
+				const cmd = mainAssignSelPath(
+					ActionUtil.getStringWithVariables(event, 'sel'),
+					ActionUtil.getStringWithVariables(event, 'main'),
+				)
+				return cmd ? [cmd] : []
+			},
+			callback: (event, [cmd]) => {
+				if (cmd === undefined) {
+					const sel = ActionUtil.getStringWithVariables(event, 'sel')
+					const main = ActionUtil.getStringWithVariables(event, 'main')
+					const warning = `Main Assign ${sel} → ${main} skipped: only channels, auxes and buses can be assigned to mains 1 to 4`
+					if (loggedMainAssignWarnings.get(event.id) !== warning) self.logger?.warn(warning)
+					loggedMainAssignWarnings.set(event.id, warning)
+					return false
+				}
+				loggedMainAssignWarnings.delete(event.id)
+				return StateUtil.getNumberFromState(cmd, state) === 1
+			},
+		}),
+		[FeedbackId.StripAudible]: createFeedback(ctx, {
+			type: 'boolean',
+			name: 'Strip Audible',
+			description:
+				'React to whether a channel, aux or bus can be heard on a main: unmuted (also by DCAs and mute groups), fader above -oo and assigned to the main',
+			options: [
+				GetDropdown('Selection', 'sel', mainAssignSources),
+				GetDropdown('Main', 'main', state.namedChoices.mains),
+				GetCheckbox('Invert', 'invert', false, 'Be true while the strip is not audible'),
+			],
+			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
+			paths: (event) => {
+				const sel = ActionUtil.getStringWithVariables(event, 'sel')
+				const assign = mainAssignSelPath(sel, ActionUtil.getStringWithVariables(event, 'main'))
+				// $mute and $fdr already include DCA and mute group effects, so membership needs no tracking here
+				const mute = resolveSel(sel, 'effectiveMute')
+				const fader = resolveSel(sel, 'effectiveFader')
+				return assign && mute && fader ? [mute, fader, assign] : []
+			},
+			callback: (event, [mute, fader, assign]) => {
+				const invert = event.options.invert === true
+				if (assign === undefined) {
+					const sel = ActionUtil.getStringWithVariables(event, 'sel')
+					const main = ActionUtil.getStringWithVariables(event, 'main')
+					const warning = `Strip Audible ${sel} → ${main} skipped: only channels, auxes and buses can be assigned to mains 1 to 4`
+					if (loggedMainAssignWarnings.get(event.id) !== warning) self.logger?.warn(warning)
+					loggedMainAssignWarnings.set(event.id, warning)
+					return false
+				}
+				loggedMainAssignWarnings.delete(event.id)
+				const muted = StateUtil.getNumberFromState(mute, state)
+				const level = StateUtil.getNumberFromState(fader, state)
+				const assigned = StateUtil.getNumberFromState(assign, state)
+				if (muted === undefined || level === undefined || assigned === undefined) return false
+				const audible = muted === 0 && level > FADER_DOWN_DB && assigned === 1
+				return audible !== invert
+			},
+		}),
+		[FeedbackId.ProcessingOn]: createFeedback(ctx, {
+			type: 'boolean',
+			name: 'Processing On',
+			description: 'React to a process on a strip being switched on, such as its gate, EQ or 48V phantom power',
+			options: [
+				GetDropdown('Selection', 'sel', [...allChannels]),
+				GetDropdown(
+					'Process',
+					'process',
+					Object.entries(PROCESSES).map(([id, { label }]) => getIdLabelPair(id, label)),
+					'eq',
+				),
+			],
+			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
+			paths: (event) => {
+				const resolved = getProcessCommand(event)
+				return 'cmd' in resolved ? [resolved.cmd] : []
+			},
+			callback: (event) => {
+				const resolved = getProcessCommand(event)
+				if ('warning' in resolved) {
+					if (loggedProcessWarnings.get(event.id) !== resolved.warning) self.logger?.warn(resolved.warning)
+					loggedProcessWarnings.set(event.id, resolved.warning)
+					return false
+				}
+				loggedProcessWarnings.delete(event.id)
+				return (StateUtil.getNumberFromState(resolved.cmd, state) ?? 0) > 0
 			},
 		}),
 	}

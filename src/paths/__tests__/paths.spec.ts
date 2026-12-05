@@ -5,6 +5,7 @@ import {
 	STRIP_KINDS,
 	STRIP_PARAMS,
 	eqBandPath,
+	mainAssignSelPath,
 	match,
 	parseStrip,
 	resolve,
@@ -29,7 +30,7 @@ const COUNT: Record<StripKind, number> = {
 	mgrp: WingFull.mutegroups,
 }
 
-const SEND_LEAVES_ALL: SendLeaf[] = ['on', 'lvl', 'pan']
+const SEND_LEAVES_ALL: SendLeaf[] = ['on', 'lvl', 'pan', 'mode', 'pre']
 
 const strips = (kind: StripKind): Strip[] => Array.from({ length: COUNT[kind] }, (_, i) => ({ kind, index: i + 1 }))
 
@@ -115,6 +116,10 @@ describe('table paths', () => {
 		['/bus/1', '/bus/2', 'on', '/bus/1/send/2/on'],
 		['/bus/16', '/main/4', 'lvl', '/bus/16/main/4/lvl'],
 		['/main/1', '/mtx/8', 'lvl', '/main/1/send/MX8/lvl'],
+		['/ch/1', '/mtx/2', 'mode', '/ch/1/send/MX2/mode'],
+		['/aux/1', '/main/2', 'pre', '/aux/1/main/2/pre'],
+		['/bus/1', '/bus/2', 'pre', '/bus/1/send/2/pre'],
+		['/main/1', '/mtx/3', 'pre', '/main/1/send/MX3/pre'],
 	] as [string, string, SendLeaf, string][])('send %s to %s %s', (src, dest, leaf, path) => {
 		expect(sendSelPath(src, dest, leaf)).toBe(path)
 	})
@@ -125,6 +130,9 @@ describe('table paths', () => {
 		['/main/1', '/bus/1', 'on'],
 		['/dca/1', '/bus/1', 'on'],
 		['/ch/1', '/ch/2', 'lvl'],
+		['/ch/1', '/bus/1', 'pre'],
+		['/ch/1', '/main/1', 'mode'],
+		['/bus/1', '/mtx/1', 'mode'],
 	] as [string, string, SendLeaf][])('has no send %s to %s %s', (src, dest, leaf) => {
 		expect(sendSelPath(src, dest, leaf)).toBeUndefined()
 	})
@@ -135,6 +143,23 @@ describe('table paths', () => {
 		expect(eqBandPath({ kind: 'mtx', index: 2 }, '6', 'frequency')).toBe('/mtx/2/eq/6f')
 		expect(eqBandPath({ kind: 'bus', index: 1 }, 'h', 'gain')).toBe('/bus/1/eq/hg')
 		expect(eqBandPath({ kind: 'dca', index: 1 }, 'l', 'gain')).toBeUndefined()
+	})
+})
+
+describe('mainAssignSelPath', () => {
+	// WRP: /ch/N/main/M/on, /aux/N/main/M/on and /bus/N/main/M/on are the Main M on switches, M = 1..4
+	it.each(['/ch/1', '/aux/8', '/bus/16'])('resolves %s to each of the four mains', (sel) => {
+		for (const main of [1, 2, 3, 4]) {
+			expect(mainAssignSelPath(sel, `/main/${main}`)).toBe(`${sel}/main/${main}/on`)
+		}
+	})
+
+	it.each(['/mtx/1', '/main/1', '/dca/1', '/mgrp/1', 'nonsense'])('is undefined for %s', (sel) => {
+		expect(mainAssignSelPath(sel, '/main/1')).toBeUndefined()
+	})
+
+	it.each(['/main/0', '/main/5', '/bus/1', ''])('is undefined for main %j', (main) => {
+		expect(mainAssignSelPath('/ch/1', main)).toBeUndefined()
 	})
 })
 

@@ -58,6 +58,19 @@ export function sendSelPath(src: string, dest: string, leaf: SendLeaf): string |
 	return from && to && sendPath(from, to, leaf)
 }
 
+const MAIN_COUNT = 4
+
+/**
+ * @param sel the strip selection, such as `/ch/1`
+ * @param main the main selection, `/main/1` to `/main/4`
+ * @returns undefined when either names no strip or the strip cannot be assigned to a main
+ */
+export function mainAssignSelPath(sel: string, main: string): string | undefined {
+	const to = parseStrip(main)
+	if (to?.kind !== 'main' || to.index > MAIN_COUNT) return undefined
+	return sendSelPath(sel, main, 'on')
+}
+
 /**
  * @param band `l`, `1` to `6` or `h`
  * @returns the path of one parameter of a WING EQ band, or undefined when the strip has no such band
