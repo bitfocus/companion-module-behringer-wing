@@ -33,16 +33,21 @@ const valueField = (label: string, id: string, def: number, tooltip: string): Co
 	tooltip,
 })
 
-export type OscArgumentType = 'none' | 'auto' | 'int' | 'float' | 'string'
+const OSC_ARGUMENT_TYPES = ['none', 'auto', 'int', 'float', 'string'] as const
+export type OscArgumentType = (typeof OSC_ARGUMENT_TYPES)[number]
+
+const isOscArgumentType = (type: string): type is OscArgumentType =>
+	(OSC_ARGUMENT_TYPES as readonly string[]).includes(type)
 
 export type EncodedOscArgument = { argument: number | string | undefined; preferFloat: boolean } | { warning: string }
 
 /**
- * @param type the argument type chosen in the action
+ * @param type the argument type, variables already resolved, so it can be any text
  * @param value the value text, variables already resolved
- * @returns the argument and float flag for `sendCommand`, or a warning if the value does not fit the type
+ * @returns the argument and float flag for `sendCommand`, or a warning if the type is unknown or the value does not fit it
  */
-export function encodeOscArgument(type: OscArgumentType, value: string): EncodedOscArgument {
+export function encodeOscArgument(type: string, value: string): EncodedOscArgument {
+	if (!isOscArgumentType(type)) return { warning: `unknown argument type '${type}'` }
 	switch (type) {
 		case 'none':
 			return { argument: undefined, preferFloat: false }
@@ -62,6 +67,8 @@ export function encodeOscArgument(type: OscArgumentType, value: string): Encoded
 		}
 		case 'string':
 			return { argument: value, preferFloat: false }
+		default:
+			return type satisfies never
 	}
 }
 
@@ -133,7 +140,7 @@ export function createOscActions(self: InstanceBaseExt<WingConfig>): CompanionAc
 					logger?.warn(warning)
 					return
 				}
-				const type = getStringWithVariables(event, 'type', 'auto') as OscArgumentType
+				const type = getStringWithVariables(event, 'type', 'auto')
 				const encoded = encodeOscArgument(type, getStringWithVariables(event, 'value'))
 				if ('warning' in encoded) {
 					logger?.warn(`Send OSC to ${path} skipped: ${encoded.warning}`)
