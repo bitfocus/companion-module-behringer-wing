@@ -22,7 +22,6 @@ const LEVEL_TOLERANCE_DB = 0.05
 // The console reports a fully closed fader as -oo, and the state stores it as -140
 const FADER_DOWN_DB = -140
 
-/** True when two levels in dB show the same on the console: within 0.05 dB, or both fully down. */
 export function levelsEqual(a: number, b: number): boolean {
 	const aDown = a <= FADER_DOWN_DB
 	const bDown = b <= FADER_DOWN_DB

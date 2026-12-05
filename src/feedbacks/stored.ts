@@ -25,7 +25,7 @@ export function createStoredFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 		...state.namedChoices.dcas,
 	]
 
-	/** The path the matching Store action keys its value by, or undefined when the options name none. */
+	// Must be the key the matching Store action saves under
 	const storedPath = (event: CompanionFeedbackInfo): string | undefined => {
 		switch (ActionUtil.getStringWithVariables(event, 'parameter')) {
 			case 'fader':

@@ -12,7 +12,6 @@ import { createFeedback, createValueFeedback, FeedbackId, getFeedbackContext } f
 // Values arrive as float32, so an entered 0.1 must equal the stored 0.100000001
 const RELATIVE_TOLERANCE = 1e-6
 
-/** True when `a` and `b` differ by no more than float32 rounding. */
 export function sameNumber(a: number, b: number): boolean {
 	return Math.abs(a - b) <= RELATIVE_TOLERANCE * Math.max(1, Math.abs(a), Math.abs(b))
 }
