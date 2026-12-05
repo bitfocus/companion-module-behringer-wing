@@ -10,7 +10,7 @@ import {
 	GetFaderInputField,
 	GetFaderDeltaInputField,
 } from '../choices/common.js'
-import { num, numericFamily, setter, str, stripParam } from './factories.js'
+import { faderLevel, num, numericFamily, setter, str, stripParam } from './factories.js'
 
 export enum MatrixActions {
 	MatrixDirectInOn = 'matrix_direct_in_level_on',
@@ -54,6 +54,7 @@ export function createMatrixActions(self: InstanceBaseExt<WingConfig>): Companio
 			deltaOptionId: 'delta',
 			mapLinearToDb: true,
 			floor: -90,
+			clamp: faderLevel,
 			learn: false,
 			restoreSubscribes: true,
 		},

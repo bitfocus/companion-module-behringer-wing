@@ -19,7 +19,7 @@ import {
 	GetPanoramaDeltaSlider,
 	GetSendSourceDestinationFields,
 } from '../choices/common.js'
-import { num, numericFamily, setter, str, stripParam } from './factories.js'
+import { faderLevel, num, numericFamily, setter, str, stripParam, withinRange } from './factories.js'
 import { eqBandPath, parseStrip, resolveSel, sendSelPath, type SendLeaf, type StripParam } from '../paths/index.js'
 import type { InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
@@ -188,6 +188,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		deltaFields: [GetNumberField('Gain (dB)', 'gain', -48.5, 48.5, 0.5, 0), ...FadeDurationChoice()],
 		deltaOptionId: 'gain',
 		mapLinearToDb: false,
+		clamp: withinRange(-3, 45.5),
 		learn: true,
 		restoreSubscribes: false,
 	})
@@ -221,6 +222,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		deltaOptionId: 'delta',
 		mapLinearToDb: true,
 		floor: -90,
+		clamp: faderLevel,
 		learn: true,
 		restoreSubscribes: false,
 	})
@@ -247,6 +249,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		deltaFields: GetPanoramaDeltaSlider('pan', 'Panorama'),
 		deltaOptionId: 'pan',
 		mapLinearToDb: false,
+		clamp: withinRange(-100, 100),
 		learn: true,
 		restoreSubscribes: false,
 	})
@@ -284,6 +287,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		deltaOptionId: 'delta',
 		mapLinearToDb: true,
 		floor: -90,
+		clamp: faderLevel,
 		learn: false,
 		restoreSubscribes: false,
 	})
@@ -322,6 +326,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		deltaFields: GetPanoramaDeltaSlider('delta', 'Panorama'),
 		deltaOptionId: 'delta',
 		mapLinearToDb: false,
+		clamp: withinRange(-100, 100),
 		learn: true,
 		restoreSubscribes: false,
 	})
