@@ -75,7 +75,11 @@ async function restoreLeftover(): Promise<number> {
 	)
 	const client = await openOscClient({ host: snapshot.host, port: snapshot.port })
 	const failed: string[] = []
-	for (const reading of snapshot.readings) if (!(await client.restore(reading))) failed.push(reading.path)
+	const current = await client.getMany(snapshot.readings.map((reading) => reading.path))
+	for (const reading of snapshot.readings) {
+		if (current.get(reading.path)?.ascii === reading.ascii) continue
+		if (!(await client.restore(reading))) failed.push(reading.path)
+	}
 	await client.close()
 	if (failed.length > 0) {
 		console.error(`Not restored: ${failed.join(', ')}. The snapshot stays at ${store.file}.`)

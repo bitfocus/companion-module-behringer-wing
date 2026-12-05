@@ -44,12 +44,28 @@ export function formatPlan(run: LiveCase[], skipped: { case: LiveCase; reason: s
 
 export function summarize(result: RunResult): string {
 	const count = (status: CaseResult['status']): number => result.cases.filter((c) => c.status === status).length
+	const effects = result.cases.filter((c) => c.sideEffects).length
+	const sideEffects = effects > 0 ? ` (${effects} with side effects)` : ''
 	const restore = result.restore.ok ? 'restore verified' : `RESTORE FAILED for ${result.restore.failed.join(', ')}`
 	const aborted = result.aborted ? ', stopped early' : ''
 	return (
-		`${count('pass')} pass, ${count('fail')} fail, ${count('unverified')} unverified, ${result.skipped.length} skipped` +
+		`${count('pass')} pass, ${count('fail')} fail${sideEffects}, ${count('unverified')} unverified, ${result.skipped.length} skipped` +
 		` in ${(result.durationMs / 1000).toFixed(1)} s${aborted}; ${restore}`
 	)
+}
+
+function captureLine(capture: NonNullable<RunResult['capture']>): string {
+	const by = (method: string): string[] =>
+		Object.entries(capture.methods)
+			.filter(([, m]) => m === method)
+			.map(([node]) => node)
+	const nodeData = by('node data')
+	const leafByLeaf = by('leaf by leaf')
+	return [
+		`${capture.leaves} leaves`,
+		...(nodeData.length > 0 ? [`node data for ${nodeData.join(', ')}`] : []),
+		...(leafByLeaf.length > 0 ? [`leaf by leaf for ${leafByLeaf.join(', ')}`] : []),
+	].join('; ')
 }
 
 const cell = (text: string): string => text.replace(/\|/g, '\\|').replace(/\n/g, ' ')
@@ -64,6 +80,7 @@ function markdown(report: Report): string {
 		`- Module commit: ${meta.moduleCommit}`,
 		`- Settings: \`${JSON.stringify(meta.settings)}\``,
 		`- Result: ${summarize(result)}`,
+		...(result.capture ? [`- Sandbox capture: ${captureLine(result.capture)}`] : []),
 		'',
 		'## Cases',
 		'',
@@ -85,6 +102,36 @@ function markdown(report: Report): string {
 			),
 		),
 	]
+	const effects = result.cases.filter((c) => c.sideEffects)
+	if (effects.length > 0) {
+		lines.push(
+			'',
+			'## Side effects',
+			'',
+			'| Case | Side effect | Path | Before | After |',
+			'| --- | --- | --- | --- | --- |',
+		)
+		for (const c of effects) {
+			for (const set of c.sideEffects!.module)
+				lines.push(`| ${c.id} | module | \`${set.path}\` | | Set ${cell(set.value)} |`)
+			for (const change of c.sideEffects!.console) {
+				lines.push(
+					`| ${c.id} | console | \`${change.path}\` | ${cell(change.before ?? '(absent)')} | ${cell(change.after ?? '(absent)')} |`,
+				)
+			}
+		}
+	}
+	const leftover = result.cases.filter((c) => c.leftover)
+	if (leftover.length > 0) {
+		lines.push('', '## Not back after the case', '', '| Case | Path | Baseline | Now |', '| --- | --- | --- | --- |')
+		for (const c of leftover) {
+			for (const change of c.leftover!) {
+				lines.push(
+					`| ${c.id} | \`${change.path}\` | ${cell(change.before ?? '(absent)')} | ${cell(change.after ?? '(absent)')} |`,
+				)
+			}
+		}
+	}
 	const logged = result.cases.filter((c) => c.logs.length > 0)
 	if (logged.length > 0) {
 		lines.push('', '## Module log', '')

@@ -1,6 +1,7 @@
 import type { CompanionOptionValues, JsonValue } from '@companion-module/base'
-import { sendSelPath } from '../../src/paths/resolve.ts'
+import { parseStrip, sendSelPath } from '../../src/paths/index.ts'
 import type { Category, Definition, Definitions, OptionDefinition } from './definitions.ts'
+import { derivedIntent, emptyIntent, mergeIntent, type Intent, type IntentContext } from './intent.ts'
 import { overrideOf } from './overrides.ts'
 import type { Sandbox } from './sandbox.ts'
 
@@ -30,6 +31,7 @@ export interface LiveCase {
 	skip?: string
 	/** Sets a known value, then toggles twice: the first Toggle must change it, the second bring it back. */
 	toggle?: boolean
+	intent?: Intent
 	notes: string[]
 }
 
@@ -319,7 +321,42 @@ export function planCases(definitions: Definitions, sandbox: Sandbox): LiveCase[
 		}
 		cases.push(...others)
 	}
+	declareIntents(cases, { sandbox, strips: stripsOf(definitions) })
 	return cases
+}
+
+function stripsOf(definitions: Definitions): string[] {
+	const strips = new Set<string>()
+	for (const definition of Object.values(definitions.actions)) {
+		for (const option of definition.options) {
+			for (const choice of option.choices ?? []) if (parseStrip(String(choice.id))) strips.add(String(choice.id))
+		}
+	}
+	return [...strips]
+}
+
+/** Throws for an action that would run without a declared intent, rather than trust what the Emulator saw. */
+function declareIntents(cases: LiveCase[], context: IntentContext): void {
+	const missing = new Set<string>()
+	for (const each of cases) {
+		if (each.skip || each.destructive) continue
+		const intent = emptyIntent()
+		for (const step of each.steps) {
+			const rule = derivedIntent(step.actionId) ?? overrideOf(step.actionId).intent
+			if (!rule) {
+				missing.add(step.actionId)
+				continue
+			}
+			mergeIntent(intent, rule(step.options, context))
+			if (step.alternative) mergeIntent(intent, rule(step.alternative, context))
+		}
+		each.intent = intent
+	}
+	if (missing.size > 0) {
+		throw new Error(
+			`No declared intent for ${[...missing].join(', ')}: add it to live/src/intent.ts or live/src/overrides.ts`,
+		)
+	}
 }
 
 export interface Selection {

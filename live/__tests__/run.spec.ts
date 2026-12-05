@@ -91,6 +91,31 @@ describe('a Live Run against an Emulator', () => {
 		)
 	})
 
+	it('fails a case whose press changes another Sandbox leaf on the console, and puts that leaf back', async () => {
+		const before = target.state()
+		const stop = target.onLog((entry) => {
+			if (entry.direction === 'in' && entry.address === '/ch/40/fdr' && entry.args.length > 0) {
+				setTimeout(() => target.edit('/bus/16/send/MX8/lvl', '-20.0'), 0)
+			}
+		})
+		const result = await runLive(options({ selection: { only: ['set-fader', 'set-mute'] } }))
+		stop()
+		const [mute, fader] = result.cases
+		expect(mute).toMatchObject({ id: 'set-mute', status: 'pass' })
+		expect(fader).toMatchObject({
+			id: 'set-fader',
+			status: 'fail',
+			reason: expect.stringMatching(/side effect \(console\)/),
+		})
+		expect(fader.sideEffects).toEqual({
+			module: [],
+			console: [{ path: '/bus/16/send/MX8/lvl', before: '0.0', after: '-20.0' }],
+		})
+		expect(fader.leftover).toBeUndefined()
+		expect(result.restore.ok).toBe(true)
+		expect(target.state()).toEqual(before)
+	})
+
 	it('restores what it changed when stopped early', async () => {
 		const before = target.state()
 		const controller = new AbortController()

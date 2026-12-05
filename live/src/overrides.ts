@@ -3,6 +3,11 @@
 // verification table already uses.
 
 import type { CompanionOptionValues } from '@companion-module/base'
+import { getTalkbackAssignCommand } from '../../src/actions/utils.ts'
+import { ConfigurationCommands } from '../../src/commands/config.ts'
+import { ControlCommands } from '../../src/commands/control.ts'
+import { Desk, IO, Player, Solo, WLive } from '../../src/commands/index.ts'
+import { optionText as text, type IntentRule } from './intent.ts'
 import type { Sandbox } from './sandbox.ts'
 
 export interface Override {
@@ -16,12 +21,25 @@ export interface Override {
 	 * stands for all of them: a run verifies it only when each of them passed.
 	 */
 	docVariants?: Record<string, string>
+	intent?: IntentRule
 }
 
 const NEEDS_CARD = 'needs an SD card with sessions in the WLive card'
 const FREE_TEXT_VALUES = 'free-text values with no override yet'
 
 const fader = (sandbox: Sandbox): string => `${sandbox.strips[0]}/fdr`
+
+const fixed =
+	(...paths: string[]): IntentRule =>
+	() =>
+		paths
+const pathOption: IntentRule = (options) => [text(options.path)]
+const monitor =
+	(leaf: (node: number) => string): IntentRule =>
+	(options) => [leaf(Number(options.mon))]
+const talkback =
+	(leaf: (talkback: string) => string): IntentRule =>
+	(options) => [leaf(text(options.tb))]
 
 const rows = (...groups: [string, string[]][]): Record<string, string> =>
 	Object.fromEntries(groups.flatMap(([row, variants]) => variants.map((variant) => [variant, row])))
@@ -90,19 +108,24 @@ const OVERRIDES: Record<string, Override> = {
 	'set-insert-on': { docVariants: rows(['Pre insert', [...EQ_STRIPS, 'Channel, toggle']]) },
 	'talkback-destination': {
 		docVariants: rows(['Bus, matrix, main', ['Bus', 'Matrix', 'Main']], ['Toggle', ['Bus, toggle']]),
+		intent: (o) => [getTalkbackAssignCommand(text(o.tb), text(o.dest))].filter((p) => p !== undefined),
 	},
-	'talkback-on': { docVariants: rows(['On/off', ['']]) },
-	'set-solo-mute': { docVariants: rows(['On/off, toggle', ['', 'Toggle']]) },
-	'main-alt-swtich': { docVariants: rows(['Main, Alt', ['']]) },
+	'talkback-on': { docVariants: rows(['On/off', ['']]), intent: talkback(ConfigurationCommands.TalkbackOn) },
+	'set-solo-mute': { docVariants: rows(['On/off, toggle', ['', 'Toggle']]), intent: fixed(Solo.mute) },
+	'main-alt-swtich': { docVariants: rows(['Main, Alt', ['']]), intent: fixed(IO.altSwitch) },
 	matrix_direct_in_level_on: { docVariants: rows(['On/off, toggle', ['Matrix', 'Matrix, toggle']]) },
 
-	'send-osc': { options: (s) => ({ path: fader(s), type: 'float', value: '-12' }), docVariants: { '': 'Float' } },
+	'send-osc': {
+		options: (s) => ({ path: fader(s), type: 'float', value: '-12' }),
+		docVariants: { '': 'Float' },
+		intent: pathOption,
+	},
 	'read-osc-value': { options: (s) => ({ path: fader(s) }), skip: 'sends no Set; only its variable shows a result' },
-	'set-osc-value': { options: (s) => ({ path: fader(s), value: -12 }) },
-	'adjust-osc-value': { options: (s) => ({ path: fader(s), delta: 6 }) },
-	'undo-osc-adjust': { options: (s) => ({ path: fader(s) }) },
-	'store-osc-value': { options: (s) => ({ path: fader(s) }) },
-	'restore-osc-value': { options: (s) => ({ path: fader(s) }) },
+	'set-osc-value': { options: (s) => ({ path: fader(s), value: -12 }), intent: pathOption },
+	'adjust-osc-value': { options: (s) => ({ path: fader(s), delta: 6 }), intent: pathOption },
+	'undo-osc-adjust': { options: (s) => ({ path: fader(s) }), intent: pathOption },
+	'store-osc-value': { options: (s) => ({ path: fader(s) }), intent: pathOption },
+	'restore-osc-value': { options: (s) => ({ path: fader(s) }), intent: pathOption },
 
 	'playback-action': { skip: 'needs a USB stick with a file' },
 	'record-action': { skip: 'leaves a recording file on the USB stick that the snapshot cannot delete' },
@@ -122,8 +145,33 @@ const OVERRIDES: Record<string, Override> = {
 	'recall-scene-by-number': { destructive: 'recalling a scene replaces the whole console state' },
 	'send-library-action': { destructive: 'can recall scenes' },
 	'save-now': { destructive: 'saves the test state to console memory' },
-	'set-gpio-mode': { options: (s) => ({ gpio: s.gpio }) },
-	'set-gpio-state': { options: (s) => ({ sel: s.gpio }), docVariants: rows(['On/off, toggle', ['', 'Toggle']]) },
+	'set-gpio-mode': {
+		options: (s) => ({ gpio: s.gpio }),
+		intent: (o) => [ControlCommands.GpioMode(Number(o.gpio))],
+	},
+	'set-gpio-state': {
+		options: (s) => ({ sel: s.gpio }),
+		docVariants: rows(['On/off, toggle', ['', 'Toggle']]),
+		intent: (o) => [ControlCommands.GpioState(Number(o.sel))],
+	},
+	'set-repeat': { intent: fixed(Player.repeat) },
+	'set-link': { intent: fixed(WLive.sdLink) },
+	'set-auto-input': { intent: fixed(WLive.autoIn) },
+	'set-auto-stop': { intent: fixed(WLive.autoStop) },
+	'set-auto-play': { intent: fixed(WLive.autoPlay) },
+	'set-auto-record': { intent: fixed(WLive.autoRecord) },
+	'set-solo-dim': { intent: fixed(Solo.dim) },
+	'set-solo-mono': { intent: fixed(Solo.mono) },
+	'set-solo-swap': { intent: fixed(Solo.swap) },
+	'set-monitor-level': { intent: monitor(ConfigurationCommands.MonitorLevel) },
+	'set-monitor-source-level': { intent: monitor(ConfigurationCommands.MonitorSourceLevel) },
+	'set-monitor-pfl-dim': { intent: monitor(ConfigurationCommands.MonitorPflDim) },
+	'talkback-mode': { intent: talkback(ConfigurationCommands.TalkbackMode) },
+	'talkback-monitor-dim': { intent: talkback(ConfigurationCommands.TalkbackMonitorDim) },
+	'talkback-bus-dim': { intent: talkback(ConfigurationCommands.TalkbackBusDim) },
+	'talkback-individual-levels': { intent: talkback(ConfigurationCommands.TalkbackIndividual) },
+	'set-sof': { intent: fixed(Desk.sendsOnFader) },
+	'set-selected': { intent: fixed(Desk.selectedIndex) },
 	'set-light-intensities': { skip: FREE_TEXT_VALUES },
 	'fx-tap-tempo': { skip: 'needs a time-based FX model loaded' },
 }

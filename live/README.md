@@ -30,12 +30,15 @@ Without `--host`, the tool broadcasts `WING?` on UDP 2222 and uses the console t
 ## What a run does
 
 1. Plans Live Cases from the definitions: one per Sandbox strip kind the action's selector offers (one per source and destination kind for sends), each with a non-default value and fade 0. Adjust and its Undo run as one case, as do Store, a change and Restore. On the first strip, each fading Set gets one more case with a fade, and each action that offers Toggle gets a case that sets a known value and presses Toggle twice: the first Toggle must change the value, the second bring it back.
-2. Presses every case on an Emulator to find the paths it sets.
-3. Reads those paths on the target and writes the snapshot to `.scratch/live-runs/pending-restore.json` before the first change.
-4. For each case: seeds the Emulator with the target's values and presses there for the expected values, then presses through the module on the target and reads each path back. A case passes when every read-back matches and the module logged no warning or error. The matching feedback, where one exists, is checked afterwards and reported apart. Each case's paths go back to the snapshot before the next.
-5. Restores every path, reads each back, and removes the pending snapshot only when all match. Ctrl-C stops after the current case and restores; a second Ctrl-C quits at once and leaves the snapshot for `--restore`.
+2. Declares what each case may change: the paths the module may Set, from the module's strip, send and EQ path tables (`src/intent.ts`), or from an `intent` in `src/overrides.ts` for the other actions. Planning stops with an error when an action that would run has neither.
+3. Presses every case on an Emulator to find the paths it sets. A Set outside the declared paths fails the case as a side effect (module), and the case is not pressed on the target.
+4. Captures the whole Sandbox on the target: every settable leaf of the Sandbox strips (sends included), monitor, talkback, card, FX and GPIO, plus `/cfg/solo`, `/io/altsw`, Sends on Fader, the selection and each declared path outside a strip. It asks each node for its node data (`,s *`) and reads the `$` leaves one by one beside it; when the first node gives no node data, it reads every node leaf by leaf from the schema. Writes that capture and the case paths to `.scratch/live-runs/pending-restore.json` before the first change.
+5. For each case: seeds the Emulator with the target's values and presses there for the expected values, then presses through the module on the target, reads each path back and captures the Sandbox again. The case fails on a read-back that differs, a module warning or error, a Set the module sent outside the declared paths (side effect, module), or a Sandbox leaf that changed outside them (side effect, console: path, before, after). The matching feedback, where one exists, is checked afterwards and reported apart. Every changed path goes back to the snapshot before the next case; a leaf that does not is listed with the case.
+6. Restores every path, captures the Sandbox and puts back what still differs, and removes the pending snapshot only when all match. Ctrl-C stops after the current case and restores; a second Ctrl-C quits at once and leaves the snapshot for `--restore`, which sets back only what differs.
 
-The report goes to `.scratch/live-runs/<date>/` as JSON and Markdown: the console model and firmware, the module commit, expected against actual per path, the skips with their reasons, and the restore check.
+Leaves that change without a Set are never side effects: read-only leaves (meters, clocks, `$` status) are not captured, and `IGNORED` in `src/capture.ts` lists the settable ones: SD card status and commands, and the USB player and recorder transport.
+
+The report goes to `.scratch/live-runs/<date>/` as JSON and Markdown: the console model and firmware, the module commit, expected against actual per path, the skips with their reasons, the side effects, how the Sandbox was captured, and the restore check.
 
 The tool's client only Gets and Sets on OSC port 2223. It never subscribes, so the module keeps the Subscription.
 

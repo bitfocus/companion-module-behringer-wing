@@ -1,8 +1,10 @@
 import { InstanceStatus } from '@companion-module/base'
 import { startEmulator, type Emulator } from '../../emulator/src/index.ts'
 import { startModuleHost, type ModuleHost } from '../../test/harness/module-host.ts'
+import { capturePlan, diffCaptures, openCapturer, type Capture, type Capturer, type Change } from './capture.ts'
 import type { ConsoleModel } from './console.ts'
 import { readDefinitions } from './definitions.ts'
+import { covers, moduleSideEffects, setsOf, type SentSet } from './intent.ts'
 import { openOscClient, type OscClient, type Reading } from './osc-client.ts'
 import {
 	planCases,
@@ -38,6 +40,8 @@ export interface CaseResult {
 	logs: string[]
 	/** Reported apart from the status: whether the matching feedback showed the value afterwards. */
 	feedback?: 'followed' | 'did not follow' | 'did not follow on the Emulator either'
+	sideEffects?: { module: SentSet[]; console: Change[] }
+	leftover?: Change[]
 	durationMs: number
 }
 
@@ -45,6 +49,7 @@ export interface RunResult {
 	cases: CaseResult[]
 	skipped: { id: string; category: LiveCase['category']; actions: string[]; reason: string }[]
 	restore: { ok: boolean; failed: string[] }
+	capture?: { methods: Record<string, string>; leaves: number }
 	aborted: boolean
 	durationMs: number
 }
@@ -174,15 +179,23 @@ async function readBack(client: OscClient, path: string, expected: string): Prom
 	}
 }
 
+interface Discovered {
+	paths: string[]
+	unknown: string[]
+	sideEffects: SentSet[]
+}
+
 /** The paths a case sets, found by pressing it on the Emulator from its startup state. */
-async function discoverPaths(oracle: Oracle, planned: LiveCase): Promise<{ paths: string[]; unknown: string[] }> {
+async function discoverPaths(oracle: Oracle, planned: LiveCase): Promise<Discovered> {
 	await resetOracle(oracle)
 	const seen = new Set<string>()
 	const stop = oracle.emulator.onLog((entry) => {
 		if (isSet(entry)) seen.add(entry.address)
 	})
+	const sentFrom = oracle.host.sent.length
 	for (const step of planned.steps) await press(oracle.host, step, withDelta(step, 1))
 	stop()
+	const sideEffects = moduleSideEffects(setsOf(oracle.host.sent.slice(sentFrom)), planned.intent!)
 	const paths: string[] = []
 	const unknown: string[] = []
 	for (const path of seen) {
@@ -194,7 +207,7 @@ async function discoverPaths(oracle: Oracle, planned: LiveCase): Promise<{ paths
 			if (oracle.emulator.children(path) === undefined) unknown.push(path)
 		}
 	}
-	return { paths, unknown }
+	return { paths, unknown, sideEffects }
 }
 
 function withDelta(step: CaseStep, sign: number): Options {
@@ -272,10 +285,6 @@ export async function planOnly(model: ConsoleModel, sandbox: Sandbox, selection:
 	}
 }
 
-/**
- * One Live Run: plans the cases on an Emulator, snapshots every path they touch on the target, runs each case through
- * the real module and reads it back with its own OSC client, then puts every path back and checks it.
- */
 export async function runLive(options: RunOptions): Promise<RunResult> {
 	options.snapshots?.assertNonePending()
 	const started = Date.now()
@@ -285,10 +294,12 @@ export async function runLive(options: RunOptions): Promise<RunResult> {
 	let oracleHost: ModuleHost | undefined
 	let target: ModuleHost | undefined
 	let client: OscClient | undefined
+	let sandbox: SandboxState | undefined
 	const snapshot = new Map<string, Reading>()
 	const cases: CaseResult[] = []
 	let restore: RunResult['restore'] = { ok: true, failed: [] }
 	let skipped: RunResult['skipped'] | undefined
+	let capture: RunResult['capture']
 
 	try {
 		oracleHost = await startHost(oracleEmulator.port, '127.0.0.1', options.model)
@@ -301,7 +312,7 @@ export async function runLive(options: RunOptions): Promise<RunResult> {
 			reason,
 		}))
 
-		const discovered = new Map<string, { paths: string[]; unknown: string[] }>()
+		const discovered = new Map<string, Discovered>()
 		for (const planned of selected.run) discovered.set(planned.id, await discoverPaths(oracle, planned))
 		await resetOracle(oracle)
 
@@ -312,35 +323,56 @@ export async function runLive(options: RunOptions): Promise<RunResult> {
 			timeoutMs: options.getTimeoutMs,
 			retries: options.getRetries,
 		})
+		const declared = selected.run.flatMap((c) => [...(c.intent?.sets ?? []), ...discovered.get(c.id)!.paths])
+		const capturer = openCapturer(client, capturePlan(options.sandbox, declared))
+		const baseline = await capturer.capture()
 		const unreadable = new Set<string>()
-		const allPaths = new Set([...discovered.values()].flatMap((d) => d.paths))
+		const allPaths = [...new Set([...discovered.values()].flatMap((d) => d.paths))]
+		const read = await client.getMany(allPaths)
 		for (const path of allPaths) {
-			const reading = await client.get(path).catch(() => undefined)
+			const reading = read.get(path)
 			if (reading) snapshot.set(path, reading)
 			else unreadable.add(path)
 		}
+		const source = new Map([...baseline, ...snapshot])
+		sandbox = { capturer, baseline, before: baseline, source }
+		capture = { methods: Object.fromEntries(capturer.methods), leaves: baseline.size }
 		options.snapshots?.save({
 			host: options.target.host,
 			port: options.target.port,
 			takenAt: new Date().toISOString(),
-			readings: [...snapshot.values()],
+			readings: [...source.values()],
 		})
 
 		target = await startHost(options.target.port, options.target.host, options.model)
 
 		for (const planned of selected.run) {
 			if (aborted()) break
-			const result = await runCase(planned, discovered.get(planned.id)!, unreadable, snapshot, oracle, target, client)
-			cases.push(result)
-			options.onCase?.(result)
+			const ran = await runCase(
+				planned,
+				discovered.get(planned.id)!,
+				unreadable,
+				snapshot,
+				oracle,
+				target,
+				client,
+				sandbox,
+			)
+			sandbox.before = ran.next
+			cases.push(ran.result)
+			options.onCase?.(ran.result)
 		}
 	} finally {
 		if (client) {
-			const failed: string[] = []
+			const failed = new Set<string>()
 			for (const reading of snapshot.values()) {
-				if (!(await client.restore(reading))) failed.push(reading.path)
+				if (!(await client.restore(reading))) failed.add(reading.path)
 			}
-			restore = { ok: failed.length === 0, failed }
+			if (sandbox) {
+				const { left } = await putBack(client, sandbox)
+				for (const change of left) failed.add(change.path)
+			}
+			restore = { ok: failed.size === 0, failed: [...failed] }
 			if (restore.ok) options.snapshots?.markRestored()
 			await client.close()
 		}
@@ -348,18 +380,48 @@ export async function runLive(options: RunOptions): Promise<RunResult> {
 		await oracleHost?.stop()
 		await oracleEmulator.stop()
 	}
-	return { cases, skipped: skipped ?? [], restore, aborted: aborted(), durationMs: Date.now() - started }
+	return {
+		cases,
+		skipped: skipped ?? [],
+		restore,
+		...(capture && { capture }),
+		aborted: aborted(),
+		durationMs: Date.now() - started,
+	}
+}
+
+interface SandboxState {
+	capturer: Capturer
+	baseline: Capture
+	before: Capture
+	source: Map<string, Reading>
+}
+
+/** Sets differing leaves back to the baseline, twice at most. */
+async function putBack(client: OscClient, sandbox: SandboxState): Promise<{ next: Capture; left: Change[] }> {
+	let now = await sandbox.capturer.capture()
+	for (let attempt = 0; attempt < 2; attempt++) {
+		const changes = diffCaptures(sandbox.baseline, now)
+		if (changes.length === 0) break
+		for (const change of changes) {
+			const reading = sandbox.source.get(change.path)
+			if (reading) await client.restore(reading)
+		}
+		now = await sandbox.capturer.capture()
+	}
+	return { next: now, left: diffCaptures(sandbox.baseline, now) }
 }
 
 async function runCase(
 	planned: LiveCase,
-	discovered: { paths: string[]; unknown: string[] },
+	discovered: Discovered,
 	unreadable: Set<string>,
 	snapshot: Map<string, Reading>,
 	oracle: Oracle,
 	target: ModuleHost,
 	client: OscClient,
-): Promise<CaseResult> {
+	sandbox: SandboxState,
+): Promise<{ result: CaseResult; next: Capture }> {
 	const started = Date.now()
 	const base = {
 		id: planned.id,
@@ -380,27 +442,40 @@ async function runCase(
 		...extra,
 		durationMs: Date.now() - started,
 	})
+	const unpressed = (status: CaseStatus, reason: string, extra: Partial<CaseResult> = {}) => ({
+		result: done(status, reason, extra),
+		next: sandbox.before,
+	})
 
-	if (discovered.unknown.length > 0) {
-		return done('unverified', `the Emulator does not know ${discovered.unknown.join(', ')}`)
+	if (discovered.sideEffects.length > 0) {
+		return unpressed('fail', `side effect (module) on the Emulator: ${pathsOf(discovered.sideEffects)}`, {
+			sideEffects: { module: discovered.sideEffects, console: [] },
+		})
 	}
-	if (discovered.paths.length === 0) return done('unverified', 'the action set nothing on the Emulator')
+	if (discovered.unknown.length > 0) {
+		return unpressed('unverified', `the Emulator does not know ${discovered.unknown.join(', ')}`)
+	}
+	if (discovered.paths.length === 0) return unpressed('unverified', 'the action set nothing on the Emulator')
 	const missing = discovered.paths.filter((p) => unreadable.has(p))
-	if (missing.length > 0) return done('unverified', `the console did not answer for ${missing.join(', ')}`)
+	if (missing.length > 0) return unpressed('unverified', `the console did not answer for ${missing.join(', ')}`)
 
 	const readings = discovered.paths.map((p) => snapshot.get(p)!)
 	const expectation = await expectOnOracle(oracle, planned, readings)
-	if (expectation.error) return done('fail', `the press threw on the Emulator: ${expectation.error}`)
+	if (expectation.error) return unpressed('fail', `the press threw on the Emulator: ${expectation.error}`)
 	const toggled = planned.toggle ? toggleProblem(expectation.steps.map((s) => s.values)) : undefined
-	if (toggled) return done('fail', toggled)
+	if (toggled) return unpressed('fail', toggled)
 
-	const sync = async (): Promise<void> => {
-		await Promise.all(readings.map(async (r) => target.instance.stateHandler?.getAndWait(r.path)))
+	const intent = planned.intent!
+	const sync = async (paths: string[]): Promise<void> => {
+		await Promise.all(paths.map(async (path) => target.instance.stateHandler?.getAndWait(path)))
 	}
-	await sync()
+	await sync(discovered.paths)
 	const logStart = target.logs.length
-	let failure: string | undefined
+	const sentFrom = target.sent.length
+	let result: CaseResult
+	let changed: Change[]
 	try {
+		let failure: string | undefined
 		for (const { step, options, values } of expectation.steps) {
 			const error = await press(target, step, options)
 			if (error) {
@@ -436,14 +511,32 @@ async function runCase(
 			} else feedback = 'did not follow on the Emulator either'
 		}
 
-		const extra = feedback ? { feedback } : {}
-		if (failure) return done('fail', failure, extra)
+		const moduleEffects = moduleSideEffects(setsOf(target.sent.slice(sentFrom)), intent)
+		changed = diffCaptures(sandbox.before, await sandbox.capturer.capture())
+		const consoleEffects = changed.filter((c) => !covers(intent, c.path))
+
+		const problems: string[] = []
+		if (failure) problems.push(failure)
 		const wrong = base.checks.filter((c) => !c.ok)
-		if (wrong.length > 0) return done('fail', `${wrong.length} read-back(s) differ from the Emulator`, extra)
-		if (base.logs.length > 0) return done('fail', 'the module logged a warning or error', extra)
-		return done('pass', undefined, extra)
+		if (wrong.length > 0) problems.push(`${wrong.length} read-back(s) differ from the Emulator`)
+		if (moduleEffects.length > 0) problems.push(`side effect (module): ${pathsOf(moduleEffects)}`)
+		if (consoleEffects.length > 0) problems.push(`side effect (console): ${pathsOf(consoleEffects)}`)
+		if (base.logs.length > 0) problems.push('the module logged a warning or error')
+		const extra: Partial<CaseResult> = {
+			...(feedback && { feedback }),
+			...((moduleEffects.length > 0 || consoleEffects.length > 0) && {
+				sideEffects: { module: moduleEffects, console: consoleEffects },
+			}),
+		}
+		result = problems.length > 0 ? done('fail', problems.join('; '), extra) : done('pass', undefined, extra)
 	} finally {
 		for (const reading of readings) await client.restore(reading)
-		await sync()
+		await sync(discovered.paths)
 	}
+	const { next, left } = await putBack(client, sandbox)
+	await sync(changed.map((c) => c.path))
+	if (left.length > 0) result.leftover = left
+	return { result, next }
 }
+
+const pathsOf = (list: { path: string }[]): string => list.map((each) => each.path).join(', ')

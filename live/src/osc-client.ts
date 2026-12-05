@@ -19,6 +19,9 @@ export interface OscClientOptions {
 export interface OscClient {
 	/** Throws when no reply arrives after the retries. */
 	get(path: string): Promise<Reading>
+	/** A path with no reply is left out of the result. */
+	getMany(paths: string[], window?: number): Promise<Map<string, Reading>>
+	nodeData(path: string, retries?: number): Promise<string | undefined>
 	set(path: string, arg: osc.MetaArgument): Promise<void>
 	/** Sets the path back to a reading and checks it with a Get; true when the ascii text matches again. */
 	restore(reading: Reading): Promise<boolean>
@@ -66,8 +69,13 @@ export async function openOscClient(options: OscClientOptions): Promise<OscClien
 	}
 
 	// The console answers `/?` on `/*`.
-	const ask = async (path: string, replyAddress = path): Promise<osc.MetaArgument[]> => {
-		for (let attempt = 0; attempt <= retries; attempt++) {
+	const ask = async (
+		path: string,
+		replyAddress = path,
+		message: osc.MetaArgument[] = [],
+		tries = retries,
+	): Promise<osc.MetaArgument[]> => {
+		for (let attempt = 0; attempt <= tries; attempt++) {
 			const reply = new Promise<osc.MetaArgument[] | undefined>((resolve) => {
 				const timer = setTimeout(() => {
 					waiting.delete(replyAddress)
@@ -78,17 +86,37 @@ export async function openOscClient(options: OscClientOptions): Promise<OscClien
 					resolve(args)
 				})
 			})
-			port.send({ address: path, args: [] })
+			port.send({ address: path, args: message })
 			const args = await reply
 			if (args) return args
 		}
-		throw new Error(`No reply for ${path} after ${retries + 1} tries`)
+		throw new Error(`No reply for ${path} after ${tries + 1} tries`)
 	}
 
 	const get = async (path: string): Promise<Reading> =>
 		serial(async () => {
 			const args = await ask(path)
 			return { path, ascii: String(args[0]?.value ?? ''), args }
+		})
+
+	const getMany = async (paths: string[], window = 8): Promise<Map<string, Reading>> =>
+		serial(async () => {
+			const pending = [...new Set(paths)]
+			const found = new Map<string, Reading>()
+			const worker = async (): Promise<void> => {
+				for (let path = pending.shift(); path !== undefined; path = pending.shift()) {
+					const args = await ask(path).catch(() => undefined)
+					if (args) found.set(path, { path, ascii: String(args[0]?.value ?? ''), args })
+				}
+			}
+			await Promise.all(Array.from({ length: Math.min(window, pending.length) }, worker))
+			return new Map(paths.filter((p) => found.has(p)).map((p) => [p, found.get(p)!]))
+		})
+
+	const nodeData = async (path: string, tries = retries): Promise<string | undefined> =>
+		serial(async () => {
+			const args = await ask(path, path, [{ type: 's', value: '*' }], tries).catch(() => undefined)
+			return args?.length === 1 && args[0].type === 's' ? String(args[0].value) : undefined
 		})
 
 	const set = async (path: string, arg: osc.MetaArgument): Promise<void> => {
@@ -113,6 +141,8 @@ export async function openOscClient(options: OscClientOptions): Promise<OscClien
 
 	return {
 		get,
+		getMany,
+		nodeData,
 		set,
 		restore,
 		identity: async () => serial(async () => String((await ask('/?', '/*'))[0]?.value ?? '')),
