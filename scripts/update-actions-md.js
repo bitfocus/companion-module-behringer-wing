@@ -50,6 +50,7 @@ const categoryLookup = {
 	'common.ts': 'Common',
 	'config.ts': 'Configuration',
 	'control.ts': 'Control',
+	'copy.ts': 'Copy',
 	'fx.ts': 'FX',
 	'io.ts': 'IO',
 	'main.ts': 'Main',

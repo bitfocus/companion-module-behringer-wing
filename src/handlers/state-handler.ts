@@ -34,6 +34,7 @@ export class StateHandler extends EventEmitter {
 	private inFlightRequests = new Map<string, InFlightRequest>()
 	private readonly waiters = new Set<(answered: boolean) => void>()
 	private readonly regets = new Map<string, { timer: NodeJS.Timeout; pending: boolean }>()
+	private readonly nodeDataWaiters = new Map<string, Set<(data: string | undefined) => void>>()
 	private readonly requestQueue: PQueue = new PQueue({
 		concurrency: 100,
 		timeout: 200,
@@ -123,6 +124,9 @@ export class StateHandler extends EventEmitter {
 
 			const inFlight = this.inFlightRequests.get(address)
 			const value = args as osc.MetaArgument[]
+			const nodeData = value.length === 1 && value[0].type === 's' ? value[0].value : undefined
+			// The Get the connection appends to every command answers on the same address with the child names
+			if (nodeData?.includes('=')) this.nodeDataWaiters.get(address)?.forEach((settle) => settle(nodeData))
 			this.state?.set(address, value)
 			if (inFlight) {
 				this.logger?.debug(`Received answer for request ${address}`)
@@ -208,6 +212,25 @@ export class StateHandler extends EventEmitter {
 		})
 	}
 
+	/**
+	 * @returns the data, or undefined when no answer arrived within the request timeout or the state was cleared
+	 */
+	async getNodeData(path: string): Promise<string | undefined> {
+		return new Promise((resolve) => {
+			const waiters = this.nodeDataWaiters.get(path) ?? new Set()
+			const settle = (data: string | undefined): void => {
+				clearTimeout(timer)
+				waiters.delete(settle)
+				if (waiters.size === 0) this.nodeDataWaiters.delete(path)
+				resolve(data)
+			}
+			const timer = setTimeout(() => settle(undefined), this.requestQueue.timeout ?? 200)
+			waiters.add(settle)
+			this.nodeDataWaiters.set(path, waiters)
+			this.emit('request', path, '*')
+		})
+	}
+
 	private async request(path: string, arg?: string | number): Promise<boolean> {
 		try {
 			const request = await this.requestQueue.add(async () => {
@@ -247,6 +270,7 @@ export class StateHandler extends EventEmitter {
 		this.requestQueue.clear()
 		// Cleared queue tasks never run, so their waiters would wait forever
 		this.waiters.forEach((settle) => settle(false))
+		this.nodeDataWaiters.forEach((waiters) => waiters.forEach((settle) => settle(undefined)))
 		this.inFlightRequests.forEach((request) => request.settle(true))
 		this.inFlightRequests.clear()
 		this.regets.forEach((reget) => clearTimeout(reget.timer))
