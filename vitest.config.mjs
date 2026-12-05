@@ -7,7 +7,7 @@ export default defineConfig({
 		projects: [
 			{
 				extends: true,
-				test: { name: 'unit', exclude: [...configDefaults.exclude, '.claude/**', 'test/integration/**'] },
+				test: { name: 'unit', exclude: [...configDefaults.exclude, '.claude/**', 'test/integration/**', 'live/**'] },
 			},
 			{
 				extends: true,
@@ -17,6 +17,15 @@ export default defineConfig({
 					// Each test pushes the module's whole startup burst through real sockets, about 0.5 s of CPU, so
 					// parallel runs on one machine stretch a test to 10 s and more. `until` still catches hangs in fake time.
 					testTimeout: 30_000,
+				},
+			},
+			{
+				extends: true,
+				test: {
+					name: 'live',
+					include: ['live/**/*.spec.ts'],
+					// These run the Live Run against Emulators in real time.
+					testTimeout: 60_000,
 				},
 			},
 		],
