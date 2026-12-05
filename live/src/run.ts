@@ -63,8 +63,10 @@ export interface RunOptions {
 	onCase?: (result: CaseResult) => void
 }
 
-/** Enough for the module's 20 ms message debounce and a reply on a local network. */
+/** Upper bound for the module's 20 ms message debounce and a reply on a local network; waits end once their condition holds. */
 const SETTLE_MS = 150
+/** Keeps a read-back that does not match yet from flooding the console with Gets. */
+const READ_BACK_GAP_MS = 10
 
 const sleep = async (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -110,20 +112,65 @@ interface Oracle {
 	host: ModuleHost
 }
 
-/** Returns the Emulator to its startup state and makes its module re-read what changed, since a reset sends no event. */
-async function resetOracle(oracle: Oracle): Promise<void> {
-	const dirty = Object.keys(oracle.emulator.state())
+/** Returns the Emulator to its startup state with `seed` laid over it; its module re-reads every changed path, since a reset sends no event. */
+async function resetOracle(oracle: Oracle, seed: Reading[] = []): Promise<void> {
+	const changed = new Set(Object.keys(oracle.emulator.state()))
 	oracle.emulator.reset()
-	await Promise.all(dirty.map(async (path) => oracle.host.instance.stateHandler?.getAndWait(path)))
+	for (const reading of seed) {
+		oracle.emulator.edit(reading.path, reading.ascii)
+		changed.add(reading.path)
+	}
+	await Promise.all([...changed].map(async (path) => oracle.host.instance.stateHandler?.getAndWait(path)))
 }
 
+/** True when `predicate` held within `timeoutMs`. */
+async function waitFor(host: ModuleHost, predicate: () => boolean, timeoutMs: number): Promise<boolean> {
+	return host.until(predicate, { timeout: timeoutMs }).then(
+		() => true,
+		() => false,
+	)
+}
+
+/** Waits for the console's answer to a Get of every path the module sent a Get (or with `sets`, a Set) for since `from`. */
+async function answered(host: ModuleHost, from: number, sets: boolean): Promise<void> {
+	const paths = new Set(
+		host.sent
+			.slice(from)
+			.filter((command) => (command.argument !== undefined) === sets)
+			.map((command) => command.address),
+	)
+	await Promise.all([...paths].map(async (path) => host.instance.stateHandler?.getAndWait(path)))
+}
+
+/** Returns once the console has answered a Get for every path the press set, so it and the module's state show the Sets. */
 async function press(host: ModuleHost, step: CaseStep, options: Options): Promise<string | undefined> {
+	const placedFrom = host.sent.length
+	const placed = host.placeAction(step.actionId, options)
+	// In Companion an action is placed long before it is pressed, so the state its subscribe asks for is there.
+	await answered(host, placedFrom, false)
+	const pressedFrom = host.sent.length
 	try {
-		await host.placeAction(step.actionId, options).press()
-		await host.advance(fadeOf(step) + SETTLE_MS)
-		return undefined
+		await placed.press()
 	} catch (error) {
 		return error instanceof Error ? error.message : String(error)
+	}
+	// A fade's Sets go out on the module's timer after the press returns.
+	await waitFor(host, () => !host.instance.transitions.isRunning(), fadeOf(step) + SETTLE_MS)
+	// The console handles one client's messages in order, so the Get's answer comes after the Set took effect.
+	await answered(host, pressedFrom, true)
+	return undefined
+}
+
+/** Gets the path until it matches, since a console may apply a Set after answering an earlier Get. */
+async function readBack(client: OscClient, path: string, expected: string): Promise<string> {
+	const deadline = Date.now() + SETTLE_MS
+	for (;;) {
+		const actual = await client.get(path).then(
+			(r) => r.ascii,
+			() => '(no reply)',
+		)
+		if (sameValue(expected, actual) || Date.now() >= deadline) return actual
+		await sleep(READ_BACK_GAP_MS)
 	}
 }
 
@@ -179,18 +226,11 @@ interface Expectation {
 	feedback?: { options: Options; onEmulator: boolean }
 }
 
-async function seedOracle(oracle: Oracle, readings: Reading[]): Promise<void> {
-	await resetOracle(oracle)
-	for (const reading of readings) oracle.emulator.edit(reading.path, reading.ascii)
-	await oracle.host.advance(SETTLE_MS)
-	await Promise.all(readings.map(async (r) => oracle.host.instance.stateHandler?.getAndWait(r.path)))
-}
-
 /** Presses the case on the Emulator, seeded with the console's values, and keeps what each step left on each path. */
 async function expectOnOracle(oracle: Oracle, planned: LiveCase, readings: Reading[]): Promise<Expectation> {
 	const sign = deltaSign(readings[0]?.ascii)
 	const pressAll = async (firstOptions?: Options): Promise<Expectation> => {
-		await seedOracle(oracle, readings)
+		await resetOracle(oracle, readings)
 		const steps: Expectation['steps'] = []
 		for (const [index, step] of planned.steps.entries()) {
 			const options = index === 0 && firstOptions ? firstOptions : withDelta(step, sign)
@@ -211,7 +251,7 @@ async function expectOnOracle(oracle: Oracle, planned: LiveCase, readings: Readi
 		const options = { ...planned.feedback.options }
 		for (const key of Object.keys(options)) if (key in pressed) options[key] = pressed[key]
 		const placed = oracle.host.placeFeedback(planned.feedback.feedbackId, options)
-		await oracle.host.advance(SETTLE_MS * 2)
+		await waitFor(oracle.host, () => placed.value === true, SETTLE_MS * 2)
 		expectation.feedback = { options, onEmulator: placed.value === true }
 	}
 	return expectation
@@ -368,11 +408,8 @@ async function runCase(
 				break
 			}
 			for (const reading of readings) {
-				const actual = await client.get(reading.path).then(
-					(r) => r.ascii,
-					() => '(no reply)',
-				)
 				const expected = values.get(reading.path)!
+				const actual = await readBack(client, reading.path, expected)
 				base.checks.push({
 					step: step.actionId,
 					path: reading.path,
@@ -394,7 +431,7 @@ async function runCase(
 		if (planned.feedback && expectation.feedback && !failure) {
 			if (expectation.feedback.onEmulator) {
 				const placed = target.placeFeedback(planned.feedback.feedbackId, expectation.feedback.options)
-				await target.advance(SETTLE_MS * 2)
+				await waitFor(target, () => placed.value === true, SETTLE_MS * 2)
 				feedback = placed.value === true ? 'followed' : 'did not follow'
 			} else feedback = 'did not follow on the Emulator either'
 		}

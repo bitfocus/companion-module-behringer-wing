@@ -44,6 +44,16 @@ describe('a Live Run against an Emulator', () => {
 		expect(target.state()).toEqual(before)
 	})
 
+	it('finishes a case once its read-back and feedback match, without fixed waits', async () => {
+		const result = await runLive(options({ selection: { only: ['set-mute', 'set-mute#toggle'] } }))
+		expect(result.cases.map((c) => [c.id, c.status, c.feedback])).toEqual([
+			['set-mute', 'pass', 'followed'],
+			['set-mute#toggle', 'pass', undefined],
+		])
+		// Before, the settle, feedback and pacing waits added up to about 1.25 s per case.
+		for (const c of result.cases) expect(c.durationMs).toBeLessThan(300)
+	})
+
 	it('passes a Toggle case that flips the value and flips it back', async () => {
 		target.edit('/ch/40/mute', '0')
 		const result = await runLive(options({ selection: { only: ['set-mute#toggle'] } }))

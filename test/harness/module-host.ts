@@ -12,6 +12,7 @@ import type {
 import type { InstanceContext } from '@companion-module/base/host-api'
 import WingInstance from '../../src/index.ts'
 import { WingDeviceDetectorInstance } from '../../src/handlers/device-detector.ts'
+import { ConnectionHandler } from '../../src/handlers/connection-handler.ts'
 import type { WingConfig } from '../../src/config.ts'
 import type { WingTypes } from '../../src/types.ts'
 
@@ -23,6 +24,12 @@ export interface HostStatus {
 export interface LogLine {
 	level: string
 	message: string
+}
+
+export interface SentCommand {
+	address: string
+	/** Absent for a Get. */
+	argument?: number | string
 }
 
 export interface UntilOptions {
@@ -56,6 +63,8 @@ export interface ModuleHost {
 	readonly variables: CompanionVariableValues
 	readonly variableDefinitions: CompanionVariableDefinitions
 	readonly logs: readonly LogLine[]
+	/** Every command the module sent the console, oldest first. */
+	readonly sent: readonly SentCommand[]
 	/** Options left out fall back to the definition's defaults. Runs the action's subscribe hook. */
 	placeAction(actionId: string, options?: CompanionOptionValues): PlacedAction
 	/** Options left out fall back to the definition's defaults. Runs the feedback once, as Companion does on placement. */
@@ -103,6 +112,16 @@ function addLogSink(sink: (line: LogLine) => void): () => void {
 		logSinks.delete(sink)
 		if (logSinks.size === 0) globalThis.COMPANION_LOGGER = previousLogger
 	}
+}
+
+// Actions bind `sendCommand` when the module builds them, so only the prototype sees every command.
+const sendSinks = new Set<(connection: ConnectionHandler, command: SentCommand) => void>()
+// eslint-disable-next-line @typescript-eslint/unbound-method -- applied to the handler below
+const originalSendCommand = ConnectionHandler.prototype.sendCommand
+ConnectionHandler.prototype.sendCommand = async function (this: ConnectionHandler, ...args) {
+	const [address, argument] = args
+	for (const sink of sendSinks) sink(this, argument === undefined ? { address } : { address, argument })
+	return originalSendCommand.apply(this, args)
 }
 
 const quietDetector = {
@@ -266,6 +285,11 @@ export async function startModuleHost(options: ModuleHostOptions): Promise<Modul
 	const removeLogSink = addLogSink((line) => logs.push(line))
 
 	const instance = new WingInstance(context)
+	const sent: SentCommand[] = []
+	const sendSink = (connection: ConnectionHandler, command: SentCommand): void => {
+		if (connection === instance.connection) sent.push(command)
+	}
+	sendSinks.add(sendSink)
 	const config = {
 		...withDefaults({ options: instance.getConfigFields() }, {}),
 		host: options.consoleHost ?? '127.0.0.1',
@@ -344,6 +368,7 @@ export async function startModuleHost(options: ModuleHostOptions): Promise<Modul
 			return variableDefinitions
 		},
 		logs,
+		sent,
 		placeAction,
 		placeFeedback,
 		until,
@@ -353,6 +378,7 @@ export async function startModuleHost(options: ModuleHostOptions): Promise<Modul
 			// The socket reports its close a turn later, and that line belongs to this host too.
 			await letTrafficThrough()
 			removeLogSink()
+			sendSinks.delete(sendSink)
 		},
 	}
 }
