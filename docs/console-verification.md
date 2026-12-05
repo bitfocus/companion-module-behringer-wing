@@ -102,6 +102,8 @@ After a check on a real console, set the Status, add the model to Tested console
 | Set Send Mute                      | Toggle                               | Not verified |                 |                 |
 | Set Send Mute                      | To matrix, to main                   | Not verified |                 |                 |
 | Set Send Mute                      | Bus or main source                   | Not verified |                 |                 |
+| Set Send Tap                       | Channel or aux to bus or matrix      | Not verified |                 |                 |
+| Set Send Tap                       | Other sends (pre switch)             | Not verified |                 |                 |
 | Set Solo                           | Strip type not stated                | Verified     | Rack            | 3.1             |
 | Set Solo                           | On/off                               | Not verified |                 |                 |
 | Set Solo                           | Toggle                               | Not verified |                 |                 |
@@ -303,6 +305,7 @@ These checks are planned or asked for in an issue or PR, and have no result yet.
 - **Node data** ([#362](https://github.com/bitfocus/companion-module-behringer-wing/pull/362), Copy Strip Settings): assumed that a `name=value,…` string sent to a node such as `/ch/2/eq` sets every value in it, with or without the trailing comma that a `,s *` dump ends with; that a model change (`mdl`) in the same string applies before that model's parameters; and that the console answers on `<node>*` with `OK` or an error.
 - **Input sources** ([#363](https://github.com/bitfocus/companion-module-behringer-wing/pull/363), Copy Source Names): assumed that a Dante card's inputs are the Card group (`/io/in/CRD`); that `/io/in/<group>/<n>/name`, `col`, `icon` and `tags` answer Gets like strip values; how long a 48-source copy to two groups takes, and whether the console keeps up with about 96 Gets and 192 Sets at once. The module's models all have 8 Local inputs, while the protocol doc and the schema list 24.
 - **Delay ranges** ([#367](https://github.com/bitfocus/companion-module-behringer-wing/pull/367)): assumed ranges per delay mode: M 0.1–150 m, FT 0.5–500 ft, MS 0.5–500 ms, SMP 16–500 samples; and that a mode change clamps the stored delay into the new range rather than converting or resetting it.
+- **Set Send Tap** ([#371](https://github.com/bitfocus/companion-module-behringer-wing/issues/371)): assumed that a Set of the text `PRE`, `POST` or `GRP` on a channel or aux send `mode` switches the tap, that GRP is accepted on every such send (also to a matrix), and that `,i 1`/`,i 0` on a `pre` switch means pre/post.
 - **Input connection number**: `in/conn/in` read back 24 from our Emulator and 23 from Sidecar after the same Set; which one the console gives is unchecked.
 - **Request chunk and interval limits** ([#368](https://github.com/bitfocus/companion-module-behringer-wing/issues/368)): the startup Variable Request Chunk (500) and Wait Time (100 ms) defaults are not measured, nor the Set rate the console takes without drops.
 - **Paths in the schema but not in the module**: aux delay, bus `$name` and `$col`, the bus EQ low and high bands.

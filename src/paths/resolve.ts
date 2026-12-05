@@ -65,6 +65,14 @@ export function sendSelPath(src: string, dest: string, leaf: SendLeaf): string |
 	return from && to && sendPath(from, to, leaf)
 }
 
+/** @returns undefined when either id names no strip or the desk has no such send */
+export function sendTapSelPath(src: string, dest: string): { path: string; kind: 'mode' | 'pre' } | undefined {
+	const mode = sendSelPath(src, dest, 'mode')
+	if (mode) return { path: mode, kind: 'mode' }
+	const pre = sendSelPath(src, dest, 'pre')
+	return pre ? { path: pre, kind: 'pre' } : undefined
+}
+
 const MAIN_COUNT = 4
 
 /**

@@ -18,9 +18,11 @@ import {
 	GetFaderDeltaInputField,
 	GetPanoramaDeltaSlider,
 	GetSendSourceDestinationFields,
+	GetSendTapDropdown,
 } from '../choices/common.js'
 import { faderLevel, num, numericFamily, setter, str, stripParam, withinRange } from './factories.js'
 import { eqBandPath, parseStrip, resolveSel, sendSelPath, type SendLeaf, type StripParam } from '../paths/index.js'
+import { sendTapCommand } from './send-tap.js'
 import type { InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import * as ActionUtil from './utils.js'
@@ -85,6 +87,7 @@ export enum CommonActions {
 
 	//////////// SEND
 	SetSendMute = 'set-send-mute',
+	SetSendTap = 'set-send-tap',
 	// Send Fader
 	SetSendFader = 'set-send-fader',
 	StoreSendFader = 'store-send-fader',
@@ -685,6 +688,21 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 					val = val == 0 ? 1 : 0
 				}
 				await send(cmd, val)
+			},
+		},
+		[CommonActions.SetSendTap]: {
+			name: 'Set Send Tap',
+			description: 'Set the point a send taps its signal from: pre or post fader, or the group setting.',
+			options: [...GetSendSourceDestinationFields(allSendSources, sendDestinations), GetSendTapDropdown()],
+			callback: async (event) => {
+				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
+				const tap = ActionUtil.getStringWithVariables(event, 'tap')
+				const command = sendTapCommand(src, dest, tap)
+				if ('warning' in command) {
+					logger?.warn(command.warning)
+					return
+				}
+				await send(command.path, command.value)
 			},
 		},
 		////////////////////////////////////////////////////////////////
