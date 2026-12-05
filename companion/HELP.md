@@ -227,6 +227,8 @@ Most feedbacks are boolean feedbacks: they change the button style while their c
 | Common        | Send Tap              | React to whether a send is tapped pre, post or from the group.                                                                 |
 | Common        | Solo                  | React to a change in a channel's solo state.                                                                                   |
 | Common        | Insert On             | React to a change for an insert on a channel, aux, bus, matrix or main.                                                        |
+| Common        | Main Assign           | React to the assignment of a channel, aux or bus to a main.                                                                    |
+| Common        | Strip Audible         | Whether a channel, aux or bus can be heard on a main: mutes, DCAs, mute groups, fader and assign.                              |
 | Common        | Processing On         | React to a strip's gate, dynamics, EQ, low cut, high cut, phase invert or 48V being on. See below.                             |
 | Common        | Changed Since Stored  | React when a level, gain or OSC Value has moved away from what its Store action saved.                                         |
 | Connection    | Connection State      | React to whether the module is connected, connecting or timed out, or connected to a console of another model than configured. |

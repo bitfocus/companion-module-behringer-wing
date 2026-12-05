@@ -33,6 +33,8 @@ export enum FeedbackId {
 	Talkback = 'talkback',
 	TalkbackAssign = 'talkback-assign',
 	InsertOn = 'insert-on',
+	MainAssign = 'main-assign',
+	StripAudible = 'strip-audible',
 	ProcessingOn = 'processing-on',
 	StripLook = 'strip-look',
 	MainAltSwitch = 'main-alt-switch',

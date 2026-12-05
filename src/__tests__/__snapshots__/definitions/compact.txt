@@ -1,5 +1,5 @@
 actions 104 599ccc3cab1d07db
-feedbacks 30 2424a01ab562911c
+feedbacks 32 de538b89a1ebae33
 variables 5770 dad674ec5da5d649
 presetSections 6 9aaab5ef267009e0
 presets 328 21e500be6a2c8fe7
@@ -118,6 +118,8 @@ feedbacks/send-tap 0994211f0ea4
 feedbacks/solo ae5d2c642cd5
 feedbacks/strip-look 02023fe62ff0
 feedbacks/insert-on 332cc4798339
+feedbacks/main-assign 937e9660f34b
+feedbacks/strip-audible c25132b35e40
 feedbacks/processing-on f1c402c691ff
 feedbacks/recorder-state 44e4574f174c
 feedbacks/player-state 121398ea8263

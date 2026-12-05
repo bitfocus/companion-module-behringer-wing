@@ -5,6 +5,7 @@ import {
 	STRIP_KINDS,
 	STRIP_PARAMS,
 	eqBandPath,
+	mainAssignSelPath,
 	match,
 	parseStrip,
 	resolve,
@@ -142,6 +143,23 @@ describe('table paths', () => {
 		expect(eqBandPath({ kind: 'mtx', index: 2 }, '6', 'frequency')).toBe('/mtx/2/eq/6f')
 		expect(eqBandPath({ kind: 'bus', index: 1 }, 'h', 'gain')).toBe('/bus/1/eq/hg')
 		expect(eqBandPath({ kind: 'dca', index: 1 }, 'l', 'gain')).toBeUndefined()
+	})
+})
+
+describe('mainAssignSelPath', () => {
+	// WRP: /ch/N/main/M/on, /aux/N/main/M/on and /bus/N/main/M/on are the Main M on switches, M = 1..4
+	it.each(['/ch/1', '/aux/8', '/bus/16'])('resolves %s to each of the four mains', (sel) => {
+		for (const main of [1, 2, 3, 4]) {
+			expect(mainAssignSelPath(sel, `/main/${main}`)).toBe(`${sel}/main/${main}/on`)
+		}
+	})
+
+	it.each(['/mtx/1', '/main/1', '/dca/1', '/mgrp/1', 'nonsense'])('is undefined for %s', (sel) => {
+		expect(mainAssignSelPath(sel, '/main/1')).toBeUndefined()
+	})
+
+	it.each(['/main/0', '/main/5', '/bus/1', ''])('is undefined for main %j', (main) => {
+		expect(mainAssignSelPath('/ch/1', main)).toBeUndefined()
 	})
 })
 

@@ -12,7 +12,7 @@ import {
 import { getIdLabelPair } from '../choices/utils.js'
 import { getMonitorOptions } from '../choices/config.js'
 import * as ActionUtil from '../actions/utils.js'
-import { resolveSel, sendSelPath, type StripParam } from '../paths/index.js'
+import { mainAssignSelPath, resolveSel, sendSelPath, type StripParam } from '../paths/index.js'
 import { ConfigurationCommands } from '../commands/config.js'
 import { StateUtil } from '../state/index.js'
 import {
@@ -148,6 +148,7 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 	// Warn once per feedback, not on every check
 	const loggedSendWarnings = new Map<string, string>()
 	const loggedProcessWarnings = new Map<string, string>()
+	const loggedMainAssignWarnings = new Map<string, string>()
 
 	// Also logs a missing send's warning, once per change
 	const isValidSend = (event: CompanionFeedbackInfo): boolean => {
@@ -161,6 +162,8 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 		loggedSendWarnings.set(event.id, warning)
 		return false
 	}
+
+	const mainAssignSources = [...state.namedChoices.channels, ...state.namedChoices.auxes, ...state.namedChoices.busses]
 
 	const faderLevelChoices = [
 		...allChannelsAndDcas,
@@ -444,6 +447,73 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 				if (insert === 'both') return preOn && postOn
 				if (insert === 'either') return preOn || postOn
 				return false
+			},
+		}),
+		[FeedbackId.MainAssign]: createFeedback(ctx, {
+			type: 'boolean',
+			name: 'Main Assign',
+			description: 'React to the assignment of a channel, aux or bus to a main',
+			options: [
+				GetDropdown('Selection', 'sel', mainAssignSources),
+				GetDropdown('Main', 'main', state.namedChoices.mains),
+			],
+			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
+			paths: (event) => {
+				const cmd = mainAssignSelPath(
+					ActionUtil.getStringWithVariables(event, 'sel'),
+					ActionUtil.getStringWithVariables(event, 'main'),
+				)
+				return cmd ? [cmd] : []
+			},
+			callback: (event, [cmd]) => {
+				if (cmd === undefined) {
+					const sel = ActionUtil.getStringWithVariables(event, 'sel')
+					const main = ActionUtil.getStringWithVariables(event, 'main')
+					const warning = `Main Assign ${sel} → ${main} skipped: only channels, auxes and buses can be assigned to mains 1 to 4`
+					if (loggedMainAssignWarnings.get(event.id) !== warning) self.logger?.warn(warning)
+					loggedMainAssignWarnings.set(event.id, warning)
+					return false
+				}
+				loggedMainAssignWarnings.delete(event.id)
+				return StateUtil.getNumberFromState(cmd, state) === 1
+			},
+		}),
+		[FeedbackId.StripAudible]: createFeedback(ctx, {
+			type: 'boolean',
+			name: 'Strip Audible',
+			description:
+				'React to whether a channel, aux or bus can be heard on a main: unmuted (also by DCAs and mute groups), fader above -oo and assigned to the main',
+			options: [
+				GetDropdown('Selection', 'sel', mainAssignSources),
+				GetDropdown('Main', 'main', state.namedChoices.mains),
+				GetCheckbox('Invert', 'invert', false, 'Be true while the strip is not audible'),
+			],
+			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
+			paths: (event) => {
+				const sel = ActionUtil.getStringWithVariables(event, 'sel')
+				const assign = mainAssignSelPath(sel, ActionUtil.getStringWithVariables(event, 'main'))
+				// $mute and $fdr already include DCA and mute group effects, so membership needs no tracking here
+				const mute = resolveSel(sel, 'effectiveMute')
+				const fader = resolveSel(sel, 'effectiveFader')
+				return assign && mute && fader ? [mute, fader, assign] : []
+			},
+			callback: (event, [mute, fader, assign]) => {
+				const invert = event.options.invert === true
+				if (assign === undefined) {
+					const sel = ActionUtil.getStringWithVariables(event, 'sel')
+					const main = ActionUtil.getStringWithVariables(event, 'main')
+					const warning = `Strip Audible ${sel} → ${main} skipped: only channels, auxes and buses can be assigned to mains 1 to 4`
+					if (loggedMainAssignWarnings.get(event.id) !== warning) self.logger?.warn(warning)
+					loggedMainAssignWarnings.set(event.id, warning)
+					return false
+				}
+				loggedMainAssignWarnings.delete(event.id)
+				const muted = StateUtil.getNumberFromState(mute, state)
+				const level = StateUtil.getNumberFromState(fader, state)
+				const assigned = StateUtil.getNumberFromState(assign, state)
+				if (muted === undefined || level === undefined || assigned === undefined) return false
+				const audible = muted === 0 && level > FADER_DOWN_DB && assigned === 1
+				return audible !== invert
 			},
 		}),
 		[FeedbackId.ProcessingOn]: createFeedback(ctx, {
