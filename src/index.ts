@@ -5,6 +5,7 @@ import type { WingConfig } from './config.js'
 import { GetConfigFields, consolePort, loadedVariableGroups } from './config.js'
 import { createActions } from './actions/index.js'
 import { GetFeedbacksList } from './feedbacks/index.js'
+import { FeedbackId } from './feedbacks/utils.js'
 import type { OscMessage } from 'osc'
 import { WingTransitions } from './handlers/transitions.js'
 import { TapTempo } from './handlers/tap-tempo.js'
@@ -49,7 +50,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 	constructor(internal: unknown) {
 		super(internal)
 		this.model = getDeskModel(WingModel.Full) // later populated correctly
-		this.transitions = new WingTransitions(this)
+		this.transitions = new WingTransitions(this, () => this.checkFeedbacks(FeedbackId.FadeRunning))
 		this.tapTempo = new TapTempo((ids) => this.checkFeedbacksById(...ids))
 		this.debounceHandleMessages = debounceFn(
 			() => {

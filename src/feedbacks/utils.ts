@@ -16,6 +16,7 @@ export enum FeedbackId {
 	SendMute = 'send-mute',
 	FaderLevel = 'fader-level',
 	SendLevel = 'send-level',
+	FadeRunning = 'fade-running',
 	SendTap = 'send-tap',
 	AesStatus = 'aes-status',
 	RecorderState = 'recorder-state',
