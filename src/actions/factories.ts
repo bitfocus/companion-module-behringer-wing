@@ -77,7 +77,6 @@ export interface FamilyContext {
 	transitions: WingTransitions
 	ensureLoaded: (path: string) => void
 	logger: ModuleLogger | undefined
-	/** Called after Store or Restore changed what is stored. */
 	onStoredChange?: () => void
 }
 

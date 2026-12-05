@@ -111,7 +111,6 @@ export class WingState implements IStoredChannelSubject {
 	public setPressValue(path: string, value: number): void {
 		this.pressStorage.set(path, value)
 	}
-	/** The value a Store kept for `path`, left in place for Restore; undefined when nothing is stored. */
 	public peekPressValue(path: string): number | undefined {
 		return this.pressStorage.get(path)
 	}
