@@ -226,6 +226,7 @@ Most feedbacks are boolean feedbacks: they change the button style while their c
 | Common        | Fade Running          | React while a fade started by this module runs on a fader or send, or on any target.                                           |
 | Common        | Solo                  | React to a change in a channel's solo state.                                                                                   |
 | Common        | Insert On             | React to a change for an insert on a channel, aux, bus, matrix or main.                                                        |
+| Common        | Changed Since Stored  | React when a level, gain or OSC Value has moved away from what its Store action saved.                                         |
 | Connection    | Connection State      | React to whether the module is connected, connecting or timed out, or connected to a console of another model than configured. |
 | Common        | Strip Look            | Give the button the colour and name of a channel, aux, bus, matrix, main or DCA.                                               |
 | Configuration | Solo Dim              | React to the dim state of the solo output.                                                                                     |
@@ -236,6 +237,7 @@ Most feedbacks are boolean feedbacks: they change the button style while their c
 | Control       | GPIO State            | React to a change in a GPIO's state.                                                                                           |
 | Control       | Active Scene          | React to the currently active scene.                                                                                           |
 | Control       | SOF Active            | React to the Sends on Fader mode.                                                                                              |
+| Control       | Strip Selected        | React to the channel strip selected on the console.                                                                            |
 | FX            | FX Tempo              | Blink in the tempo of the delay time of an FX slot.                                                                            |
 | IO            | Main/Alt Input Source | React to the selected input source group (Main or Alt).                                                                        |
 | IO            | AES Status            | Status of an AES connection.                                                                                                   |
