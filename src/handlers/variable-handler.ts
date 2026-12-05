@@ -133,7 +133,8 @@ export class VariableHandler extends EventEmitter {
 			const name = `${src}_${dest}`
 			if (hit.leaf === 'on') return [{ name: `${name}_mute`, value: Number(!(value == 1)) }]
 			if (hit.leaf === 'lvl') return [{ name: `${name}_level`, value: this.formatLevel(value as number) }]
-			return [{ name: `${name}_pan`, value: Math.round(this.round(value as number, 0)) }]
+			if (hit.leaf === 'pan') return [{ name: `${name}_pan`, value: Math.round(this.round(value as number, 0)) }]
+			return []
 		}
 		if (hit?.type !== 'strip') return
 

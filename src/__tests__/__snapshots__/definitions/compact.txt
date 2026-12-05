@@ -1,5 +1,5 @@
 actions 104 599ccc3cab1d07db
-feedbacks 29 a5a092f62e1ee6d0
+feedbacks 30 2424a01ab562911c
 variables 5770 dad674ec5da5d649
 presetSections 6 9aaab5ef267009e0
 presets 328 21e500be6a2c8fe7
@@ -114,6 +114,7 @@ feedbacks/send-mute 7521740219ff
 feedbacks/fader-level 2402d241f03f
 feedbacks/send-level 92f66392ff76
 feedbacks/fade-running f3c257f55023
+feedbacks/send-tap 0994211f0ea4
 feedbacks/solo ae5d2c642cd5
 feedbacks/strip-look 02023fe62ff0
 feedbacks/insert-on 332cc4798339

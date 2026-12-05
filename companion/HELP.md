@@ -224,6 +224,7 @@ Most feedbacks are boolean feedbacks: they change the button style while their c
 | Common        | Fader Level           | React to a strip, matrix direct input or monitor level compared to a level in dB, or at unity or -oo.                          |
 | Common        | Send Level            | React to a send's level compared to a level in dB, or at unity or -oo.                                                         |
 | Common        | Fade Running          | React while a fade started by this module runs on a fader or send, or on any target.                                           |
+| Common        | Send Tap              | React to whether a send is tapped pre, post or from the group.                                                                 |
 | Common        | Solo                  | React to a change in a channel's solo state.                                                                                   |
 | Common        | Insert On             | React to a change for an insert on a channel, aux, bus, matrix or main.                                                        |
 | Common        | Processing On         | React to a strip's gate, dynamics, EQ, low cut, high cut, phase invert or 48V being on. See below.                             |
