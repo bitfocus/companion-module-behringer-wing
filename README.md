@@ -67,6 +67,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - The development toolchain matches the Companion module template (TypeScript 6, ESLint 10)
 - The `ws` package is pinned to 8.21.0 or newer to clear two security advisories; the module was not affected
 - Action and feedback descriptions no longer list the choices or ranges of their options
+- "Set Channel/Aux Auto Source Switch" is renamed to "Set Auto Source Switch". Existing buttons keep working (#383)
 
 ### Fixed
 

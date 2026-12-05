@@ -415,7 +415,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 			},
 		},
 		[CommonActions.SetAutoSourceSwitch]: setter(send, {
-			name: 'Set Channel/Aux Auto Source Switch',
+			name: 'Set Auto Source Switch',
 			description: 'Set whether a channel or aux follows the global switching between main and alt inputs',
 			options: [
 				GetDropdown('Channel', 'channel', inputs),

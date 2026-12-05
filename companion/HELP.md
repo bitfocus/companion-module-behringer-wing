@@ -138,9 +138,9 @@ If you continue to experience issues, you can open an issue on the [GitHub repos
 | Common        | Restore Panorama                   | Restore the panorama of a channel, aux, bus, matrix or main.                                     |
 | Common        | Restore Send Level                 | Restore the send level from a destination channel strip to a source                              |
 | Common        | Restore Send Panorama              | Restore the panorama of a send from a channel or aux to a bus or matrix.                         |
+| Common        | Set Auto Source Switch             | Set whether a channel or aux follows the global switching between main and alt inputs            |
 | Common        | Set Channel Icon                   | Set the icon displayed for a channel.                                                            |
 | Common        | Set Channel/Aux Alt Connection     | Set the index of the alt connection of a channel or aux                                          |
-| Common        | Set Channel/Aux Auto Source Switch | Set whether a channel or aux follows the global switching between main and alt inputs            |
 | Common        | Set Channel/Aux Main Connection    | Set the index of the main connection of a channel or aux                                         |
 | Common        | Set Channel/Aux Main/Alt           | Set which input a channel or aux is using                                                        |
 | Common        | Set Delay                          | Set the on-state of the delay of a channel, bus, matrix or main.                                 |
