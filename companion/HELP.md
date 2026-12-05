@@ -192,6 +192,7 @@ If you continue to experience issues, you can open an issue on the [GitHub repos
 | Control       | Set SOF                            | Set Sends on Fader                                                                              |
 | Copy          | Copy Strip Settings                | Copy the EQ, dynamics, gate and/or filter of a strip to strips of the same type.                |
 | FX            | FX Tap Tempo                       | Set the delay time of a delay FX by tapping the button in tempo                                 |
+| IO            | Copy Source Names                  | Copy the names, colours, icons and tags of a range of input sources to other source groups.     |
 | IO            | Set Main/Alt Switch                | Sets the desk to use the configured main/alt input sources.                                     |
 | Matrix        | Adjust Direct Input Level          | Adjust the level of a direct input on a matrix                                                  |
 | Matrix        | Invert Direct Input                | Invert the polarity of a direct input on a matrix                                               |

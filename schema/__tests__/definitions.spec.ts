@@ -94,6 +94,40 @@ describe('the overlay', () => {
 		).toThrow(/ch\/1\/fdr/)
 	})
 
+	it('clears readOnly on its writable paths, expanding {a..b} ranges, and leaves the rest of the definition', () => {
+		const schema = withOverlay({
+			definitions: [],
+			writable: [{ path: '/ch/{1..2}/send/9/pan', source: 'example' }],
+		})
+
+		for (const path of ['/ch/1/send/9/pan', '/ch/2/send/9/pan']) {
+			expect(schema.definitions.get(path)).toEqual({ path, type: 'linear', min: -100, max: 100, steps: 201 })
+		}
+		expect(schema.definitions.get('/ch/3/send/9/pan')).toMatchObject({ readOnly: true })
+	})
+
+	it('rejects writable entries without a source note', () => {
+		expect(() => withOverlay({ definitions: [], writable: [{ path: '/ch/1/send/9/pan' }] })).toThrow(
+			/ch\/1\/send\/9\/pan/,
+		)
+	})
+
+	it('rejects writable paths the dump does not define', () => {
+		expect(() =>
+			withOverlay({ definitions: [], writable: [{ path: '/ch/41/send/9/pan', source: 'example' }] }),
+		).toThrow(/ch\/41\/send\/9\/pan/)
+	})
+
+	it('makes every channel and aux send pan writable and no other dump path', () => {
+		const dump = parseDefinitions(readFileSync(DEFINITIONS_PATH, 'utf8')).definitions
+		const { definitions } = loadSchema()
+		const cleared = dump.filter((d) => d.readOnly && !definitions.get(d.path)?.readOnly).map((d) => d.path)
+
+		expect(cleared).toHaveLength(117)
+		expect(cleared.every((path) => /^\/(ch|aux)\/\d+\/send\/\d+\/pan$/.test(path))).toBe(true)
+		expect(definitions.get('/bus/1/send/1/on')).toMatchObject({ readOnly: true })
+	})
+
 	it('adds only the main and matrix EQ bands, the FX delay times and the Custom Control MIDI children in the repo', () => {
 		const schema = loadSchema()
 		const overlaid = [...schema.definitions.values()].filter((definition) => definition.source !== undefined)

@@ -14,6 +14,7 @@ import { createCommonActions } from './common.js'
 import { createControlActions } from './control.js'
 import { createIoActions } from './io.js'
 import { createFxActions } from './fx.js'
+import { createCopySourceNamesActions } from './copy-source-names.js'
 import { createCopyActions } from './copy.js'
 
 export function createActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions {
@@ -31,6 +32,7 @@ export function createActions(self: InstanceBaseExt<WingConfig>): CompanionActio
 		...createControlActions(self),
 		...createIoActions(self),
 		...createFxActions(self),
+		...createCopySourceNamesActions(self),
 		...createCopyActions(self),
 	}
 

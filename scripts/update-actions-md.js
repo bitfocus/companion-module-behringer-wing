@@ -51,6 +51,7 @@ const categoryLookup = {
 	'config.ts': 'Configuration',
 	'control.ts': 'Control',
 	'copy.ts': 'Copy',
+	'copy-source-names.ts': 'IO',
 	'fx.ts': 'FX',
 	'io.ts': 'IO',
 	'main.ts': 'Main',

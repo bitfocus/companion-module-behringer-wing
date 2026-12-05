@@ -42,6 +42,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - "Processing On" feedback is true while a strip's gate, dynamics, EQ, low cut, high cut, phase invert or 48 V phantom power is on. Gate, low cut and high cut exist on channels only, 48 V on channels and auxes (following the strip's input source). A process the strip doesn't have reads as false and logs a warning (#334)
 - "Changed Since Stored" feedback is true when a level, gain or OSC Value has moved away from what its Store action saved, so a button shows that Restore would change something. It is false while nothing is stored and after Restore (#340)
 - "Strip Selected" feedback is true while the chosen channel, aux, bus, main or matrix is the strip selected on the console, so a row of "Set Selected" buttons shows the current selection (#335)
+- "Copy Source Names" action copies the names, and optionally the colours, icons and tags, of a range of input sources to one or more other source groups, e.g. AES50 A 1–48 to USB and Expansion Card (Dante) 1–48. See "Copy Source Names" in the help
 - "Connection State" feedback shows whether the module is connected, still connecting or timed out, or connected to a console of another model than the configured one. The model comes from the console's own identity reply
 - "Copy Strip Settings" action copies the EQ, dynamics, gate and filter of a strip, any combination of them and with their models, to other strips of the same type
 - The Emulator answers node data: `,s *` on a node returns its settings as one `name=value` string, and a `name=value` string sent to a node sets several parameters at once
@@ -100,6 +101,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - "Set Insert On" with Post-Insert and Toggle switches the post insert off again. It used to switch it on with every press (#306)
 - "Talkback Assign" does nothing and logs a warning when its destination is not a bus, matrix or main, instead of sending to an empty address. The "Talkback Assign" feedback is false for such a destination (#308)
 - "Restore Gain", "Restore Level", "Restore Panorama", "Restore Send Level", "Restore Send Panorama" and "Recall Direct Input Level" pressed before their Store no longer fail with "Invalid option". They send nothing and log a warning such as "Restore Level skipped: nothing stored for /ch/40/fdr" (#322)
+- The `sel_string` and `sof_mode_string` variables hold the right strip path for every strip. They were empty for channels 33–39 and matrices 4–8, and named the next strip type for the last channel, aux, bus and main (e.g. `/aux/0` for Ch 40) (#369)
 
 ### Known issues
 

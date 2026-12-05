@@ -326,5 +326,15 @@
 			"max": 127,
 			"source": "WRP V3.0.5-1 p.131 (Buttons appendix): child of the encoder mode MIDICC; it only exists in that mode"
 		}
+	],
+	"writable": [
+		{
+			"path": "/ch/{1..40}/send/{1..16}/pan",
+			"source": "WRP V3.0.5-1 p.44 and p.48 list every channel and aux send pan as a settable F -100..100 with no $ prefix; the dump's read-only bit on 117 of them follows no bus or send pattern, so it is the swept console's state, not a fixed rule"
+		},
+		{
+			"path": "/aux/{1..8}/send/{1..16}/pan",
+			"source": "WRP V3.0.5-1 p.44 and p.48 list every channel and aux send pan as a settable F -100..100 with no $ prefix; the dump's read-only bit on 117 of them follows no bus or send pattern, so it is the swept console's state, not a fixed rule"
+		}
 	]
 }
