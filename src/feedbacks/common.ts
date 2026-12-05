@@ -73,10 +73,6 @@ const PROCESSES = {
 	phantom: { label: '48V phantom', param: 'phantom' },
 } as const satisfies Record<string, { label: string; param: StripParam }>
 
-/**
- * @returns the switch path of the selected process on the selected strip, or a warning when there is no such
- * process, strip, or process on that strip
- */
 function getProcessCommand(event: CompanionFeedbackInfo): { cmd: string } | { warning: string } {
 	const id = ActionUtil.getStringWithVariables(event, 'process')
 	const sel = ActionUtil.getStringWithVariables(event, 'sel')
