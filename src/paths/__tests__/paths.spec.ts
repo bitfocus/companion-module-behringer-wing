@@ -30,7 +30,7 @@ const COUNT: Record<StripKind, number> = {
 	mgrp: WingFull.mutegroups,
 }
 
-const SEND_LEAVES_ALL: SendLeaf[] = ['on', 'lvl', 'pan']
+const SEND_LEAVES_ALL: SendLeaf[] = ['on', 'lvl', 'pan', 'mode', 'pre']
 
 const strips = (kind: StripKind): Strip[] => Array.from({ length: COUNT[kind] }, (_, i) => ({ kind, index: i + 1 }))
 
@@ -116,6 +116,10 @@ describe('table paths', () => {
 		['/bus/1', '/bus/2', 'on', '/bus/1/send/2/on'],
 		['/bus/16', '/main/4', 'lvl', '/bus/16/main/4/lvl'],
 		['/main/1', '/mtx/8', 'lvl', '/main/1/send/MX8/lvl'],
+		['/ch/1', '/mtx/2', 'mode', '/ch/1/send/MX2/mode'],
+		['/aux/1', '/main/2', 'pre', '/aux/1/main/2/pre'],
+		['/bus/1', '/bus/2', 'pre', '/bus/1/send/2/pre'],
+		['/main/1', '/mtx/3', 'pre', '/main/1/send/MX3/pre'],
 	] as [string, string, SendLeaf, string][])('send %s to %s %s', (src, dest, leaf, path) => {
 		expect(sendSelPath(src, dest, leaf)).toBe(path)
 	})
@@ -126,6 +130,9 @@ describe('table paths', () => {
 		['/main/1', '/bus/1', 'on'],
 		['/dca/1', '/bus/1', 'on'],
 		['/ch/1', '/ch/2', 'lvl'],
+		['/ch/1', '/bus/1', 'pre'],
+		['/ch/1', '/main/1', 'mode'],
+		['/bus/1', '/mtx/1', 'mode'],
 	] as [string, string, SendLeaf][])('has no send %s to %s %s', (src, dest, leaf) => {
 		expect(sendSelPath(src, dest, leaf)).toBeUndefined()
 	})

@@ -1,6 +1,6 @@
 import type { WingTransitions } from '../handlers/transitions.js'
 import type { WingState } from '../state/index.js'
-import type { CompanionActionInfo, CompanionFeedbackInfo } from '@companion-module/base'
+import type { CompanionActionInfo, CompanionFeedbackInfo, OSCMetaArgument } from '@companion-module/base'
 import type { Easing } from '../easings.js'
 import * as StateUtils from '../state/utils.js'
 import { ConfigurationCommands } from '../commands/config.js'
@@ -187,6 +187,17 @@ export function getTalkbackAssignCommand(talkback: string, destination: string):
 	if (match[1] === 'bus') return ConfigurationCommands.TalkbackBusAssign(talkback, num)
 	if (match[1] === 'mtx') return ConfigurationCommands.TalkbackMatrixAssign(talkback, num)
 	return ConfigurationCommands.TalkbackMainAssign(talkback, num)
+}
+
+/**
+ * Converts a `/$ctl/$stat/selidx` value to the 1..76 strip index that `getStripIndexFromString` uses.
+ * @param arg The first OSC argument the desk sent for selidx
+ * @returns The strip index; NaN if the value is not numeric
+ */
+export function getStripIndexFromSelidx(arg: OSCMetaArgument): number {
+	const index = Number(arg.value)
+	// The desk reports ints 0-based but takes them 1-based on Set
+	return arg.type === 'i' ? index + 1 : index
 }
 
 export function getStripIndexFromString(sel: string): number {

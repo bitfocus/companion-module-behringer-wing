@@ -133,7 +133,8 @@ export class VariableHandler extends EventEmitter {
 			const name = `${src}_${dest}`
 			if (hit.leaf === 'on') return [{ name: `${name}_mute`, value: Number(!(value == 1)) }]
 			if (hit.leaf === 'lvl') return [{ name: `${name}_level`, value: this.formatLevel(value as number) }]
-			return [{ name: `${name}_pan`, value: Math.round(this.round(value as number, 0)) }]
+			if (hit.leaf === 'pan') return [{ name: `${name}_pan`, value: Math.round(this.round(value as number, 0)) }]
+			return []
 		}
 		if (hit?.type !== 'strip') return
 
@@ -473,12 +474,7 @@ export class VariableHandler extends EventEmitter {
 					{ name: 'sof_mode_string', value: ActionUtil.getStringFromStripIndex(index) },
 				]
 			} else if (subcommand === 'selidx') {
-				let index = Number(args.value)
-				// is arg a string or number?
-				if (args.type === 'i') {
-					// recieved an int, which start at 0 instead of 1
-					index = index + 1
-				}
+				const index = ActionUtil.getStripIndexFromSelidx(args)
 				return [
 					{ name: 'sel_index', value: index },
 					{ name: 'sel_string', value: ActionUtil.getStringFromStripIndex(index) },
