@@ -51,7 +51,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 	constructor(internal: unknown) {
 		super(internal)
 		this.model = getDeskModel(WingModel.Full) // later populated correctly
-		this.transitions = new WingTransitions(this)
+		this.transitions = new WingTransitions(this, () => this.checkFeedbacks(FeedbackId.FadeRunning))
 		this.tapTempo = new TapTempo((ids) => this.checkFeedbacksById(...ids))
 		this.connectionStatus = new ConnectionStatus(() => this.checkFeedbacks(FeedbackId.ConnectionState))
 		this.debounceHandleMessages = debounceFn(
