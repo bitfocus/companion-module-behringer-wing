@@ -107,8 +107,7 @@ export function createConfigurationActions(self: InstanceBaseExt<WingConfig>): C
 			model == WingRack
 				? {
 						name: 'Set Monitor Level',
-						description:
-							'Set the level of a monitor channel. ATTENTION: This command only works on the Rack and Compact Model, due to the full-size Wing having potentiometers as control knobs.',
+						description: 'Set the level of a monitor channel. Only available on the WING Rack.',
 						options: [GetDropdown('Monitor', 'mon', getMonitorOptions(), '1'), ...GetFaderInputField('level')],
 						callback: async (event) => {
 							const monitor = ActionUtil.getNumberWithVariables(event, 'mon')
