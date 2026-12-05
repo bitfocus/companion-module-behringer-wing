@@ -22,6 +22,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 ### Added
 
 - "Fader Level" and "Send Level" feedbacks are true when a fader or send is above, below or at a level in dB (#205)
+- "Fader Level" and "Send Level" feedbacks can test "At unity (0 dB)" and "At -oo" without entering a level. At unity allows 0.05 dB for the console's rounding (#336)
 - "Console Port" advanced option, to connect to the WING Emulator instead of a console
 - Status variables `last_msg_received_timestamp`, `last_msg_path` and `last_msg_value` for the last message received from the console
 - Effective level variables (`ch1_effective_level`, and the same for auxes, buses, matrices and mains) hold a strip's level as affected by DCAs and, for a linked main, by Main Link. The `_level` variables hold the fader position
