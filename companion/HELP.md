@@ -226,6 +226,7 @@ Most feedbacks are boolean feedbacks: they change the button style while their c
 | Common        | Fade Running          | React while a fade started by this module runs on a fader or send, or on any target.                                           |
 | Common        | Solo                  | React to a change in a channel's solo state.                                                                                   |
 | Common        | Insert On             | React to a change for an insert on a channel, aux, bus, matrix or main.                                                        |
+| Common        | Processing On         | React to a strip's gate, dynamics, EQ, low cut, high cut, phase invert or 48V being on. See below.                             |
 | Common        | Changed Since Stored  | React when a level, gain or OSC Value has moved away from what its Store action saved.                                         |
 | Connection    | Connection State      | React to whether the module is connected, connecting or timed out, or connected to a console of another model than configured. |
 | Common        | Strip Look            | Give the button the colour and name of a channel, aux, bus, matrix, main or DCA.                                               |
@@ -245,6 +246,8 @@ Most feedbacks are boolean feedbacks: they change the button style while their c
 | OSC           | OSC Value             | The value at any console path: a number in its units, or text.                                                                 |
 | USB Player    | USB Recorder State    | React to the current state of the USB Recorder.                                                                                |
 | USB Player    | USB Player State      | React to the current state of the USB Player.                                                                                  |
+
+"Processing On" knows which strips have which process: gate, low cut and high cut exist on channels only, and 48V on channels and auxes. Dynamics, EQ and phase invert exist on channels, auxes, buses, matrices and mains. 48V follows the phantom power of the strip's current input source. A strip that doesn't have the chosen process reads as off and logs one warning.
 
 ### Presets
 
