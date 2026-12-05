@@ -1,0 +1,9 @@
+{
+	"extends": "../node_modules/@companion-module/tools/tsconfig/node26/recommended.json",
+	"include": ["**/*.ts", "../src/@types/*.d.ts"],
+	"compilerOptions": {
+		"noEmit": true,
+		"allowImportingTsExtensions": true,
+		"verbatimModuleSyntax": true
+	}
+}
