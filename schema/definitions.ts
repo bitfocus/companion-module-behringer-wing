@@ -71,7 +71,10 @@ export function loadSchema(options: LoadSchemaOptions = {}): Schema {
 	const definitionsPath = options.definitionsPath ?? join(SCHEMA_DIR, 'wing-definitions.jsonl')
 	const overlayPath = options.overlayPath ?? join(SCHEMA_DIR, 'overlay.json')
 	const file = parseDefinitions(readFileSync(definitionsPath, 'utf8'))
-	const overlay = JSON.parse(readFileSync(overlayPath, 'utf8')) as { definitions: Definition[] }
+	const overlay = JSON.parse(readFileSync(overlayPath, 'utf8')) as {
+		definitions: Definition[]
+		writable?: { path: string; source?: string }[]
+	}
 
 	const definitions = new Map<string, Definition>()
 	for (const def of file.definitions) definitions.set(def.path, def)
@@ -81,6 +84,16 @@ export function loadSchema(options: LoadSchemaOptions = {}): Schema {
 		for (const path of expandRanges(entry.path)) {
 			if (definitions.has(path)) throw new Error(`overlay ${path}: already defined`)
 			definitions.set(path, { ...entry, path })
+		}
+	}
+
+	for (const entry of overlay.writable ?? []) {
+		if (!entry.source) throw new Error(`overlay writable ${entry.path}: missing source note`)
+		for (const path of expandRanges(entry.path)) {
+			const def = definitions.get(path)
+			if (!def) throw new Error(`overlay writable ${path}: not defined`)
+			const { readOnly: _readOnly, ...writable } = def
+			definitions.set(path, writable)
 		}
 	}
 	return { header: file.header, definitions }

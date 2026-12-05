@@ -33,6 +33,22 @@ describe('read-only paths', () => {
 	})
 })
 
+describe('send pans', () => {
+	test.each([
+		'/ch/40/send/16/pan',
+		'/ch/1/send/9/pan',
+		'/ch/13/send/12/pan',
+		'/aux/8/send/16/pan',
+		'/ch/40/send/1/pan',
+	])('a Set on %s changes the pan', async (path) => {
+		const logged = emulator.waitFor({ address: path, direction: 'in' })
+		client.send(path, { type: 'f', value: 37 })
+
+		expect(await logged).not.toHaveProperty('problem')
+		expect(emulator.get(path).value).toBe(37)
+	})
+})
+
 describe('ignored Sets', () => {
 	test.each([
 		['a number on a string', '/ch/1/name', { type: 'i', value: 3 }],
