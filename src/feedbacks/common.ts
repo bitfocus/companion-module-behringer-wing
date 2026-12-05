@@ -97,7 +97,7 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 	// Warn once per feedback, not on every check
 	const loggedSendWarnings = new Map<string, string>()
 
-	/** @returns whether the event's send exists; logs a warning for a missing one when it changes. */
+	// Also logs a missing send's warning, once per change
 	const isValidSend = (event: CompanionFeedbackInfo): boolean => {
 		const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
 		const warning = ActionUtil.getInvalidSendWarning(src, dest)
