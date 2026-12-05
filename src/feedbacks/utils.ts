@@ -1,4 +1,6 @@
 import type {
+	CompanionAdvancedFeedbackDefinition,
+	CompanionAdvancedFeedbackResult,
 	CompanionBooleanFeedbackDefinition,
 	CompanionFeedbackDefinitionBase,
 	CompanionFeedbackInfo,
@@ -29,6 +31,7 @@ export enum FeedbackId {
 	Talkback = 'talkback',
 	TalkbackAssign = 'talkback-assign',
 	InsertOn = 'insert-on',
+	StripLook = 'strip-look',
 	MainAltSwitch = 'main-alt-switch',
 	ActiveScene = 'active-scene',
 	SofActive = 'sof-active',
@@ -65,6 +68,13 @@ export type WingValueFeedbackDefinition = Omit<CompanionValueFeedbackDefinition,
 	paths: (event: CompanionFeedbackInfo) => string[]
 	/** Called to get the feedback value, with the paths returned by `paths` for the current options */
 	callback: (event: CompanionFeedbackInfo, paths: string[]) => JsonValue
+}
+
+export type WingAdvancedFeedbackDefinition = Omit<CompanionAdvancedFeedbackDefinition, 'callback' | 'unsubscribe'> & {
+	/** The desk paths the feedback style depends on, for the given options */
+	paths: (event: CompanionFeedbackInfo) => string[]
+	/** Called to get the button style, with the paths returned by `paths` for the current options */
+	callback: (event: CompanionFeedbackInfo, paths: string[]) => CompanionAdvancedFeedbackResult
 }
 
 /**
@@ -116,6 +126,15 @@ export function createValueFeedback(
 	ctx: FeedbackContext,
 	definition: WingValueFeedbackDefinition,
 ): CompanionValueFeedbackDefinition {
+	const { paths, callback, ...rest } = definition
+	return { ...rest, ...withSubscriptions(ctx, paths, callback) }
+}
+
+/** Create an advanced feedback that keeps its path subscriptions in sync with its options. */
+export function createAdvancedFeedback(
+	ctx: FeedbackContext,
+	definition: WingAdvancedFeedbackDefinition,
+): CompanionAdvancedFeedbackDefinition {
 	const { paths, callback, ...rest } = definition
 	return { ...rest, ...withSubscriptions(ctx, paths, callback) }
 }

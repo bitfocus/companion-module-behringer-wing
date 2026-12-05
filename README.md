@@ -21,6 +21,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 
 ### Added
 
+- "Strip Look" feedback gives a button the colour and name of a channel, aux, bus, matrix, main or DCA, and follows changes on the console. It can apply the colour, the name or both, and picks black or white text to stay readable (#333)
 - "Fader Level" and "Send Level" feedbacks are true when a fader or send is above, below or at a level in dB (#205)
 - "Console Port" advanced option, to connect to the WING Emulator instead of a console
 - Status variables `last_msg_received_timestamp`, `last_msg_path` and `last_msg_value` for the last message received from the console
