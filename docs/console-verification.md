@@ -177,8 +177,8 @@ After a check on a real console, set the Status, add the model to Tested console
 
 | Action              | Variant   | Status   | Tested consoles | Latest firmware |
 | ------------------- | --------- | -------- | --------------- | --------------- |
-| Set Main/Alt Switch | Main, Alt | Verified | Compact, Rack   | 3.1             |
-| Set Main/Alt Switch | Toggle    | Verified | Compact         | 3.1             |
+| Set Global Main/Alt | Main, Alt | Verified | Compact, Rack   | 3.1             |
+| Set Global Main/Alt | Toggle    | Verified | Compact         | 3.1             |
 
 ### Matrix
 
@@ -268,10 +268,10 @@ After a check on a real console, set the Status, add the model to Tested console
 
 ### IO
 
-| Feedback              | Variant | Status       | Tested consoles | Latest firmware |
-| --------------------- | ------- | ------------ | --------------- | --------------- |
-| Main/Alt Input Source |         | Not verified |                 |                 |
-| AES Status            |         | Partly       | Full/Compact    | unknown         |
+| Feedback        | Variant | Status       | Tested consoles | Latest firmware |
+| --------------- | ------- | ------------ | --------------- | --------------- |
+| Global Main/Alt |         | Not verified |                 |                 |
+| AES Status      |         | Partly       | Full/Compact    | unknown         |
 
 ### OSC
 

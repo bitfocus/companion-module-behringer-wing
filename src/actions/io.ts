@@ -8,7 +8,7 @@ import { num, setter } from './factories.js'
 import { GetDropdown } from '../choices/common.js'
 
 export enum IoActionId {
-	MainAltSwitch = 'main-alt-swtich',
+	MainAltSwitch = 'main-alt-switch',
 }
 
 export function createIoActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions {
@@ -16,8 +16,8 @@ export function createIoActions(self: InstanceBaseExt<WingConfig>): CompanionAct
 
 	const actions: { [id in IoActionId]: CompanionActionWithCallback | undefined } = {
 		[IoActionId.MainAltSwitch]: setter(send, {
-			name: 'Set Main/Alt Switch',
-			description: 'Sets the desk to use the configured main/alt input sources.',
+			name: 'Set Global Main/Alt',
+			description: 'Set the console-wide switch between the main and alt inputs.',
 			options: [
 				GetDropdown('Selection', 'sel', [
 					getIdLabelPair('1', 'Alt'),
