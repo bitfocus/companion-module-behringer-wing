@@ -21,6 +21,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 
 ### Added
 
+- "Strip Look" feedback gives a button the colour and name of a channel, aux, bus, matrix, main or DCA, and follows changes on the console. It can apply the colour, the name or both, and picks black or white text to stay readable, which you can turn off to keep the button's own text colour (#333)
 - "Fader Level" and "Send Level" feedbacks are true when a fader or send is above, below or at a level in dB (#205)
 - "Fade Running" feedback is true while a fade started by this module (a level with a fade time) is still running on a fader or send, or on any target, so a button can show it is busy (#341)
 - "Console Port" advanced option, to connect to the WING Emulator instead of a console
@@ -35,6 +36,8 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - "OSC Value Matches" and "OSC Value" feedbacks react to the value at any console path: compare it to a number or text, or use it in expressions. "Read OSC Value" action gets the value at a path and returns it as the action result, e.g. for a custom variable. See "OSC" in the help
 - "Set OSC Value", "Adjust OSC Value", "Undo OSC Adjust", "Store OSC Value" and "Restore OSC Value" actions set, adjust, store and restore the number at any console path, with optional fades. They share their stored values and undo with the dedicated actions, so Store OSC Value on `/ch/1/fdr` can be restored by Restore Level on Ch 1. Numbers only, no clamping. See "OSC" in the help
 - "Processing On" feedback is true while a strip's gate, dynamics, EQ, low cut, high cut, phase invert or 48 V phantom power is on. Gate, low cut and high cut exist on channels only, 48 V on channels and auxes (following the strip's input source). A process the strip doesn't have reads as false and logs a warning (#334)
+- "Changed Since Stored" feedback is true when a level, gain or OSC Value has moved away from what its Store action saved, so a button shows that Restore would change something. It is false while nothing is stored and after Restore (#340)
+- "Strip Selected" feedback is true while the chosen channel, aux, bus, main or matrix is the strip selected on the console, so a row of "Set Selected" buttons shows the current selection (#335)
 - "Connection State" feedback shows whether the module is connected, still connecting or timed out, or connected to a console of another model than the configured one. The model comes from the console's own identity reply
 
 ### Changed

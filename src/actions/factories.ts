@@ -77,6 +77,7 @@ export interface FamilyContext {
 	transitions: WingTransitions
 	ensureLoaded: (path: string) => void
 	logger: ModuleLogger | undefined
+	onStoredChange?: () => void
 }
 
 /** Keeps a value within `min`..`max`, as the console does. */
@@ -155,6 +156,7 @@ export function numericFamily(ctx: FamilyContext, f: NumericFamily): Record<Fami
 			const stored = StateUtil.getValueFromKey(cmd, state)
 			if (stored === undefined) return ctx.logger?.warn(`${f.text.restore.name} skipped: nothing stored for ${cmd}`)
 			run(cmd, event, stored)
+			ctx.onStoredChange?.()
 		}),
 	}
 
@@ -175,7 +177,10 @@ export function numericFamily(ctx: FamilyContext, f: NumericFamily): Record<Fami
 		store: {
 			...f.text.store,
 			options: [...f.targetOptions],
-			callback: withPath((cmd) => StateUtil.storeValueForCommand(cmd, state)),
+			callback: withPath((cmd) => {
+				StateUtil.storeValueForCommand(cmd, state)
+				ctx.onStoredChange?.()
+			}),
 			...subscription,
 		},
 		restore: f.restoreSubscribes ? { ...restore, ...subscription } : restore,

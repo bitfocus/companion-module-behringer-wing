@@ -11,6 +11,7 @@ import { fadeTo, getNumberWithVariables, getOscPath, getStringWithVariables } fr
 import { getTextField } from '../choices/common.js'
 import { FadeDurationChoice } from '../choices/fades.js'
 import { StateUtil } from '../state/index.js'
+import { FeedbackId } from '../feedbacks/utils.js'
 
 export enum OscActionId {
 	SendOsc = 'send-osc',
@@ -232,6 +233,7 @@ export function createOscActions(self: InstanceBaseExt<WingConfig>): CompanionAc
 				const current = await numberAt(path)
 				if (current === undefined) return noNumber('Store OSC Value', path)
 				StateUtil.storeValueWithKey(path, stateHandler.state!, current)
+				self.checkFeedbacks(FeedbackId.ChangedSinceStored)
 			}),
 			...subscription,
 		},
@@ -244,6 +246,7 @@ export function createOscActions(self: InstanceBaseExt<WingConfig>): CompanionAc
 				const stored = StateUtil.getValueFromKey(path, state)
 				if (stored === undefined) return logger?.warn(`Restore OSC Value skipped: nothing stored for ${path}`)
 				fadeTo(path, event, state, transitions, StateUtil.getOscValue(path, state).number, stored, false)
+				self.checkFeedbacks(FeedbackId.ChangedSinceStored)
 			}),
 			...subscription,
 		},
