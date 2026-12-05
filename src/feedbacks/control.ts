@@ -13,6 +13,13 @@ import { createFeedback, FeedbackId, getFeedbackContext, stateMatchesNumberOptio
 export function createControlFeedbacks(self: InstanceBaseExt<WingConfig>): CompanionFeedbackDefinitions {
 	const ctx = getFeedbackContext(self)
 	const { state } = ctx
+	const selectableStrips = [
+		...state.namedChoices.channels,
+		...state.namedChoices.auxes,
+		...state.namedChoices.busses,
+		...state.namedChoices.mains,
+		...state.namedChoices.matrices,
+	]
 
 	return {
 		[FeedbackId.GpioState]: createFeedback(ctx, {
@@ -67,6 +74,20 @@ export function createControlFeedbacks(self: InstanceBaseExt<WingConfig>): Compa
 				const channelIndex = ActionUtil.getStripIndexFromString(channel)
 				const currentSelectedIndex = StateUtil.getNumberFromState(cmd, state)
 				return currentSelectedIndex === channelIndex
+			},
+		}),
+		[FeedbackId.StripSelected]: createFeedback(ctx, {
+			type: 'boolean',
+			name: 'Strip Selected',
+			description: 'React to the channel strip selected on the console',
+			options: [GetDropdown('Channel', 'channel', selectableStrips)],
+			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
+			paths: () => [Desk.selectedIndex],
+			callback: (event, [cmd]) => {
+				const selected = state.get(cmd)?.[0]
+				if (!selected) return false
+				const channel = ActionUtil.getStringWithVariables(event, 'channel')
+				return ActionUtil.getStripIndexFromSelidx(selected) === ActionUtil.getStripIndexFromString(channel)
 			},
 		}),
 	}

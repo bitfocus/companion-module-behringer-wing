@@ -1,4 +1,6 @@
 import type {
+	CompanionAdvancedFeedbackDefinition,
+	CompanionAdvancedFeedbackResult,
 	CompanionBooleanFeedbackDefinition,
 	CompanionFeedbackDefinitionBase,
 	CompanionFeedbackInfo,
@@ -30,12 +32,16 @@ export enum FeedbackId {
 	Talkback = 'talkback',
 	TalkbackAssign = 'talkback-assign',
 	InsertOn = 'insert-on',
+	ProcessingOn = 'processing-on',
+	StripLook = 'strip-look',
 	MainAltSwitch = 'main-alt-switch',
 	ActiveScene = 'active-scene',
 	SofActive = 'sof-active',
+	StripSelected = 'strip-selected',
 	FxTempo = 'fx-tempo',
 	OscValueMatches = 'osc-value-matches',
 	OscValue = 'osc-value',
+	ChangedSinceStored = 'changed-since-stored',
 	ConnectionState = 'connection-state',
 }
 
@@ -67,6 +73,11 @@ export type WingValueFeedbackDefinition = Omit<CompanionValueFeedbackDefinition,
 	paths: (event: CompanionFeedbackInfo) => string[]
 	/** Called to get the feedback value, with the paths returned by `paths` for the current options */
 	callback: (event: CompanionFeedbackInfo, paths: string[]) => JsonValue
+}
+
+export type WingAdvancedFeedbackDefinition = Omit<CompanionAdvancedFeedbackDefinition, 'callback' | 'unsubscribe'> & {
+	paths: (event: CompanionFeedbackInfo) => string[]
+	callback: (event: CompanionFeedbackInfo, paths: string[]) => CompanionAdvancedFeedbackResult
 }
 
 /**
@@ -118,6 +129,14 @@ export function createValueFeedback(
 	ctx: FeedbackContext,
 	definition: WingValueFeedbackDefinition,
 ): CompanionValueFeedbackDefinition {
+	const { paths, callback, ...rest } = definition
+	return { ...rest, ...withSubscriptions(ctx, paths, callback) }
+}
+
+export function createAdvancedFeedback(
+	ctx: FeedbackContext,
+	definition: WingAdvancedFeedbackDefinition,
+): CompanionAdvancedFeedbackDefinition {
 	const { paths, callback, ...rest } = definition
 	return { ...rest, ...withSubscriptions(ctx, paths, callback) }
 }
