@@ -38,7 +38,7 @@ export function sourceGroupSizes(model: ModelSpec): Record<string, number> {
 }
 
 /** An expression may give the destinations as one comma-separated text instead of a list. */
-function destinationGroups(event: CompanionActionInfo): string[] {
+export function destinationGroups(event: CompanionActionInfo): string[] {
 	const raw = event.options.to
 	const groups = Array.isArray(raw) ? raw.map(String) : optionToString(raw).split(',')
 	return [...new Set(groups.map((group) => group.trim()).filter((group) => group !== ''))]

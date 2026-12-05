@@ -51,6 +51,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - "Set Send Level", "Set Send Panorama", "Set Send Mute" and "Set Send Tap" take one or more sources. Existing buttons are upgraded (#372)
 - "Set Source Name", "Set Source Colour", "Set Source Icon" and "Set Source Tags" actions set one input source (#379)
 - "Source Setup" presets name a whole input source group in one press, e.g. A1–A48 or Dante 1–Dante 64 (#379)
+- "Route Outputs" action patches a range of sources to one or more output groups, e.g. AES50 A 1–48 to USB 1–48 (#381)
 
 ### Changed
 

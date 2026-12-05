@@ -57,6 +57,7 @@ const categoryLookup = {
 	'main.ts': 'Main',
 	'matrix.ts': 'Matrix',
 	'osc.ts': 'OSC',
+	'route-outputs.ts': 'IO',
 	'source-settings.ts': 'IO',
 	'usbplayer.ts': 'USB Player',
 }
