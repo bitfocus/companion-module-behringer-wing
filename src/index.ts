@@ -119,7 +119,6 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 		this.setFeedbackDefinitions(GetFeedbacksList(this))
 	}
 
-	// configUpdated runs this again without unsubscribing, so discovery keeps its socket and known devices.
 	private setupDeviceDetector(): void {
 		this.deviceDetector = WingDeviceDetectorInstance
 		if (this.logger !== undefined) {
@@ -130,13 +129,10 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 		this.deviceDetector.on('no-device-detected', this.onNoDeviceDetected)
 	}
 
-	// The detector is shared by all instances, so remove only what this instance added.
 	private releaseDeviceDetector(): void {
 		if (!this.deviceDetector) return
 		this.deviceDetector.off('no-device-detected', this.onNoDeviceDetected)
-		if (this.logger !== undefined) {
-			this.deviceDetector.removeLogger(this.logger)
-		}
+		this.deviceDetector.removeLogger()
 		this.deviceDetector.unsubscribe(this.id)
 		this.deviceDetector = undefined
 	}

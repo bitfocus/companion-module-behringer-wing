@@ -121,7 +121,7 @@ it('processes no message still waiting in the debounce once the module stops', a
 	expect(process).not.toHaveBeenCalled()
 })
 
-// The device detector is shared by all module instances, so whatever one instance hangs on it outlives that instance.
+// The device detector is a module-level singleton, so whatever an instance hangs on it outlives the instance.
 it('leaves one device detector listener across config saves and none once the module stops', async () => {
 	useIntegrationTimers()
 	const detector = WingDeviceDetectorInstance as WingDeviceDetector

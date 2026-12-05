@@ -99,19 +99,15 @@ describe('WingDeviceDetector', () => {
 		expect(noDevice).not.toHaveBeenCalled()
 	})
 
-	it('logs to a remaining logger once another instance removes its own', () => {
-		const first = createLogger()
-		const second = createLogger()
-		detector.addLogger(first)
-		detector.addLogger(second)
-		detector.removeLogger(second)
+	it('stops logging once the logger is removed', () => {
+		const logger = createLogger()
+		detector.addLogger(logger)
 		announce('192.168.1.20', 'FOH')
-		expect(first.info).toHaveBeenCalledOnce()
-		expect(second.info).not.toHaveBeenCalled()
+		expect(logger.info).toHaveBeenCalledOnce()
 
-		detector.removeLogger(first)
+		detector.removeLogger()
 		announce('192.168.1.30', 'Stage')
-		expect(first.info).toHaveBeenCalledOnce()
+		expect(logger.info).toHaveBeenCalledOnce()
 	})
 
 	it('reopens the port after a socket error', () => {
