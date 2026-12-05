@@ -4,7 +4,15 @@ import { startModuleHost, type ModuleHost } from '../../test/harness/module-host
 import type { ConsoleModel } from './console.ts'
 import { readDefinitions } from './definitions.ts'
 import { openOscClient, type OscClient, type Reading } from './osc-client.ts'
-import { planCases, selectCases, type CaseStep, type LiveCase, type Options, type Selection } from './plan.ts'
+import {
+	planCases,
+	selectCases,
+	type CaseStep,
+	type LiveCase,
+	type Options,
+	type Selected,
+	type Selection,
+} from './plan.ts'
 import type { Sandbox } from './sandbox.ts'
 import type { SnapshotStore } from './snapshot.ts'
 
@@ -30,7 +38,7 @@ export interface CaseResult {
 	/** Warnings and errors the module logged while the case ran on the console. */
 	logs: string[]
 	/** Reported apart from the status: whether the matching feedback showed the value afterwards. */
-	feedback?: 'followed' | 'did not follow'
+	feedback?: 'followed' | 'did not follow' | 'did not follow on the Emulator either'
 	durationMs: number
 }
 
@@ -157,6 +165,8 @@ function deltaSign(before: string | undefined): number {
 interface Expectation {
 	steps: { step: CaseStep; options: Options; values: Map<string, string> }[]
 	error?: string
+	/** A feedback that stays false on the Emulator too is a wrong match, not a finding about the console. */
+	feedback?: { options: Options; onEmulator: boolean }
 }
 
 async function seedOracle(oracle: Oracle, readings: Reading[]): Promise<void> {
@@ -181,11 +191,35 @@ async function expectOnOracle(oracle: Oracle, planned: LiveCase, readings: Readi
 		}
 		return { steps }
 	}
-	const first = await pressAll()
+	let expectation = await pressAll()
 	const onlyStep = planned.steps.length === 1 ? planned.steps[0] : undefined
-	const changedNothing = readings.every((r) => first.steps[0]?.values.get(r.path) === r.ascii)
-	if (!first.error && onlyStep?.alternative && changedNothing) return pressAll(onlyStep.alternative)
-	return first
+	const changedNothing = readings.every((r) => expectation.steps[0]?.values.get(r.path) === r.ascii)
+	if (!expectation.error && onlyStep?.alternative && changedNothing) expectation = await pressAll(onlyStep.alternative)
+
+	const pressed = expectation.steps.at(-1)?.options
+	if (planned.feedback && pressed && !expectation.error) {
+		const options = { ...planned.feedback.options }
+		for (const key of Object.keys(options)) if (key in pressed) options[key] = pressed[key]
+		const placed = oracle.host.placeFeedback(planned.feedback.feedbackId, options)
+		await oracle.host.advance(SETTLE_MS * 2)
+		expectation.feedback = { options, onEmulator: placed.value === true }
+	}
+	return expectation
+}
+
+/** The plan `--list` prints: the module's definitions for the model come from a module on a throwaway Emulator. */
+export async function planOnly(model: ConsoleModel, sandbox: Sandbox, selection: Selection): Promise<Selected> {
+	const emulator = await startEmulator({ model })
+	try {
+		const moduleHost = await startHost(emulator.port, '127.0.0.1', model)
+		try {
+			return selectCases(planCases(readDefinitions(moduleHost.instance), sandbox), selection)
+		} finally {
+			await moduleHost.stop()
+		}
+	} finally {
+		await emulator.stop()
+	}
 }
 
 /**
@@ -342,10 +376,12 @@ async function runCase(
 		)
 
 		let feedback: CaseResult['feedback']
-		if (planned.feedback && !failure) {
-			const placed = target.placeFeedback(planned.feedback.feedbackId, planned.feedback.options)
-			await target.advance(SETTLE_MS * 2)
-			feedback = placed.value === true ? 'followed' : 'did not follow'
+		if (planned.feedback && expectation.feedback && !failure) {
+			if (expectation.feedback.onEmulator) {
+				const placed = target.placeFeedback(planned.feedback.feedbackId, expectation.feedback.options)
+				await target.advance(SETTLE_MS * 2)
+				feedback = placed.value === true ? 'followed' : 'did not follow'
+			} else feedback = 'did not follow on the Emulator either'
 		}
 
 		const extra = feedback ? { feedback } : {}

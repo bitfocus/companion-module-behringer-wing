@@ -7,3 +7,4 @@ DEBUG-*
 /dist
 /.vscode
 /definitions-dump
+/.scratch/live-runs/

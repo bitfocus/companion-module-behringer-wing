@@ -33,7 +33,7 @@ const OVERRIDES: Record<string, Override> = {
 	'set-solo': { tier: 'disruptive', reason: MONITORING },
 	'clear-solo': { tier: 'disruptive', reason: 'sets solo on every strip, far outside the Sandbox' },
 
-	'send-osc': { options: (s) => ({ path: fader(s), type: 'f', value: '-12' }) },
+	'send-osc': { options: (s) => ({ path: fader(s), type: 'float', value: '-12' }), docVariants: { '': 'Float' } },
 	'read-osc-value': { options: (s) => ({ path: fader(s) }), skip: 'sends no Set; only its variable shows a result' },
 	'set-osc-value': { options: (s) => ({ path: fader(s), value: -12 }) },
 	'adjust-osc-value': { options: (s) => ({ path: fader(s), delta: 6 }) },
