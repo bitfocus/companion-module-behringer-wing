@@ -25,7 +25,6 @@ const CONSOLE_COLORS: Readonly<Record<number, Rgb>> = {
 	18: [190, 190, 190], // Light Gray
 }
 
-/** WCAG relative luminance of an sRGB colour, 0 (black) to 1 (white). */
 function luminance([r, g, b]: Rgb): number {
 	const linear = (c: number): number => {
 		const s = c / 255
@@ -34,10 +33,7 @@ function luminance([r, g, b]: Rgb): number {
 	return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
 }
 
-/**
- * Map a console colour index to a background colour and a readable text colour.
- * @returns undefined for an index the console palette does not have
- */
+/** @returns undefined for an index the console palette does not have */
 export function consoleColorStyle(index: number): { bgcolor: number; color: number } | undefined {
 	const rgb = CONSOLE_COLORS[index]
 	if (!rgb) return undefined
@@ -47,8 +43,6 @@ export function consoleColorStyle(index: number): { bgcolor: number; color: numb
 }
 
 /**
- * Build the button style for a strip's colour index and name.
- * @param show which parts of the look to apply
  * @param textColor whether the colour also sets a contrasting text colour
  * @returns only the style properties that are known and selected
  */

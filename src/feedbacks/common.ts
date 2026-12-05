@@ -70,7 +70,7 @@ const levelComparisonOptions = [
 	GetNumberField('Level (dB)', 'level', -144, 10, 0.1, 0, true, '-144 dB means the fader is fully down'),
 ]
 
-/** Colour and name paths of a strip: the shown ones where the strip has them, so linked sources count. */
+// Prefer the shown colour and name, so a linked source's look counts
 function getStripLookPaths(sel: string, show: string): { color?: string; name?: string } {
 	return {
 		color: show === 'name' ? undefined : (resolveSel(sel, 'shownColor') ?? resolveSel(sel, 'color')),

@@ -73,9 +73,7 @@ export type WingValueFeedbackDefinition = Omit<CompanionValueFeedbackDefinition,
 }
 
 export type WingAdvancedFeedbackDefinition = Omit<CompanionAdvancedFeedbackDefinition, 'callback' | 'unsubscribe'> & {
-	/** The desk paths the feedback style depends on, for the given options */
 	paths: (event: CompanionFeedbackInfo) => string[]
-	/** Called to get the button style, with the paths returned by `paths` for the current options */
 	callback: (event: CompanionFeedbackInfo, paths: string[]) => CompanionAdvancedFeedbackResult
 }
 
@@ -132,7 +130,6 @@ export function createValueFeedback(
 	return { ...rest, ...withSubscriptions(ctx, paths, callback) }
 }
 
-/** Create an advanced feedback that keeps its path subscriptions in sync with its options. */
 export function createAdvancedFeedback(
 	ctx: FeedbackContext,
 	definition: WingAdvancedFeedbackDefinition,
