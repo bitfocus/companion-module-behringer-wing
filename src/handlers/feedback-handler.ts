@@ -1,5 +1,5 @@
 import EventEmitter from 'events'
-import debounceFn from 'debounce-fn'
+import debounceFn, { type DebouncedFunction } from 'debounce-fn'
 import type { FeedbackId } from '../feedbacks/index.js'
 import type { OscMessage } from 'osc'
 import { WingSubscriptions } from '../state/index.js'
@@ -11,7 +11,7 @@ import type { ModuleLogger } from '@companion-module/base'
  */
 export class FeedbackHandler extends EventEmitter {
 	private readonly messageFeedbacks = new Set<FeedbackId>()
-	private readonly debounceMessageFeedbacks: () => void
+	private readonly debounceMessageFeedbacks: DebouncedFunction<[], void>
 	private logger: ModuleLogger | undefined
 
 	subscriptions?: WingSubscriptions
@@ -70,5 +70,10 @@ export class FeedbackHandler extends EventEmitter {
 		}
 
 		this.emit('poll-request', paths)
+	}
+
+	destroy(): void {
+		this.debounceMessageFeedbacks.cancel()
+		this.messageFeedbacks.clear()
 	}
 }
