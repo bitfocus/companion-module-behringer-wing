@@ -196,9 +196,11 @@ export function createControlActions(self: InstanceBaseExt<WingConfig>): Compani
 			],
 			callback: async (event) => {
 				const channel = ActionUtil.getStringWithVariables(event, 'channel')
-				// convert channel to index
 				const channelIndex = ActionUtil.getStripIndexFromString(channel)
-				// send the SOF command with the channel index
+				if (channelIndex <= 0) {
+					self.logger?.warn(`Set Selected skipped: ${channel || 'no selection'} is not a strip`)
+					return
+				}
 				await send(Desk.selectedIndex, channelIndex)
 			},
 		},

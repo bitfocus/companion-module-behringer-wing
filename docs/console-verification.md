@@ -317,6 +317,7 @@ These checks are planned or asked for in an issue or PR, and have no result yet.
 - **Scene Changed** ([#343](https://github.com/bitfocus/companion-module-behringer-wing/issues/343)): does the WING expose unsaved scene changes over OSC at all.
 - **Level expressions at -oo** ([#389](https://github.com/bitfocus/companion-module-behringer-wing/issues/389)): the level fields of Set Level, Set Send Level, Set Direct Input Level and the monitor level actions allow invalid values, on the assumption that Companion then passes the text `-oo` from an expression such as `$(wing:ch2_level)` on to the action instead of skipping it. Not tried in Companion.
 - **Upgraded Send Mute and Global Main/Alt expressions** ([#389](https://github.com/bitfocus/companion-module-behringer-wing/issues/389)): the upgrade inverts an expression-mode "Mute" or "Selected" option to `(<old expression>) == 0 ? '1' : '0'`, on the assumption that Companion's `==` compares a text `'0'` and the number `0` as equal, and that the dropdown accepts the resulting text. Import a v2.3.1 page with both feedbacks driven by a variable and check that they still light as before.
+- **Padded strip ids from expressions** ([#389](https://github.com/bitfocus/companion-module-behringer-wing/issues/389)): dropdowns whose choices are all strips allow invalid values, on the assumption that Companion then passes an expression's `/ch/01` on to the action or feedback, which reads it as `/ch/1`, instead of skipping it. Not tried in Companion.
 
 New feedback PRs, all drafts:
 

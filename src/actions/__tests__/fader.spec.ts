@@ -19,6 +19,7 @@ describe('Fader actions', () => {
 			['/mtx/4', '/mtx/4/fdr'],
 			['/main/1', '/main/1/fdr'],
 			['/dca/16', '/dca/16/fdr'],
+			['/ch/01', '/ch/1/fdr'],
 		])('sets the fader of %s', async (sel, path) => {
 			await h.run(CommonActions.SetFader, { sel, level: -5, ...instant })
 			expect(h.fake.sent).toEqual([{ path, value: -5 }])

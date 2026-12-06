@@ -9,6 +9,7 @@ import type {
 } from '@companion-module/base'
 import { FadeDurationChoice } from './fades.js'
 import { getIdLabelPair } from '../choices/utils.js'
+import { parseStrip } from '../paths/strip.js'
 
 export function GetCheckbox(
 	label: string,
@@ -89,6 +90,7 @@ export function GetDropdown(
 			choices: choices,
 			tooltip: tooltip,
 			expressionDescription: GetChoiceIdDescription(choices),
+			...(choices.every((choice) => parseStrip(String(choice.id))) && { allowInvalidValues: true }),
 		}
 	}
 }

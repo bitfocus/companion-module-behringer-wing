@@ -150,6 +150,16 @@ describe('option fields', () => {
 		expect(GetDropdown('L', 'x', [])).toMatchObject({ default: '', choices: [] })
 	})
 
+	it('lets an expression give a padded strip id such as /ch/01 when every choice is a strip', () => {
+		const strips = [
+			{ id: '/ch/1', label: 'Ch 1' },
+			{ id: '/bus/16', label: 'Bus 16' },
+		]
+		expect(GetDropdown('Selection', 'sel', strips).allowInvalidValues).toBe(true)
+		expect(GetDropdown('Selection', 'sel', [...strips, { id: 'off', label: 'Off' }]).allowInvalidValues).toBeFalsy()
+		expect(GetDropdown('L', 'x', [{ id: 'a', label: 'A' }]).allowInvalidValues).toBeFalsy()
+	})
+
 	it('hides the fade algorithm until a duration is set, combined with the caller condition', () => {
 		const [, algorithm, type] = FadeDurationChoice('$(options:on) == 1')
 		expect(algorithm.isVisibleExpression).toBe('$(options:fadeDuration) > 0 && ($(options:on) == 1)')
