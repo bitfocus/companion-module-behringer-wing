@@ -522,7 +522,12 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 			options: [
 				GetDropdown('Selection', 'sel', mainAssignSources),
 				GetDropdown('Main', 'main', state.namedChoices.mains),
-				GetCheckbox('Invert', 'invert', false, 'Be true while the strip is not audible'),
+				GetCheckbox(
+					'Invert',
+					'invert',
+					false,
+					"Be true while the strip is not audible. Unlike Companion's own Invert, this stays false while the strip's state is still unknown.",
+				),
 			],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			paths: (event) => {
