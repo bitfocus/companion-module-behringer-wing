@@ -322,7 +322,6 @@ These checks are planned or asked for in an issue or PR, and have no result yet.
 
 New feedback PRs, all drafts:
 
-- **Strip Look** ([#348](https://github.com/bitfocus/companion-module-behringer-wing/pull/348)): the RGB values for colours 1–18 are estimates; buses read `col` and `name` instead of `$col` and `$name`.
 - **Processing On** ([#349](https://github.com/bitfocus/companion-module-behringer-wing/pull/349)): whether `in/set/$vph` updates when phantom power is switched on the input source. A probe on the test Compact saw `/ch/4/in/set/$vph` events for a local input; not checked through the feedback.
 - **Strip Selected** ([#350](https://github.com/bitfocus/companion-module-behringer-wing/pull/350)): that get replies are 1-based and pushed events 0-based. A probe on the test Compact found the get's int one lower than the set for `selidx`; pushed events were not checked.
 - **At unity and At -oo** ([#351](https://github.com/bitfocus/companion-module-behringer-wing/pull/351)): no check named in the PR; "at unity" should allow for the console's rounding ([#336](https://github.com/bitfocus/companion-module-behringer-wing/issues/336)).
