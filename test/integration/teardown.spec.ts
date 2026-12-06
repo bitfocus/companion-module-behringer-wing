@@ -7,6 +7,7 @@ import { startEmulator } from '../../emulator/src/index.ts'
 import { startFakeHost, useIntegrationTimers } from './fake-host.ts'
 import { ConnectionHandler } from '../../src/handlers/connection-handler.ts'
 import { WingDeviceDetector, WingDeviceDetectorInstance } from '../../src/handlers/device-detector.ts'
+import { FeedbackId } from '../../src/feedbacks/utils.ts'
 
 interface Refable {
 	hasRef?: () => boolean
@@ -138,4 +139,29 @@ it('leaves one device detector listener across config saves and none once the mo
 
 	expect(detector.listenerCount('no-device-detected')).toBe(0)
 	expect(warn).not.toHaveBeenCalled()
+})
+
+it('sends no state update or feedback check still waiting in a debounce once the module stops', async () => {
+	useIntegrationTimers()
+	const emulator = await startEmulator()
+	const host = await startFakeHost({ consolePort: emulator.port })
+	await host.until(() => host.status.status === InstanceStatus.Ok)
+	const stateHandler = host.instance.stateHandler!
+	const feedbackHandler = host.instance.feedbackHandler!
+	feedbackHandler.subscriptions!.subscribe('/ch/1/mute', 'fb', FeedbackId.Mute)
+	const update = vi.fn()
+	const check = vi.fn()
+	stateHandler.on('update', update)
+	feedbackHandler.on('check-feedbacks', check)
+
+	stateHandler.requestUpdate()
+	feedbackHandler.processMessage(new Set([{ address: '/ch/1/mute', args: [{ type: 'i', value: 1 }] }]))
+	check.mockClear()
+	feedbackHandler.processMessage(new Set([{ address: '/ch/1/mute', args: [{ type: 'i', value: 0 }] }]))
+	await host.stop()
+	await emulator.stop()
+	await vi.advanceTimersByTimeAsync(3000)
+
+	expect(update).not.toHaveBeenCalled()
+	expect(check).not.toHaveBeenCalled()
 })

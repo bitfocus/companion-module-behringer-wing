@@ -96,7 +96,8 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 		this.debounceHandleMessages.cancel()
 		this.messages.clear()
 		this.connection?.close()
-		this.stateHandler?.clearState()
+		this.stateHandler?.destroy()
+		this.feedbackHandler?.destroy()
 		this.oscForwarder?.close()
 		this.oscForwarder = undefined
 		this.variableHandler?.destroy()
