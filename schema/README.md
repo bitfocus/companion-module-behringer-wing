@@ -9,6 +9,10 @@ The WING parameter tree as data: every path with its type, range, steps, enum it
 | `definitions.ts`         | `loadSchema()`, which reads both files.      |
 | `generate.ts`            | Writes `wing-definitions.jsonl` from libwing |
 
+## Attribution
+
+`wing-definitions.jsonl` is derived from the parameter map (`propmap.jsonl` and `src/propmap.rs`) in [libwing](https://github.com/dannyfiresnake/libwing) 1.0.6 by dannyfiresnake. The crate ships the Apache License 2.0 as its `LICENSE` file, while its `Cargo.toml` declares MIT.
+
 ## Regenerating `wing-definitions.jsonl`
 
 The generator reads a local copy of the [libwing](https://github.com/dannyfiresnake/libwing) crate. It never downloads anything and CI does not run it.
