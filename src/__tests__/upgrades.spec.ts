@@ -413,6 +413,51 @@ describe('upgrade scripts', () => {
 		})
 	})
 
+	describe('the whole chain on a v2.3.1 send that used variables', () => {
+		function upgrade(
+			partial: Partial<CompanionStaticUpgradeProps<WingConfig, undefined>>,
+		): CompanionStaticUpgradeProps<WingConfig, undefined> {
+			const upgraded = props(partial)
+			for (const script of UpgradeScripts) {
+				const result = script(context, upgraded)
+				const updated = new Map(result.updatedActions.map((a) => [a.id, a]))
+				upgraded.actions = upgraded.actions.map((a) => updated.get(a.id) ?? a)
+				const updatedFeedbacks = new Map(result.updatedFeedbacks.map((f) => [f.id, f]))
+				upgraded.feedbacks = upgraded.feedbacks.map((f) => updatedFeedbacks.get(f.id) ?? f)
+			}
+			return upgraded
+		}
+
+		const v231SendOptions = {
+			src: value('/main/1'),
+			dest: value('/bus/1'),
+			mainDest: value('/mtx/2'),
+			send_src_dest_use_variables: value(true),
+			send_src_variables: value('$(internal:custom_src)'),
+			send_dest_variables: value('$(internal:custom_dest)'),
+		}
+
+		it('keeps the variables of a Set Send Level action as From and To', () => {
+			const { actions } = upgrade({
+				actions: [action('set-send-fader', { ...v231SendOptions, level: value(-10) })],
+			})
+			expect(actions[0].options).toEqual({
+				src: { isExpression: true, value: '$(internal:custom_src)' },
+				dest: { isExpression: true, value: '$(internal:custom_dest)' },
+				level: value(-10),
+			})
+		})
+
+		it('keeps the variables of a Send Mute feedback and inverts its Mute', () => {
+			const { feedbacks } = upgrade({ feedbacks: [feedback('send-mute', { ...v231SendOptions, mute: value('1') })] })
+			expect(feedbacks[0].options).toEqual({
+				src: { isExpression: true, value: '$(internal:custom_src)' },
+				dest: { isExpression: true, value: '$(internal:custom_dest)' },
+				mute: value('0'),
+			})
+		})
+	})
+
 	describe('Global Main/Alt', () => {
 		it('moves Set Main/Alt Switch actions to the corrected id and keeps their options', () => {
 			const result = globalMainAltScript(context, props({ actions: [action('main-alt-swtich', { sel: value('1') })] }))
