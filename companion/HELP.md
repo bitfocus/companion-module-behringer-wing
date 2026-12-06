@@ -224,7 +224,7 @@ If you continue to experience issues, you can open an issue on the [GitHub repos
 
 ### Supported Feedbacks
 
-Most feedbacks are boolean feedbacks: they change the button style while their condition is true. "OSC Value" is a value feedback: use it in expressions or local variables. "Strip Look" sets the button style itself, from the strip's console colour and name.
+All feedbacks except "OSC Value" are boolean feedbacks: they change the button style while their condition is true. "OSC Value" is a value feedback: use it in expressions or local variables.
 
 | Category      | Name                 | Description                                                                                       |
 | ------------- | -------------------- | ------------------------------------------------------------------------------------------------- |
@@ -245,7 +245,6 @@ Most feedbacks are boolean feedbacks: they change the button style while their c
 | Common        | Processing On        | React to a process on a strip being switched on. See below.                                       |
 | Common        | Changed Since Stored | React when a level, gain or OSC Value has moved away from what its Store action saved.            |
 | Connection    | Connection State     | React to whether the module talks to the console, and to a console of the configured model.       |
-| Common        | Strip Look           | Give the button the colour and name of a channel, aux, bus, matrix, main or DCA.                  |
 | Configuration | Solo Dim             | React to the dim state of the solo output.                                                        |
 | Configuration | Solo Mono            | React to the mono state of the solo output.                                                       |
 | Configuration | Solo LR Swap         | React to the left-right channel swap state of the solo output.                                    |

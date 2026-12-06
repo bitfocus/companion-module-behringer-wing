@@ -1,9 +1,4 @@
-import type {
-	CompanionAdvancedFeedbackDefinition,
-	CompanionAdvancedFeedbackResult,
-	CompanionBooleanFeedbackDefinition,
-	CompanionOptionValues,
-} from '@companion-module/base'
+import type { CompanionBooleanFeedbackDefinition, CompanionOptionValues } from '@companion-module/base'
 import { GetFeedbacksList } from '../index.js'
 import type { FeedbackId } from '../utils.js'
 import { callbackContext, feedbackEvent, type FakeInstance } from '../../__tests__/mock/instance.js'
@@ -32,23 +27,5 @@ export function getFeedback(fake: FakeInstance, id: FeedbackId): FeedbackRunner 
 		unsubscribe: async (options, instanceId = 'feedback-1') => {
 			await definition.unsubscribe?.(event(options, null, instanceId), callbackContext)
 		},
-	}
-}
-
-export interface AdvancedFeedbackRunner {
-	definition: CompanionAdvancedFeedbackDefinition
-	/** Run the callback as Companion would */
-	run: (
-		options: CompanionOptionValues,
-		previous?: CompanionOptionValues | null,
-	) => Promise<CompanionAdvancedFeedbackResult>
-}
-
-export function getAdvancedFeedback(fake: FakeInstance, id: FeedbackId): AdvancedFeedbackRunner {
-	const definition = GetFeedbacksList(fake.self)[id] as CompanionAdvancedFeedbackDefinition
-	return {
-		definition,
-		run: async (options, previous = null) =>
-			definition.callback({ ...feedbackEvent(id, options, previous), type: 'advanced' }, callbackContext),
 	}
 }
