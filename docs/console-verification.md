@@ -315,6 +315,7 @@ These checks are planned or asked for in an issue or PR, and have no result yet.
 - **Custom Control buttons** ([#314](https://github.com/bitfocus/companion-module-behringer-wing/pull/314), [#19](https://github.com/bitfocus/companion-module-behringer-wing/issues/19)): checks C1–C4, C10 and C12 of the surface research (do native connections carry presses, and in what form; the Rack's model string).
 - **Live Run tool**: how reliably an OSC set reaches the subscription holder as a `$` event (at least 50 sets per path), whether a native TCP connection can observe, and whether a native, blob or node set produces a plain-path event. These decide how the tool detects another client and tests feedbacks.
 - **Scene Changed** ([#343](https://github.com/bitfocus/companion-module-behringer-wing/issues/343)): does the WING expose unsaved scene changes over OSC at all.
+- **Level expressions at -oo** ([#389](https://github.com/bitfocus/companion-module-behringer-wing/issues/389)): the level fields of Set Level, Set Send Level, Set Direct Input Level and the monitor level actions allow invalid values, on the assumption that Companion then passes the text `-oo` from an expression such as `$(wing:ch2_level)` on to the action instead of skipping it. Not tried in Companion.
 
 New feedback PRs, all drafts:
 
