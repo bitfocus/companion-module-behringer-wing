@@ -50,10 +50,7 @@ export class WingTransitions {
 		}
 	}
 
-	/**
-	 * Tell whether a fade is running.
-	 * @param path The faded path, or undefined for any path.
-	 */
+	/** @param path The faded path, or undefined for any path. */
 	public isRunning(path?: string): boolean {
 		return path === undefined ? this.transitions.size > 0 : this.transitions.has(path)
 	}
