@@ -16,6 +16,11 @@ import { Player, Recorder } from '../commands/usbplayer.js'
 
 type SendCommand = ConnectionHandler['sendCommand']
 
+// Sends fail once the connection is closed, which ends the startup requests anyway
+function startupSender(connection: ConnectionHandler): SendCommand {
+	return async (...args) => connection.sendCommand(...args).catch(() => {})
+}
+
 type NameChoices = {
 	channels: DropdownChoice[]
 	auxes: DropdownChoice[]
@@ -266,7 +271,7 @@ export class WingState implements IStoredChannelSubject {
 	public requestNames(self: WingInstance): void {
 		const model = self.model
 		self.logger?.info('Requesting all names...')
-		const sendCommand = self.connection!.sendCommand.bind(self.connection)
+		const sendCommand = startupSender(self.connection!)
 
 		for (let ch = 1; ch <= model.channels; ch++) {
 			void sendCommand(stripPath({ kind: 'ch', index: ch }, 'shownName'))
@@ -299,7 +304,7 @@ export class WingState implements IStoredChannelSubject {
 	 */
 	public async requestAllVariables(self: WingInstance): Promise<void> {
 		const model = self.model
-		const sendCommand = self.connection!.sendCommand.bind(self.connection)
+		const sendCommand = startupSender(self.connection!)
 
 		this.cancelVariableRequests()
 		const groups = loadedVariableGroups(self.config)
