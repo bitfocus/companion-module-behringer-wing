@@ -198,6 +198,7 @@ export class ConnectionHandler extends EventEmitter {
 	 * Close the OSC connection and clean up resources.
 	 */
 	close(): void {
+		this.stopSubscription()
 		this.stopLivenessCheck()
 		this.osc.close()
 		this.logger?.info('OSC Handler destroyed')
