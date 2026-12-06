@@ -51,6 +51,24 @@ describe('variable prefetch on startup', () => {
 		expect(paths).toContain('/$ctl/lib')
 	})
 
+	it('leaves no rejected request unhandled once the connection is closed', async () => {
+		const unhandled: unknown[] = []
+		const collect = (reason: unknown) => unhandled.push(reason)
+		process.on('unhandledRejection', collect)
+		try {
+			// A spy handles the rejections it records, so the connection gets a plain function
+			const self = { ...fake.self, connection: { sendCommand: async () => Promise.reject(new Error('Not running')) } }
+			fake.state.requestNames(self as unknown as WingInstance)
+			await fake.state.requestAllVariables(self as unknown as WingInstance)
+			await vi.runAllTimersAsync()
+			vi.useRealTimers()
+			await new Promise<void>((resolve) => setTimeout(resolve, 10))
+			expect(unhandled).toEqual([])
+		} finally {
+			process.off('unhandledRejection', collect)
+		}
+	})
+
 	it('requests the groups not skipped', async () => {
 		const paths = await prefetch(['channel-sends'])
 		expect(paths).toContain('/play/$actstate')
