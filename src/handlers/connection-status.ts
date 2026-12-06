@@ -2,9 +2,6 @@ import { WingModel } from '../models/types.js'
 
 export type ConnectionState = 'connected' | 'connecting' | 'wrong-model'
 
-/**
- * Whether the module talks to the console, and to the console model it is configured for.
- */
 export class ConnectionStatus {
 	private answering = false
 	private expected: WingModel | undefined
@@ -32,7 +29,6 @@ export class ConnectionStatus {
 		})
 	}
 
-	/** Record whether the console currently answers. */
 	setAnswering(answering: boolean): void {
 		this.update(() => (this.answering = answering))
 	}

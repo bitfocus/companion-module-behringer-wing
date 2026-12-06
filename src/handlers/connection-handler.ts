@@ -146,9 +146,6 @@ export class ConnectionHandler extends EventEmitter {
 		}
 	}
 
-	/**
-	 * Send the liveness probe.
-	 */
 	private sendProbe(): void {
 		try {
 			this.osc.send({ address: '/?', args: [] })
@@ -167,9 +164,6 @@ export class ConnectionHandler extends EventEmitter {
 		}, LIVENESS_TIMEOUT)
 	}
 
-	/**
-	 * Mark the console as alive.
-	 */
 	private markAlive(): void {
 		if (this.probeTimer === undefined) return
 		this.armLivenessTimeout()
@@ -179,9 +173,6 @@ export class ConnectionHandler extends EventEmitter {
 		this.emit('alive', recovered)
 	}
 
-	/**
-	 * Renew the OSC subscription immediately.
-	 */
 	resubscribe(): void {
 		this.sendSubscriptionCommand()
 	}

@@ -200,9 +200,6 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 		})
 	}
 
-	/**
-	 * Request the data the module needs from the console.
-	 */
 	private runStartupSteps(): void {
 		this.feedbackHandler?.startPolling()
 		this.stateHandler?.state?.requestNames(this)
