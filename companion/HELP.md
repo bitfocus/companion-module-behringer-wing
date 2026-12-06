@@ -174,6 +174,7 @@ If you continue to experience issues, you can open an issue on the [GitHub repos
 | Common        | Undo Panorama Adjust               | Undo the previous adjustment on the panorama of a channel, aux, bus, matrix or main.             |
 | Common        | Undo Send Level Adjust             | Undo the previous send level adjustment from a destination channel strip to a source             |
 | Common        | Undo Send Panorama Adjust          | Undo the panorama adjustment of a send from a channel or aux to a bus or matrix.                 |
+| Configuration | Set Monitor Level                  | Set the level of a monitor channel. Only available on the WING Rack.                             |
 | Configuration | Set Monitor PFL Dim                | Set the PFL dim amount of a monitor channel.                                                     |
 | Configuration | Set Monitor Source Level           | Set the source level of a monitor channel.                                                       |
 | Configuration | Set Solo Dim                       | Set the dim state of the solo output.                                                            |
