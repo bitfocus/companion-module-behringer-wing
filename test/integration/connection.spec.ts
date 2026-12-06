@@ -36,6 +36,16 @@ describe('connection', () => {
 		expect(host.status).toEqual({ status: InstanceStatus.ConnectionFailure, message: 'EHOSTUNREACH' })
 		expect(host.logs.map((line) => line.message)).not.toContain('{}')
 	})
+
+	it('logs the polled paths at debug level only', async () => {
+		await host.until(() => host.status.status === InstanceStatus.Ok)
+		host.instance.feedbackHandler!.subscriptions!.subscribePoll('/$ctl/lib/$scenes')
+
+		host.instance.feedbackHandler!.startPolling()
+
+		const polled = host.logs.filter((line) => line.message === '/$ctl/lib/$scenes')
+		expect(polled.map((line) => line.level)).toEqual(['debug'])
+	})
 })
 
 describe.each(['', 'not-an-ip'])('connection with the host %j', (badHost) => {
