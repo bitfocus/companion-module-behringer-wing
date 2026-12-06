@@ -4,7 +4,7 @@ See also HELP.md and LICENSE
 
 # Changelog
 
-## 3.0.0-alpha.3
+## 3.0.0-beta.1
 
 This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It is now 3.0.0, because the module requires Companion 5.0 or newer. The list covers all changes since 2.3.1.
 
