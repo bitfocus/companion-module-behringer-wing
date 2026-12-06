@@ -27,6 +27,15 @@ describe('connection', () => {
 		await host.advance(2500)
 		await expect(probe).resolves.toMatchObject({ address: '/?' })
 	})
+
+	it('reports a socket error in the status without logging it as {}', async () => {
+		await host.until(() => host.status.status === InstanceStatus.Ok)
+
+		host.instance.connection!.emit('error', new Error('EHOSTUNREACH'))
+
+		expect(host.status).toEqual({ status: InstanceStatus.ConnectionFailure, message: 'EHOSTUNREACH' })
+		expect(host.logs.map((line) => line.message)).not.toContain('{}')
+	})
 })
 
 describe.each(['', 'not-an-ip'])('connection with the host %j', (badHost) => {

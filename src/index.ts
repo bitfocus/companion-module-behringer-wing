@@ -179,7 +179,6 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 		})
 
 		this.connection?.on('error', (err: Error) => {
-			this.logger?.error(JSON.stringify(err))
 			this.updateStatus(InstanceStatus.ConnectionFailure, err.message)
 			this.connectionStatus.setAnswering(false)
 		})
