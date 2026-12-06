@@ -1,6 +1,6 @@
 actions 114 b8908a99e6f706e5
 feedbacks 34 fecca36ad839b88a
-variables 8076 3eb2a5fcfa66d831
+variables 8076 93af14df57047f8f
 presetSections 7 6adafc9fbece14ab
 presets 341 200e386003965a57
 actions/set-main-connection 6dd25c8be376
@@ -193,7 +193,7 @@ variables/mgrp#_name 9115235128a0
 variables/mgrp#_mute bef395ac77de
 variables/desk_ip dc54444c2d8c
 variables/desk_name 37eaef1d9013
-variables/main_alt_status 1e265e765bc3
+variables/main_alt_status 5981bc2f1086
 variables/last_msg_received_timestamp 90094021e558
 variables/last_msg_path 25ab11c51d13
 variables/last_msg_value ac8f775f100d

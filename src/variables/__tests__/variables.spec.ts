@@ -138,6 +138,10 @@ describe('variable definitions', () => {
 		expect(ids.has(id)).toBe(true)
 	})
 
+	it('names the main_alt_status variable after the Global Main/Alt switch', () => {
+		expect(ids.get('main_alt_status')?.name).toBe('Global Main/Alt')
+	})
+
 	it('gives bus variables a desk path like the other strips', () => {
 		expect(ids.get('bus1_mute')?.path).toBe('/bus/1/mute')
 	})
