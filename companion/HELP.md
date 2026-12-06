@@ -174,6 +174,7 @@ If you continue to experience issues, you can open an issue on the [GitHub repos
 | Common        | Undo Panorama Adjust               | Undo the previous adjustment on the panorama of a channel, aux, bus, matrix or main.             |
 | Common        | Undo Send Level Adjust             | Undo the previous send level adjustment from a destination channel strip to a source             |
 | Common        | Undo Send Panorama Adjust          | Undo the panorama adjustment of a send from a channel or aux to a bus or matrix.                 |
+| Configuration | Set Monitor Level                  | Set the level of a monitor channel. Only available on the WING Rack.                             |
 | Configuration | Set Monitor PFL Dim                | Set the PFL dim amount of a monitor channel.                                                     |
 | Configuration | Set Monitor Source Level           | Set the source level of a monitor channel.                                                       |
 | Configuration | Set Solo Dim                       | Set the dim state of the solo output.                                                            |
@@ -223,7 +224,7 @@ If you continue to experience issues, you can open an issue on the [GitHub repos
 
 ### Supported Feedbacks
 
-Most feedbacks are boolean feedbacks: they change the button style while their condition is true. "OSC Value" is a value feedback: use it in expressions or local variables. "Strip Look" sets the button style itself, from the strip's console colour and name.
+All feedbacks except "OSC Value" are boolean feedbacks: they change the button style while their condition is true. "OSC Value" is a value feedback: use it in expressions or local variables.
 
 | Category      | Name                 | Description                                                                                       |
 | ------------- | -------------------- | ------------------------------------------------------------------------------------------------- |
@@ -244,7 +245,6 @@ Most feedbacks are boolean feedbacks: they change the button style while their c
 | Common        | Processing On        | React to a process on a strip being switched on. See below.                                       |
 | Common        | Changed Since Stored | React when a level, gain or OSC Value has moved away from what its Store action saved.            |
 | Connection    | Connection State     | React to whether the module talks to the console, and to a console of the configured model.       |
-| Common        | Strip Look           | Give the button the colour and name of a channel, aux, bus, matrix, main or DCA.                  |
 | Configuration | Solo Dim             | React to the dim state of the solo output.                                                        |
 | Configuration | Solo Mono            | React to the mono state of the solo output.                                                       |
 | Configuration | Solo LR Swap         | React to the left-right channel swap state of the solo output.                                    |

@@ -51,6 +51,12 @@ describe('FX Tempo feedback (#244)', () => {
 		expect(await valuesAt(0, 49, 50, 99, 100)).toEqual([true, true, false, false, true])
 	})
 
+	it('stays on without a timer at delay times shorter than 100 ms', async () => {
+		h.fake.setDesk('/fx/3/time', 1)
+		expect(await valuesAt(0, 1, 50)).toEqual([true, true, true])
+		expect(vi.getTimerCount()).toBe(0)
+	})
+
 	it('asks Companion to re-check it at each switch on and off', async () => {
 		await fb.run({ fx: '3' })
 		vi.advanceTimersByTime(1000)

@@ -78,6 +78,12 @@ describe('Control actions', () => {
 		expect(h.fake.sent).toEqual([{ path: '/$ctl/$stat/selidx', value: 50 }])
 	})
 
+	it('selects nothing for a selection that names no strip', async () => {
+		await h.run(ControlActionId.SetSelected, { channel: '/ch/41' })
+		await h.run(ControlActionId.SetSelected, { channel: 'Vocals' })
+		expect(h.fake.sent).toEqual([])
+	})
+
 	it('sets GPIO mode and state', async () => {
 		await h.run(ControlActionId.SetGpioMode, { gpio: '2', mode: 'TGLNO' })
 		await h.run(ControlActionId.SetGpioState, { sel: '2', state: '-1' })

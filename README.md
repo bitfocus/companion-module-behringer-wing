@@ -4,7 +4,7 @@ See also HELP.md and LICENSE
 
 # Changelog
 
-## 3.0.0-alpha.3
+## 3.0.0-beta.1
 
 This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It is now 3.0.0, because the module requires Companion 5.0 or newer. The list covers all changes since 2.3.1.
 
@@ -21,7 +21,6 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 
 ### Added
 
-- "Strip Look" feedback gives a button the colour and name of a strip (#333)
 - "Fader Level" and "Send Level" feedbacks compare a fader or send to a level in dB (#205)
 - "Fade Running" feedback is true while a fade started by this module is running (#341)
 - "Fader Level" and "Send Level" feedbacks can test "At unity (0 dB)" and "At -oo" (#336)
@@ -111,6 +110,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - "Talkback Assign" warns instead of sending to an empty address when the destination isn't a bus, matrix or main (#308)
 - Restore actions pressed before their Store send nothing and log a warning instead of failing (#322)
 - The `sel_string` and `sof_mode_string` variables hold the right strip path for every strip (#369)
+- An empty or invalid host keeps the status at "Bad Config" and sends nothing (#389)
 
 ### Known issues
 

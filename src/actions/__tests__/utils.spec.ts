@@ -54,6 +54,10 @@ describe('Strip index mapping', () => {
 		['/mtx/8', 76],
 		['off', 0],
 		['current', -1],
+		['/ch/01', 1],
+		['/ch/41', 0],
+		['/aux/9', 0],
+		['/ch/0', 0],
 	])('maps %s to strip index %i', (sel, index) => {
 		expect(getStripIndexFromString(sel)).toBe(index)
 	})

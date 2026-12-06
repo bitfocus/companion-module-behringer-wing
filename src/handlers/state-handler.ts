@@ -4,7 +4,7 @@ import { WingState } from '../state/index.js'
 import PQueue from 'p-queue'
 import type { OscMessage } from 'osc'
 import type osc from 'osc'
-import debounceFn from 'debounce-fn'
+import debounceFn, { type DebouncedFunction } from 'debounce-fn'
 import type { ModuleLogger } from '@companion-module/base'
 import { match, resolve, type StripParam } from '../paths/index.js'
 
@@ -41,7 +41,7 @@ export class StateHandler extends EventEmitter {
 		throwOnTimeout: true,
 	})
 
-	private readonly debounceUpdateCompanion: () => void
+	private readonly debounceUpdateCompanion: DebouncedFunction<[], void>
 
 	private readonly reCtlLib = /\/\$ctl\/lib/
 	private readonly reScenes = /\$scenes\s+list\s+\[([^\]]+)\]/
@@ -284,5 +284,10 @@ export class StateHandler extends EventEmitter {
 	 */
 	requestUpdate(): void {
 		this.debounceUpdateCompanion()
+	}
+
+	destroy(): void {
+		this.debounceUpdateCompanion.cancel()
+		this.clearState()
 	}
 }

@@ -102,6 +102,14 @@ describe('ConnectionHandler', () => {
 			await vi.advanceTimersByTimeAsync(30000)
 			expect(port.sent).toEqual([])
 		})
+
+		it('stops renewing on close, even when the port reports no close', async () => {
+			connection.startSubscription()
+			connection.close()
+			port.sent.length = 0
+			await vi.advanceTimersByTimeAsync(30000)
+			expect(port.sent).toEqual([])
+		})
 	})
 
 	describe('liveness', () => {

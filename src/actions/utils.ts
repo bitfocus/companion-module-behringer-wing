@@ -218,7 +218,8 @@ export function getStripIndexFromString(sel: string): number {
 	const match = sel.match(/^\/(ch|aux|bus|main|mtx)\/(\d+)$/)
 	if (!match) return 0
 	const range = STRIP_RANGES.find((r) => r.type === match[1])
-	return range ? range.offset + parseInt(match[2]) : 0
+	const n = parseInt(match[2])
+	return range && n >= 1 && n <= range.count ? range.offset + n : 0
 }
 
 /**

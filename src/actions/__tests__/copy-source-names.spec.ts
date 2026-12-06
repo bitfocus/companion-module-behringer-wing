@@ -4,6 +4,20 @@ import { setupActions } from './helpers.js'
 const COPY = 'copy-source-names'
 const namesOnly = { name: true, colour: false, icon: false, tags: false }
 
+// Companion skips the action when an expression gives a value a multidropdown rejects, such as a comma-separated text.
+describe.each([COPY, 'route-outputs'])('the To field of %s', (actionId) => {
+	it('passes comma-separated text from an expression on to the action', () => {
+		const { actions } = setupActions()
+		const definition = actions[actionId]
+		const to = definition ? definition.options.find((option) => option.id === 'to') : undefined
+		expect(to).toMatchObject({
+			type: 'multidropdown',
+			allowInvalidValues: true,
+			expressionDescription: expect.stringContaining('"USB,CRD"'),
+		})
+	})
+})
+
 describe('Copy Source Names', () => {
 	it('sets the names of the source range on the destination range', async () => {
 		const { fake, run } = setupActions()

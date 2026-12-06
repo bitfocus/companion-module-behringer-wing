@@ -7,7 +7,7 @@ import { IO } from '../commands/io.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import { GetDropdown, GetNumberField } from '../choices/common.js'
 import { getNumberWithVariables, getStringWithVariables } from './utils.js'
-import { destinationGroups, sourceGroupSizes } from './copy-source-names.js'
+import { destinationGroups, destinationGroupsDropdown, sourceGroupSizes } from './copy-source-names.js'
 
 export enum RouteOutputsActionId {
 	RouteOutputs = 'route-outputs',
@@ -94,13 +94,7 @@ export function createRouteOutputsActions(self: InstanceBaseExt<WingConfig>): Co
 			options: [
 				GetDropdown('Source', 'src', sourceChoices, 'A'),
 				GetNumberField('Source Start', 'srcStart', 1, maxSize, 1, 1),
-				{
-					type: 'multidropdown',
-					label: 'To',
-					id: 'to',
-					choices: OUTPUT_CHOICES,
-					default: ['USB'],
-				},
+				destinationGroupsDropdown(OUTPUT_CHOICES),
 				GetNumberField('Output Start', 'outStart', 1, maxSize, 1, 1),
 				GetNumberField(
 					'Count',

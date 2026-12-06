@@ -1,7 +1,6 @@
 import type { CompanionActionDefinition } from '@companion-module/base'
-import type { SetRequired } from 'type-fest' // eslint-disable-line n/no-missing-import
 
-export type CompanionActionWithCallback = SetRequired<CompanionActionDefinition, 'callback'>
+export type CompanionActionWithCallback = CompanionActionDefinition
 
 import type { CompanionActionDefinitions } from '@companion-module/base'
 import type { InstanceBaseExt } from '../types.js'

@@ -15,7 +15,7 @@ import type { ModelSpec } from './models/types.js'
 import { WingModel } from './models/types.js'
 import { getDeskModel } from './models/index.js'
 import { GetPresets } from './presets/index.js'
-import { ConnectionHandler } from './handlers/connection-handler.js'
+import { ConnectionHandler, IDENTITY_ADDRESSES } from './handlers/connection-handler.js'
 import { StateHandler } from './handlers/state-handler.js'
 import { FeedbackHandler } from './handlers/feedback-handler.js'
 import { VariableHandler } from './handlers/variable-handler.js'
@@ -96,7 +96,8 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 		this.debounceHandleMessages.cancel()
 		this.messages.clear()
 		this.connection?.close()
-		this.stateHandler?.clearState()
+		this.stateHandler?.destroy()
+		this.feedbackHandler?.destroy()
 		this.oscForwarder?.close()
 		this.oscForwarder = undefined
 		this.variableHandler?.destroy()
@@ -149,6 +150,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 
 		if (!ipRegex.test(this.config.host ?? '')) {
 			this.updateStatus(InstanceStatus.BadConfig, 'No host configured')
+			return
 		}
 
 		this.connection.open('0.0.0.0', 0, this.config.host!, consolePort(this.config))
@@ -177,7 +179,6 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 		})
 
 		this.connection?.on('error', (err: Error) => {
-			this.logger?.error(JSON.stringify(err))
 			this.updateStatus(InstanceStatus.ConnectionFailure, err.message)
 			this.connectionStatus.setAnswering(false)
 		})
@@ -190,7 +191,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 
 		this.connection?.on('message', (msg: OscMessage) => {
 			const identity = (msg.args as { value?: unknown }[] | undefined)?.[0]?.value
-			if ((msg.address === '/?' || msg.address === '/*') && typeof identity === 'string') {
+			if (IDENTITY_ADDRESSES.has(msg.address) && typeof identity === 'string') {
 				this.connectionStatus.reportIdentity(identity)
 			}
 			this.messages.add(msg)
@@ -199,9 +200,6 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 		})
 	}
 
-	/**
-	 * Request the data the module needs from the console.
-	 */
 	private runStartupSteps(): void {
 		this.feedbackHandler?.startPolling()
 		this.stateHandler?.state?.requestNames(this)
@@ -236,8 +234,6 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 			this.updateFeedbacks()
 			const [presetSections, presetDefinitions] = GetPresets(this)
 			this.setPresetDefinitions(presetSections, presetDefinitions)
-			this.setActionDefinitions(createActions(this))
-			this.setFeedbackDefinitions(GetFeedbacksList(this))
 			this.checkAllFeedbacks()
 		})
 	}
@@ -251,7 +247,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 
 		this.feedbackHandler.on('poll-request', (paths: string[]) => {
 			paths.forEach((path) => {
-				this.logger?.info(path)
+				this.logger?.debug(path)
 				this.stateHandler?.ensureLoaded(path)
 			})
 		})

@@ -11,6 +11,9 @@ const LIVENESS_TIMEOUT = 5000
 
 type Liveness = 'waiting' | 'alive' | 'timed-out'
 
+// The console answers the liveness probe on /*; /? is accepted too in case a firmware echoes the query's address
+export const IDENTITY_ADDRESSES: ReadonlySet<string> = new Set(['/*', '/?'])
+
 /**
  * Handles OSC UDP connection management, message sending, and event emission for the Behringer Wing module.
  * Emits 'ready', 'message', 'error' and 'close' events, plus the liveness events:
@@ -24,6 +27,7 @@ export class ConnectionHandler extends EventEmitter {
 	private probeTimer?: NodeJS.Timeout
 	private livenessTimer?: NodeJS.Timeout
 	private liveness: Liveness = 'waiting'
+	private opened = false
 	private logger?: ModuleLogger
 
 	/**
@@ -53,6 +57,7 @@ export class ConnectionHandler extends EventEmitter {
 			broadcast: true,
 			metadata: true,
 		})
+		this.opened = true
 
 		this.osc.on('ready', () => {
 			this.emit('ready')
@@ -141,9 +146,6 @@ export class ConnectionHandler extends EventEmitter {
 		}
 	}
 
-	/**
-	 * Send the liveness probe.
-	 */
 	private sendProbe(): void {
 		try {
 			this.osc.send({ address: '/?', args: [] })
@@ -162,9 +164,6 @@ export class ConnectionHandler extends EventEmitter {
 		}, LIVENESS_TIMEOUT)
 	}
 
-	/**
-	 * Mark the console as alive.
-	 */
 	private markAlive(): void {
 		if (this.probeTimer === undefined) return
 		this.armLivenessTimeout()
@@ -174,9 +173,6 @@ export class ConnectionHandler extends EventEmitter {
 		this.emit('alive', recovered)
 	}
 
-	/**
-	 * Renew the OSC subscription immediately.
-	 */
 	resubscribe(): void {
 		this.sendSubscriptionCommand()
 	}
@@ -193,18 +189,20 @@ export class ConnectionHandler extends EventEmitter {
 	 * Close the OSC connection and clean up resources.
 	 */
 	close(): void {
+		this.stopSubscription()
 		this.stopLivenessCheck()
 		this.osc.close()
 		this.logger?.info('OSC Handler destroyed')
 	}
 
 	/**
-	 * Send an OSC command with an optional argument.
+	 * Send an OSC command with an optional argument. Sends nothing before `open()`.
 	 * @param cmd OSC address string.
 	 * @param argument Optional argument (number or string).
 	 * @param preferFloat If true, send numbers as float (default: false).
 	 */
 	async sendCommand(cmd: string, argument?: number | string, preferFloat?: boolean, preventLog = false): Promise<void> {
+		if (!this.opened) return
 		let args: OSCSomeArguments = []
 		if (typeof argument === 'number') {
 			if (preferFloat) {
