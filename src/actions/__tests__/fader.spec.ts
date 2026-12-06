@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CommonActions } from '../common.js'
 import { MatrixActions } from '../matrix.js'
+import { WingModel } from '../../models/types.js'
 import { instant, setupActions, type ActionHarness } from './helpers.js'
 
 describe('Fader actions', () => {
@@ -31,6 +32,18 @@ describe('Fader actions', () => {
 		it('rejects a level that is not a number and sends nothing', async () => {
 			await expect(h.run(CommonActions.SetFader, { sel: '/ch/1', level: 'loud', ...instant })).rejects.toThrow()
 			expect(h.fake.sent).toEqual([])
+		})
+
+		// Companion skips the action when an expression gives a value the field rejects, such as -oo.
+		it('lets every level field pass -oo from an expression on to the action', () => {
+			const { actions } = setupActions(WingModel.Rack)
+			const levelFields = Object.entries(actions).flatMap(([id, def]) =>
+				(def ? def.options : [])
+					.filter((o) => o.type === 'number' && o.id === 'level')
+					.map((o) => [id, o.allowInvalidValues === true]),
+			)
+			expect(levelFields.length).toBeGreaterThan(0)
+			expect(levelFields.filter(([, allowed]) => !allowed)).toEqual([])
 		})
 	})
 

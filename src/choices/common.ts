@@ -205,7 +205,11 @@ export function GetFaderInputField(
 	name?: string,
 ): [CompanionInputFieldNumber, CompanionInputFieldNumber, CompanionInputFieldDropdown, CompanionInputFieldDropdown] {
 	return [
-		GetNumberField(name ?? 'Level (dB)', id, -144, 10, 0.1, 0, true, 'Set the fader level of the selected target'),
+		{
+			...GetNumberField(name ?? 'Level (dB)', id, -144, 10, 0.1, 0, true, 'Set the fader level of the selected target'),
+			allowInvalidValues: true,
+			expressionDescription: 'A level in dB from -144 to 10, or -oo',
+		},
 		...FadeDurationChoice(),
 	]
 }

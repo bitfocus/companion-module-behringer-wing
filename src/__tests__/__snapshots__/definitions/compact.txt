@@ -1,4 +1,4 @@
-actions 114 95ffba7ae8580315
+actions 114 666b1d83a4806c5d
 feedbacks 34 a54522e36c0b12b0
 variables 8074 f9a584a8e89bf65f
 presetSections 7 6adafc9fbece14ab
@@ -17,7 +17,7 @@ actions/restore-gain 1176eb380985
 actions/delta-gain d083710e6d80
 actions/undo-delta-gain bc388b6e58c9
 actions/set-mute 5cf39650ec0e
-actions/set-fader 2d79b3d8e34d
+actions/set-fader e4c15ec60be9
 actions/store-fader 3a9bbd919c37
 actions/restore-fader c036775626f3
 actions/fader-delta 612865d950d5
@@ -36,7 +36,7 @@ actions/set-eq-on 3d8f534ca9ca
 actions/set-eq-band c1ecf6a38760
 actions/delta-eq-band 99ab3b154773
 actions/set-dynamics-on 3edf8beff091
-actions/set-send-fader 7acf79c5e88d
+actions/set-send-fader b2110b5eff67
 actions/store-send-fader 90ae9a4ed72c
 actions/restore-send-fader 05cf202ed733
 actions/delta-send-fader f5a688f80c8f
@@ -67,7 +67,7 @@ actions/matrix_direct_in_invert 1fa0e9c9aaad
 actions/matrix_direct_in_delta_fader adbcba10f280
 actions/matrix_direct_in_undo_delta_fader 384ccd103b52
 actions/matrix_direct_in_recall_fader c82a19388b6e
-actions/matrix_direct_in_set_fader b0c562060b50
+actions/matrix_direct_in_set_fader e21c877f4433
 actions/matrix_direct_in_store_fader b05f350cd9ea
 actions/playback-action 9cc2c3f31dfa
 actions/set-repeat f4dbc39a760a
@@ -91,7 +91,7 @@ actions/set-solo-mute 81d3d77cf5a8
 actions/set-solo-dim b12e1ea601e3
 actions/set-solo-mono 3328b58bfe42
 actions/set-solo-swap 469719f09da6
-actions/set-monitor-source-level fb0db05ce7f7
+actions/set-monitor-source-level f56d66130674
 actions/set-monitor-pfl-dim 99b28f104be7
 actions/talkback-on e6dd482aeef9
 actions/talkback-mode 998ba1490cfe
