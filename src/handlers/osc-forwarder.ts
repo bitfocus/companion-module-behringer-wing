@@ -5,16 +5,11 @@ import { IDENTITY_ADDRESSES } from './connection-handler.js'
 
 export class OscForwarder {
 	private port: osc.UDPPort | undefined
-	private logger: ModuleLogger | undefined
 
-	constructor(logger?: ModuleLogger) {
-		this.logger = logger
-	}
+	constructor(private readonly logger?: ModuleLogger) {}
 
-	setup(enabled: boolean | undefined, host?: string, port?: number, logger?: ModuleLogger): void {
+	setup(enabled: boolean | undefined, host?: string, port?: number): void {
 		this.close()
-
-		this.logger = logger
 
 		if (!enabled || !host || !port) {
 			return
