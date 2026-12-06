@@ -1,24 +1,45 @@
-import type { CompanionActionInfo, ModuleLogger, SomeCompanionActionInputField } from '@companion-module/base'
-import type { CompanionActionWithCallback } from './common.js'
+import type {
+	CompanionActionDefinitionBase,
+	CompanionActionDefinitionCallbackWithoutResult,
+	CompanionActionDefinitionNoSubscribeHooks,
+	CompanionActionDefinitionSubscribeHooks,
+	CompanionActionInfo,
+	CompanionOptionValues,
+	ModuleLogger,
+	SomeCompanionActionInputField,
+	StringKeys,
+} from '@companion-module/base'
 import type { WingState } from '../state/index.js'
 import type { WingTransitions } from '../handlers/transitions.js'
 import { StateUtil } from '../state/index.js'
-import { FadeDurationChoice } from '../choices/fades.js'
+import { FadeDurationChoice, type FadeOptions } from '../choices/fades.js'
 import * as ActionUtil from './utils.js'
+import type { WithOptions } from './utils.js'
 import { resolveSel, type StripParam } from '../paths/index.js'
 
 type SendCommand = (path: string, value?: number | string, preferFloat?: boolean) => Promise<void>
 
+type ActionDefinition<O extends CompanionOptionValues> = CompanionActionDefinitionBase<O> &
+	(CompanionActionDefinitionSubscribeHooks<O> | CompanionActionDefinitionNoSubscribeHooks) &
+	CompanionActionDefinitionCallbackWithoutResult<O>
+
+// Without `learn`, a definition that takes wider options than its schema still fits it.
+type ActionDefinitionWithoutLearn<O extends CompanionOptionValues> = Omit<CompanionActionDefinitionBase<O>, 'learn'> &
+	(CompanionActionDefinitionSubscribeHooks<O> | CompanionActionDefinitionNoSubscribeHooks) &
+	CompanionActionDefinitionCallbackWithoutResult<O>
+
+type Fields<O extends CompanionOptionValues> = SomeCompanionActionInputField<StringKeys<O>>[]
+
 /** Reads option `id` as a number, resolving the legacy `-oo` value. Throws if it is missing or not a number. */
 export const num =
-	(id: string) =>
-	(event: CompanionActionInfo): number =>
+	<O extends CompanionOptionValues>(id: NoInfer<StringKeys<O>>) =>
+	(event: WithOptions<O>): number =>
 		ActionUtil.getNumberWithVariables(event, id)
 
 /** Reads option `id` as a string, or '' when it is missing. */
 export const str =
-	(id: string) =>
-	(event: CompanionActionInfo): string =>
+	<O extends CompanionOptionValues>(id: NoInfer<StringKeys<O>>) =>
+	(event: WithOptions<O>): string =>
 		ActionUtil.getStringWithVariables(event, id)
 
 /** `autoSourceSwitch` → `auto source switch`, `delayOn` → `delay switch` */
@@ -32,21 +53,25 @@ function paramLabel(param: StripParam): string {
  * (the default) the reader then warns on `logger`.
  */
 export const stripParam =
-	(param: StripParam, logger: ModuleLogger | undefined, optionId = 'sel') =>
-	(event: CompanionActionInfo, log = true): string | undefined => {
+	<O extends CompanionOptionValues>(
+		param: StripParam,
+		logger: ModuleLogger | undefined,
+		optionId: NoInfer<StringKeys<O>>,
+	) =>
+	(event: WithOptions<O>, log = true): string | undefined => {
 		const sel = ActionUtil.getStringWithVariables(event, optionId)
 		const cmd = resolveSel(sel, param)
 		if (cmd === undefined && log) logger?.warn(`${sel || 'No selection'} has no ${paramLabel(param)}, action skipped`)
 		return cmd
 	}
 
-export interface Setter {
+export interface Setter<O extends CompanionOptionValues> {
 	name: string
 	description: string
-	options: SomeCompanionActionInputField[]
+	options: Fields<O>
 	/** Undefined skips the action; the reader reports why. */
-	path: (event: CompanionActionInfo) => string | undefined
-	value: (event: CompanionActionInfo) => number | string
+	path: (event: CompanionActionInfo<O>) => string | undefined
+	value: (event: CompanionActionInfo<O>) => number | string
 	/** Forwarded to `sendCommand` so integral values still go out as floats. */
 	preferFloat?: boolean
 }
@@ -56,7 +81,7 @@ export interface Setter {
  * The path is resolved before the value is read, so a missing value option throws after the path builder ran.
  * Sends nothing when the path is undefined.
  */
-export function setter(send: SendCommand, s: Setter): CompanionActionWithCallback {
+export function setter<O extends CompanionOptionValues>(send: SendCommand, s: Setter<NoInfer<O>>): ActionDefinition<O> {
 	return {
 		name: s.name,
 		description: s.description,
@@ -93,27 +118,48 @@ export function faderLevel(db: number): number {
 
 export type FamilyRole = 'set' | 'store' | 'restore' | 'delta' | 'undo'
 
-export interface NumericFamily {
+type SetOptions<Target extends CompanionOptionValues, Value extends CompanionOptionValues> = Partial<Target> &
+	Partial<Value> &
+	Partial<FadeOptions>
+
+export interface NumericFamilyActions<
+	Target extends CompanionOptionValues,
+	Value extends CompanionOptionValues,
+	Amount extends CompanionOptionValues,
+> {
+	set: ActionDefinition<SetOptions<Target, Value>>
+	store: ActionDefinitionWithoutLearn<Partial<Target>>
+	restore: ActionDefinitionWithoutLearn<Partial<Target> & Partial<FadeOptions>>
+	delta: ActionDefinitionWithoutLearn<Partial<Target> & Partial<Amount> & Partial<FadeOptions>>
+	undo: ActionDefinitionWithoutLearn<Partial<Target> & Partial<FadeOptions>>
+}
+
+// `Target` also types the Set's targets, so a Set that picks several sources widens it for the whole family.
+export interface NumericFamily<
+	Target extends CompanionOptionValues,
+	Value extends CompanionOptionValues,
+	Amount extends CompanionOptionValues,
+> {
 	text: Record<FamilyRole, { name: string; description: string }>
 	/** Target selection fields, first in every action of the family. */
-	targetOptions: SomeCompanionActionInputField[]
+	targetOptions: Fields<Target>
 	/** Replaces `targetOptions` on the Set action only. */
-	setTargetOptions?: SomeCompanionActionInputField[]
-	optionsToMonitorForSubscribe: string[]
+	setTargetOptions?: Fields<Target>
+	optionsToMonitorForSubscribe: StringKeys<Target>[]
 	/**
 	 * Path of the event's target, or undefined to skip the action. `log` is true when running the action
 	 * and false when subscribing, so invalid targets are reported once per press rather than per option change.
 	 */
-	path: (event: CompanionActionInfo, log: boolean) => string | undefined
+	path: (event: WithOptions<Partial<Target>>, log: boolean) => string | undefined
 	/** Learn reads the first path. */
-	setPaths?: (event: CompanionActionInfo, log: boolean) => string[]
+	setPaths?: (event: WithOptions<Partial<Target>>, log: boolean) => string[]
 	/** Option id of the Set value, also the id `learn` fills in. */
-	valueId: string
+	valueId: StringKeys<Value>
 	/** Set value field plus its fade fields. */
-	setFields: SomeCompanionActionInputField[]
+	setFields: Fields<Value & FadeOptions>
 	/** Adjust amount field plus its fade fields. */
-	deltaFields: SomeCompanionActionInputField[]
-	deltaOptionId: string
+	deltaFields: Fields<Amount & FadeOptions>
+	deltaOptionId: StringKeys<Amount>
 	/** True for dB values, so fades move like a fader rather than linearly in dB. */
 	mapLinearToDb: boolean
 	/** Adjust starts from at least this value, so a step up from -oo is audible. */
@@ -131,27 +177,31 @@ export interface NumericFamily {
  * Restore with nothing stored warns on `ctx.logger` and sends nothing.
  * The caller places the returned definitions under its own action ids.
  */
-export function numericFamily(ctx: FamilyContext, f: NumericFamily): Record<FamilyRole, CompanionActionWithCallback> {
+export function numericFamily<
+	Target extends CompanionOptionValues,
+	Value extends CompanionOptionValues,
+	Amount extends CompanionOptionValues,
+>(ctx: FamilyContext, f: NumericFamily<Target, Value, Amount>): NumericFamilyActions<Target, Value, Amount> {
 	const { state, transitions } = ctx
-	const run = (cmd: string, event: CompanionActionInfo, value: number | undefined): void =>
-		ActionUtil.runTransition(cmd, f.valueId, event, state, transitions, value, f.mapLinearToDb)
+	const run = (cmd: string, event: WithOptions<Partial<FadeOptions>>, value: number): void =>
+		ActionUtil.fadeTo(cmd, event, state, transitions, StateUtil.getNumberFromState(cmd, state), value, f.mapLinearToDb)
 
 	const withPath =
-		(fn: (cmd: string, event: CompanionActionInfo) => void) =>
-		async (event: CompanionActionInfo): Promise<void> => {
+		<O extends Partial<Target>>(fn: (cmd: string, event: CompanionActionInfo<O>) => void) =>
+		async (event: CompanionActionInfo<O>): Promise<void> => {
 			const cmd = f.path(event, true)
 			if (cmd !== undefined) fn(cmd, event)
 		}
 
 	const subscription = {
-		subscribe: (event: CompanionActionInfo) => {
+		subscribe: (event: CompanionActionInfo<Partial<Target>>) => {
 			const cmd = f.path(event, false)
 			if (cmd !== undefined) ctx.ensureLoaded(cmd)
 		},
 		optionsToMonitorForSubscribe: f.optionsToMonitorForSubscribe,
 	}
 
-	const restore: CompanionActionWithCallback = {
+	const restore: ActionDefinitionWithoutLearn<Partial<Target> & Partial<FadeOptions>> = {
 		...f.text.restore,
 		options: [...f.targetOptions, ...FadeDurationChoice()],
 		callback: withPath((cmd, event) => {
@@ -164,7 +214,7 @@ export function numericFamily(ctx: FamilyContext, f: NumericFamily): Record<Fami
 
 	const setPaths =
 		f.setPaths ??
-		((event: CompanionActionInfo, log: boolean) => {
+		((event: WithOptions<Partial<Target>>, log: boolean) => {
 			const cmd = f.path(event, log)
 			return cmd === undefined ? [] : [cmd]
 		})
@@ -182,10 +232,11 @@ export function numericFamily(ctx: FamilyContext, f: NumericFamily): Record<Fami
 			},
 			optionsToMonitorForSubscribe: f.optionsToMonitorForSubscribe,
 			...(f.learn && {
-				learn: async (event: CompanionActionInfo) => {
+				learn: async (event: CompanionActionInfo<SetOptions<Target, Value>>) => {
 					const [cmd] = setPaths(event, false)
 					if (cmd === undefined) return undefined
-					return { [f.valueId]: StateUtil.getNumberFromState(cmd, state) }
+					// TypeScript gives an object with a computed key a string index, so it cannot see the value option.
+					return { [f.valueId]: StateUtil.getNumberFromState(cmd, state) } as Partial<SetOptions<Target, Value>>
 				},
 			}),
 		},

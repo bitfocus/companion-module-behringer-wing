@@ -1,6 +1,6 @@
-import type { CompanionFeedbackDefinitions, CompanionFeedbackInfo } from '@companion-module/base'
+import type { CompanionFeedbackDefinitions } from '@companion-module/base'
 import { combineRgb } from '@companion-module/base'
-import type { InstanceBaseExt } from '../types.js'
+import type { FeedbackSchema, InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import { FxCommands } from '../commands/fx.js'
 import { fxSlotDropdown } from '../actions/fx.js'
@@ -18,12 +18,18 @@ import { createFeedback, FeedbackId, getFeedbackContext } from './utils.js'
  *
  * FX Tempo keeps a timer running per FX slot while a feedback shows it; removing the feedback or moving it to another slot releases it.
  */
-export function createFxFeedbacks(self: InstanceBaseExt<WingConfig>): CompanionFeedbackDefinitions {
+type FxSlot = { fx: string }
+
+export type FxFeedbackSchemas = {
+	[FeedbackId.FxTempo]: FeedbackSchema<'boolean', FxSlot>
+}
+
+export function createFxFeedbacks(self: InstanceBaseExt<WingConfig>): CompanionFeedbackDefinitions<FxFeedbackSchemas> {
 	const ctx = getFeedbackContext(self)
 	const { state } = ctx
-	const slotOf = (event: CompanionFeedbackInfo) => ActionUtil.getNumberWithVariables(event, 'fx')
+	const slotOf = (event: ActionUtil.WithOptions<Partial<FxSlot>>) => ActionUtil.getNumberWithVariables(event, 'fx')
 
-	const tempo = createFeedback(ctx, {
+	const tempo = createFeedback<Partial<FxSlot>>(ctx, {
 		type: 'boolean',
 		name: 'FX Tempo',
 		description: 'Blink in the tempo of the delay time of an FX slot',

@@ -1,6 +1,6 @@
 import type { CompanionFeedbackDefinitions } from '@companion-module/base'
 import { combineRgb } from '@companion-module/base'
-import type { InstanceBaseExt } from '../types.js'
+import type { FeedbackSchema, InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import { GetDropdown } from '../choices/common.js'
 import { getIdLabelPair } from '../choices/utils.js'
@@ -9,7 +9,19 @@ import { ConfigurationCommands, Solo } from '../commands/config.js'
 import * as ActionUtil from '../actions/utils.js'
 import { createFeedback, FeedbackId, getFeedbackContext, stateMatchesNumberOption } from './utils.js'
 
-export function createConfigurationFeedbacks(self: InstanceBaseExt<WingConfig>): CompanionFeedbackDefinitions {
+type Talkback = { tb: string }
+
+export type ConfigFeedbackSchemas = {
+	[FeedbackId.SoloDim]: FeedbackSchema<'boolean', { dim: string }>
+	[FeedbackId.SoloMono]: FeedbackSchema<'boolean', { mono: string }>
+	[FeedbackId.SoloLRSwap]: FeedbackSchema<'boolean', { swap: string }>
+	[FeedbackId.Talkback]: FeedbackSchema<'boolean', Talkback & { on: string }>
+	[FeedbackId.TalkbackAssign]: FeedbackSchema<'boolean', Talkback & { dest: string; assign: string }>
+}
+
+export function createConfigurationFeedbacks(
+	self: InstanceBaseExt<WingConfig>,
+): CompanionFeedbackDefinitions<ConfigFeedbackSchemas> {
 	const ctx = getFeedbackContext(self)
 	const { state } = ctx
 

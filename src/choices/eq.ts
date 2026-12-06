@@ -56,7 +56,7 @@ function visibleFor(parameterId: string, parameter: EqBandParameter): string {
  * One number field per band parameter, each shown only while that parameter is selected.
  * @param parameterId id of the parameter dropdown the fields follow
  */
-export function EqBandValueFields(parameterId: string): SomeCompanionActionInputField[] {
+export function EqBandValueFields(parameterId: string): SomeCompanionActionInputField<EqBandParameter>[] {
 	return [
 		{ ...GetNumberField('Gain (dB)', 'gain', -15, 15, 0.1, 0), isVisibleExpression: visibleFor(parameterId, 'gain') },
 		{
@@ -71,7 +71,7 @@ export function EqBandValueFields(parameterId: string): SomeCompanionActionInput
  * Adjustment fields per band parameter; frequency moves in octaves so a step changes the sound alike across the range.
  * @param parameterId id of the parameter dropdown the fields follow
  */
-export function EqBandDeltaFields(parameterId: string): SomeCompanionActionInputField[] {
+export function EqBandDeltaFields(parameterId: string): SomeCompanionActionInputField<EqBandParameter>[] {
 	return [
 		{ ...GetNumberField('Gain (dB)', 'gain', -30, 30, 0.1, 1), isVisibleExpression: visibleFor(parameterId, 'gain') },
 		{

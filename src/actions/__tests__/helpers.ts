@@ -23,7 +23,8 @@ export interface ActionHarness {
 
 export function setupActions(model?: WingModel): ActionHarness {
 	const fake = createFakeInstance(model)
-	const actions = createActions(fake.self)
+	// Companion hands over options untyped, and the tests also pass invalid ones.
+	const actions = createActions(fake.self) as unknown as CompanionActionDefinitions
 
 	const definition = (actionId: string) => {
 		const def = actions[actionId]

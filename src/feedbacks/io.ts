@@ -1,6 +1,6 @@
 import type { CompanionFeedbackDefinitions } from '@companion-module/base'
 import { combineRgb } from '@companion-module/base'
-import type { InstanceBaseExt } from '../types.js'
+import type { FeedbackSchema, InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import { GetDropdown } from '../choices/common.js'
 import { getIdLabelPair } from '../choices/utils.js'
@@ -10,7 +10,12 @@ import { StateUtil } from '../state/index.js'
 import { createFeedback, FeedbackId, getFeedbackContext } from './utils.js'
 import { IO } from '../commands/io.js'
 
-export function createIoFeedbacks(self: InstanceBaseExt<WingConfig>): CompanionFeedbackDefinitions {
+export type IoFeedbackSchemas = {
+	[FeedbackId.MainAltSwitch]: FeedbackSchema<'boolean', { sel: string }>
+	[FeedbackId.AesStatus]: FeedbackSchema<'boolean', { aes: string; status: string }>
+}
+
+export function createIoFeedbacks(self: InstanceBaseExt<WingConfig>): CompanionFeedbackDefinitions<IoFeedbackSchemas> {
 	const ctx = getFeedbackContext(self)
 	const { state } = ctx
 

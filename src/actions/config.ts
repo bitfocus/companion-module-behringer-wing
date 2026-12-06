@@ -1,9 +1,5 @@
-import type { CompanionActionDefinition } from '@companion-module/base'
-
-export type CompanionActionWithCallback = CompanionActionDefinition
-
 import type { CompanionActionDefinitions } from '@companion-module/base'
-import type { InstanceBaseExt } from '../types.js'
+import type { ActionSchema, InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import * as ActionUtil from './utils.js'
 import { num, setter, str } from './factories.js'
@@ -23,6 +19,7 @@ import {
 	GetOnOffToggleDropdown,
 	GetNumberField,
 } from '../choices/common.js'
+import type { FadeOptions } from '../choices/fades.js'
 
 export enum ConfigActions {
 	// Solo
@@ -45,14 +42,35 @@ export enum ConfigActions {
 	TalkbackIndividualLevels = 'talkback-individual-levels',
 }
 
-export function createConfigurationActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions {
+type Talkback = { tb: string }
+type MonitorLevel = { mon: string; level: number | string } & FadeOptions
+
+export type ConfigActionSchemas = {
+	[ConfigActions.SetSoloMute]: ActionSchema<{ mute: string }>
+	[ConfigActions.SetSoloDim]: ActionSchema<{ dim: string }>
+	[ConfigActions.SetSoloMono]: ActionSchema<{ mono: string }>
+	[ConfigActions.SetSoloLRSwap]: ActionSchema<{ swap: string }>
+	[ConfigActions.SetMonitorLevel]: ActionSchema<MonitorLevel>
+	[ConfigActions.SetMonitorSourceLevel]: ActionSchema<MonitorLevel>
+	[ConfigActions.SetMonitorPflDim]: ActionSchema<{ mon: string; dim: number }>
+	[ConfigActions.TalkbackOn]: ActionSchema<Talkback & { solo: string }>
+	[ConfigActions.TalkbackMode]: ActionSchema<Talkback & { mode: string }>
+	[ConfigActions.TalkbackMonitorDim]: ActionSchema<Talkback & { dim: number }>
+	[ConfigActions.TalkbackBusDim]: ActionSchema<Talkback & { dim: number }>
+	[ConfigActions.TalkbackAssign]: ActionSchema<Talkback & { dest: string; assign: string }>
+	[ConfigActions.TalkbackIndividualLevels]: ActionSchema<Talkback & { mode: string }>
+}
+
+export function createConfigurationActions(
+	self: InstanceBaseExt<WingConfig>,
+): CompanionActionDefinitions<ConfigActionSchemas> {
 	const send = self.connection!.sendCommand.bind(self.connection)
 	const state = self.stateHandler?.state
 	if (!state) throw new Error('State handler or state is not available')
 	const transitions = self.transitions
 	const model = self.model
 
-	const actions: { [id in ConfigActions]: CompanionActionWithCallback | undefined } = {
+	const actions: CompanionActionDefinitions<ConfigActionSchemas> = {
 		////////////////////////////////////////////////////////////////
 		// Solo
 		////////////////////////////////////////////////////////////////
@@ -123,7 +141,7 @@ export function createConfigurationActions(self: InstanceBaseExt<WingConfig>): C
 				GetDropdown('Monitor', 'mon', getMonitorOptions(), '1'),
 				GetNumberField('Dim [dB]', 'dim', 0, 40, 1, 10),
 			],
-			path: (event) => ConfigurationCommands.MonitorPflDim(num('mon')(event)),
+			path: (event) => ConfigurationCommands.MonitorPflDim(ActionUtil.getNumberWithVariables(event, 'mon')),
 			value: num('dim'),
 			preferFloat: true,
 		}),
@@ -135,7 +153,7 @@ export function createConfigurationActions(self: InstanceBaseExt<WingConfig>): C
 			name: 'Talkback On',
 			description: 'Set the on state of a talkback.',
 			options: [GetDropdown('Talkback', 'tb', getTalkbackOptions()), GetOnOffToggleDropdown('solo', 'Solo', true)],
-			path: (event) => ConfigurationCommands.TalkbackOn(str('tb')(event)),
+			path: (event) => ConfigurationCommands.TalkbackOn(ActionUtil.getStringWithVariables(event, 'tb')),
 			value: num('solo'),
 		}),
 		[ConfigActions.TalkbackMode]: setter(send, {
@@ -145,14 +163,14 @@ export function createConfigurationActions(self: InstanceBaseExt<WingConfig>): C
 				GetDropdown('Talkback', 'tb', getTalkbackOptions()),
 				GetDropdown('Mode', 'mode', getTalkbackModeOptions()),
 			],
-			path: (event) => ConfigurationCommands.TalkbackMode(str('tb')(event)),
+			path: (event) => ConfigurationCommands.TalkbackMode(ActionUtil.getStringWithVariables(event, 'tb')),
 			value: str('mode'),
 		}),
 		[ConfigActions.TalkbackMonitorDim]: setter(send, {
 			name: 'Talkback Monitor Dim',
 			description: 'Set the the monitor dim amount of a talkback channel.',
 			options: [GetDropdown('Talkback', 'tb', getTalkbackOptions()), GetNumberField('Dim [dB]', 'dim', 0, 40, 1, 10)],
-			path: (event) => ConfigurationCommands.TalkbackMonitorDim(str('tb')(event)),
+			path: (event) => ConfigurationCommands.TalkbackMonitorDim(ActionUtil.getStringWithVariables(event, 'tb')),
 			value: num('dim'),
 			preferFloat: true,
 		}),
@@ -160,7 +178,7 @@ export function createConfigurationActions(self: InstanceBaseExt<WingConfig>): C
 			name: 'Talkback Bus Dim',
 			description: 'Set the the bus dim amount of a talkback channel.',
 			options: [GetDropdown('Talkback', 'tb', getTalkbackOptions()), GetNumberField('Dim [dB]', 'dim', 0, 40, 1, 10)],
-			path: (event) => ConfigurationCommands.TalkbackBusDim(str('tb')(event)),
+			path: (event) => ConfigurationCommands.TalkbackBusDim(ActionUtil.getStringWithVariables(event, 'tb')),
 			value: num('dim'),
 			preferFloat: true,
 		}),
@@ -181,8 +199,8 @@ export function createConfigurationActions(self: InstanceBaseExt<WingConfig>): C
 				]),
 			],
 			path: (event) => {
-				const dest = str('dest')(event)
-				const cmd = ActionUtil.getTalkbackAssignCommand(str('tb')(event), dest)
+				const dest = ActionUtil.getStringWithVariables(event, 'dest')
+				const cmd = ActionUtil.getTalkbackAssignCommand(ActionUtil.getStringWithVariables(event, 'tb'), dest)
 				if (cmd === undefined) self.logger?.warn(`${dest || 'No destination'} has no talkback assign, action skipped`)
 				return cmd
 			},
@@ -195,7 +213,7 @@ export function createConfigurationActions(self: InstanceBaseExt<WingConfig>): C
 				GetDropdown('Talkback', 'tb', getTalkbackOptions()),
 				GetDropdown('Mode', 'mode', getTalkbackIndividualOptions()),
 			],
-			path: (event) => ConfigurationCommands.TalkbackIndividual(str('tb')(event)),
+			path: (event) => ConfigurationCommands.TalkbackIndividual(ActionUtil.getStringWithVariables(event, 'tb')),
 			value: num('mode'),
 		}),
 	}

@@ -1,6 +1,5 @@
 import type { CompanionActionDefinitions } from '@companion-module/base'
-import type { CompanionActionWithCallback } from './common.js'
-import type { InstanceBaseExt } from '../types.js'
+import type { ActionSchema, InstanceBaseExt } from '../types.js'
 import { Player, Recorder } from '../commands/usbplayer.js'
 import type { WingConfig } from '../config.js'
 import { getUsbPlayerActionChoices, getUsbRecorderActionChoices } from '../choices/usbplayer.js'
@@ -14,10 +13,18 @@ export enum UsbPlayerActionId {
 	RecordAction = 'record-action',
 }
 
-export function createUsbPlayerActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions {
+export type UsbPlayerActionSchemas = {
+	[UsbPlayerActionId.PlaybackAction]: ActionSchema<{ action: string }>
+	[UsbPlayerActionId.SetRepeat]: ActionSchema<{ repeat: boolean }>
+	[UsbPlayerActionId.RecordAction]: ActionSchema<{ action: string }>
+}
+
+export function createUsbPlayerActions(
+	self: InstanceBaseExt<WingConfig>,
+): CompanionActionDefinitions<UsbPlayerActionSchemas> {
 	const send = self.connection!.sendCommand.bind(self.connection)
 
-	const actions: { [id in UsbPlayerActionId]: CompanionActionWithCallback | undefined } = {
+	const actions: CompanionActionDefinitions<UsbPlayerActionSchemas> = {
 		[UsbPlayerActionId.PlaybackAction]: setter(send, {
 			name: 'USB: Playback Action',
 			description: 'Control the transport of the USB player.',

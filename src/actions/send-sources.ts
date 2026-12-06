@@ -1,6 +1,12 @@
-import type { CompanionActionInfo } from '@companion-module/base'
 import { parseStrip, sendSelPath, type SendLeaf } from '../paths/index.js'
-import { describeSendNode, getInvalidSendWarning, getStringWithVariables, optionToString } from './utils.js'
+import {
+	describeSendNode,
+	getInvalidSendWarning,
+	getStringWithVariables,
+	optionToString,
+	type SendSourcesOptions,
+	type WithOptions,
+} from './utils.js'
 
 export type SendCommand<T> = T | { warning: string }
 
@@ -15,7 +21,7 @@ const LeafNames: Record<SendLeaf, string> = {
 }
 
 /** An expression gives the sources as one comma-separated text. */
-export function getSendSources(event: CompanionActionInfo): string[] {
+export function getSendSources(event: WithOptions<Partial<SendSourcesOptions>>): string[] {
 	const raw = event.options.src
 	const sources = Array.isArray(raw) ? raw.map(optionToString) : optionToString(raw).split(',')
 	return [...new Set(sources.map((source) => source.trim()).filter((source) => source !== ''))]
@@ -52,7 +58,7 @@ export function combineSendWarnings(warnings: string[]): string | undefined {
 
 /** A source that is the destination is skipped without a warning, so "all busses" can target one of them. */
 export function eachPickedSend<T extends object>(
-	event: CompanionActionInfo,
+	event: WithOptions<Partial<SendSourcesOptions>>,
 	command: (src: string, dest: string) => SendCommand<T>,
 ): { commands: T[]; warning?: string } {
 	const dest = getStringWithVariables(event, 'dest')

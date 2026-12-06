@@ -1,11 +1,9 @@
 import type {
 	CompanionActionDefinitions,
-	CompanionActionInfo,
 	CompanionInputFieldMultiDropdown,
 	DropdownChoice,
 } from '@companion-module/base'
-import type { CompanionActionWithCallback } from './common.js'
-import type { InstanceBaseExt } from '../types.js'
+import type { ActionSchema, InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import type { ModelSpec } from '../models/types.js'
 import { IO } from '../commands/io.js'
@@ -17,10 +15,27 @@ import {
 	GetNumberField,
 	getSourceGroupChoices,
 } from '../choices/common.js'
-import { getNumberWithVariables, getStringWithVariables, optionToString } from './utils.js'
+import { getNumberWithVariables, getStringWithVariables, optionToString, type WithOptions } from './utils.js'
 
 export enum CopySourceNamesActionId {
 	CopySourceNames = 'copy-source-names',
+}
+
+export type DestinationGroupsOptions = { to: string | string[] }
+
+export type CopySourceNamesActionSchemas = {
+	[CopySourceNamesActionId.CopySourceNames]: ActionSchema<
+		DestinationGroupsOptions & {
+			from: string
+			fromStart: number
+			toStart: number
+			count: number
+			name: boolean
+			colour: boolean
+			icon: boolean
+			tags: boolean
+		}
+	>
 }
 
 const SOURCE_PARAMS = [
@@ -49,13 +64,13 @@ export function sourceGroupSizes(model: ModelSpec): Record<string, number> {
 }
 
 /** An expression may give the destinations as one comma-separated text instead of a list. */
-export function destinationGroups(event: CompanionActionInfo): string[] {
+export function destinationGroups(event: WithOptions<Partial<DestinationGroupsOptions>>): string[] {
 	const raw = event.options.to
 	const groups = Array.isArray(raw) ? raw.map(String) : optionToString(raw).split(',')
 	return [...new Set(groups.map((group) => group.trim()).filter((group) => group !== ''))]
 }
 
-export function destinationGroupsDropdown(choices: DropdownChoice[]): CompanionInputFieldMultiDropdown {
+export function destinationGroupsDropdown(choices: DropdownChoice[]): CompanionInputFieldMultiDropdown<'to'> {
 	return {
 		type: 'multidropdown',
 		label: 'To',
@@ -67,7 +82,9 @@ export function destinationGroupsDropdown(choices: DropdownChoice[]): CompanionI
 	}
 }
 
-export function createCopySourceNamesActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions {
+export function createCopySourceNamesActions(
+	self: InstanceBaseExt<WingConfig>,
+): CompanionActionDefinitions<CopySourceNamesActionSchemas> {
 	const send = self.connection!.sendCommand.bind(self.connection)
 	const stateHandler = self.stateHandler!
 	const logger = self.logger
@@ -75,7 +92,7 @@ export function createCopySourceNamesActions(self: InstanceBaseExt<WingConfig>):
 	const groupChoices = getSourceGroupChoices().filter((choice) => String(choice.id) in sizes)
 	const maxSize = Math.max(...Object.values(sizes))
 
-	const actions: { [id in CopySourceNamesActionId]: CompanionActionWithCallback } = {
+	const actions: CompanionActionDefinitions<CopySourceNamesActionSchemas> = {
 		[CopySourceNamesActionId.CopySourceNames]: {
 			name: 'Copy Source Names',
 			description: 'Copy the source settings of a range of input sources to other source groups.',
@@ -113,7 +130,7 @@ export function createCopySourceNamesActions(self: InstanceBaseExt<WingConfig>):
 				const fromStart = getNumberWithVariables(event, 'fromStart')
 				const toStart = getNumberWithVariables(event, 'toStart')
 				const count = getNumberWithVariables(event, 'count')
-				const params = SOURCE_PARAMS.filter(({ option }) => event.options[option] === true)
+				const params = SOURCE_PARAMS.filter(({ option }) => event.options[option])
 
 				const roomFrom = (group: string, start: number) => Math.max(0, (sizes[group] ?? 0) - start + 1)
 				if (sizes[from] === undefined) {

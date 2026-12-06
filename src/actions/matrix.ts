@@ -1,6 +1,5 @@
 import type { CompanionActionDefinitions } from '@companion-module/base'
-import type { CompanionActionWithCallback } from './common.js'
-import type { InstanceBaseExt } from '../types.js'
+import type { ActionSchema, InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import { getMatrixDirectInInputs } from '../choices/matrix.js'
 import {
@@ -10,6 +9,7 @@ import {
 	GetFaderInputField,
 	GetFaderDeltaInputField,
 } from '../choices/common.js'
+import type { FadeOptions } from '../choices/fades.js'
 import { faderLevel, num, numericFamily, setter, str, stripParam } from './factories.js'
 
 export enum MatrixActions {
@@ -23,7 +23,22 @@ export enum MatrixActions {
 	MatrixDirectInStoreFader = 'matrix_direct_in_store_fader',
 }
 
-export function createMatrixActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions {
+type Sel = { sel: string }
+
+export type MatrixActionSchemas = {
+	[MatrixActions.MatrixDirectInOn]: ActionSchema<Sel & { mute: string }>
+	[MatrixActions.MatrixDirectInInput]: ActionSchema<Sel & { source: string }>
+	[MatrixActions.MatrixDirectInInvert]: ActionSchema<Sel & { invert: string }>
+	[MatrixActions.MatrixDirectInDeltaFader]: ActionSchema<Sel & { delta: number } & FadeOptions>
+	[MatrixActions.MatrixDirectInUndoDeltaFader]: ActionSchema<Sel & FadeOptions>
+	[MatrixActions.MatrixDirectInRecallFader]: ActionSchema<Sel & FadeOptions>
+	[MatrixActions.MatrixDirectInSetFader]: ActionSchema<Sel & { level: number | string } & FadeOptions>
+	[MatrixActions.MatrixDirectInStoreFader]: ActionSchema<Sel>
+}
+
+export function createMatrixActions(
+	self: InstanceBaseExt<WingConfig>,
+): CompanionActionDefinitions<MatrixActionSchemas> {
 	const send = self.connection!.sendCommand.bind(self.connection)
 	const ensureLoaded = self.stateHandler!.ensureLoaded.bind(self.stateHandler)
 	const state = self.stateHandler?.state
@@ -32,7 +47,7 @@ export function createMatrixActions(self: InstanceBaseExt<WingConfig>): Companio
 
 	const selection = GetDropdown('Selection', 'sel', state.namedChoices.matrices)
 
-	const level = numericFamily(
+	const level = numericFamily<Sel, { level: number | string }, { delta: number }>(
 		{ state, transitions, ensureLoaded, logger: self.logger },
 		{
 			text: {
@@ -47,7 +62,7 @@ export function createMatrixActions(self: InstanceBaseExt<WingConfig>): Companio
 			},
 			targetOptions: [selection],
 			optionsToMonitorForSubscribe: ['sel'],
-			path: stripParam('directInputLevel', self.logger),
+			path: stripParam('directInputLevel', self.logger, 'sel'),
 			valueId: 'level',
 			setFields: GetFaderInputField('level'),
 			deltaFields: GetFaderDeltaInputField('delta', 'Adjust'),
@@ -60,26 +75,26 @@ export function createMatrixActions(self: InstanceBaseExt<WingConfig>): Companio
 		},
 	)
 
-	const actions: { [id in MatrixActions]: CompanionActionWithCallback | undefined } = {
+	const actions: CompanionActionDefinitions<MatrixActionSchemas> = {
 		[MatrixActions.MatrixDirectInOn]: setter(send, {
 			name: 'Set Direct Input Mute',
 			description: 'Set the on-state of the direct input on a matrix',
 			options: [selection, GetMuteDropdown('mute', 'Mute', true)],
-			path: stripParam('directInputOn', self.logger),
+			path: stripParam('directInputOn', self.logger, 'sel'),
 			value: num('mute'),
 		}),
 		[MatrixActions.MatrixDirectInInput]: setter(send, {
 			name: 'Set Direct Input Source',
 			description: 'Set the source of a direct input on a matrix',
 			options: [selection, GetDropdown('Source', 'source', getMatrixDirectInInputs())],
-			path: stripParam('directInputSource', self.logger),
+			path: stripParam('directInputSource', self.logger, 'sel'),
 			value: str('source'),
 		}),
 		[MatrixActions.MatrixDirectInInvert]: setter(send, {
 			name: 'Invert Direct Input',
 			description: 'Invert the polarity of a direct input on a matrix',
 			options: [selection, GetOnOffToggleDropdown('invert', 'Invert', true)],
-			path: stripParam('directInputInvert', self.logger),
+			path: stripParam('directInputInvert', self.logger, 'sel'),
 			value: num('invert'),
 		}),
 		[MatrixActions.MatrixDirectInDeltaFader]: level.delta,

@@ -1,9 +1,13 @@
 import type { WingTransitions } from '../handlers/transitions.js'
 import type { WingState } from '../state/index.js'
-import type { CompanionActionInfo, CompanionFeedbackInfo, OSCMetaArgument } from '@companion-module/base'
-import type { Easing } from '../easings.js'
+import type { CompanionOptionValues, OSCMetaArgument, StringKeys } from '@companion-module/base'
+import type { FadeOptions } from '../choices/fades.js'
 import * as StateUtils from '../state/utils.js'
 import { ConfigurationCommands } from '../commands/config.js'
+
+export interface WithOptions<O extends CompanionOptionValues> {
+	readonly options: O
+}
 
 /**
  * Converts an option value to a string
@@ -15,7 +19,11 @@ export function optionToString(val: unknown): string {
 	return JSON.stringify(val)
 }
 
-export function getNumber(action: CompanionActionInfo, key: string, defaultValue?: number): number {
+export function getNumber<O extends CompanionOptionValues>(
+	action: WithOptions<O>,
+	key: NoInfer<StringKeys<O>>,
+	defaultValue?: number,
+): number {
 	const rawVal = action.options[key]
 	if (defaultValue !== undefined && rawVal === undefined) {
 		return defaultValue
@@ -27,30 +35,6 @@ export function getNumber(action: CompanionActionInfo, key: string, defaultValue
 	return val
 }
 
-const getAlgorithm = (action: CompanionActionInfo, key: string): Easing.algorithm | undefined => {
-	const rawVal = action.options[key]
-	if (rawVal === undefined) {
-		return undefined
-	}
-	return rawVal as Easing.algorithm
-}
-
-const getCurve = (action: CompanionActionInfo, key: string): Easing.curve | undefined => {
-	const rawVal = action.options[key]
-	if (rawVal === undefined) {
-		return undefined
-	}
-	return rawVal as Easing.curve
-}
-
-export function getString(action: CompanionActionInfo, key: string, defaultValue?: string): string {
-	const rawVal = action.options[key]
-	if (defaultValue !== undefined && rawVal === undefined) {
-		return defaultValue
-	}
-	return rawVal as string
-}
-
 /**
  * Retrieves a string value from the provided event options. Variables and expressions are already resolved by Companion.
  *
@@ -59,9 +43,9 @@ export function getString(action: CompanionActionInfo, key: string, defaultValue
  * @param defaultValue - An optional default value to return if the result is undefined or empty.
  * @returns The resulting string
  */
-export function getStringWithVariables(
-	event: CompanionActionInfo | CompanionFeedbackInfo,
-	id: string,
+export function getStringWithVariables<O extends CompanionOptionValues>(
+	event: WithOptions<O>,
+	id: NoInfer<StringKeys<O>>,
 	defaultValue?: string,
 ): string {
 	const res = event.options[id]
@@ -77,9 +61,9 @@ export function getStringWithVariables(
  * @returns The resulting number
  * @throws If the value is invalid and no default value is provided.
  */
-export function getNumberWithVariables(
-	event: CompanionActionInfo | CompanionFeedbackInfo,
-	id: string,
+export function getNumberWithVariables<O extends CompanionOptionValues>(
+	event: WithOptions<O>,
+	id: NoInfer<StringKeys<O>>,
 	defaultValue?: number,
 ): number {
 	const rawVal = event.options[id]
@@ -97,7 +81,7 @@ export function getNumberWithVariables(
 	return res
 }
 
-export function GetSendSourceDestinationFieldsWithVariables(event: CompanionActionInfo | CompanionFeedbackInfo): {
+export function GetSendSourceDestinationFieldsWithVariables(event: WithOptions<Partial<SendSourcesOptions>>): {
 	src: string
 	dest: string
 } {
@@ -111,6 +95,10 @@ const SendNodeNames: Record<string, string> = {
 	main: 'Main',
 	mtx: 'Matrix',
 }
+
+export type SendOptions = { src: string; dest: string }
+// An expression can give several sources as one comma-separated text.
+export type SendSourcesOptions = { src: string | string[]; dest: string }
 
 export function describeSendNode(id: string): string {
 	const [, type, num] = id.split('/')
@@ -130,19 +118,16 @@ export function getInvalidSendWarning(src: string, dest: string): string | undef
  * Read a user-entered console path, with variables already resolved by Companion.
  * @returns The trimmed path, and a warning when it is empty or does not start with `/` (the hash form `/#…` passes).
  */
-export function getOscPath(
-	event: CompanionActionInfo | CompanionFeedbackInfo,
-	id = 'path',
-): { path: string; warning?: string } {
-	const path = getStringWithVariables(event, id).trim()
+export function getOscPath(event: WithOptions<{ path?: string }>): { path: string; warning?: string } {
+	const path = getStringWithVariables(event, 'path').trim()
 	if (path.startsWith('/')) return { path }
 	return { path, warning: path ? `OSC path "${path}" skipped: it must start with /` : 'OSC path skipped: it is empty' }
 }
 
-export function runTransition(
+export function runTransition<O extends Partial<FadeOptions>>(
 	cmd: string,
-	valueId: string,
-	action: CompanionActionInfo,
+	valueId: NoInfer<StringKeys<O>>,
+	action: WithOptions<O>,
 	state: WingState,
 	transitions: WingTransitions,
 	targetValue?: number,
@@ -160,7 +145,7 @@ export function runTransition(
  */
 export function fadeTo(
 	cmd: string,
-	action: CompanionActionInfo,
+	action: WithOptions<Partial<FadeOptions>>,
 	state: WingState,
 	transitions: WingTransitions,
 	from: number | undefined,
@@ -172,8 +157,8 @@ export function fadeTo(
 		from,
 		to,
 		getNumber(action, 'fadeDuration'),
-		getAlgorithm(action, 'fadeAlgorithm'),
-		getCurve(action, 'fadeType'),
+		action.options.fadeAlgorithm,
+		action.options.fadeType,
 		mapLinearToDb,
 	)
 	state.set(cmd, [{ type: 'f', value: to }])

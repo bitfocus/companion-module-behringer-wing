@@ -1,8 +1,15 @@
 import type { CompanionInputFieldDropdown, CompanionInputFieldNumber } from '@companion-module/base'
+import type { Easing } from '../easings.js'
 
-export const FadeDurationChoice = (
-	isVisibleExpression?: string,
-): [CompanionInputFieldNumber, CompanionInputFieldDropdown, CompanionInputFieldDropdown] => [
+export type FadeOptions = { fadeDuration: number; fadeAlgorithm: Easing.algorithm; fadeType: Easing.curve }
+
+export type FadeFields = [
+	CompanionInputFieldNumber<'fadeDuration'>,
+	CompanionInputFieldDropdown<'fadeAlgorithm'>,
+	CompanionInputFieldDropdown<'fadeType'>,
+]
+
+export const FadeDurationChoice = (isVisibleExpression?: string): FadeFields => [
 	{
 		type: 'number',
 		label: 'Fade Duration (ms)',

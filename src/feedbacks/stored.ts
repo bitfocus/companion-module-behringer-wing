@@ -1,6 +1,6 @@
-import type { CompanionFeedbackDefinitions, CompanionFeedbackInfo } from '@companion-module/base'
+import type { CompanionFeedbackDefinitions } from '@companion-module/base'
 import { combineRgb } from '@companion-module/base'
-import type { InstanceBaseExt } from '../types.js'
+import type { FeedbackSchema, InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import { GetDropdown, getTextField } from '../choices/common.js'
 import { getIdLabelPair } from '../choices/utils.js'
@@ -11,7 +11,15 @@ import { levelsEqual } from './common.js'
 import { sameNumber } from './osc.js'
 import { createFeedback, FeedbackId, getFeedbackContext } from './utils.js'
 
-export function createStoredFeedbacks(self: InstanceBaseExt<WingConfig>): CompanionFeedbackDefinitions {
+type ChangedSinceStored = { parameter: string; sel: string; input: string; path: string }
+
+export type StoredFeedbackSchemas = {
+	[FeedbackId.ChangedSinceStored]: FeedbackSchema<'boolean', ChangedSinceStored>
+}
+
+export function createStoredFeedbacks(
+	self: InstanceBaseExt<WingConfig>,
+): CompanionFeedbackDefinitions<StoredFeedbackSchemas> {
 	const ctx = getFeedbackContext(self)
 	const { state } = ctx
 
@@ -26,7 +34,7 @@ export function createStoredFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 	]
 
 	// Must be the key the matching Store action saves under
-	const storedPath = (event: CompanionFeedbackInfo): string | undefined => {
+	const storedPath = (event: ActionUtil.WithOptions<Partial<ChangedSinceStored>>): string | undefined => {
 		switch (ActionUtil.getStringWithVariables(event, 'parameter')) {
 			case 'fader':
 				return resolveSel(ActionUtil.getStringWithVariables(event, 'sel'), 'fader')

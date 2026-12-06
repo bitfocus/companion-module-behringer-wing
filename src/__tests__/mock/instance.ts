@@ -66,7 +66,7 @@ export function createFakeInstance(modelId?: WingModel): FakeInstance {
 	} as unknown as InstanceBaseExt<WingConfig>
 	self.transitions = new WingTransitions(self, () => self.checkFeedbacks(FeedbackId.FadeRunning))
 	self.tapTempo = new TapTempo((ids) => self.checkFeedbacksById(...ids))
-	self.connectionStatus = new ConnectionStatus(() => self.checkFeedbacks('connection-state'))
+	self.connectionStatus = new ConnectionStatus(() => self.checkFeedbacks(FeedbackId.ConnectionState))
 	self.connectionStatus.reset(model.id)
 
 	function setDesk(path: string, value: number | string): void {

@@ -28,7 +28,7 @@ export class FeedbackHandler extends EventEmitter {
 
 		this.debounceMessageFeedbacks = debounceFn(
 			() => {
-				const feedbacks = Array.from(this.messageFeedbacks).map((feedback) => feedback.toString())
+				const feedbacks = Array.from(this.messageFeedbacks)
 				this.messageFeedbacks.clear()
 				this.emit('check-feedbacks', feedbacks)
 			},

@@ -4,12 +4,11 @@ import type {
 	CompanionInputFieldNumber,
 	JsonValue,
 } from '@companion-module/base'
-import type { CompanionActionWithCallback } from './common.js'
-import type { InstanceBaseExt } from '../types.js'
+import type { ActionSchema, ActionSchemaWithResult, InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
-import { fadeTo, getNumberWithVariables, getOscPath, getStringWithVariables } from './utils.js'
+import { fadeTo, getNumberWithVariables, getOscPath, getStringWithVariables, type WithOptions } from './utils.js'
 import { getTextField } from '../choices/common.js'
-import { FadeDurationChoice } from '../choices/fades.js'
+import { FadeDurationChoice, type FadeOptions } from '../choices/fades.js'
 import { StateUtil } from '../state/index.js'
 import { FeedbackId } from '../feedbacks/utils.js'
 
@@ -24,7 +23,12 @@ export enum OscActionId {
 }
 
 // Wide enough for any WING parameter; the console clamps, not the module.
-const valueField = (label: string, id: string, def: number, tooltip: string): CompanionInputFieldNumber => ({
+const valueField = <K extends string>(
+	label: string,
+	id: K,
+	def: number,
+	tooltip: string,
+): CompanionInputFieldNumber<K> => ({
 	type: 'number',
 	label,
 	id,
@@ -73,7 +77,19 @@ export function encodeOscArgument(type: string, value: string): EncodedOscArgume
 	}
 }
 
-export function createOscActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions {
+type OscPath = { path: string }
+
+export type OscActionSchemas = {
+	[OscActionId.SendOsc]: ActionSchema<OscPath & { type: string; value: string }>
+	[OscActionId.ReadOscValue]: ActionSchemaWithResult<OscPath, JsonValue>
+	[OscActionId.SetOscValue]: ActionSchema<OscPath & { value: number } & FadeOptions>
+	[OscActionId.AdjustOscValue]: ActionSchema<OscPath & { delta: number }>
+	[OscActionId.UndoOscAdjust]: ActionSchema<OscPath & FadeOptions>
+	[OscActionId.StoreOscValue]: ActionSchema<OscPath>
+	[OscActionId.RestoreOscValue]: ActionSchema<OscPath & FadeOptions>
+}
+
+export function createOscActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions<OscActionSchemas> {
 	const send = self.connection!.sendCommand.bind(self.connection)
 	const stateHandler = self.stateHandler!
 	const transitions = self.transitions
@@ -81,17 +97,17 @@ export function createOscActions(self: InstanceBaseExt<WingConfig>): CompanionAc
 
 	const pathField = getTextField('Path', 'path', '', 'A numeric console path, e.g. /ch/1/fdr. It must start with /.')
 	const subscription = {
-		subscribe: (event: CompanionActionInfo) => {
+		subscribe: (event: WithOptions<Partial<OscPath>>) => {
 			const { path, warning } = getOscPath(event)
 			if (!warning) stateHandler.ensureLoaded(path)
 		},
-		optionsToMonitorForSubscribe: ['path'],
+		optionsToMonitorForSubscribe: ['path' as const],
 	}
 
 	/** Runs `fn` with the event's path, or warns and skips the action when the path is invalid. */
 	const withPath =
-		<T>(fn: (path: string, event: CompanionActionInfo) => Promise<T>) =>
-		async (event: CompanionActionInfo): Promise<T | undefined> => {
+		<O extends Partial<OscPath>, T>(fn: (path: string, event: CompanionActionInfo<O>) => Promise<T>) =>
+		async (event: CompanionActionInfo<O>): Promise<T | undefined> => {
 			const { path, warning } = getOscPath(event)
 			if (warning) {
 				logger?.warn(warning)
@@ -111,7 +127,7 @@ export function createOscActions(self: InstanceBaseExt<WingConfig>): CompanionAc
 	const latestAdjust = new Map<string, symbol>()
 	const noNumber = (action: string, path: string) => logger?.warn(`${action} skipped: no number known for ${path}`)
 
-	const actions: { [id in OscActionId]: CompanionActionWithCallback | undefined } = {
+	const actions: CompanionActionDefinitions<OscActionSchemas> = {
 		[OscActionId.SendOsc]: {
 			name: 'Send OSC',
 			description: 'Send an OSC message to any console path.',

@@ -241,8 +241,8 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 	private setupFeedbackHandler(): void {
 		this.feedbackHandler = new FeedbackHandler(this.logger)
 
-		this.feedbackHandler.on('check-feedbacks', (feedbacks: string[]) => {
-			if (feedbacks.length > 0) this.checkFeedbacks(...(feedbacks as [string, ...string[]]))
+		this.feedbackHandler.on('check-feedbacks', (feedbacks: FeedbackId[]) => {
+			if (feedbacks.length > 0) this.checkFeedbacks(...(feedbacks as [FeedbackId, ...FeedbackId[]]))
 		})
 
 		this.feedbackHandler.on('poll-request', (paths: string[]) => {
