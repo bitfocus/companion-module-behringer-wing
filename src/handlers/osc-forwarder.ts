@@ -1,6 +1,7 @@
 import type { OscMessage } from 'osc'
 import osc from 'osc'
 import type { ModuleLogger } from '@companion-module/base'
+import { IDENTITY_ADDRESSES } from './connection-handler.js'
 
 export class OscForwarder {
 	private port: osc.UDPPort | undefined
@@ -41,6 +42,7 @@ export class OscForwarder {
 	}
 
 	send(message: OscMessage): void {
+		if (IDENTITY_ADDRESSES.has(message.address)) return
 		try {
 			this.port?.send(message)
 		} catch (err: any) {

@@ -122,6 +122,16 @@ describe('VariableHandler', () => {
 		})
 	})
 
+	it('leaves the status variables alone for liveness probe replies', async () => {
+		const probeReply = oscMsg('/*', 'WING,192.168.1.10,PGM,ngc-full,1,3.0.5')
+		const values = await valuesFor(oscMsg('/ch/3/$name', 'Vox'), probeReply)
+		expect(values).toMatchObject({ last_msg_path: '/ch/3/$name', last_msg_value: 'Vox', desk_name: 'PGM' })
+
+		receive(probeReply)
+		await vi.advanceTimersByTimeAsync(100)
+		expect(updates[1]).toEqual({ desk_ip: '192.168.1.10', desk_name: 'PGM' })
+	})
+
 	it('reports the last received message in the status variables', async () => {
 		const values = await valuesFor(oscMsg('/ch/1/mute', 1), oscMsg('/ch/3/$name', 'Vox'))
 		expect(values).toMatchObject({

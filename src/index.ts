@@ -15,7 +15,7 @@ import type { ModelSpec } from './models/types.js'
 import { WingModel } from './models/types.js'
 import { getDeskModel } from './models/index.js'
 import { GetPresets } from './presets/index.js'
-import { ConnectionHandler } from './handlers/connection-handler.js'
+import { ConnectionHandler, IDENTITY_ADDRESSES } from './handlers/connection-handler.js'
 import { StateHandler } from './handlers/state-handler.js'
 import { FeedbackHandler } from './handlers/feedback-handler.js'
 import { VariableHandler } from './handlers/variable-handler.js'
@@ -192,7 +192,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 
 		this.connection?.on('message', (msg: OscMessage) => {
 			const identity = (msg.args as { value?: unknown }[] | undefined)?.[0]?.value
-			if ((msg.address === '/?' || msg.address === '/*') && typeof identity === 'string') {
+			if (IDENTITY_ADDRESSES.has(msg.address) && typeof identity === 'string') {
 				this.connectionStatus.reportIdentity(identity)
 			}
 			this.messages.add(msg)
