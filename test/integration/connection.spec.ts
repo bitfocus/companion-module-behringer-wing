@@ -28,3 +28,23 @@ describe('connection', () => {
 		await expect(probe).resolves.toMatchObject({ address: '/?' })
 	})
 })
+
+describe.each(['', 'not-an-ip'])('connection with the host %j', (badHost) => {
+	afterEach(() => {
+		vi.useRealTimers()
+	})
+
+	it('stays at Bad Config and sends nothing, also when an action is pressed', async () => {
+		useIntegrationTimers()
+		const emulator = await startEmulator()
+		const host = await startFakeHost({ consolePort: emulator.port, config: { host: badHost } })
+		await host.placeAction('set-mute', { sel: '/ch/1', mute: 1 }).press()
+		await host.advance(6000)
+
+		expect(host.status).toEqual({ status: InstanceStatus.BadConfig, message: 'No host configured' })
+		expect(emulator.log).toEqual([])
+
+		await host.stop()
+		await emulator.stop()
+	})
+})

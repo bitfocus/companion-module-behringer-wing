@@ -24,6 +24,7 @@ export class ConnectionHandler extends EventEmitter {
 	private probeTimer?: NodeJS.Timeout
 	private livenessTimer?: NodeJS.Timeout
 	private liveness: Liveness = 'waiting'
+	private opened = false
 	private logger?: ModuleLogger
 
 	/**
@@ -53,6 +54,7 @@ export class ConnectionHandler extends EventEmitter {
 			broadcast: true,
 			metadata: true,
 		})
+		this.opened = true
 
 		this.osc.on('ready', () => {
 			this.emit('ready')
@@ -199,12 +201,13 @@ export class ConnectionHandler extends EventEmitter {
 	}
 
 	/**
-	 * Send an OSC command with an optional argument.
+	 * Send an OSC command with an optional argument. Sends nothing before `open()`.
 	 * @param cmd OSC address string.
 	 * @param argument Optional argument (number or string).
 	 * @param preferFloat If true, send numbers as float (default: false).
 	 */
 	async sendCommand(cmd: string, argument?: number | string, preferFloat?: boolean, preventLog = false): Promise<void> {
+		if (!this.opened) return
 		let args: OSCSomeArguments = []
 		if (typeof argument === 'number') {
 			if (preferFloat) {

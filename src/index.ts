@@ -150,6 +150,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 
 		if (!ipRegex.test(this.config.host ?? '')) {
 			this.updateStatus(InstanceStatus.BadConfig, 'No host configured')
+			return
 		}
 
 		this.connection.open('0.0.0.0', 0, this.config.host!, consolePort(this.config))
