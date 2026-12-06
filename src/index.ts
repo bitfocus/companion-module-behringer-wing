@@ -234,8 +234,6 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 			this.updateFeedbacks()
 			const [presetSections, presetDefinitions] = GetPresets(this)
 			this.setPresetDefinitions(presetSections, presetDefinitions)
-			this.setActionDefinitions(createActions(this))
-			this.setFeedbackDefinitions(GetFeedbacksList(this))
 			this.checkAllFeedbacks()
 		})
 	}
