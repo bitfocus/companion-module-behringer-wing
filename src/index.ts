@@ -252,7 +252,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 
 		this.feedbackHandler.on('poll-request', (paths: string[]) => {
 			paths.forEach((path) => {
-				this.logger?.info(path)
+				this.logger?.debug(path)
 				this.stateHandler?.ensureLoaded(path)
 			})
 		})
