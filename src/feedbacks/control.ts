@@ -1,6 +1,6 @@
 import type { CompanionFeedbackDefinitions } from '@companion-module/base'
 import { combineRgb } from '@companion-module/base'
-import type { InstanceBaseExt } from '../types.js'
+import type { FeedbackSchema, InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import { GetDropdown } from '../choices/common.js'
 import { getIdLabelPair } from '../choices/utils.js'
@@ -10,7 +10,16 @@ import * as ActionUtil from '../actions/utils.js'
 import { StateUtil } from '../state/index.js'
 import { createFeedback, FeedbackId, getFeedbackContext, stateMatchesNumberOption } from './utils.js'
 
-export function createControlFeedbacks(self: InstanceBaseExt<WingConfig>): CompanionFeedbackDefinitions {
+export type ControlFeedbackSchemas = {
+	[FeedbackId.GpioState]: FeedbackSchema<'boolean', { sel: string; state: string }>
+	[FeedbackId.ActiveScene]: FeedbackSchema<'boolean', { scene: string }>
+	[FeedbackId.SofActive]: FeedbackSchema<'boolean', { channel: string }>
+	[FeedbackId.StripSelected]: FeedbackSchema<'boolean', { channel: string }>
+}
+
+export function createControlFeedbacks(
+	self: InstanceBaseExt<WingConfig>,
+): CompanionFeedbackDefinitions<ControlFeedbackSchemas> {
 	const ctx = getFeedbackContext(self)
 	const { state } = ctx
 	const selectableStrips = [

@@ -1,6 +1,6 @@
 import type { CompanionFeedbackDefinitions, CompanionFeedbackInfo } from '@companion-module/base'
 import { combineRgb } from '@companion-module/base'
-import type { InstanceBaseExt } from '../types.js'
+import type { FeedbackSchema, InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import { GetDropdown, getTextField } from '../choices/common.js'
 import { getIdLabelPair } from '../choices/utils.js'
@@ -52,17 +52,26 @@ export function oscValueMatches(value: OscValue, comparison: string, entered: st
 
 const pathField = getTextField('Path', 'path', '', 'A console path, e.g. /ch/1/fdr. The hash form /#… works too.')
 
-export function createOscFeedbacks(self: InstanceBaseExt<WingConfig>): CompanionFeedbackDefinitions {
+type OscPath = { path: string }
+
+export type OscFeedbackSchemas = {
+	[FeedbackId.OscValueMatches]: FeedbackSchema<'boolean', OscPath & { comparison: string; value: string }>
+	[FeedbackId.OscValue]: FeedbackSchema<'value', OscPath>
+}
+
+export function createOscFeedbacks(
+	self: InstanceBaseExt<WingConfig>,
+): CompanionFeedbackDefinitions<OscFeedbackSchemas> {
 	const ctx = getFeedbackContext(self)
 	const { state } = ctx
 
 	// Warn once per feedback, not on every check
 	const loggedWarnings = new Map<string, string>()
-	const paths = (event: CompanionFeedbackInfo): string[] => {
+	const paths = (event: CompanionFeedbackInfo<Partial<OscPath>>): string[] => {
 		const { path, warning } = ActionUtil.getOscPath(event)
 		return warning ? [] : [path]
 	}
-	const warnInvalidPath = (event: CompanionFeedbackInfo): void => {
+	const warnInvalidPath = (event: CompanionFeedbackInfo<Partial<OscPath>>): void => {
 		const { warning } = ActionUtil.getOscPath(event)
 		if (warning && loggedWarnings.get(event.id) !== warning) self.logger?.warn(warning)
 		if (warning) loggedWarnings.set(event.id, warning)

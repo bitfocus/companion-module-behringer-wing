@@ -1,6 +1,5 @@
 import type { CompanionActionDefinitions, DropdownChoice } from '@companion-module/base'
-import type { CompanionActionWithCallback } from './common.js'
-import type { InstanceBaseExt } from '../types.js'
+import type { ActionSchema, InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import { GetDropdown } from '../choices/common.js'
 import { getStringWithVariables } from './utils.js'
@@ -14,7 +13,11 @@ const SECTION_LABELS: Record<StripSection, string> = { eq: 'EQ', dyn: 'Dynamics'
 const sectionChoices = (sections: StripSection[]): DropdownChoice[] =>
 	sections.map((id) => ({ id, label: SECTION_LABELS[id] }))
 
-export function createCopyActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions {
+export type CopyActionSchemas = {
+	[CopyActions.CopyStripSettings]: ActionSchema<{ sections: string[]; src: string; dest: string[] }>
+}
+
+export function createCopyActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions<CopyActionSchemas> {
 	const send = self.connection!.sendCommand.bind(self.connection)
 	const stateHandler = self.stateHandler!
 	const state = stateHandler.state!
@@ -28,7 +31,7 @@ export function createCopyActions(self: InstanceBaseExt<WingConfig>): CompanionA
 		...state.namedChoices.mains,
 	]
 
-	const actions: { [id in CopyActions]: CompanionActionWithCallback | undefined } = {
+	const actions: CompanionActionDefinitions<CopyActionSchemas> = {
 		[CopyActions.CopyStripSettings]: {
 			name: 'Copy Strip Settings',
 			description: 'Copy processing sections of a strip to strips of the same type.',
@@ -50,8 +53,7 @@ export function createCopyActions(self: InstanceBaseExt<WingConfig>): CompanionA
 				{ type: 'multidropdown', label: 'Copy To', id: 'dest', choices: strips, default: [] },
 			],
 			callback: async (event) => {
-				const picked = event.options.sections
-				const sections = (Array.isArray(picked) ? picked.map(String) : []).filter((id): id is StripSection =>
+				const sections = (event.options.sections ?? []).filter((id): id is StripSection =>
 					Object.hasOwn(SECTION_LABELS, id),
 				)
 				const srcSel = getStringWithVariables(event, 'src')
@@ -78,8 +80,7 @@ export function createCopyActions(self: InstanceBaseExt<WingConfig>): CompanionA
 					return
 				}
 
-				const dests = event.options.dest
-				for (const destSel of Array.isArray(dests) ? dests.map(String) : []) {
+				for (const destSel of event.options.dest ?? []) {
 					const dest = parseStrip(destSel)
 					if (!dest || (dest.index === src.index && dest.kind === src.kind)) continue
 					if (dest.kind !== src.kind) {

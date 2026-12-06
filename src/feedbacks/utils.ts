@@ -2,8 +2,10 @@ import type {
 	CompanionBooleanFeedbackDefinition,
 	CompanionFeedbackDefinitionBase,
 	CompanionFeedbackInfo,
+	CompanionOptionValues,
 	CompanionValueFeedbackDefinition,
 	JsonValue,
+	StringKeys,
 } from '@companion-module/base'
 import type { InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
@@ -63,18 +65,24 @@ export function getFeedbackContext(self: InstanceBaseExt<WingConfig>): FeedbackC
 	return { state, subs, ensureLoaded: (path) => stateHandler.ensureLoaded(path) }
 }
 
-export type WingFeedbackDefinition = Omit<CompanionBooleanFeedbackDefinition, 'callback' | 'unsubscribe'> & {
+export type WingFeedbackDefinition<O extends CompanionOptionValues> = Omit<
+	CompanionBooleanFeedbackDefinition<O>,
+	'callback' | 'unsubscribe'
+> & {
 	/** The desk paths the feedback state depends on, for the given options */
-	paths: (event: CompanionFeedbackInfo) => string[]
+	paths: (event: CompanionFeedbackInfo<O>) => string[]
 	/** Called to get the feedback value, with the paths returned by `paths` for the current options */
-	callback: (event: CompanionFeedbackInfo, paths: string[]) => boolean
+	callback: (event: CompanionFeedbackInfo<O>, paths: string[]) => boolean
 }
 
-export type WingValueFeedbackDefinition = Omit<CompanionValueFeedbackDefinition, 'callback' | 'unsubscribe'> & {
+export type WingValueFeedbackDefinition<O extends CompanionOptionValues> = Omit<
+	CompanionValueFeedbackDefinition<O>,
+	'callback' | 'unsubscribe'
+> & {
 	/** The desk paths the feedback value depends on, for the given options */
-	paths: (event: CompanionFeedbackInfo) => string[]
+	paths: (event: CompanionFeedbackInfo<O>) => string[]
 	/** Called to get the feedback value, with the paths returned by `paths` for the current options */
-	callback: (event: CompanionFeedbackInfo, paths: string[]) => JsonValue
+	callback: (event: CompanionFeedbackInfo<O>, paths: string[]) => JsonValue
 }
 
 /**
@@ -85,11 +93,11 @@ export type WingValueFeedbackDefinition = Omit<CompanionValueFeedbackDefinition,
  * Registering is idempotent, and only paths new to this feedback instance are requested from the desk.
  * Re-registering on every run also restores subscriptions after the feedback handler is recreated.
  */
-function withSubscriptions<T>(
+function withSubscriptions<O extends CompanionOptionValues, T>(
 	ctx: FeedbackContext,
-	paths: (event: CompanionFeedbackInfo) => string[],
-	callback: (event: CompanionFeedbackInfo, paths: string[]) => T,
-): Pick<CompanionFeedbackDefinitionBase, 'unsubscribe'> & { callback: (event: CompanionFeedbackInfo) => T } {
+	paths: (event: CompanionFeedbackInfo<O>) => string[],
+	callback: (event: CompanionFeedbackInfo<O>, paths: string[]) => T,
+): Pick<CompanionFeedbackDefinitionBase<O>, 'unsubscribe'> & { callback: (event: CompanionFeedbackInfo<O>) => T } {
 	return {
 		callback: (event) => {
 			const currentPaths = paths(event)
@@ -113,19 +121,19 @@ function withSubscriptions<T>(
 }
 
 /** Create a boolean feedback that keeps its path subscriptions in sync with its options. */
-export function createFeedback(
+export function createFeedback<O extends CompanionOptionValues>(
 	ctx: FeedbackContext,
-	definition: WingFeedbackDefinition,
-): CompanionBooleanFeedbackDefinition {
+	definition: WingFeedbackDefinition<NoInfer<O>>,
+): CompanionBooleanFeedbackDefinition<O> {
 	const { paths, callback, ...rest } = definition
 	return { ...rest, ...withSubscriptions(ctx, paths, callback) }
 }
 
 /** Create a value feedback that keeps its path subscriptions in sync with its options. */
-export function createValueFeedback(
+export function createValueFeedback<O extends CompanionOptionValues>(
 	ctx: FeedbackContext,
-	definition: WingValueFeedbackDefinition,
-): CompanionValueFeedbackDefinition {
+	definition: WingValueFeedbackDefinition<NoInfer<O>>,
+): CompanionValueFeedbackDefinition<O> {
 	const { paths, callback, ...rest } = definition
 	return { ...rest, ...withSubscriptions(ctx, paths, callback) }
 }
@@ -133,11 +141,11 @@ export function createValueFeedback(
 /**
  * Check whether the numeric desk value at `cmd` equals the number selected in the given option.
  */
-export function stateMatchesNumberOption(
+export function stateMatchesNumberOption<O extends CompanionOptionValues>(
 	state: WingState,
-	event: CompanionFeedbackInfo,
+	event: ActionUtil.WithOptions<O>,
 	cmd: string,
-	option: string,
+	option: NoInfer<StringKeys<O>>,
 ): boolean {
 	const val = ActionUtil.getNumberWithVariables(event, option)
 	const currentValue = StateUtil.getNumberFromState(cmd, state)

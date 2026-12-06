@@ -1,6 +1,5 @@
-import type { CompanionActionDefinitions } from '@companion-module/base'
-import type { CompanionActionWithCallback } from './common.js'
-import type { InstanceBaseExt } from '../types.js'
+import type { CompanionActionDefinitions, CompanionInputFieldDropdown } from '@companion-module/base'
+import type { ActionSchema, InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import { FxCommands } from '../commands/fx.js'
 import { GetDropdown } from '../choices/common.js'
@@ -13,10 +12,14 @@ export enum FxActionId {
 	TapTempo = 'fx-tap-tempo',
 }
 
+export type FxActionSchemas = {
+	[FxActionId.TapTempo]: ActionSchema<{ fx: string }>
+}
+
 export const FX_SLOTS = 16
 
 /** The "FX Slot" dropdown (option id `fx`), shared by the FX actions and feedbacks. */
-export function fxSlotDropdown(): ReturnType<typeof GetDropdown> {
+export function fxSlotDropdown(): CompanionInputFieldDropdown<'fx'> {
 	return GetDropdown(
 		'FX Slot',
 		'fx',
@@ -34,13 +37,13 @@ export function fxSlotDropdown(): ReturnType<typeof GetDropdown> {
  *
  * Tap times live on the instance, so rebuilding the actions keeps a measurement going.
  */
-export function createFxActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions {
+export function createFxActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions<FxActionSchemas> {
 	const send = self.connection!.sendCommand.bind(self.connection)
 	const state = self.stateHandler?.state
 	if (!state) throw new Error('State handler or state is not available')
 	const ensureLoaded = self.stateHandler!.ensureLoaded.bind(self.stateHandler)
 
-	const actions: { [id in FxActionId]: CompanionActionWithCallback | undefined } = {
+	const actions: CompanionActionDefinitions<FxActionSchemas> = {
 		[FxActionId.TapTempo]: {
 			name: 'FX Tap Tempo',
 			description: 'Set the delay time of a delay FX by tapping the button in tempo',

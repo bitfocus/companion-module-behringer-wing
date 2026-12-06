@@ -1,13 +1,19 @@
 import type { CompanionFeedbackDefinitions } from '@companion-module/base'
 import { combineRgb } from '@companion-module/base'
-import type { InstanceBaseExt } from '../types.js'
+import type { FeedbackSchema, InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import { GetDropdown } from '../choices/common.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import * as ActionUtil from '../actions/utils.js'
 import { FeedbackId } from './utils.js'
 
-export function createConnectionFeedbacks(self: InstanceBaseExt<WingConfig>): CompanionFeedbackDefinitions {
+export type ConnectionFeedbackSchemas = {
+	[FeedbackId.ConnectionState]: FeedbackSchema<'boolean', { state: string }>
+}
+
+export function createConnectionFeedbacks(
+	self: InstanceBaseExt<WingConfig>,
+): CompanionFeedbackDefinitions<ConnectionFeedbackSchemas> {
 	return {
 		[FeedbackId.ConnectionState]: {
 			type: 'boolean',

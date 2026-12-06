@@ -1,6 +1,5 @@
-import type { CompanionActionDefinitions, CompanionActionInfo } from '@companion-module/base'
-import type { CompanionActionWithCallback } from './common.js'
-import type { InstanceBaseExt } from '../types.js'
+import type { CompanionActionDefinitions } from '@companion-module/base'
+import type { ActionSchema, InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import { IO } from '../commands/io.js'
 import {
@@ -13,7 +12,7 @@ import {
 } from '../choices/common.js'
 import { sourceGroupSizes } from './copy-source-names.js'
 import { num, setter, str } from './factories.js'
-import { getNumberWithVariables, getStringWithVariables } from './utils.js'
+import { getNumberWithVariables, getStringWithVariables, type WithOptions } from './utils.js'
 
 export enum SourceSettingsActionId {
 	SetSourceName = 'set-source-name',
@@ -22,7 +21,18 @@ export enum SourceSettingsActionId {
 	SetSourceTags = 'set-source-tags',
 }
 
-export function createSourceSettingsActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions {
+type Source = { group: string; source: number }
+
+export type SourceSettingsActionSchemas = {
+	[SourceSettingsActionId.SetSourceName]: ActionSchema<Source & { name: string }>
+	[SourceSettingsActionId.SetSourceColour]: ActionSchema<Source & { colour: string }>
+	[SourceSettingsActionId.SetSourceIcon]: ActionSchema<Source & { icon: string }>
+	[SourceSettingsActionId.SetSourceTags]: ActionSchema<Source & { tags: string }>
+}
+
+export function createSourceSettingsActions(
+	self: InstanceBaseExt<WingConfig>,
+): CompanionActionDefinitions<SourceSettingsActionSchemas> {
 	const send = self.connection!.sendCommand.bind(self.connection)
 	const logger = self.logger
 	const sizes = sourceGroupSizes(self.model)
@@ -34,7 +44,7 @@ export function createSourceSettingsActions(self: InstanceBaseExt<WingConfig>): 
 		GetNumberField('Source', 'source', 1, maxSize, 1, 1),
 	]
 
-	const sourcePath = (actionName: string, param: string) => (event: CompanionActionInfo) => {
+	const sourcePath = (actionName: string, param: string) => (event: WithOptions<Partial<Source>>) => {
 		const group = getStringWithVariables(event, 'group')
 		const source = getNumberWithVariables(event, 'source')
 		const size = sizes[group]
@@ -45,7 +55,7 @@ export function createSourceSettingsActions(self: InstanceBaseExt<WingConfig>): 
 		return IO.sourceParam(group, source, param)
 	}
 
-	const actions: { [id in SourceSettingsActionId]: CompanionActionWithCallback } = {
+	const actions: CompanionActionDefinitions<SourceSettingsActionSchemas> = {
 		[SourceSettingsActionId.SetSourceName]: setter(send, {
 			name: 'Set Source Name',
 			description: 'Set the name of an input source.',
@@ -59,7 +69,7 @@ export function createSourceSettingsActions(self: InstanceBaseExt<WingConfig>): 
 			options: [...target, GetDropdown('Colour', 'colour', getSourceColourChoices(), '1')],
 			path: sourcePath('Set Source Colour', 'col'),
 			// The console's colour int counts from 0 while its text and the choices count from 1.
-			value: (event) => num('colour')(event) - 1,
+			value: (event) => getNumberWithVariables(event, 'colour') - 1,
 		}),
 		[SourceSettingsActionId.SetSourceIcon]: setter(send, {
 			name: 'Set Source Icon',

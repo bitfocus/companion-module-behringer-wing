@@ -1,14 +1,13 @@
 import type { CompanionActionDefinitions } from '@companion-module/base'
 import { Regex } from '@companion-module/base'
-import type { CompanionActionWithCallback } from './common.js'
-import type { InstanceBaseExt } from '../types.js'
+import type { ActionSchema, InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import { ControlCommands, Desk, Library, Lights } from '../commands/control.js'
 import { StateUtil } from '../state/index.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import { getGpioModes } from '../choices/control.js'
 import { getGpios } from '../choices/control.js'
-import { FadeDurationChoice } from '../choices/fades.js'
+import { FadeDurationChoice, type FadeOptions } from '../choices/fades.js'
 import * as ActionUtil from './utils.js'
 import { num, setter, str } from './factories.js'
 import { GetDropdown, GetNumberField, GetOnOffToggleDropdown } from '../choices/common.js'
@@ -25,7 +24,26 @@ export enum OtherActionId {
 	SetLightIntensities = 'set-light-intensities',
 }
 
-export function createControlActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions {
+type LightIntensities = Record<
+	'lamp' | 'btns' | 'leds' | 'meters' | 'rgbleds' | 'chlcds' | 'chlcdctr' | 'chedit' | 'main' | 'glow' | 'patch',
+	string
+>
+
+export type ControlActionSchemas = {
+	[OtherActionId.RecallSceneByName]: ActionSchema<{ sceneName: string }>
+	[OtherActionId.RecallSceneByNumber]: ActionSchema<{ sceneId: number }>
+	[OtherActionId.SendLibraryAction]: ActionSchema<{ act: string }>
+	[OtherActionId.SetGpioMode]: ActionSchema<{ mode: string; gpio: string }>
+	[OtherActionId.SetGpioState]: ActionSchema<{ sel: string; state: string }>
+	[OtherActionId.SaveNow]: ActionSchema<Record<never, never>>
+	[OtherActionId.SetSOF]: ActionSchema<{ toggle: boolean; channel: string }>
+	[OtherActionId.SetSelected]: ActionSchema<{ channel: string }>
+	[OtherActionId.SetLightIntensities]: ActionSchema<LightIntensities & FadeOptions>
+}
+
+export function createControlActions(
+	self: InstanceBaseExt<WingConfig>,
+): CompanionActionDefinitions<ControlActionSchemas> {
 	const send = self.connection!.sendCommand.bind(self.connection)
 	const state = self.stateHandler?.state
 	if (!state) throw new Error('State handler or state is not available')
@@ -34,7 +52,7 @@ export function createControlActions(self: InstanceBaseExt<WingConfig>): Compani
 	if (!subscriptions) throw new Error('Feedback handler or subscriptions are not available')
 	const model = self.model
 
-	const actions: { [id in OtherActionId]: CompanionActionWithCallback | undefined } = {
+	const actions: CompanionActionDefinitions<ControlActionSchemas> = {
 		[OtherActionId.RecallSceneByName]: {
 			name: 'Recall Scene by Name',
 			description:
@@ -110,7 +128,7 @@ export function createControlActions(self: InstanceBaseExt<WingConfig>): Compani
 				GetDropdown('Mode', 'mode', getGpioModes(), 'TGLNO'),
 				GetDropdown('GPIO', 'gpio', getGpios(model.gpio), '1'),
 			],
-			path: (event) => ControlCommands.GpioMode(num('gpio')(event)),
+			path: (event) => ControlCommands.GpioMode(ActionUtil.getNumberWithVariables(event, 'gpio')),
 			value: str('mode'),
 		}),
 		[OtherActionId.SetGpioState]: setter(send, {
@@ -120,7 +138,7 @@ export function createControlActions(self: InstanceBaseExt<WingConfig>): Compani
 				GetDropdown('Selection', 'sel', getGpios(model.gpio), '1'),
 				GetOnOffToggleDropdown('state', 'State', true),
 			],
-			path: (event) => ControlCommands.GpioState(num('sel')(event)),
+			path: (event) => ControlCommands.GpioState(ActionUtil.getNumberWithVariables(event, 'sel')),
 			value: num('state'),
 		}),
 		[OtherActionId.SaveNow]: {
@@ -160,7 +178,7 @@ export function createControlActions(self: InstanceBaseExt<WingConfig>): Compani
 			],
 			callback: async (event) => {
 				const cmd = Desk.sendsOnFader
-				const toggle = event.options.toggle as boolean
+				const toggle = event.options.toggle
 				const channel = ActionUtil.getStringWithVariables(event, 'channel')
 				const channelIndex = ActionUtil.getStripIndexFromString(channel)
 				const currentSelectedIndex = StateUtil.getNumberFromState(cmd, state) ?? 0
@@ -325,7 +343,7 @@ export function createControlActions(self: InstanceBaseExt<WingConfig>): Compani
 					{ id: 'glow', cmd: Lights.underConsole },
 					{ id: 'patch', cmd: Lights.patchPanel },
 					{ id: 'lamp', cmd: Lights.lamp },
-				]
+				] as const
 
 				for (const control of lightControls) {
 					const value = ActionUtil.getStringWithVariables(event, control.id)

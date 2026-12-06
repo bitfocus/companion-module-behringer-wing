@@ -219,7 +219,8 @@ export async function startFakeHost(options: FakeHostOptions): Promise<FakeHost>
 				void definition.unsubscribe?.(info, { type: 'feedback' })
 			}
 		},
-		checkFeedbacks: (feedbackTypes) => checkFeedbacks((record) => feedbackTypes.includes(record.placed.feedbackId)),
+		checkFeedbacks: (feedbackTypes: string[]) =>
+			checkFeedbacks((record) => feedbackTypes.includes(record.placed.feedbackId)),
 		checkAllFeedbacks: () => checkFeedbacks(() => true),
 		checkFeedbacksById: (feedbackIds) => checkFeedbacks((record) => feedbackIds.includes(record.placed.id)),
 		setPresetDefinitions: () => {},

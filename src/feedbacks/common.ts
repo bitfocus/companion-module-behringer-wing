@@ -1,6 +1,6 @@
-import type { CompanionFeedbackDefinitions, CompanionFeedbackInfo } from '@companion-module/base'
+import type { CompanionFeedbackDefinitions, CompanionFeedbackInfo, StringKeys } from '@companion-module/base'
 import { combineRgb } from '@companion-module/base'
-import type { InstanceBaseExt } from '../types.js'
+import type { FeedbackSchema, InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import {
 	GetCheckbox,
@@ -14,6 +14,7 @@ import {
 import { getIdLabelPair } from '../choices/utils.js'
 import { getMonitorOptions } from '../choices/config.js'
 import * as ActionUtil from '../actions/utils.js'
+import type { SendOptions, WithOptions } from '../actions/utils.js'
 import { mainAssignSelPath, resolveSel, sendSelPath, sendTapSelPath, type StripParam } from '../paths/index.js'
 import { ConfigurationCommands } from '../commands/config.js'
 import { StateUtil } from '../state/index.js'
@@ -92,7 +93,7 @@ const PROCESSES = {
 	phantom: { label: '48V phantom', param: 'phantom' },
 } as const satisfies Record<string, { label: string; param: StripParam }>
 
-function getProcessCommand(event: CompanionFeedbackInfo): { cmd: string } | { warning: string } {
+function getProcessCommand(event: WithOptions<Partial<ProcessingOn>>): { cmd: string } | { warning: string } {
 	const id = ActionUtil.getStringWithVariables(event, 'process')
 	const sel = ActionUtil.getStringWithVariables(event, 'sel')
 	const process = Object.hasOwn(PROCESSES, id) ? PROCESSES[id as keyof typeof PROCESSES] : undefined
@@ -109,7 +110,30 @@ function getFaderLevelCommand(sel: string): string | undefined {
 	return resolveSel(sel, 'fader')
 }
 
-export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): CompanionFeedbackDefinitions {
+type Sel = { sel: string }
+type LevelComparison = { comparison: string; level: number }
+type MainAssign = Sel & { main: string }
+type ProcessingOn = Sel & { process: string }
+
+export type CommonFeedbackSchemas = {
+	[FeedbackId.Mute]: FeedbackSchema<'boolean', Sel & { mute: string; include_dca_mgrp: boolean }>
+	[FeedbackId.SendMute]: FeedbackSchema<'boolean', SendOptions & { mute: string }>
+	[FeedbackId.FaderLevel]: FeedbackSchema<'boolean', Sel & LevelComparison>
+	[FeedbackId.SendLevel]: FeedbackSchema<'boolean', SendOptions & LevelComparison>
+	[FeedbackId.FadeRunning]: FeedbackSchema<'boolean', Sel & SendOptions & { target: string }>
+	[FeedbackId.SendTap]: FeedbackSchema<'boolean', SendOptions & { tap: string }>
+	[FeedbackId.SendPanLink]: FeedbackSchema<'boolean', SendOptions & { link: string }>
+	[FeedbackId.SendPreAlwaysOn]: FeedbackSchema<'boolean', SendOptions & { pon: string }>
+	[FeedbackId.Solo]: FeedbackSchema<'boolean', Sel & { solo: string }>
+	[FeedbackId.InsertOn]: FeedbackSchema<'boolean', Sel & { insert: string; on: string }>
+	[FeedbackId.MainAssign]: FeedbackSchema<'boolean', MainAssign>
+	[FeedbackId.StripAudible]: FeedbackSchema<'boolean', MainAssign & { invert: boolean }>
+	[FeedbackId.ProcessingOn]: FeedbackSchema<'boolean', ProcessingOn>
+}
+
+export function createCommonFeedbacks(
+	self: InstanceBaseExt<WingConfig>,
+): CompanionFeedbackDefinitions<CommonFeedbackSchemas> {
 	const ctx = getFeedbackContext(self)
 	const { state } = ctx
 
@@ -138,7 +162,7 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 	const loggedMainAssignWarnings = new Map<string, string>()
 
 	// Also logs a missing send's warning, once per change
-	const isValidSend = (event: CompanionFeedbackInfo): boolean => {
+	const isValidSend = (event: CompanionFeedbackInfo<Partial<SendOptions>>): boolean => {
 		const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
 		const warning = ActionUtil.getInvalidSendWarning(src, dest)
 		if (!warning) {
@@ -158,13 +182,17 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 	]
 
 	/** A send without `leaf` reads as false and warns once per change of the feedback's send. */
-	const sendSwitchFeedback = (leaf: 'plink' | 'pon', label: string, option: string) => ({
-		paths: (event: CompanionFeedbackInfo): string[] => {
+	const sendSwitchFeedback = <O extends Partial<SendOptions>>(
+		leaf: 'plink' | 'pon',
+		label: string,
+		option: StringKeys<O>,
+	) => ({
+		paths: (event: CompanionFeedbackInfo<O>): string[] => {
 			const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
 			const cmd = sendSelPath(src, dest, leaf)
 			return cmd ? [cmd] : []
 		},
-		callback: (event: CompanionFeedbackInfo, [cmd]: string[]): boolean => {
+		callback: (event: CompanionFeedbackInfo<O>, [cmd]: string[]): boolean => {
 			if (cmd === undefined) {
 				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
 				const warning = `${label} skipped: the send from ${ActionUtil.describeSendNode(src)} to ${ActionUtil.describeSendNode(dest)} has none`
@@ -183,7 +211,7 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 		...getMonitorOptions().map((m) => getIdLabelPair(`/cfg/mon/${m.id}`, m.label)),
 	]
 
-	const stateMatchesLevelOptions = (event: CompanionFeedbackInfo, cmd: string | undefined): boolean => {
+	const stateMatchesLevelOptions = (event: WithOptions<Partial<LevelComparison>>, cmd: string | undefined): boolean => {
 		if (!cmd) return false
 		const level = StateUtil.getNumberFromState(cmd, state)
 		if (level === undefined) return false
@@ -213,7 +241,7 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			paths: (event) => {
 				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const effective = event.options.include_dca_mgrp === true ? resolveSel(sel, 'effectiveMute') : undefined
+				const effective = event.options.include_dca_mgrp ? resolveSel(sel, 'effectiveMute') : undefined
 				const cmd = effective ?? resolveSel(sel, 'mute')
 				return cmd ? [cmd] : []
 			},
@@ -343,7 +371,7 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 			description: "React to a send's pan link",
 			options: [...sendPanTargets, GetSendPanLinkDropdown('link')],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
-			...sendSwitchFeedback('plink', 'Send Pan Link', 'link'),
+			...sendSwitchFeedback<Partial<SendOptions & { link: string }>>('plink', 'Send Pan Link', 'link'),
 		}),
 		[FeedbackId.SendPreAlwaysOn]: createFeedback(ctx, {
 			type: 'boolean',
@@ -354,7 +382,7 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 				GetDropdown('Pre Always On', 'pon', [getIdLabelPair('1', 'On'), getIdLabelPair('0', 'Off')]),
 			],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
-			...sendSwitchFeedback('pon', 'Send Pre Always On', 'pon'),
+			...sendSwitchFeedback<Partial<SendOptions & { pon: string }>>('pon', 'Send Pre Always On', 'pon'),
 		}),
 		[FeedbackId.Solo]: createFeedback(ctx, {
 			type: 'boolean',
@@ -479,7 +507,6 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 				return assign && mute && fader ? [mute, fader, assign] : []
 			},
 			callback: (event, [mute, fader, assign]) => {
-				const invert = event.options.invert === true
 				if (assign === undefined) {
 					const sel = ActionUtil.getStringWithVariables(event, 'sel')
 					const main = ActionUtil.getStringWithVariables(event, 'main')
@@ -494,7 +521,7 @@ export function createCommonFeedbacks(self: InstanceBaseExt<WingConfig>): Compan
 				const assigned = StateUtil.getNumberFromState(assign, state)
 				if (muted === undefined || level === undefined || assigned === undefined) return false
 				const audible = muted === 0 && level > FADER_DOWN_DB && assigned === 1
-				return audible !== invert
+				return event.options.invert ? !audible : audible
 			},
 		}),
 		[FeedbackId.ProcessingOn]: createFeedback(ctx, {

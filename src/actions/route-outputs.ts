@@ -1,16 +1,26 @@
 import type { CompanionActionDefinitions } from '@companion-module/base'
-import type { CompanionActionWithCallback } from './common.js'
-import type { InstanceBaseExt } from '../types.js'
+import type { ActionSchema, InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import type { ModelSpec } from '../models/types.js'
 import { IO } from '../commands/io.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import { GetDropdown, GetNumberField } from '../choices/common.js'
 import { getNumberWithVariables, getStringWithVariables } from './utils.js'
-import { destinationGroups, destinationGroupsDropdown, sourceGroupSizes } from './copy-source-names.js'
+import {
+	destinationGroups,
+	destinationGroupsDropdown,
+	sourceGroupSizes,
+	type DestinationGroupsOptions,
+} from './copy-source-names.js'
 
 export enum RouteOutputsActionId {
 	RouteOutputs = 'route-outputs',
+}
+
+export type RouteOutputsActionSchemas = {
+	[RouteOutputsActionId.RouteOutputs]: ActionSchema<
+		DestinationGroupsOptions & { src: string; srcStart: number; outStart: number; count: number }
+	>
 }
 
 const OFF = 'OFF'
@@ -79,7 +89,9 @@ function outputGroupSizes(model: ModelSpec): Record<string, number> {
 	}
 }
 
-export function createRouteOutputsActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions {
+export function createRouteOutputsActions(
+	self: InstanceBaseExt<WingConfig>,
+): CompanionActionDefinitions<RouteOutputsActionSchemas> {
 	const send = self.connection!.sendCommand.bind(self.connection)
 	const logger = self.logger
 	const sourceSizes = routeSourceSizes(self.model)
@@ -87,7 +99,7 @@ export function createRouteOutputsActions(self: InstanceBaseExt<WingConfig>): Co
 	const sourceChoices = SOURCE_CHOICES.filter((choice) => choice.id === OFF || String(choice.id) in sourceSizes)
 	const maxSize = Math.max(...Object.values(sourceSizes), ...Object.values(outputSizes))
 
-	const actions: { [id in RouteOutputsActionId]: CompanionActionWithCallback } = {
+	const actions: CompanionActionDefinitions<RouteOutputsActionSchemas> = {
 		[RouteOutputsActionId.RouteOutputs]: {
 			name: 'Route Outputs',
 			description: 'Patch a range of sources to a range of outputs in one or more output groups.',

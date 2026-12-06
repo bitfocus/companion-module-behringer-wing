@@ -1,8 +1,4 @@
-import type { CompanionActionDefinition } from '@companion-module/base'
-
-export type CompanionActionWithCallback = CompanionActionDefinition
-
-import type { CompanionActionDefinitions, CompanionActionInfo } from '@companion-module/base'
+import type { CompanionActionDefinitions, CompanionOptionValues, StringKeys } from '@companion-module/base'
 import {
 	GetDropdown,
 	GetColorDropdown,
@@ -26,12 +22,13 @@ import { faderLevel, num, numericFamily, setter, str, stripParam, withinRange } 
 import { eqBandPath, parseStrip, resolveSel, sendSelPath, type SendLeaf, type StripParam } from '../paths/index.js'
 import { sendTapCommand } from './send-tap.js'
 import { eachPickedSend, sendLeafTarget } from './send-sources.js'
-import type { InstanceBaseExt } from '../types.js'
+import type { ActionSchema, InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import * as ActionUtil from './utils.js'
+import type { SendOptions, SendSourcesOptions, WithOptions } from './utils.js'
 import { StateUtil } from '../state/index.js'
 import { FeedbackId } from '../feedbacks/utils.js'
-import { FadeDurationChoice } from '../choices/fades.js'
+import { FadeDurationChoice, type FadeOptions } from '../choices/fades.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import { getSourceGroupChoices } from '../choices/common.js'
 import {
@@ -110,7 +107,68 @@ export enum CommonActions {
 	SetInsertOn = 'set-insert-on',
 }
 
-export function createCommonActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions {
+type Sel = { sel: string }
+type Channel = { channel: string }
+type Faded<O> = O & FadeOptions
+type Connection = Channel & { group: string; index: number }
+type EqBand = Sel & { band: string; parameter: EqBandParameter; gain: number; frequency: number; q: number }
+
+export type CommonActionSchemas = {
+	[CommonActions.SetMainConnection]: ActionSchema<Connection>
+	[CommonActions.SetAltConnection]: ActionSchema<Connection>
+	[CommonActions.SetAutoSourceSwitch]: ActionSchema<Channel & { auto_source: string }>
+	[CommonActions.SetMainAlt]: ActionSchema<Channel & { main_alt: string }>
+	[CommonActions.SetScribbleLight]: ActionSchema<Sel & { led: string }>
+	[CommonActions.SetScribbleLightColor]: ActionSchema<Sel & { color: string }>
+	[CommonActions.SetName]: ActionSchema<Sel & { name: string }>
+	[CommonActions.SetIcon]: ActionSchema<Sel & { icon: string }>
+	[CommonActions.SetSolo]: ActionSchema<Sel & { solo: string }>
+	[CommonActions.ClearSolo]: ActionSchema<Record<never, never>>
+	[CommonActions.SetGain]: ActionSchema<Faded<Sel & { gain: number }>>
+	[CommonActions.StoreGain]: ActionSchema<Sel>
+	[CommonActions.RestoreGain]: ActionSchema<Faded<Sel>>
+	[CommonActions.DeltaGain]: ActionSchema<Faded<Sel & { gain: number }>>
+	[CommonActions.UndoDeltaGain]: ActionSchema<Faded<Sel>>
+	[CommonActions.SetMute]: ActionSchema<Sel & { mute: string }>
+	[CommonActions.SetFader]: ActionSchema<Faded<Sel & { level: number | string }>>
+	[CommonActions.StoreFader]: ActionSchema<Sel>
+	[CommonActions.RestoreFader]: ActionSchema<Faded<Sel>>
+	[CommonActions.DeltaFader]: ActionSchema<Faded<Sel & { delta: number }>>
+	[CommonActions.UndoDeltaFader]: ActionSchema<Faded<Sel>>
+	[CommonActions.SetPanorama]: ActionSchema<Faded<Sel & { pan: number }>>
+	[CommonActions.StorePanorama]: ActionSchema<Sel>
+	[CommonActions.RestorePanorama]: ActionSchema<Faded<Sel>>
+	[CommonActions.DeltaPanorama]: ActionSchema<Faded<Sel & { pan: number }>>
+	[CommonActions.UndoDeltaPanorama]: ActionSchema<Faded<Sel>>
+	[CommonActions.SetDelay]: ActionSchema<Sel & { delay: string }>
+	[CommonActions.SetDelayAmount]: ActionSchema<
+		Sel & { mode: string; amount_m: number; amount_ft: number; amount_ms: number; amount_samples: number }
+	>
+	[CommonActions.SetGateOn]: ActionSchema<Sel & { enable: string }>
+	[CommonActions.SetEqOn]: ActionSchema<Sel & { enable: string }>
+	[CommonActions.SetEqBand]: ActionSchema<EqBand>
+	[CommonActions.DeltaEqBand]: ActionSchema<EqBand>
+	[CommonActions.SetDynamicsOn]: ActionSchema<Sel & { enable: string }>
+	[CommonActions.SetSendMute]: ActionSchema<SendSourcesOptions & { mute: string }>
+	[CommonActions.SetSendTap]: ActionSchema<SendSourcesOptions & { tap: string }>
+	[CommonActions.SetSendFader]: ActionSchema<Faded<SendSourcesOptions & { level: number | string }>>
+	[CommonActions.StoreSendFader]: ActionSchema<SendOptions>
+	[CommonActions.RestoreSendFader]: ActionSchema<Faded<SendOptions>>
+	[CommonActions.DeltaSendFader]: ActionSchema<Faded<SendOptions & { delta: number }>>
+	[CommonActions.UndoDeltaSendFader]: ActionSchema<Faded<SendOptions>>
+	[CommonActions.SetSendPanorama]: ActionSchema<Faded<SendSourcesOptions & { pan: number }>>
+	[CommonActions.StoreSendPanorama]: ActionSchema<SendOptions>
+	[CommonActions.RestoreSendPanorama]: ActionSchema<Faded<SendOptions>>
+	[CommonActions.DeltaSendPanorama]: ActionSchema<Faded<SendOptions & { delta: number }>>
+	[CommonActions.UndoDeltaSendPanorama]: ActionSchema<Faded<SendOptions>>
+	[CommonActions.SetSendPanLink]: ActionSchema<SendSourcesOptions & { link: string }>
+	[CommonActions.SetSendPreAlwaysOn]: ActionSchema<SendSourcesOptions & { pon: string }>
+	[CommonActions.SetInsertOn]: ActionSchema<Sel & { insert: string; enable: string }>
+}
+
+export function createCommonActions(
+	self: InstanceBaseExt<WingConfig>,
+): CompanionActionDefinitions<CommonActionSchemas> {
 	const send = self.connection!.sendCommand.bind(self.connection)
 	const ensureLoaded = self.stateHandler!.ensureLoaded.bind(self.stateHandler)
 	const state = self.stateHandler?.state
@@ -144,11 +202,12 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		return warning !== undefined
 	}
 
-	const strip = (param: StripParam, optionId = 'sel') => stripParam(param, logger, optionId)
+	const strip = <O extends CompanionOptionValues>(param: StripParam, optionId: NoInfer<StringKeys<O>>) =>
+		stripParam<O>(param, logger, optionId)
 
 	const pickedSendPaths =
 		(leaf: SendLeaf) =>
-		(event: CompanionActionInfo, log: boolean): string[] => {
+		(event: WithOptions<Partial<SendSourcesOptions>>, log: boolean): string[] => {
 			const { commands, warning } = eachPickedSend(event, (src, dest) => sendLeafTarget(src, dest, leaf))
 			if (log && warning) logger?.warn(warning)
 			return commands.map(({ path }) => path)
@@ -156,20 +215,26 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 
 	const sendTarget =
 		(leaf: SendLeaf) =>
-		(event: CompanionActionInfo, log = true): string | undefined => {
+		(event: WithOptions<Partial<SendSourcesOptions>>, log = true): string | undefined => {
 			const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
 			const cmd = sendSelPath(src, dest, leaf)
 			if (cmd === undefined && log) logger?.warn(`Nothing sent: no send ${leaf} from ${src} to ${dest}`)
 			return cmd
 		}
 
-	const setSendSwitch = async (event: CompanionActionInfo, leaf: 'plink' | 'pon', value: number): Promise<void> => {
+	const setSendSwitch = async (
+		event: WithOptions<Partial<SendSourcesOptions>>,
+		leaf: 'plink' | 'pon',
+		value: number,
+	): Promise<void> => {
 		const { commands, warning } = eachPickedSend(event, (src, dest) => sendLeafTarget(src, dest, leaf))
 		if (warning) logger?.warn(warning)
 		for (const { path } of commands) await send(path, value)
 	}
 
-	const eqBandTarget = (event: CompanionActionInfo): { cmd: string; parameter: EqBandParameter } | undefined => {
+	const eqBandTarget = (
+		event: WithOptions<Partial<EqBand>>,
+	): { cmd: string; parameter: EqBandParameter } | undefined => {
 		const sel = ActionUtil.getStringWithVariables(event, 'sel')
 		const band = ActionUtil.getStringWithVariables(event, 'band')
 		const parameter = ActionUtil.getStringWithVariables(event, 'parameter') as EqBandParameter
@@ -200,7 +265,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 	const strips = [...allChannels, ...state.namedChoices.dcas]
 	const inputs = [...state.namedChoices.channels, ...state.namedChoices.auxes]
 
-	const gain = numericFamily(family, {
+	const gain = numericFamily<Sel, { gain: number }, { gain: number }>(family, {
 		text: {
 			set: { name: 'Set Gain', description: 'Set the input gain of a channel or aux.' },
 			store: { name: 'Store Gain', description: 'Store the gain of a channel or aux.' },
@@ -211,7 +276,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		setTargetOptions: [GetDropdown('Channel', 'sel', inputs)],
 		targetOptions: [GetDropdown('Selection', 'sel', inputs)],
 		optionsToMonitorForSubscribe: ['sel'],
-		path: strip('gain'),
+		path: strip('gain', 'sel'),
 		valueId: 'gain',
 		setFields: [GetNumberField('Gain (dB)', 'gain', -3.0, 45.5, 0.5, 0), ...FadeDurationChoice()],
 		deltaFields: [GetNumberField('Gain (dB)', 'gain', -48.5, 48.5, 0.5, 0), ...FadeDurationChoice()],
@@ -222,7 +287,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		restoreSubscribes: false,
 	})
 
-	const fader = numericFamily(family, {
+	const fader = numericFamily<Sel, { level: number | string }, { delta: number }>(family, {
 		text: {
 			set: {
 				name: 'Set Level',
@@ -244,7 +309,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		},
 		targetOptions: [GetDropdown('Selection', 'sel', strips)],
 		optionsToMonitorForSubscribe: ['sel'],
-		path: strip('fader'),
+		path: strip('fader', 'sel'),
 		valueId: 'level',
 		setFields: GetFaderInputField('level'),
 		deltaFields: GetFaderDeltaInputField('delta', 'Adjust'),
@@ -256,7 +321,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		restoreSubscribes: false,
 	})
 
-	const pan = numericFamily(family, {
+	const pan = numericFamily<Sel, { pan: number }, { pan: number }>(family, {
 		text: {
 			set: { name: 'Set Panorama', description: 'Set the panorama of a channel, aux, bus, matrix or main.' },
 			store: { name: 'Store Panorama', description: 'Store the panorama of a channel, aux, bus, matrix or main.' },
@@ -272,7 +337,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		},
 		targetOptions: [GetDropdown('Selection', 'sel', allChannels)],
 		optionsToMonitorForSubscribe: ['sel'],
-		path: strip('pan'),
+		path: strip('pan', 'sel'),
 		valueId: 'pan',
 		setFields: GetPanoramaSlider('pan'),
 		deltaFields: GetPanoramaDeltaSlider('pan', 'Panorama'),
@@ -283,7 +348,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		restoreSubscribes: false,
 	})
 
-	const sendLevel = numericFamily(family, {
+	const sendLevel = numericFamily<SendSourcesOptions, { level: number | string }, { delta: number }>(family, {
 		text: {
 			set: {
 				name: 'Set Send Level',
@@ -328,7 +393,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 
 	const sendPanDestination = GetDropdown('To', 'dest', [...state.namedChoices.busses, ...state.namedChoices.matrices])
 	const sendPanSetTargets = [GetSendSourcesDropdown(inputs), sendPanDestination]
-	const sendPan = numericFamily(family, {
+	const sendPan = numericFamily<SendSourcesOptions, { pan: number }, { delta: number }>(family, {
 		text: {
 			set: {
 				name: 'Set Send Panorama',
@@ -365,7 +430,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 		learn: true,
 		restoreSubscribes: false,
 	})
-	const actions: { [id in CommonActions]: CompanionActionWithCallback | undefined } = {
+	const actions: CompanionActionDefinitions<CommonActionSchemas> = {
 		////////////////////////////////////////////////////////////////
 		// Setup
 		/////////////////////////////////////////////////////////////////
@@ -445,14 +510,14 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 			name: 'Set Scribble Light',
 			description: 'Set the scribble light state of a channel, aux, bus, dca, matrix, or main.',
 			options: [GetDropdown('Selection', 'sel', strips), GetOnOffToggleDropdown('led', 'Scribble Light', true)],
-			path: strip('scribbleLight'),
+			path: strip('scribbleLight', 'sel'),
 			value: num('led'),
 		}),
 		[CommonActions.SetScribbleLightColor]: setter(send, {
 			name: 'Set Scribble Light Color',
 			description: 'Set the scribble light color of a channel, aux, bus, dca, matrix, or main.',
 			options: [GetDropdown('Selection', 'sel', strips), GetColorDropdown('color', 'Color')],
-			path: strip('color'),
+			path: strip('color', 'sel'),
 			value: (event) => ActionUtil.getNumber(event, 'color'),
 		}),
 		[CommonActions.SetName]: setter(send, {
@@ -462,14 +527,14 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 				GetDropdown('Selection', 'sel', [...strips, ...state.namedChoices.mutegroups]),
 				getTextField('Name', 'name'),
 			],
-			path: strip('name'),
+			path: strip('name', 'sel'),
 			value: str('name'),
 		}),
 		[CommonActions.SetIcon]: setter(send, {
 			name: 'Set Channel Icon',
 			description: 'Set the icon displayed for a channel.',
 			options: [GetDropdown('Selection', 'sel', strips), GetDropdown('Icon', 'icon', getIconChoices())],
-			path: strip('icon'),
+			path: strip('icon', 'sel'),
 			value: num('icon'),
 		}),
 		////////////////////////////////////////////////////////////////
@@ -490,7 +555,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 				GetDropdown('Selection', 'sel', [...strips, ...state.namedChoices.mutegroups]),
 				GetMuteDropdown('mute', 'Mute', true),
 			],
-			path: strip('mute'),
+			path: strip('mute', 'sel'),
 			value: num('mute'),
 		}),
 		////////////////////////////////////////////////////////////////
@@ -517,7 +582,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 			name: 'Set Solo',
 			description: 'Set the solo state for a channel, aux, bux, matrix or main',
 			options: [GetDropdown('Selection', 'sel', strips), GetOnOffToggleDropdown('solo', 'Solo', true)],
-			path: strip('solo'),
+			path: strip('solo', 'sel'),
 			value: num('solo'),
 		}),
 		[CommonActions.ClearSolo]: {
@@ -546,7 +611,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 				]),
 				GetOnOffToggleDropdown('delay', 'Delay', true),
 			],
-			path: strip('delayOn'),
+			path: strip('delayOn', 'sel'),
 			value: num('delay'),
 		}),
 
@@ -614,7 +679,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 				GetDropdown('Selection', 'sel', state.namedChoices.channels),
 				GetOnOffToggleDropdown('enable', 'Enable', true),
 			],
-			path: strip('gateOn'),
+			path: strip('gateOn', 'sel'),
 			value: num('enable'),
 		}),
 		////////////////////////////////////////////////////////////////
@@ -624,7 +689,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 			name: 'Set EQ On',
 			description: 'Set the on-state of an EQ on a channel, bus, aux, matrix or main.',
 			options: [GetDropdown('Selection', 'sel', allChannels), GetOnOffToggleDropdown('enable', 'Enable', true)],
-			path: strip('eqOn'),
+			path: strip('eqOn', 'sel'),
 			value: num('enable'),
 		}),
 		[CommonActions.SetEqBand]: {
@@ -684,7 +749,7 @@ export function createCommonActions(self: InstanceBaseExt<WingConfig>): Companio
 			name: 'Set Dynamics On',
 			description: 'Set the on-state of dynamics on a channel, bus, aux, matrix or main.',
 			options: [GetDropdown('Selection', 'sel', allChannels), GetOnOffToggleDropdown('enable', 'Enable', true)],
-			path: strip('dynamicsOn'),
+			path: strip('dynamicsOn', 'sel'),
 			value: num('enable'),
 		}),
 		////////////////////////////////////////////////////////////////

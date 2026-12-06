@@ -1,6 +1,6 @@
 import type { CompanionFeedbackDefinitions } from '@companion-module/base'
 import { combineRgb } from '@companion-module/base'
-import type { InstanceBaseExt } from '../types.js'
+import type { FeedbackSchema, InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import { GetDropdown } from '../choices/common.js'
 import { getCardsChoices, getCardsStatusChoices, getCardsActionChoices } from '../choices/cards.js'
@@ -9,7 +9,14 @@ import * as ActionUtil from '../actions/utils.js'
 import { StateUtil } from '../state/index.js'
 import { createFeedback, FeedbackId, getFeedbackContext } from './utils.js'
 
-export function createCardsFeedbacks(self: InstanceBaseExt<WingConfig>): CompanionFeedbackDefinitions {
+export type CardsFeedbackSchemas = {
+	[FeedbackId.WLiveSDState]: FeedbackSchema<'boolean', { card: string; state: string }>
+	[FeedbackId.WLivePlaybackState]: FeedbackSchema<'boolean', { card: string; state: string }>
+}
+
+export function createCardsFeedbacks(
+	self: InstanceBaseExt<WingConfig>,
+): CompanionFeedbackDefinitions<CardsFeedbackSchemas> {
 	const ctx = getFeedbackContext(self)
 	const { state } = ctx
 

@@ -2,9 +2,8 @@ import type { CompanionActionDefinitions } from '@companion-module/base'
 import { GetDropdown } from '../choices/common.js'
 import { getChannelProcessOrderChoices, getFilterModelOptions } from '../choices/channel.js'
 import { setter, str, stripParam } from './factories.js'
-import type { CompanionActionWithCallback } from './common.js'
 import { EqModelChoice } from '../choices/eq.js'
-import type { InstanceBaseExt } from '../types.js'
+import type { ActionSchema, InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 
 export enum ChannelActions {
@@ -13,12 +12,20 @@ export enum ChannelActions {
 	SetChannelProcessOrder = 'set-channel-process-order',
 }
 
-export function createChannelActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions {
+export type ChannelActionSchemas = {
+	[ChannelActions.SetChannelFilterModel]: ActionSchema<{ channel: string; filter: string }>
+	[ChannelActions.SetChannelEqType]: ActionSchema<{ channel: string; model: string }>
+	[ChannelActions.SetChannelProcessOrder]: ActionSchema<{ channel: string; order: string }>
+}
+
+export function createChannelActions(
+	self: InstanceBaseExt<WingConfig>,
+): CompanionActionDefinitions<ChannelActionSchemas> {
 	const send = self.connection!.sendCommand.bind(self.connection)
 	const state = self.stateHandler?.state
 	if (!state) throw new Error('State handler or state is not available')
 
-	const actions: { [id in ChannelActions]: CompanionActionWithCallback | undefined } = {
+	const actions: CompanionActionDefinitions<ChannelActionSchemas> = {
 		[ChannelActions.SetChannelFilterModel]: setter(send, {
 			name: 'Set Channel Filter Model',
 			description: 'Set the filter model for a channel.',

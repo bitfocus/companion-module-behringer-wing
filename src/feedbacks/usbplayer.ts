@@ -1,6 +1,6 @@
 import type { CompanionFeedbackDefinitions } from '@companion-module/base'
 import { combineRgb } from '@companion-module/base'
-import type { InstanceBaseExt } from '../types.js'
+import type { FeedbackSchema, InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import { GetDropdown } from '../choices/common.js'
 import { getIdLabelPair } from '../choices/utils.js'
@@ -9,7 +9,14 @@ import { StateUtil } from '../state/index.js'
 import { createFeedback, FeedbackId, getFeedbackContext } from './utils.js'
 import { Player, Recorder } from '../commands/usbplayer.js'
 
-export function createUsbPlayerFeedbacks(self: InstanceBaseExt<WingConfig>): CompanionFeedbackDefinitions {
+export type UsbPlayerFeedbackSchemas = {
+	[FeedbackId.RecorderState]: FeedbackSchema<'boolean', { state: string }>
+	[FeedbackId.PlayerState]: FeedbackSchema<'boolean', { state: string }>
+}
+
+export function createUsbPlayerFeedbacks(
+	self: InstanceBaseExt<WingConfig>,
+): CompanionFeedbackDefinitions<UsbPlayerFeedbackSchemas> {
 	const ctx = getFeedbackContext(self)
 	const { state } = ctx
 
