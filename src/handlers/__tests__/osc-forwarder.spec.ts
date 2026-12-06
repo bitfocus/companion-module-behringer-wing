@@ -35,6 +35,13 @@ describe('OscForwarder', () => {
 		expect(port.sent).toEqual([oscMsg('/ch/1/fdr', -6)])
 	})
 
+	it('does not forward the replies to the liveness probe', () => {
+		forwarder.setup(true, '10.0.0.5', 9000, logger)
+		forwarder.send(oscMsg('/*', 'WING,192.168.1.10,PGM,ngc-full,1,3.0.5'))
+		forwarder.send(oscMsg('/?', 'WING,192.168.1.10,PGM,ngc-full,1,3.0.5'))
+		expect(FakeUDPPort.last().sent).toEqual([])
+	})
+
 	it('closes the previous port when set up again', () => {
 		forwarder.setup(true, '10.0.0.5', 9000, logger)
 		const first = FakeUDPPort.last()

@@ -9,6 +9,7 @@ import type { ModuleLogger } from '@companion-module/base'
 import { AllVariableGroups, getAllVariables } from '../variables/index.js'
 import { IO } from '../commands/io.js'
 import { match, resolve, type PathMatch, type Strip } from '../paths/index.js'
+import { IDENTITY_ADDRESSES } from './connection-handler.js'
 
 const RE_USB = /^\/(rec|play)\/(\$?\w+)$/
 const RE_SD = /^\/cards\/wlive\/(\d)\/(\$?\w+)\/(\$?\w+)$/
@@ -31,9 +32,6 @@ function matchBusShownValue(path: string): PathMatch | undefined {
 	const hit = match(`${path.slice(0, shown)}/${path.slice(shown + 2)}`)
 	return hit?.type === 'strip' && (hit.param === 'name' || hit.param === 'color') ? hit : undefined
 }
-
-// The console answers on /*; /? is accepted too in case a firmware echoes the query's address
-const IDENTITY_ADDRESSES = new Set(['/*', '/?'])
 
 export type VariableUpdate = { name: string; value: string | number }
 export class VariableHandler extends EventEmitter {
@@ -113,8 +111,10 @@ export class VariableHandler extends EventEmitter {
 				updates.push(...result)
 			}
 		}
-		const lastMessage = messages[messages.length - 1]
-		updates.push(...this.updateStatusVariables(lastMessage.address, (lastMessage.args as osc.MetaArgument[])[0]))
+		const lastMessage = messages.findLast((message) => !IDENTITY_ADDRESSES.has(message.address))
+		if (lastMessage) {
+			updates.push(...this.updateStatusVariables(lastMessage.address, (lastMessage.args as osc.MetaArgument[])[0]))
+		}
 		const variables: CompanionVariableValues = {}
 		for (const { name, value } of updates) {
 			if (name === undefined || value === undefined || this.leftOut.has(name)) continue

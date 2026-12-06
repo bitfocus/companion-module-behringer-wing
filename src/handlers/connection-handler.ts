@@ -11,6 +11,9 @@ const LIVENESS_TIMEOUT = 5000
 
 type Liveness = 'waiting' | 'alive' | 'timed-out'
 
+// The console answers the liveness probe on /*; /? is accepted too in case a firmware echoes the query's address
+export const IDENTITY_ADDRESSES: ReadonlySet<string> = new Set(['/*', '/?'])
+
 /**
  * Handles OSC UDP connection management, message sending, and event emission for the Behringer Wing module.
  * Emits 'ready', 'message', 'error' and 'close' events, plus the liveness events:
