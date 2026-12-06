@@ -1,11 +1,22 @@
-import type { CompanionActionDefinitions, CompanionActionInfo } from '@companion-module/base'
+import type {
+	CompanionActionDefinitions,
+	CompanionActionInfo,
+	CompanionInputFieldMultiDropdown,
+	DropdownChoice,
+} from '@companion-module/base'
 import type { CompanionActionWithCallback } from './common.js'
 import type { InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import type { ModelSpec } from '../models/types.js'
 import { IO } from '../commands/io.js'
 import { StateUtil } from '../state/index.js'
-import { GetCheckbox, GetDropdown, GetNumberField, getSourceGroupChoices } from '../choices/common.js'
+import {
+	GetCheckbox,
+	GetChoiceIdDescription,
+	GetDropdown,
+	GetNumberField,
+	getSourceGroupChoices,
+} from '../choices/common.js'
 import { getNumberWithVariables, getStringWithVariables, optionToString } from './utils.js'
 
 export enum CopySourceNamesActionId {
@@ -44,6 +55,18 @@ export function destinationGroups(event: CompanionActionInfo): string[] {
 	return [...new Set(groups.map((group) => group.trim()).filter((group) => group !== ''))]
 }
 
+export function destinationGroupsDropdown(choices: DropdownChoice[]): CompanionInputFieldMultiDropdown {
+	return {
+		type: 'multidropdown',
+		label: 'To',
+		id: 'to',
+		choices,
+		default: ['USB'],
+		allowInvalidValues: true,
+		expressionDescription: `A list, or a text such as "USB,CRD". ${GetChoiceIdDescription(choices)}`,
+	}
+}
+
 export function createCopySourceNamesActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions {
 	const send = self.connection!.sendCommand.bind(self.connection)
 	const stateHandler = self.stateHandler!
@@ -59,13 +82,7 @@ export function createCopySourceNamesActions(self: InstanceBaseExt<WingConfig>):
 			options: [
 				GetDropdown('From', 'from', groupChoices, 'A'),
 				GetNumberField('From Start', 'fromStart', 1, maxSize, 1, 1),
-				{
-					type: 'multidropdown',
-					label: 'To',
-					id: 'to',
-					choices: groupChoices,
-					default: ['USB'],
-				},
+				destinationGroupsDropdown(groupChoices),
 				GetNumberField(
 					'To Start',
 					'toStart',

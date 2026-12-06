@@ -1,4 +1,4 @@
-actions 114 28b7de931a071b3d
+actions 114 e58ca6c9549e3862
 feedbacks 34 aa8c9d7d33b4f95d
 variables 8074 f9a584a8e89bf65f
 presetSections 7 6adafc9fbece14ab
@@ -110,13 +110,13 @@ actions/set-selected 454aef39bb6e
 actions/set-light-intensities ac1b9636d7a2
 actions/main-alt-switch 1f7afb7c22d5
 actions/fx-tap-tempo b60153b6ef53
-actions/copy-source-names d2cbd8b80097
+actions/copy-source-names 6171ecc793c8
 actions/set-source-name d5bd3872f53f
 actions/set-source-colour 641185a91544
 actions/set-source-icon 1bda5bc85f9f
 actions/set-source-tags a294a6a42415
 actions/copy-strip-settings 6f0aad735de6
-actions/route-outputs 182cd450b5c0
+actions/route-outputs d3c7c0e96dc8
 feedbacks/main-alt-switch f179586e5c69
 feedbacks/aes-status c788d6b3a065
 feedbacks/mute 13d315d91992
