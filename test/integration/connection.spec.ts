@@ -46,6 +46,17 @@ describe('connection', () => {
 		const polled = host.logs.filter((line) => line.message === '/$ctl/lib/$scenes')
 		expect(polled.map((line) => line.level)).toEqual(['debug'])
 	})
+
+	it('sends the definitions once per state update', async () => {
+		await host.until(() => host.status.status === InstanceStatus.Ok)
+		const actions = vi.spyOn(host.instance, 'setActionDefinitions')
+		const feedbacks = vi.spyOn(host.instance, 'setFeedbackDefinitions')
+		const presets = vi.spyOn(host.instance, 'setPresetDefinitions')
+
+		host.instance.stateHandler!.emit('update')
+
+		expect([actions, feedbacks, presets].map((spy) => spy.mock.calls.length)).toEqual([1, 1, 1])
+	})
 })
 
 describe.each(['', 'not-an-ip'])('connection with the host %j', (badHost) => {
