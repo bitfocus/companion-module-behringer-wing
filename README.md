@@ -111,6 +111,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - "Talkback Assign" warns instead of sending to an empty address when the destination isn't a bus, matrix or main (#308)
 - Restore actions pressed before their Store send nothing and log a warning instead of failing (#322)
 - The `sel_string` and `sof_mode_string` variables hold the right strip path for every strip (#369)
+- An empty or invalid host keeps the status at "Bad Config" and sends nothing (#389)
 
 ### Known issues
 
