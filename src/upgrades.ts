@@ -238,13 +238,14 @@ export const UpgradeScripts: CompanionStaticUpgradeScript<WingConfig>[] = [
 		}
 	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
 	// Send Mute feedback reported the opposite state before v3.0.0. Swapping Mute and Unmute keeps existing buttons
-	// as they were, including those where users ticked Invert as a workaround.
+	// as they were, including those where users ticked Invert as a workaround. An inverted expression gives the text of a
+	// choice, as a number may be rejected by the dropdown.
 	((_context, props): CompanionStaticUpgradeResult<WingConfig, undefined> => {
 		const updatedFeedbacks = props.feedbacks.filter((feedback) => feedback.feedbackId === 'send-mute')
 		for (const feedback of updatedFeedbacks) {
 			const mute = feedback.options.mute
 			feedback.options.mute = mute?.isExpression
-				? { isExpression: true, value: `1 - (${String(mute.value)})` }
+				? { isExpression: true, value: `(${String(mute.value)}) == 0 ? '1' : '0'` }
 				: { isExpression: false, value: mute?.value === '0' || mute?.value === 0 ? '1' : '0' }
 		}
 		return { updatedConfig: null, updatedActions: [], updatedFeedbacks }
@@ -300,7 +301,8 @@ export const UpgradeScripts: CompanionStaticUpgradeScript<WingConfig>[] = [
 		return { updatedConfig: null, updatedActions, updatedFeedbacks: [] }
 	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
 	// Global Main/Alt (v3.0.0): the action id lost its typo, and the feedback took the console's values (0 Main, 1 Alt)
-	// instead of inverting them. Expressions are inverted too, so they keep selecting what they did.
+	// instead of inverting them. Expressions are inverted too, so they keep selecting what they did. Choice ids are text,
+	// so an inverted expression gives text rather than a number the dropdown may reject.
 	((_context, props): CompanionStaticUpgradeResult<WingConfig, undefined> => {
 		const updatedActions = props.actions.filter((action) => action.actionId === 'main-alt-swtich')
 		for (const action of updatedActions) action.actionId = 'main-alt-switch'
@@ -308,7 +310,7 @@ export const UpgradeScripts: CompanionStaticUpgradeScript<WingConfig>[] = [
 		for (const feedback of updatedFeedbacks) {
 			const sel = feedback.options.sel
 			feedback.options.sel = sel?.isExpression
-				? { isExpression: true, value: `1 - (${String(sel.value)})` }
+				? { isExpression: true, value: `(${String(sel.value)}) == 0 ? '1' : '0'` }
 				: { isExpression: false, value: sel?.value === '0' || sel?.value === 0 ? '1' : '0' }
 		}
 		return { updatedConfig: null, updatedActions, updatedFeedbacks }

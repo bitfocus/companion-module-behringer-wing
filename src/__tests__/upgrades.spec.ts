@@ -208,14 +208,14 @@ describe('upgrade scripts', () => {
 			expect(result.updatedFeedbacks[0].options.mute).toEqual(value('0'))
 		})
 
-		it('inverts an expression', () => {
+		it('inverts an expression into the text of a choice', () => {
 			const result = sendMuteScript(
 				context,
 				props({ feedbacks: [sendMute({ isExpression: true, value: '$(internal:custom_m)' })] }),
 			)
 			expect(result.updatedFeedbacks[0].options.mute).toEqual({
 				isExpression: true,
-				value: '1 - ($(internal:custom_m))',
+				value: "($(internal:custom_m)) == 0 ? '1' : '0'",
 			})
 		})
 
@@ -439,7 +439,7 @@ describe('upgrade scripts', () => {
 			expect(result.updatedFeedbacks[0].options.sel).toEqual(value('0'))
 		})
 
-		it('inverts a feedback expression', () => {
+		it('inverts a feedback expression into the text of a choice', () => {
 			const result = globalMainAltScript(
 				context,
 				props({
@@ -448,7 +448,7 @@ describe('upgrade scripts', () => {
 			)
 			expect(result.updatedFeedbacks[0].options.sel).toEqual({
 				isExpression: true,
-				value: '1 - ($(internal:custom_s))',
+				value: "($(internal:custom_s)) == 0 ? '1' : '0'",
 			})
 		})
 
