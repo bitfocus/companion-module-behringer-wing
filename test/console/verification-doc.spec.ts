@@ -73,7 +73,7 @@ it('names only rows that docs/console-verification.md has', () => {
 	const { changes } = updateVerificationDoc(
 		doc,
 		[result('fail', rows)],
-		{ model: 'wing-compact', firmware: '3.1.1' },
+		{ model: 'wing-compact', firmware: '99.0.0' },
 		'2026-12-07',
 	)
 
