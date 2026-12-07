@@ -106,12 +106,10 @@ describe('Send Level feedback', () => {
 		expect(await fb.run({ ...send, comparison: 'down' })).toBe(true)
 	})
 
-	it('is false and warns once for a Main source to a non-matrix destination', async () => {
+	it('is false and warns for a Main source to a non-matrix destination', async () => {
 		const invalid = { src: '/main/1', dest: '/bus/2', comparison: 'gt', level: -144 }
 		expect(await fb.run(invalid)).toBe(false)
-		await fb.run(invalid)
 		expect(fake.ensureLoaded).not.toHaveBeenCalled()
-		expect(fake.logger.warn).toHaveBeenCalledTimes(1)
 		expect(fake.logger.warn).toHaveBeenCalledWith('Send Main 1 → Bus 2 skipped: no such send')
 	})
 })

@@ -53,7 +53,12 @@ export interface FeedbackContext {
 	state: WingState
 	subs: WingSubscriptions
 	ensureLoaded: (path: string) => void
+	warn: (message: string) => void
+	loggedWarnings: Map<string, string>
 }
+
+// Definitions are rebuilt on every state update, so the warn-once memory is kept per subscription registry
+const loggedWarningsBySubs = new WeakMap<WingSubscriptions, Map<string, string>>()
 
 export function getFeedbackContext(self: InstanceBaseExt<WingConfig>): FeedbackContext {
 	const state = self.stateHandler?.state
@@ -62,58 +67,97 @@ export function getFeedbackContext(self: InstanceBaseExt<WingConfig>): FeedbackC
 	if (!subs) throw new Error('Feedback handler or subscriptions are not available')
 	const stateHandler = self.stateHandler
 	if (!stateHandler) throw new Error('State handler or ensureLoaded is not available')
-	return { state, subs, ensureLoaded: (path) => stateHandler.ensureLoaded(path) }
+	let loggedWarnings = loggedWarningsBySubs.get(subs)
+	if (!loggedWarnings) {
+		loggedWarnings = new Map()
+		loggedWarningsBySubs.set(subs, loggedWarnings)
+	}
+	return {
+		state,
+		subs,
+		ensureLoaded: (path) => stateHandler.ensureLoaded(path),
+		warn: (message) => self.logger?.warn(message),
+		loggedWarnings,
+	}
 }
 
-export type WingFeedbackDefinition<O extends CompanionOptionValues> = Omit<
+export type Resolved<T> = { paths: string[]; target: T } | { warning: string }
+
+type PathsCallback<O extends CompanionOptionValues, R> = {
+	/** The desk paths the feedback depends on, for the given options */
+	paths: (event: CompanionFeedbackInfo<O>) => string[]
+	callback: (event: CompanionFeedbackInfo<O>, paths: string[]) => R
+}
+
+type ResolverCallback<O extends CompanionOptionValues, T, R> = {
+	/** A warning is logged once per feedback instance until it changes or the target resolves */
+	resolve: (event: CompanionFeedbackInfo<O>) => Resolved<T>
+	callback: (event: CompanionFeedbackInfo<O>, target: T) => R
+}
+
+type BooleanBase<O extends CompanionOptionValues> = Omit<
 	CompanionBooleanFeedbackDefinition<O>,
 	'callback' | 'unsubscribe'
-> & {
-	/** The desk paths the feedback state depends on, for the given options */
-	paths: (event: CompanionFeedbackInfo<O>) => string[]
-	/** Called to get the feedback value, with the paths returned by `paths` for the current options */
-	callback: (event: CompanionFeedbackInfo<O>, paths: string[]) => boolean
+>
+type ValueBase<O extends CompanionOptionValues> = Omit<CompanionValueFeedbackDefinition<O>, 'callback' | 'unsubscribe'>
+
+export type WingFeedbackDefinition<O extends CompanionOptionValues> = BooleanBase<O> & PathsCallback<O, boolean>
+export type WingResolvedFeedbackDefinition<O extends CompanionOptionValues, T> = BooleanBase<O> &
+	ResolverCallback<O, T, boolean>
+export type WingValueFeedbackDefinition<O extends CompanionOptionValues> = ValueBase<O> & PathsCallback<O, JsonValue>
+export type WingResolvedValueFeedbackDefinition<O extends CompanionOptionValues, T> = ValueBase<O> &
+	ResolverCallback<O, T, JsonValue>
+
+function toResolver<O extends CompanionOptionValues, T, R>(
+	definition: PathsCallback<O, R> | ResolverCallback<O, T, R>,
+): ResolverCallback<O, T | string[], R> {
+	if ('resolve' in definition) return definition as ResolverCallback<O, T | string[], R>
+	const { paths, callback } = definition
+	return {
+		resolve: (event) => {
+			const current = paths(event)
+			return { paths: current, target: current }
+		},
+		callback: callback as (event: CompanionFeedbackInfo<O>, target: T | string[]) => R,
+	}
 }
 
-export type WingValueFeedbackDefinition<O extends CompanionOptionValues> = Omit<
-	CompanionValueFeedbackDefinition<O>,
-	'callback' | 'unsubscribe'
-> & {
-	/** The desk paths the feedback value depends on, for the given options */
-	paths: (event: CompanionFeedbackInfo<O>) => string[]
-	/** Called to get the feedback value, with the paths returned by `paths` for the current options */
-	callback: (event: CompanionFeedbackInfo<O>, paths: string[]) => JsonValue
-}
+const resolvedPaths = <T>(resolved: Resolved<T>): string[] => ('paths' in resolved ? resolved.paths : [])
 
 /**
- * Wrap a feedback callback so that it keeps the feedback's path subscriptions in sync with its options.
- *
  * API v2 feedbacks have no subscribe hook, so subscriptions are set up in the callback:
  * paths only used by `previousOptions` are dropped, and the current paths are (re-)registered.
  * Registering is idempotent, and only paths new to this feedback instance are requested from the desk.
  * Re-registering on every run also restores subscriptions after the feedback handler is recreated.
  */
-function withSubscriptions<O extends CompanionOptionValues, T>(
+function withSubscriptions<O extends CompanionOptionValues, T, R>(
 	ctx: FeedbackContext,
-	paths: (event: CompanionFeedbackInfo<O>) => string[],
-	callback: (event: CompanionFeedbackInfo<O>, paths: string[]) => T,
-): Pick<CompanionFeedbackDefinitionBase<O>, 'unsubscribe'> & { callback: (event: CompanionFeedbackInfo<O>) => T } {
+	{ resolve, callback }: ResolverCallback<O, T, R>,
+	unresolved: R,
+): Pick<CompanionFeedbackDefinitionBase<O>, 'unsubscribe'> & { callback: (event: CompanionFeedbackInfo<O>) => R } {
 	return {
 		callback: (event) => {
-			const currentPaths = paths(event)
-			const current = new Set(currentPaths)
+			const resolved = resolve(event)
+			const current = new Set(resolvedPaths(resolved))
 			if (event.previousOptions) {
-				for (const path of paths({ ...event, options: event.previousOptions })) {
+				for (const path of resolvedPaths(resolve({ ...event, options: event.previousOptions }))) {
 					if (!current.has(path)) ctx.subs.unsubscribe(path, event.id)
 				}
 			}
 			for (const path of current) {
 				if (ctx.subs.subscribe(path, event.id, event.feedbackId as FeedbackId)) ctx.ensureLoaded(path)
 			}
-			return callback(event, currentPaths)
+			if ('warning' in resolved) {
+				if (ctx.loggedWarnings.get(event.id) !== resolved.warning) ctx.warn(resolved.warning)
+				ctx.loggedWarnings.set(event.id, resolved.warning)
+				return unresolved
+			}
+			ctx.loggedWarnings.delete(event.id)
+			return callback(event, resolved.target)
 		},
 		unsubscribe: (event) => {
-			for (const path of paths(event)) {
+			ctx.loggedWarnings.delete(event.id)
+			for (const path of resolvedPaths(resolve(event))) {
 				ctx.subs.unsubscribe(path, event.id)
 			}
 		},
@@ -121,21 +165,47 @@ function withSubscriptions<O extends CompanionOptionValues, T>(
 }
 
 /** Create a boolean feedback that keeps its path subscriptions in sync with its options. */
+export function createFeedback<O extends CompanionOptionValues, T>(
+	ctx: FeedbackContext,
+	definition: WingResolvedFeedbackDefinition<NoInfer<O>, T>,
+): CompanionBooleanFeedbackDefinition<O>
 export function createFeedback<O extends CompanionOptionValues>(
 	ctx: FeedbackContext,
 	definition: WingFeedbackDefinition<NoInfer<O>>,
+): CompanionBooleanFeedbackDefinition<O>
+export function createFeedback<O extends CompanionOptionValues, T>(
+	ctx: FeedbackContext,
+	definition: WingFeedbackDefinition<O> | WingResolvedFeedbackDefinition<O, T>,
 ): CompanionBooleanFeedbackDefinition<O> {
-	const { paths, callback, ...rest } = definition
-	return { ...rest, ...withSubscriptions(ctx, paths, callback) }
+	const {
+		paths: _paths,
+		resolve: _resolve,
+		callback: _callback,
+		...rest
+	} = definition as WingFeedbackDefinition<O> & WingResolvedFeedbackDefinition<O, T>
+	return { ...rest, ...withSubscriptions(ctx, toResolver<O, T, boolean>(definition), false) }
 }
 
 /** Create a value feedback that keeps its path subscriptions in sync with its options. */
+export function createValueFeedback<O extends CompanionOptionValues, T>(
+	ctx: FeedbackContext,
+	definition: WingResolvedValueFeedbackDefinition<NoInfer<O>, T>,
+): CompanionValueFeedbackDefinition<O>
 export function createValueFeedback<O extends CompanionOptionValues>(
 	ctx: FeedbackContext,
 	definition: WingValueFeedbackDefinition<NoInfer<O>>,
+): CompanionValueFeedbackDefinition<O>
+export function createValueFeedback<O extends CompanionOptionValues, T>(
+	ctx: FeedbackContext,
+	definition: WingValueFeedbackDefinition<O> | WingResolvedValueFeedbackDefinition<O, T>,
 ): CompanionValueFeedbackDefinition<O> {
-	const { paths, callback, ...rest } = definition
-	return { ...rest, ...withSubscriptions(ctx, paths, callback) }
+	const {
+		paths: _paths,
+		resolve: _resolve,
+		callback: _callback,
+		...rest
+	} = definition as WingValueFeedbackDefinition<O> & WingResolvedValueFeedbackDefinition<O, T>
+	return { ...rest, ...withSubscriptions(ctx, toResolver<O, T, JsonValue>(definition), null) }
 }
 
 /**

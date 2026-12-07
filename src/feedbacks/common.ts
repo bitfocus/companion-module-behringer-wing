@@ -19,7 +19,7 @@ import { mainAssignSelPath, resolveSel, type SendLeaf, type StripParam } from '.
 import { resolveSend, type SendTapPart } from '../sends/send.js'
 import { ConfigurationCommands } from '../commands/config.js'
 import { StateUtil } from '../state/index.js'
-import { createFeedback, FeedbackId, getFeedbackContext, stateMatchesNumberOption } from './utils.js'
+import { createFeedback, FeedbackId, getFeedbackContext, stateMatchesNumberOption, type Resolved } from './utils.js'
 
 // Matches the console's 0.1 dB display step, so a level shown as "-10.0" counts as equal to -10
 const LEVEL_TOLERANCE_DB = 0.05
@@ -158,32 +158,21 @@ export function createCommonFeedbacks(
 	const sendDestinations = [...state.namedChoices.busses, ...state.namedChoices.mains, ...state.namedChoices.matrices]
 
 	// Warn once per feedback, not on every check
-	const loggedSendWarnings = new Map<string, string>()
 	const loggedProcessWarnings = new Map<string, string>()
 	const loggedMainAssignWarnings = new Map<string, string>()
 
 	const resolveEventSend = (event: WithOptions<Partial<SendOptions>>, part: SendLeaf | SendTapPart) =>
 		resolveSend(ActionUtil.getStringWithVariables(event, 'src'), ActionUtil.getStringWithVariables(event, 'dest'), part)
 
-	/** A skipped send reads as false and warns once per change of the feedback's send. */
 	const sendFeedback = <O extends Partial<SendOptions>>(
 		part: (event: CompanionFeedbackInfo<O>) => SendLeaf | SendTapPart,
 		matches: (event: CompanionFeedbackInfo<O>, send: { path: string; value?: string | number }) => boolean,
 	) => ({
-		paths: (event: CompanionFeedbackInfo<O>): string[] => {
+		resolve: (event: CompanionFeedbackInfo<O>): Resolved<{ path: string; value?: string | number }> => {
 			const send = resolveEventSend(event, part(event))
-			return 'path' in send ? [send.path] : []
+			return 'warning' in send ? send : { paths: [send.path], target: send }
 		},
-		callback: (event: CompanionFeedbackInfo<O>): boolean => {
-			const send = resolveEventSend(event, part(event))
-			if ('warning' in send) {
-				if (loggedSendWarnings.get(event.id) !== send.warning) self.logger?.warn(send.warning)
-				loggedSendWarnings.set(event.id, send.warning)
-				return false
-			}
-			loggedSendWarnings.delete(event.id)
-			return matches(event, send)
-		},
+		callback: matches,
 	})
 
 	const mainAssignSources = [...state.namedChoices.channels, ...state.namedChoices.auxes, ...state.namedChoices.busses]

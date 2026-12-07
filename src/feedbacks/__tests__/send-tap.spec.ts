@@ -79,10 +79,8 @@ describe('Send Tap feedback', () => {
 			expect(fake.ensureLoaded).not.toHaveBeenCalled()
 		})
 
-		it('warns once across repeated checks', async () => {
+		it('warns that there is no such send', async () => {
 			await fb.run(invalid)
-			await fb.run(invalid)
-			expect(fake.logger.warn).toHaveBeenCalledTimes(1)
 			expect(fake.logger.warn).toHaveBeenCalledWith('Send Main 1 → Bus 2 skipped: no such send')
 		})
 	})

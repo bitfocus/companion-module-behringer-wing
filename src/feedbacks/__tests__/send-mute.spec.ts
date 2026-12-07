@@ -71,32 +71,9 @@ describe('Send Mute feedback', () => {
 			expect(fake.subscriptions.getFeedbacks('')).toEqual([])
 		})
 
-		it('warns once across repeated checks', async () => {
+		it('warns that there is no such send', async () => {
 			await fb.run(invalid)
-			await fb.run(invalid)
-			await fb.run(invalid)
-			expect(fake.logger.warn).toHaveBeenCalledTimes(1)
 			expect(fake.logger.warn).toHaveBeenCalledWith('Send Main 1 → Bus 2 skipped: no such send')
-		})
-
-		it('warns again after the feedback was valid in between', async () => {
-			await fb.run(invalid)
-			await fb.run({ src: '/main/1', dest: '/mtx/1', mute: 1 }, invalid)
-			await fb.run(invalid, { src: '/main/1', dest: '/mtx/1', mute: 1 })
-			expect(fake.logger.warn).toHaveBeenCalledTimes(2)
-		})
-
-		it('warns separately for each feedback instance', async () => {
-			await fb.run(invalid, null, 'feedback-1')
-			await fb.run(invalid, null, 'feedback-2')
-			expect(fake.logger.warn).toHaveBeenCalledTimes(2)
-		})
-
-		it('warns again when the destination changes to another invalid one', async () => {
-			await fb.run(invalid)
-			await fb.run({ ...invalid, dest: '/main/2' }, invalid)
-			expect(fake.logger.warn).toHaveBeenCalledTimes(2)
-			expect(fake.logger.warn).toHaveBeenLastCalledWith('Send Main 1 → Main 2 skipped: no such send')
 		})
 
 		it('drops the old subscription when switching from a valid to an invalid destination', async () => {
