@@ -1,6 +1,6 @@
 import type { WingTransitions } from '../handlers/transitions.js'
 import type { WingState } from '../state/index.js'
-import type { CompanionOptionValues, OSCMetaArgument, StringKeys } from '@companion-module/base'
+import type { CompanionOptionValues, StringKeys } from '@companion-module/base'
 import type { FadeOptions } from '../choices/fades.js'
 import type { ModelSpec } from '../models/types.js'
 import * as StateUtils from '../state/utils.js'
@@ -138,7 +138,7 @@ export function getTalkbackAssignCommand(talkback: string, destination: string):
  * @param arg The first OSC argument the desk sent for selidx
  * @returns The strip index; NaN if the value is not numeric
  */
-export function getStripIndexFromSelidx(arg: OSCMetaArgument): number {
+export function getStripIndexFromSelidx(arg: { type?: string; value: unknown }): number {
 	const index = Number(arg.value)
 	// The desk reports ints 0-based but takes them 1-based on Set
 	return arg.type === 'i' ? index + 1 : index

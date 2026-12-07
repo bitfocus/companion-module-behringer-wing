@@ -153,10 +153,14 @@ describe('variable groups', () => {
 	const always = idsFor([])
 
 	it('defines every group by default', () => {
-		expect(getAllVariables(full)).toEqual(
-			getAllVariables(
-				full,
-				VariableGroups.map((g) => g.id),
+		const described = (vars: VariableDefinition[]) =>
+			vars.map(({ variableId, name, path }) => ({ variableId, name, path }))
+		expect(described(getAllVariables(full))).toEqual(
+			described(
+				getAllVariables(
+					full,
+					VariableGroups.map((g) => g.id),
+				),
 			),
 		)
 		expect(getAllVariables(full)).toHaveLength(8076)

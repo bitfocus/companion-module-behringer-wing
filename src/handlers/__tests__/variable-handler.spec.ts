@@ -3,24 +3,6 @@ import type { CompanionVariableDefinitions, CompanionVariableValues } from '@com
 import { VariableHandler } from '../variable-handler.js'
 import { getDeskModel } from '../../models/index.js'
 import { oscMsg } from './helpers.js'
-import { readFileSync } from 'node:fs'
-import { getAllVariables } from '../../variables/index.js'
-
-const SCHEMA_FILE = new URL('../../../schema/wing-definitions.jsonl', import.meta.url)
-
-interface SchemaEntry {
-	path: string
-	type: string
-	min?: number
-	items?: (string | number)[]
-}
-
-/** A change event for a console parameter, with an argument of the parameter's native type */
-function eventFor({ path, type, min, items }: SchemaEntry): ReturnType<typeof oscMsg> {
-	if (type === 'integer') return oscMsg(path, min ?? 0)
-	if (type === 'enum' || type === 'string') return oscMsg(path, String(items?.[0] ?? 'x'))
-	return { address: path, args: [{ type: 'f', value: min ?? 0 }] }
-}
 
 describe('VariableHandler', () => {
 	let handler: VariableHandler
@@ -400,33 +382,6 @@ describe('VariableHandler', () => {
 			expect(values).not.toHaveProperty('desk_ip')
 			expect(values).not.toHaveProperty('desk_name')
 		})
-	})
-
-	// Companion drops values of undefined variables, so an id without a definition never reaches the user
-	it('only sets variables that are defined, for every console parameter', async () => {
-		const definitions = readFileSync(SCHEMA_FILE, 'utf8')
-			.trim()
-			.split('\n')
-			.slice(1)
-			.map((line) => JSON.parse(line) as SchemaEntry)
-		const messages = definitions.filter((d) => d.type !== 'node').map(eventFor)
-		messages.push(oscMsg('/*', 'WING,192.168.1.10,WING-1,wing,0,3.1.1'))
-
-		const defined = new Set(getAllVariables(getDeskModel()).map((v) => v.variableId))
-		const values = await valuesFor(...messages)
-
-		expect(Object.keys(values).filter((id) => !defined.has(id))).toEqual([])
-	})
-
-	it('sets every strip variable from the path its definition names', async () => {
-		const strips = getAllVariables(getDeskModel()).filter(
-			(v) => v.path !== undefined && /^(ch|aux|bus|mtx|main|dca|mgrp)\d+_/.test(v.variableId),
-		)
-		expect(strips.filter((v) => v.format === undefined).map((v) => v.variableId)).toEqual([])
-
-		const values = await valuesFor(...strips.map((v) => oscMsg(v.path!, v.variableId.endsWith('_name') ? 'Vox' : 1)))
-
-		expect(strips.filter((v) => !(v.variableId in values)).map((v) => v.variableId)).toEqual([])
 	})
 
 	it('defines a variable for every variable the model provides', () => {

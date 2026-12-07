@@ -1,56 +1,38 @@
 import type { VariableDefinition } from './index.js'
+import { asIs, durationVariables, type VariableFormat } from './format.js'
 import * as Commands from '../commands/index.js'
+import { WLive } from '../commands/cards.js'
+
+const cardState: VariableFormat = (value) => (value === 'PPAUSE' ? 'PAUSE' : value)
 
 export function getWliveVariables(): VariableDefinition[] {
 	const variables: VariableDefinition[] = []
+	const Cards = Commands.Cards
 
-	variables.push({ variableId: 'wlive_link_status', name: 'Wing Live SD Cards Link Status' })
+	variables.push({
+		variableId: 'wlive_link_status',
+		name: 'Wing Live SD Cards Link Status',
+		path: [WLive.actLink, WLive.sdLink],
+		format: asIs,
+	})
 
 	for (let card = 1; card <= 2; card++) {
-		variables.push({
-			variableId: `wlive_${card}_state`,
-			name: `Wing Live Card ${card} State`,
-			path: Commands.Cards.WLiveCardState(card),
-		})
-		variables.push({
-			variableId: `wlive_${card}_sdstate`,
-			name: `Wing Live Card ${card} SD State`,
-			path: Commands.Cards.WLiveCardSDState(card),
-		})
-		variables.push({
-			variableId: `wlive_${card}_sdsize`,
-			name: `Wing Live Card ${card} SD Size (GB)`,
-			path: Commands.Cards.WLiveCardSDSize(card),
-		})
-		variables.push({ variableId: `wlive_${card}_marker_total`, name: `Wing Live Card ${card} Total Markers` })
-		variables.push({ variableId: `wlive_${card}_marker_current`, name: `Wing Live Card ${card} Current Marker` })
-		variables.push({ variableId: `wlive_${card}_session_total`, name: `Wing Live Card ${card} Total Sessions` })
-		variables.push({ variableId: `wlive_${card}_session_current`, name: `Wing Live Card ${card} Current Session` })
-		variables.push({
-			variableId: `wlive_${card}_marker_time`,
-			name: `Wing Live Card ${card} Marker Time (hh:mm:ss.ss)`,
-		})
-		variables.push({
-			variableId: `wlive_${card}_session_len_ss`,
-			name: `Wing Live Card ${card} Session Length (ss)`,
-		})
-		variables.push({
-			variableId: `wlive_${card}_session_len_mm_ss`,
-			name: `Wing Live Card ${card} Session Length (mm:ss)`,
-		})
-		variables.push({
-			variableId: `wlive_${card}_session_len_hh_mm_ss`,
-			name: `Wing Live Card ${card} Session Length (hh:mm:ss)`,
-		})
-		variables.push({ variableId: `wlive_${card}_pos_ss`, name: `Wing Live Card ${card} Position (ss)` })
-		variables.push({ variableId: `wlive_${card}_pos_mm_ss`, name: `Wing Live Card ${card} Position (mm:ss)` })
-		variables.push({ variableId: `wlive_${card}_pos_hh_mm_ss`, name: `Wing Live Card ${card} Position (hh:mm:ss)` })
-		variables.push({ variableId: `wlive_${card}_sdfree_ss`, name: `Wing Live Card ${card} Free Space (ss)` })
-		variables.push({ variableId: `wlive_${card}_sdfree_mm_ss`, name: `Wing Live Card ${card} Free Space (mm:ss)` })
-		variables.push({
-			variableId: `wlive_${card}_sdfree_hh_mm_ss`,
-			name: `Wing Live Card ${card} Free Space (hh:mm:ss)`,
-		})
+		const add = (id: string, name: string, path: string, format: VariableFormat = asIs) =>
+			variables.push({ variableId: `wlive_${card}_${id}`, name: `Wing Live Card ${card} ${name}`, path, format })
+		const time = (id: string, name: string, path: string) =>
+			variables.push(...durationVariables(`wlive_${card}_${id}`, `Wing Live Card ${card} ${name}`, path, 'ms'))
+
+		add('state', 'State', Cards.WLiveCardState(card), cardState)
+		add('sdstate', 'SD State', Cards.WLiveCardSDState(card))
+		add('sdsize', 'SD Size (GB)', Cards.WLiveCardSDSize(card))
+		add('marker_total', 'Total Markers', Cards.WLiveCardMarkers(card))
+		add('marker_current', 'Current Marker', Cards.WLiveCardMarkerPosition(card))
+		add('session_total', 'Total Sessions', Cards.WLiveCardSessions(card))
+		add('session_current', 'Current Session', Cards.WLiveCardSessionPosition(card))
+		add('marker_time', 'Marker Time (hh:mm:ss.ss)', Cards.WLiveCardMarkerList(card))
+		time('session_len', 'Session Length', Cards.WLiveCardSessionLength(card))
+		time('pos', 'Position', Cards.WLiveCardETime(card))
+		time('sdfree', 'Free Space', Cards.WLiveCardSDFree(card))
 	}
 
 	return variables

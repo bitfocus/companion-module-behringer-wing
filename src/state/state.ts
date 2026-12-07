@@ -4,15 +4,11 @@ import type { FeedbackId } from '../feedbacks/index.js'
 import type { DropdownChoice } from '@companion-module/base'
 import type { ModelSpec } from '../models/types.js'
 import { getIdLabelPair } from '../choices/utils.js'
-import * as Commands from '../commands/index.js'
 import { stripId, stripPath } from '../paths/index.js'
-import { getAllVariables } from '../variables/index.js'
+import { getAllVariables, variablePaths } from '../variables/index.js'
 import { loadedVariableGroups } from '../config.js'
 import type { ConnectionHandler } from '../handlers/connection-handler.js'
-import { WLive } from '../commands/cards.js'
-import { Desk, Library } from '../commands/control.js'
-import { IO } from '../commands/io.js'
-import { Player, Recorder } from '../commands/usbplayer.js'
+import { Library } from '../commands/control.js'
 
 type SendCommand = ConnectionHandler['sendCommand']
 
@@ -285,76 +281,23 @@ export class WingState {
 
 		this.cancelVariableRequests()
 		const groups = loadedVariableGroups(self.config)
-		const vars = getAllVariables(model, groups)
+		const paths = variablePaths(getAllVariables(model, groups))
 
 		const chunkSize = self.config.startupVariableRequestChunkSize ?? 500
 		const chunkWait = self.config.startupVariableRequestChunkWait ?? 100
-		const chunks = Math.ceil(vars.length / chunkSize)
+		const chunks = Math.ceil(paths.length / chunkSize)
 		for (let c = 0; c < chunks; c++) {
 			const wait = c * chunkWait
-			const varChunk = vars.slice(c * chunkSize, (c + 1) * chunkSize)
+			const pathChunk = paths.slice(c * chunkSize, (c + 1) * chunkSize)
 			const timer = setTimeout(() => {
 				this.prefetchTimers.delete(timer)
-				for (const v of varChunk) {
-					const p = v.path
-					if (p === undefined) continue
-					void sendCommand(p, undefined, undefined, true)
-				}
+				for (const path of pathChunk) void sendCommand(path, undefined, undefined, true)
 			}, wait)
 			this.prefetchTimers.add(timer)
 		}
-		// Separate Stuff
-		// TODO: eventually this should be unified in the main variable definitions
-		// Desk/system status
-		void sendCommand(IO.altSwitch)
 
-		// Trigger library content listing (includes $scenes list)
+		// Lists the library content, including the scene list
 		void sendCommand(Library.node, '?')
-
-		if (groups.includes('show-control')) {
-			// Control Status: Sends on Fader mode and Selected strip
-			void sendCommand(Desk.sendsOnFader)
-			void sendCommand(Desk.selectedIndex)
-
-			// Control Library: Active show/scene
-			void sendCommand(Library.activeShowName)
-			void sendCommand(Library.activeSceneIndex)
-			void sendCommand(Library.activeSceneName)
-		}
-
-		if (groups.includes('usb')) this.requestUsbVariables(sendCommand)
-		if (groups.includes('wlive')) this.requestWliveVariables(sendCommand)
-	}
-
-	private requestUsbVariables(sendCommand: SendCommand): void {
-		void sendCommand(Player.activeState)
-		void sendCommand(Player.activeFile)
-		void sendCommand(Player.position)
-		void sendCommand(Player.totalTime)
-		void sendCommand(Player.repeat)
-
-		void sendCommand(Recorder.activeState)
-		void sendCommand(Recorder.activeFile)
-		void sendCommand(Recorder.time)
-	}
-
-	private requestWliveVariables(sendCommand: SendCommand): void {
-		void sendCommand(WLive.actLink)
-		void sendCommand(WLive.sdLink)
-
-		for (let card = 1; card <= 2; card++) {
-			void sendCommand(Commands.Cards.WLiveCardState(card))
-			void sendCommand(Commands.Cards.WLiveCardSDState(card))
-			void sendCommand(Commands.Cards.WLiveCardSDSize(card))
-			void sendCommand(Commands.Cards.WLiveCardMarkers(card))
-			void sendCommand(Commands.Cards.WLiveCardMarkerPosition(card))
-			void sendCommand(Commands.Cards.WLiveCardSessions(card))
-			void sendCommand(Commands.Cards.WLiveCardSessionPosition(card))
-			void sendCommand(Commands.Cards.WLiveCardMarkerList(card))
-			void sendCommand(Commands.Cards.WLiveCardETime(card))
-			void sendCommand(Commands.Cards.WLiveCardSessionLength(card))
-			void sendCommand(Commands.Cards.WLiveCardSDFree(card))
-		}
 	}
 
 	/**
