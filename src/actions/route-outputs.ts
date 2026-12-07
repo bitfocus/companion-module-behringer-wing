@@ -1,3 +1,4 @@
+import { createModuleLogger } from '@companion-module/base'
 import type { CompanionActionDefinitions } from '@companion-module/base'
 import type { ActionSchema } from '../types.js'
 import type { DeskContext } from '../desk-context.js'
@@ -12,6 +13,8 @@ import {
 	sourceGroupSizes,
 	type DestinationGroupsOptions,
 } from './copy-source-names.js'
+
+const logger = createModuleLogger('Actions')
 
 export enum RouteOutputsActionId {
 	RouteOutputs = 'route-outputs',
@@ -91,7 +94,6 @@ function outputGroupSizes(model: ModelSpec): Record<string, number> {
 
 export function createRouteOutputsActions(desk: DeskContext): CompanionActionDefinitions<RouteOutputsActionSchemas> {
 	const send = desk.send
-	const logger = desk.logger
 	const sourceSizes = routeSourceSizes(desk.model)
 	const outputSizes = outputGroupSizes(desk.model)
 	const sourceChoices = SOURCE_CHOICES.filter((choice) => choice.id === OFF || String(choice.id) in sourceSizes)
@@ -124,12 +126,12 @@ export function createRouteOutputsActions(desk: DeskContext): CompanionActionDef
 				const count = getNumberWithVariables(event, 'count')
 
 				if (src !== OFF && sourceSizes[src] === undefined) {
-					logger?.warn(`Route Outputs skipped: '${src}' is not a source group`)
+					logger.warn(`Route Outputs skipped: '${src}' is not a source group`)
 					return
 				}
 				const outputs = destinationGroups(event).filter((group) => {
 					if (outputSizes[group] !== undefined) return true
-					logger?.warn(`Route Outputs: '${group}' is not an output group, left out`)
+					logger.warn(`Route Outputs: '${group}' is not an output group, left out`)
 					return false
 				})
 
@@ -151,7 +153,7 @@ export function createRouteOutputsActions(desk: DeskContext): CompanionActionDef
 					}
 				}
 				if (skipped.length > 0) {
-					logger?.warn(`Route Outputs skipped ${skipped.join(', ')}: past the end of the source or output group`)
+					logger.warn(`Route Outputs skipped ${skipped.join(', ')}: past the end of the source or output group`)
 				}
 
 				for (const [path, value] of sets) await send(path, value)

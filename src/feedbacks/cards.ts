@@ -16,7 +16,6 @@ export type CardsFeedbackSchemas = {
 
 export function createCardsFeedbacks(desk: DeskContext): CompanionFeedbackDefinitions<CardsFeedbackSchemas> {
 	const ctx = getFeedbackContext(desk)
-	const { state } = ctx
 
 	return {
 		[FeedbackId.WLiveSDState]: createFeedback(ctx, {
@@ -27,7 +26,7 @@ export function createCardsFeedbacks(desk: DeskContext): CompanionFeedbackDefini
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			resolve: (event) => atPath(CardsCommands.WLiveCardSDState(ActionUtil.getNumberWithVariables(event, 'card'))),
 			callback: (event, cmd) =>
-				StateUtil.getStringFromState(cmd, state) == ActionUtil.getStringWithVariables(event, 'state'),
+				StateUtil.getStringFromState(cmd, ctx.state) == ActionUtil.getStringWithVariables(event, 'state'),
 		}),
 		[FeedbackId.WLivePlaybackState]: createFeedback(ctx, {
 			type: 'boolean',
@@ -37,7 +36,7 @@ export function createCardsFeedbacks(desk: DeskContext): CompanionFeedbackDefini
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			resolve: (event) => atPath(CardsCommands.WLiveCardState(ActionUtil.getNumberWithVariables(event, 'card'))),
 			callback: (event, cmd) =>
-				StateUtil.getStringFromState(cmd, state) == ActionUtil.getStringWithVariables(event, 'state'),
+				StateUtil.getStringFromState(cmd, ctx.state) == ActionUtil.getStringWithVariables(event, 'state'),
 		}),
 	}
 }

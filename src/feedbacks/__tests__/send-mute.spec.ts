@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { captureLogs } from '../../__tests__/log-capture.js'
 import { FeedbackId } from '../utils.js'
 import { createFakeInstance, type FakeInstance } from '../../__tests__/mock/instance.js'
 import { getFeedback, type FeedbackRunner } from './helpers.js'
+
+const logs = captureLogs()
 
 describe('Send Mute feedback', () => {
 	let fake: FakeInstance
@@ -32,7 +35,7 @@ describe('Send Mute feedback', () => {
 		['/main/1', '/mtx/2', '/main/1/send/MX2/on'],
 	])('subscribes %s -> %s to %s', async (src, dest, path) => {
 		await fb.run({ src, dest, mute: 1 })
-		expect(fake.subscriptions.getFeedbacks(path)).toEqual([FeedbackId.SendMute])
+		expect(fake.feedbackPaths.getFeedbacks(path)).toEqual([FeedbackId.SendMute])
 		expect(fake.ensureLoaded).toHaveBeenCalledWith(path)
 	})
 
@@ -68,18 +71,18 @@ describe('Send Mute feedback', () => {
 		it('is false, subscribes nothing and does not ask the desk', async () => {
 			expect(await fb.run(invalid)).toBe(false)
 			expect(fake.ensureLoaded).not.toHaveBeenCalled()
-			expect(fake.subscriptions.getFeedbacks('')).toEqual([])
+			expect(fake.feedbackPaths.getFeedbacks('')).toEqual([])
 		})
 
 		it('warns that there is no such send', async () => {
 			await fb.run(invalid)
-			expect(fake.logger.warn).toHaveBeenCalledWith('Send Main 1 → Bus 2 skipped: no such send')
+			expect(logs.warn).toHaveBeenCalledWith('Send Main 1 → Bus 2 skipped: no such send')
 		})
 
 		it('drops the old subscription when switching from a valid to an invalid destination', async () => {
 			await fb.run({ src: '/main/1', dest: '/mtx/1', mute: 1 })
 			await fb.run(invalid, { src: '/main/1', dest: '/mtx/1', mute: 1 })
-			expect(fake.subscriptions.getFeedbacks('/main/1/send/MX1/on')).toEqual([])
+			expect(fake.feedbackPaths.getFeedbacks('/main/1/send/MX1/on')).toEqual([])
 		})
 	})
 })

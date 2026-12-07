@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { captureLogs } from '../../__tests__/log-capture.js'
 import { FeedbackId } from '../utils.js'
 import { createFakeInstance, type FakeInstance } from '../../__tests__/mock/instance.js'
 import { getFeedback, type FeedbackRunner } from './helpers.js'
+
+const logs = captureLogs()
 
 const ASSIGNABLE = ['/ch/1', '/aux/2', '/bus/3']
 const MAINS = ['/main/1', '/main/2', '/main/3', '/main/4']
@@ -37,7 +40,7 @@ describe('Main Assign feedback', () => {
 			expect(await fb.run({ sel, main })).toBe(true)
 			fake.state.set(path, [{ type: 'i', value: 0 }])
 			expect(await fb.run({ sel, main })).toBe(false)
-			expect(fake.subscriptions.getFeedbacks(path)).toEqual([FeedbackId.MainAssign])
+			expect(fake.feedbackPaths.getFeedbacks(path)).toEqual([FeedbackId.MainAssign])
 			expect(fake.ensureLoaded).toHaveBeenCalledWith(path)
 		})
 	})
@@ -49,15 +52,15 @@ describe('Main Assign feedback', () => {
 	it('moves the subscription when the main changes', async () => {
 		await fb.run({ sel: '/ch/1', main: '/main/1' })
 		await fb.run({ sel: '/ch/1', main: '/main/2' }, { sel: '/ch/1', main: '/main/1' })
-		expect(fake.subscriptions.getFeedbacks('/ch/1/main/1/on')).toEqual([])
-		expect(fake.subscriptions.getFeedbacks('/ch/1/main/2/on')).toEqual([FeedbackId.MainAssign])
+		expect(fake.feedbackPaths.getFeedbacks('/ch/1/main/1/on')).toEqual([])
+		expect(fake.feedbackPaths.getFeedbacks('/ch/1/main/2/on')).toEqual([FeedbackId.MainAssign])
 	})
 
 	describe.each(['/mtx/1', '/main/1', '/dca/1'])('with %s from an expression', (sel) => {
 		it('is false, subscribes nothing and warns', async () => {
 			expect(await fb.run({ sel, main: '/main/1' })).toBe(false)
 			expect(fake.ensureLoaded).not.toHaveBeenCalled()
-			expect(fake.logger.warn).toHaveBeenCalledWith(
+			expect(logs.warn).toHaveBeenCalledWith(
 				`Main Assign ${sel} → /main/1 skipped: only channels, auxes and buses can be assigned to mains 1 to 4`,
 			)
 		})

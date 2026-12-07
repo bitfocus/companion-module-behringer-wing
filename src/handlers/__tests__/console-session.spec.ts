@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConsoleSession, openUdpPort, type SessionConfig, type SessionStatus } from '../console-session.js'
 import { FeedbackId } from '../../feedbacks/utils.js'
 import { getDeskModel } from '../../models/index.js'
-import { FakeUDPPort, createLogger, oscMsg } from './helpers.js'
+import { FakeUDPPort, oscMsg } from './helpers.js'
 
 vi.mock('osc', async () => (await import('./helpers.js')).oscModuleMock)
 
@@ -22,7 +22,6 @@ describe('ConsoleSession', () => {
 		session = new ConsoleSession({
 			model: getDeskModel(),
 			config,
-			logger: createLogger(),
 			openPort: (remoteAddress, remotePort) => new FakeUDPPort({ remoteAddress, remotePort }),
 			hooks: {
 				status: (status) => statuses.push(status),
@@ -32,8 +31,8 @@ describe('ConsoleSession', () => {
 				refetch: () => refetches++,
 			},
 		})
-		session.subscriptions.subscribe('/ch/1/mute', 'fb-a', FeedbackId.Mute)
-		session.subscriptions.subscribePoll('/$ctl/lib/$scenes')
+		session.feedbackPaths.add('/ch/1/mute', 'fb-a', FeedbackId.Mute)
+		session.feedbackPaths.addPoll('/$ctl/lib/$scenes')
 		session.open('192.168.1.20', 2223)
 		port = FakeUDPPort.last()
 		return session
@@ -221,8 +220,8 @@ describe('ConsoleSession', () => {
 		beforeEach(() => {
 			start()
 			port.emit('ready')
-			session.subscriptions.subscribe('/ch/1/mute', 'fb-b', FeedbackId.Mute)
-			session.subscriptions.subscribe('/ch/1/$solo', 'fb-c', FeedbackId.Solo)
+			session.feedbackPaths.add('/ch/1/mute', 'fb-b', FeedbackId.Mute)
+			session.feedbackPaths.add('/ch/1/$solo', 'fb-c', FeedbackId.Solo)
 		})
 
 		it('hands them on in batches, then checks the subscribed feedback types without duplicates', async () => {
@@ -250,7 +249,7 @@ describe('ConsoleSession', () => {
 		})
 
 		it('stops checking a feedback once it is unsubscribed', async () => {
-			session.subscriptions.unsubscribe('/ch/1/$solo', 'fb-c')
+			session.feedbackPaths.remove('/ch/1/$solo', 'fb-c')
 			receive('/ch/1/$solo')
 			await vi.advanceTimersByTimeAsync(1000)
 			expect(checked()).toEqual([])

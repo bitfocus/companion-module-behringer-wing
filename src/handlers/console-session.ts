@@ -1,13 +1,16 @@
 import type { OscMessage } from 'osc'
 import osc from 'osc'
 import debounceFn, { type DebouncedFunction } from 'debounce-fn'
-import type { ModuleLogger, OSCSomeArguments } from '@companion-module/base'
+import type { OSCSomeArguments } from '@companion-module/base'
+import { createModuleLogger } from '@companion-module/base'
 import type { FeedbackId } from '../feedbacks/utils.js'
 import type { ModelSpec } from '../models/types.js'
 import type { WingConfig } from '../config.js'
-import { WingSubscriptions } from '../state/index.js'
+import { FeedbackPaths } from '../state/index.js'
 import { Liveness } from './liveness.js'
 import { StartupRequests, type PrefetchConfig } from './startup-requests.js'
+
+const logger = createModuleLogger('Connection')
 
 // The console answers the liveness probe on /*; /? is accepted too in case a firmware echoes the query's address
 export const IDENTITY_ADDRESSES: ReadonlySet<string> = new Set(['/*', '/?'])
@@ -43,7 +46,6 @@ export interface SessionOptions {
 	model: ModelSpec
 	config: SessionConfig
 	hooks: SessionHooks
-	logger?: ModuleLogger | undefined
 	openPort?: (remoteAddress: string, remotePort: number) => SessionPort
 }
 
@@ -65,7 +67,7 @@ export function openUdpPort(remoteAddress: string, remotePort: number): SessionP
  * requests again on every ready and every recovery so values changed during an outage show up.
  */
 export class ConsoleSession {
-	readonly subscriptions = new WingSubscriptions()
+	readonly feedbackPaths = new FeedbackPaths()
 	private openedPort: SessionPort | undefined
 	private closed = false
 	private renewalTimer?: NodeJS.Timeout
@@ -81,16 +83,14 @@ export class ConsoleSession {
 	private readonly model: ModelSpec
 	private readonly config: SessionConfig
 	private readonly hooks: SessionHooks
-	private readonly logger: ModuleLogger | undefined
 	private readonly openPort: NonNullable<SessionOptions['openPort']>
 
 	constructor(options: SessionOptions) {
 		this.model = options.model
 		this.config = options.config
 		this.hooks = options.hooks
-		this.logger = options.logger
 		this.openPort = options.openPort ?? openUdpPort
-		this.startupRequests = new StartupRequests(async (...args) => this.send(...args), this.logger)
+		this.startupRequests = new StartupRequests(async (...args) => this.send(...args))
 		this.debounceBatch = debounceFn(() => this.handOnBatch(), { wait: 20, maxWait: 100, before: false, after: true })
 		this.debounceFeedbackCheck = debounceFn(
 			() => {
@@ -107,7 +107,7 @@ export class ConsoleSession {
 	}
 
 	open(remoteAddress: string, remotePort: number): void {
-		this.logger?.info(`Opening OSC connection to ${remoteAddress}:${remotePort}`)
+		logger.info(`Opening OSC connection to ${remoteAddress}:${remotePort}`)
 		const port = this.openPort(remoteAddress, remotePort)
 		this.openedPort = port
 		// Node delivers the old socket's close after a new session has started, so a closed session ignores its port
@@ -120,13 +120,13 @@ export class ConsoleSession {
 		})
 		port.on('error', (err: Error) => {
 			if (this.closed) return
-			this.logger?.error(`OSC error: ${err.message}`)
+			logger.error(`OSC error: ${err.message}`)
 			this.liveness.forgetAnswer()
 			this.hooks.status({ state: 'failed', message: err.message })
 		})
 		port.on('close', () => {
 			if (this.closed) return
-			this.logger?.info('OSC connection closed')
+			logger.info('OSC connection closed')
 			this.stopTimers()
 			this.hooks.status({ state: 'closed' })
 		})
@@ -159,7 +159,7 @@ export class ConsoleSession {
 		} else if (typeof argument === 'string') {
 			args = { type: 's', value: argument }
 		}
-		if (!preventLog) this.logger?.debug(`Sending OSC command: ${cmd}${argument === undefined ? '' : ` ${argument}`}`)
+		if (!preventLog) logger.debug(`Sending OSC command: ${cmd}${argument === undefined ? '' : ` ${argument}`}`)
 		port.send({ address: cmd, args: args })
 		port.send({ address: cmd, args: [] }) // a bit ugly, but needed to keep the desk state up to date in companion
 	}
@@ -173,7 +173,7 @@ export class ConsoleSession {
 	}
 
 	private refetch(): void {
-		for (const path of this.subscriptions.getNeededPaths()) this.hooks.request(path)
+		for (const path of this.feedbackPaths.getNeededPaths()) this.hooks.request(path)
 		this.startupRequests.requestNames(this.model)
 		if (this.config.prefetchVariablesOnStartup) this.startupRequests.prefetchVariables(this.model, this.config)
 		this.hooks.refetch()
@@ -184,7 +184,7 @@ export class ConsoleSession {
 		this.batch = new Set()
 		this.hooks.messages(batch)
 		for (const msg of batch) {
-			const ids = this.subscriptions.getFeedbacks(msg.address)
+			const ids = this.feedbackPaths.getFeedbacks(msg.address)
 			if (ids.length === 0) continue
 			ids.forEach((id) => this.changedFeedbacks.add(id))
 			this.debounceFeedbackCheck()

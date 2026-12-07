@@ -1,4 +1,4 @@
 import * as StateUtil from './utils.js'
-import { WingState, WingSubscriptions } from './state.js'
+import { WingState, FeedbackPaths } from './state.js'
 
-export { WingState, WingSubscriptions, StateUtil }
+export { WingState, FeedbackPaths, StateUtil }

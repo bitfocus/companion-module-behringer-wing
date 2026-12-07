@@ -4,13 +4,15 @@ import type { OscMessage } from 'osc'
 import type osc from 'osc'
 import type { CompanionVariableDefinitions, CompanionVariableValues } from '@companion-module/base'
 import debounceFn, { type DebouncedFunction } from 'debounce-fn'
-import type { ModuleLogger } from '@companion-module/base'
+import { createModuleLogger } from '@companion-module/base'
 import { AllVariableGroups, getAllVariables, variablesByPath, type TabledVariable } from '../variables/index.js'
 import { match, resolve } from '../paths/index.js'
 import { IDENTITY_ADDRESSES } from './console-session.js'
 
 // Buses have $name and $col on the console, outside the paths table since they are unchecked there. Their values
 // count as the bus name and colour.
+const logger = createModuleLogger('Variables')
+
 const RE_BUS_SHOWN = /^(\/bus\/\d+\/)\$(name|col)$/
 
 export type VariableUpdate = { name: string; value: string | number }
@@ -18,17 +20,15 @@ export class VariableHandler extends EventEmitter {
 	private model: ModelSpec
 	private readonly messages = new Set<OscMessage>()
 	private readonly debounceUpdateVariables: DebouncedFunction<[], void>
-	private logger: ModuleLogger | undefined
 
 	private variables: CompanionVariableDefinitions = {}
 	private readonly byPath: Map<string, TabledVariable[]>
 	/** Variables of the groups left out, whose values are never set */
 	private leftOut = new Set<string>()
 
-	constructor(model: ModelSpec, updateRate?: number, logger?: ModuleLogger) {
+	constructor(model: ModelSpec, updateRate?: number) {
 		super()
 		this.model = model
-		this.logger = logger
 		this.byPath = variablesByPath(getAllVariables(model))
 
 		const rate = updateRate ?? 1000
@@ -52,7 +52,7 @@ export class VariableHandler extends EventEmitter {
 	 * @param groups variable groups to define, all by default
 	 */
 	setupVariables(groups: readonly string[] = AllVariableGroups): void {
-		this.logger?.info('Setting up variables')
+		logger.info('Setting up variables')
 		const vars = getAllVariables(this.model, groups)
 		this.variables = Object.fromEntries(vars.map((v) => [v.variableId, { name: v.name }]))
 		this.leftOut = new Set(
@@ -61,7 +61,7 @@ export class VariableHandler extends EventEmitter {
 				.filter((id) => !(id in this.variables)),
 		)
 
-		this.logger?.info(`Defined ${Object.keys(this.variables).length} variables`)
+		logger.info(`Defined ${Object.keys(this.variables).length} variables`)
 		this.emit('create-variables', this.variables)
 	}
 

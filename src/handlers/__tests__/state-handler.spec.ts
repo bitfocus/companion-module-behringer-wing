@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { captureLogs } from '../../__tests__/log-capture.js'
 import { STATE_REGET_INTERVAL, StateHandler } from '../state-handler.js'
 import { getDeskModel } from '../../models/index.js'
-import { createLogger, oscMsg, type FakeLogger } from './helpers.js'
+import { oscMsg } from './helpers.js'
+
+const logs = captureLogs()
 
 describe('StateHandler', () => {
 	let handler: StateHandler
-	let logger: FakeLogger
 	let requests: [string, string | number | undefined][]
 	let failed: string[]
 	let updates: number
@@ -14,8 +16,7 @@ describe('StateHandler', () => {
 
 	beforeEach(() => {
 		vi.useFakeTimers()
-		logger = createLogger()
-		handler = new StateHandler(getDeskModel(), logger)
+		handler = new StateHandler(getDeskModel())
 		requests = []
 		failed = []
 		updates = 0
@@ -128,7 +129,7 @@ describe('StateHandler', () => {
 
 			await vi.advanceTimersByTimeAsync(1)
 			expect(failed).toEqual(['/ch/1/fdr'])
-			expect(logger.warn).toHaveBeenCalledOnce()
+			expect(logs.warn).toHaveBeenCalledOnce()
 
 			handler.ensureLoaded('/ch/1/fdr')
 			await vi.advanceTimersByTimeAsync(0)
@@ -152,7 +153,7 @@ describe('StateHandler', () => {
 			handler.clearState()
 			await vi.advanceTimersByTimeAsync(1000)
 			expect(failed).toEqual([])
-			expect(logger.warn).not.toHaveBeenCalled()
+			expect(logs.warn).not.toHaveBeenCalled()
 
 			handler.ensureLoaded('/ch/1/fdr')
 			await vi.advanceTimersByTimeAsync(0)

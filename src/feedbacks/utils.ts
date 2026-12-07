@@ -7,8 +7,9 @@ import type {
 	JsonValue,
 	StringKeys,
 } from '@companion-module/base'
+import { createModuleLogger } from '@companion-module/base'
 import type { DeskContext } from '../desk-context.js'
-import type { WingState, WingSubscriptions } from '../state/index.js'
+import type { WingState, FeedbackPaths } from '../state/index.js'
 import { StateUtil } from '../state/index.js'
 import * as ActionUtil from '../actions/utils.js'
 
@@ -48,29 +49,33 @@ export enum FeedbackId {
 	ConnectionState = 'connection-state',
 }
 
+const logger = createModuleLogger('Feedbacks')
+
 export interface FeedbackContext {
-	state: WingState
-	subs: WingSubscriptions
+	readonly state: WingState
+	feedbackPaths: FeedbackPaths
 	ensureLoaded: (path: string) => void
 	warn: (message: string) => void
 	loggedWarnings: Map<string, string>
 }
 
-// Definitions are rebuilt on every state update, so the warn-once memory is kept per subscription registry
-const loggedWarningsBySubs = new WeakMap<WingSubscriptions, Map<string, string>>()
+// Definitions are rebuilt on every state update, so the warn-once memory is kept per feedback path registry
+const loggedWarningsByPaths = new WeakMap<FeedbackPaths, Map<string, string>>()
 
 export function getFeedbackContext(desk: DeskContext): FeedbackContext {
-	const { state, subscriptions: subs } = desk
-	let loggedWarnings = loggedWarningsBySubs.get(subs)
+	const feedbackPaths = desk.feedbackPaths
+	let loggedWarnings = loggedWarningsByPaths.get(feedbackPaths)
 	if (!loggedWarnings) {
 		loggedWarnings = new Map()
-		loggedWarningsBySubs.set(subs, loggedWarnings)
+		loggedWarningsByPaths.set(feedbackPaths, loggedWarnings)
 	}
 	return {
-		state,
-		subs,
+		get state() {
+			return desk.state
+		},
+		feedbackPaths,
 		ensureLoaded: (path) => desk.ensureLoaded(path),
-		warn: (message) => desk.logger?.warn(message),
+		warn: (message) => logger.warn(message),
 		loggedWarnings,
 	}
 }
@@ -99,12 +104,12 @@ export type WingValueFeedbackDefinition<O extends CompanionOptionValues, T> = Va
 const resolvedPaths = <T>(resolved: Resolved<T>): string[] => ('paths' in resolved ? resolved.paths : [])
 
 /**
- * API v2 feedbacks have no subscribe hook, so subscriptions are set up in the callback:
+ * API v2 feedbacks have no subscribe hook, so feedback paths are registered in the callback:
  * paths only used by `previousOptions` are dropped, and the current paths are (re-)registered.
  * Registering is idempotent, and only paths new to this feedback instance are requested from the desk.
- * Re-registering on every run also restores subscriptions after the feedback handler is recreated.
+ * Re-registering on every run also restores the feedback paths after the feedback handler is recreated.
  */
-function withSubscriptions<O extends CompanionOptionValues, T, R>(
+function withFeedbackPaths<O extends CompanionOptionValues, T, R>(
 	ctx: FeedbackContext,
 	{ resolve, callback }: ResolverCallback<O, T, R>,
 	unresolved: R,
@@ -115,11 +120,11 @@ function withSubscriptions<O extends CompanionOptionValues, T, R>(
 			const current = new Set(resolvedPaths(resolved))
 			if (event.previousOptions) {
 				for (const path of resolvedPaths(resolve({ ...event, options: event.previousOptions }))) {
-					if (!current.has(path)) ctx.subs.unsubscribe(path, event.id)
+					if (!current.has(path)) ctx.feedbackPaths.remove(path, event.id)
 				}
 			}
 			for (const path of current) {
-				if (ctx.subs.subscribe(path, event.id, event.feedbackId as FeedbackId)) ctx.ensureLoaded(path)
+				if (ctx.feedbackPaths.add(path, event.id, event.feedbackId as FeedbackId)) ctx.ensureLoaded(path)
 			}
 			if ('warning' in resolved) {
 				if (ctx.loggedWarnings.get(event.id) !== resolved.warning) ctx.warn(resolved.warning)
@@ -132,26 +137,26 @@ function withSubscriptions<O extends CompanionOptionValues, T, R>(
 		unsubscribe: (event) => {
 			ctx.loggedWarnings.delete(event.id)
 			for (const path of resolvedPaths(resolve(event))) {
-				ctx.subs.unsubscribe(path, event.id)
+				ctx.feedbackPaths.remove(path, event.id)
 			}
 		},
 	}
 }
 
-/** Create a boolean feedback that keeps its path subscriptions in sync with its options. */
+/** Create a boolean feedback that keeps its feedback paths in sync with its options. */
 export function createFeedback<O extends CompanionOptionValues, T>(
 	ctx: FeedbackContext,
 	{ resolve, callback, ...rest }: WingFeedbackDefinition<NoInfer<O>, T>,
 ): CompanionBooleanFeedbackDefinition<O> {
-	return { ...rest, ...withSubscriptions(ctx, { resolve, callback }, false) }
+	return { ...rest, ...withFeedbackPaths(ctx, { resolve, callback }, false) }
 }
 
-/** Create a value feedback that keeps its path subscriptions in sync with its options. */
+/** Create a value feedback that keeps its feedback paths in sync with its options. */
 export function createValueFeedback<O extends CompanionOptionValues, T>(
 	ctx: FeedbackContext,
 	{ resolve, callback, ...rest }: WingValueFeedbackDefinition<NoInfer<O>, T>,
 ): CompanionValueFeedbackDefinition<O> {
-	return { ...rest, ...withSubscriptions(ctx, { resolve, callback }, null) }
+	return { ...rest, ...withFeedbackPaths(ctx, { resolve, callback }, null) }
 }
 
 /**

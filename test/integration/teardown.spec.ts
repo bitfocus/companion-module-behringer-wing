@@ -7,6 +7,9 @@ import { startEmulator } from '../../emulator/src/index.ts'
 import { startFakeHost, useIntegrationTimers } from './fake-host.ts'
 import { ConsoleSession } from '../../src/handlers/console-session.ts'
 import { WingDeviceDetector, WingDeviceDetectorInstance } from '../../src/handlers/device-detector.ts'
+import { captureLogs } from '../../src/__tests__/log-capture.ts'
+
+const logs = captureLogs()
 
 interface Refable {
 	hasRef?: () => boolean
@@ -133,11 +136,10 @@ it('leaves one device detector listener across config saves and none once the mo
 
 	await host.stop()
 	await emulator.stop()
-	const warn = vi.spyOn(host.instance.logger!, 'warn')
 	detector.emit('no-device-detected')
 
 	expect(detector.listenerCount('no-device-detected')).toBe(0)
-	expect(warn).not.toHaveBeenCalled()
+	expect(logs.warn).not.toHaveBeenCalled()
 })
 
 it('sends no state update or feedback check still waiting in a debounce once the module stops', async () => {

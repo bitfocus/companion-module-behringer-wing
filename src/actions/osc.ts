@@ -1,3 +1,4 @@
+import { createModuleLogger } from '@companion-module/base'
 import type {
 	CompanionActionDefinitions,
 	CompanionActionInfo,
@@ -11,6 +12,8 @@ import { fadeTo, getNumberWithVariables, getOscPath, getStringWithVariables, typ
 import { getTextField } from '../choices/common.js'
 import { FadeDurationChoice, type FadeOptions } from '../choices/fades.js'
 import { StateUtil } from '../state/index.js'
+
+const logger = createModuleLogger('Actions')
 
 export enum OscActionId {
 	SendOsc = 'send-osc',
@@ -95,7 +98,6 @@ export function createOscActions(
 ): CompanionActionDefinitions<OscActionSchemas> {
 	const send = desk.send
 	const transitions = desk.transitions
-	const logger = desk.logger
 
 	const pathField = getTextField('Path', 'path', '', 'A numeric console path, e.g. /ch/1/fdr. It must start with /.')
 	const subscription = {
@@ -112,7 +114,7 @@ export function createOscActions(
 		async (event: CompanionActionInfo<O>): Promise<T | undefined> => {
 			const { path, warning } = getOscPath(event)
 			if (warning) {
-				logger?.warn(warning)
+				logger.warn(warning)
 				return undefined
 			}
 			return fn(path, event)
@@ -127,7 +129,7 @@ export function createOscActions(
 	}
 	// A slower answer to an earlier Adjust must not replace the change a later one recorded.
 	const latestAdjust = new Map<string, symbol>()
-	const noNumber = (action: string, path: string) => logger?.warn(`${action} skipped: no number known for ${path}`)
+	const noNumber = (action: string, path: string) => logger.warn(`${action} skipped: no number known for ${path}`)
 
 	const actions: CompanionActionDefinitions<OscActionSchemas> = {
 		[OscActionId.SendOsc]: {
@@ -158,13 +160,13 @@ export function createOscActions(
 			callback: async (event) => {
 				const { path, warning } = getOscPath(event)
 				if (warning) {
-					logger?.warn(warning)
+					logger.warn(warning)
 					return
 				}
 				const type = getStringWithVariables(event, 'type', 'auto')
 				const encoded = encodeOscArgument(type, getStringWithVariables(event, 'value'))
 				if ('warning' in encoded) {
-					logger?.warn(`Send OSC to ${path} skipped: ${encoded.warning}`)
+					logger.warn(`Send OSC to ${path} skipped: ${encoded.warning}`)
 					return
 				}
 				await send(path, encoded.argument, encoded.preferFloat)
@@ -178,11 +180,11 @@ export function createOscActions(
 			callback: async (event): Promise<JsonValue> => {
 				const { path, warning } = getOscPath(event)
 				if (warning) {
-					logger?.warn(warning)
+					logger.warn(warning)
 					return null
 				}
 				if (!(await desk.getAndWait(path))) {
-					logger?.warn(`Read OSC Value: no answer for ${path}, returning the stored value`)
+					logger.warn(`Read OSC Value: no answer for ${path}, returning the stored value`)
 				}
 				const value = StateUtil.getOscValue(path, desk.state)
 				return value.number ?? value.text ?? null
@@ -262,7 +264,7 @@ export function createOscActions(
 			callback: withPath(async (path, event) => {
 				const state = desk.state
 				const stored = StateUtil.getValueFromKey(path, state)
-				if (stored === undefined) return logger?.warn(`Restore OSC Value skipped: nothing stored for ${path}`)
+				if (stored === undefined) return logger.warn(`Restore OSC Value skipped: nothing stored for ${path}`)
 				fadeTo(path, event, state, transitions, StateUtil.getOscValue(path, state).number, stored, false)
 				hooks.onStoredChange()
 			}),

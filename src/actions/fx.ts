@@ -1,3 +1,4 @@
+import { createModuleLogger } from '@companion-module/base'
 import type { CompanionActionDefinitions, CompanionInputFieldDropdown } from '@companion-module/base'
 import type { ActionSchema } from '../types.js'
 import type { DeskContext } from '../desk-context.js'
@@ -8,6 +9,8 @@ import { getIdLabelPair } from '../choices/utils.js'
 import { StateUtil } from '../state/index.js'
 import * as ActionUtil from './utils.js'
 import { DELAY_TIME_RANGES } from '../handlers/tap-tempo.js'
+
+const logger = createModuleLogger('Actions')
 
 export enum FxActionId {
 	TapTempo = 'fx-tap-tempo',
@@ -50,12 +53,12 @@ export function createFxActions(
 				const model = StateUtil.getStringFromState(FxCommands.Model(fx), desk.state)
 				if (model === undefined) {
 					ensureLoaded(FxCommands.Model(fx))
-					desk.logger?.debug(`Tap tempo: model of FX ${fx} not known yet`)
+					logger.debug(`Tap tempo: model of FX ${fx} not known yet`)
 					return
 				}
 				const range = DELAY_TIME_RANGES.get(model)
 				if (!range) {
-					desk.logger?.warn(`Tap tempo: FX ${fx} holds ${model}, which has no delay time`)
+					logger.warn(`Tap tempo: FX ${fx} holds ${model}, which has no delay time`)
 					return
 				}
 				const time = Math.min(range.max, Math.max(range.min, Math.round(average)))

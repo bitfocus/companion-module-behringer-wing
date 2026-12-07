@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { captureLogs } from '../../__tests__/log-capture.js'
 import { CommonActions } from '../common.js'
 import { instant, setupActions, type ActionHarness } from './helpers.js'
+
+const logs = captureLogs()
 
 describe('Send actions', () => {
 	let h: ActionHarness
@@ -31,8 +34,8 @@ describe('Send actions', () => {
 		])('warns and sends nothing for the invalid send %s → %s', async (src, dest) => {
 			await h.run(CommonActions.SetSendFader, { src, dest, level: -6, ...instant })
 			expect(h.fake.sent).toEqual([])
-			expect(h.fake.logger.warn).toHaveBeenCalledTimes(1)
-			expect(h.fake.logger.warn.mock.calls[0][0]).toContain('skipped: no such send')
+			expect(logs.warn).toHaveBeenCalledTimes(1)
+			expect(logs.warn.mock.calls[0][0]).toContain('skipped: no such send')
 		})
 
 		it('does not request an invalid send from the desk when subscribed', async () => {
@@ -54,7 +57,7 @@ describe('Send actions', () => {
 		])('sets %s → %s to %s', async (src, dest, tap, path, value) => {
 			await h.run(CommonActions.SetSendTap, { src, dest, tap })
 			expect(h.fake.sent).toEqual([{ path, value }])
-			expect(h.fake.logger.warn).not.toHaveBeenCalled()
+			expect(logs.warn).not.toHaveBeenCalled()
 		})
 
 		it.each([
@@ -64,14 +67,14 @@ describe('Send actions', () => {
 		])('warns and sends nothing for Group on %s → %s', async (src, dest) => {
 			await h.run(CommonActions.SetSendTap, { src, dest, tap: 'GRP' })
 			expect(h.fake.sent).toEqual([])
-			expect(h.fake.logger.warn).toHaveBeenCalledTimes(1)
-			expect(h.fake.logger.warn.mock.calls[0][0]).toContain('has no Group tap')
+			expect(logs.warn).toHaveBeenCalledTimes(1)
+			expect(logs.warn.mock.calls[0][0]).toContain('has no Group tap')
 		})
 
 		it('warns and sends nothing for a main to bus send', async () => {
 			await h.run(CommonActions.SetSendTap, { src: '/main/1', dest: '/bus/2', tap: 'PRE' })
 			expect(h.fake.sent).toEqual([])
-			expect(h.fake.logger.warn).toHaveBeenCalledWith('Send Main 1 → Bus 2 skipped: no such send')
+			expect(logs.warn).toHaveBeenCalledWith('Send Main 1 → Bus 2 skipped: no such send')
 		})
 	})
 
@@ -98,7 +101,7 @@ describe('Send actions', () => {
 		it('warns and sends nothing for a main to bus send', async () => {
 			await h.run(CommonActions.SetSendMute, { src: '/main/1', dest: '/bus/2', mute: '1' })
 			expect(h.fake.sent).toEqual([])
-			expect(h.fake.logger.warn).toHaveBeenCalledTimes(1)
+			expect(logs.warn).toHaveBeenCalledTimes(1)
 		})
 	})
 
@@ -133,8 +136,8 @@ describe('Send actions', () => {
 				...instant,
 			})
 			expect(h.fake.sent).toEqual([{ path: '/ch/1/send/1/lvl', value: -10 }])
-			expect(h.fake.logger.warn).toHaveBeenCalledTimes(1)
-			expect(h.fake.logger.warn).toHaveBeenCalledWith('Sends Main 1 → Bus 1, Main 2 → Bus 1 skipped: no such send')
+			expect(logs.warn).toHaveBeenCalledTimes(1)
+			expect(logs.warn).toHaveBeenCalledWith('Sends Main 1 → Bus 1, Main 2 → Bus 1 skipped: no such send')
 		})
 
 		it('names each reason for a skip in the one warning', async () => {
@@ -145,8 +148,8 @@ describe('Send actions', () => {
 				...instant,
 			})
 			expect(h.fake.sent).toEqual([{ path: '/ch/1/send/3/pan', value: 0 }])
-			expect(h.fake.logger.warn).toHaveBeenCalledTimes(1)
-			expect(h.fake.logger.warn).toHaveBeenCalledWith(
+			expect(logs.warn).toHaveBeenCalledTimes(1)
+			expect(logs.warn).toHaveBeenCalledWith(
 				'Send Bus 2 → Bus 3 skipped: it has no pan; Send Main 1 → Bus 3 skipped: no such send',
 			)
 		})
@@ -154,7 +157,7 @@ describe('Send actions', () => {
 		it('skips a bus sending to itself without a warning', async () => {
 			await h.run(CommonActions.SetSendMute, { src: ['/bus/1', '/bus/2'], dest: '/bus/1', mute: '0' })
 			expect(h.fake.sent).toEqual([{ path: '/bus/2/send/1/on', value: 1 }])
-			expect(h.fake.logger.warn).not.toHaveBeenCalled()
+			expect(logs.warn).not.toHaveBeenCalled()
 		})
 
 		it('mutes each picked send, and toggles each on its own', async () => {
@@ -184,7 +187,7 @@ describe('Send actions', () => {
 				'/main/1/send/MX2/lvl',
 				'/aux/1/send/MX2/lvl',
 			])
-			expect(h.fake.logger.warn).not.toHaveBeenCalled()
+			expect(logs.warn).not.toHaveBeenCalled()
 		})
 
 		it('learns the panorama of the first picked send', async () => {
@@ -224,8 +227,8 @@ describe('Send actions', () => {
 				h.fake.setDesk('/main/1/send/1/lvl', -10)
 				await h.run(id, { src: '/main/1', dest: '/bus/1', delta: 3, ...instant })
 				expect(h.fake.sent).toEqual([])
-				expect(h.fake.logger.warn).toHaveBeenCalledTimes(1)
-				expect(h.fake.logger.warn).toHaveBeenCalledWith('Send Main 1 → Bus 1 skipped: no such send')
+				expect(logs.warn).toHaveBeenCalledTimes(1)
+				expect(logs.warn).toHaveBeenCalledWith('Send Main 1 → Bus 1 skipped: no such send')
 			},
 		)
 	})
@@ -237,8 +240,8 @@ describe('Send actions', () => {
 		])('adjusting %s → %s warns and sends nothing', async (src, dest, warning) => {
 			await h.run(CommonActions.DeltaSendPanorama, { src, dest, delta: 5, ...instant })
 			expect(h.fake.sent).toEqual([])
-			expect(h.fake.logger.warn).toHaveBeenCalledTimes(1)
-			expect(h.fake.logger.warn).toHaveBeenCalledWith(warning)
+			expect(logs.warn).toHaveBeenCalledTimes(1)
+			expect(logs.warn).toHaveBeenCalledWith(warning)
 		})
 
 		it('sets the panorama of a channel to bus send', async () => {

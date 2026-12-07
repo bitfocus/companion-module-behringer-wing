@@ -141,19 +141,18 @@ export type CommonFeedbackSchemas = {
 
 export function createCommonFeedbacks(desk: DeskContext): CompanionFeedbackDefinitions<CommonFeedbackSchemas> {
 	const ctx = getFeedbackContext(desk)
-	const { state } = ctx
 
 	const allChannels = [
-		...state.namedChoices.channels,
-		...state.namedChoices.auxes,
-		...state.namedChoices.busses,
-		...state.namedChoices.matrices,
-		...state.namedChoices.mains,
+		...ctx.state.namedChoices.channels,
+		...ctx.state.namedChoices.auxes,
+		...ctx.state.namedChoices.busses,
+		...ctx.state.namedChoices.matrices,
+		...ctx.state.namedChoices.mains,
 	]
 
-	const allChannelsAndDcas = [...allChannels, ...state.namedChoices.dcas]
+	const allChannelsAndDcas = [...allChannels, ...ctx.state.namedChoices.dcas]
 
-	const sendFields = getSendFields(state.namedChoices)
+	const sendFields = getSendFields(ctx.state.namedChoices)
 
 	const resolveEventSend = (event: WithOptions<Partial<SendOptions>>, part: SendLeaf | SendTapPart) =>
 		resolveSend(ActionUtil.getStringWithVariables(event, 'src'), ActionUtil.getStringWithVariables(event, 'dest'), part)
@@ -187,16 +186,20 @@ export function createCommonFeedbacks(desk: DeskContext): CompanionFeedbackDefin
 		return cmd ? atPath(cmd) : { warning: `${name}: "${sel}" has no level` }
 	}
 
-	const mainAssignSources = [...state.namedChoices.channels, ...state.namedChoices.auxes, ...state.namedChoices.busses]
+	const mainAssignSources = [
+		...ctx.state.namedChoices.channels,
+		...ctx.state.namedChoices.auxes,
+		...ctx.state.namedChoices.busses,
+	]
 
 	const faderLevelChoices = [
 		...allChannelsAndDcas,
-		...state.namedChoices.matrices.map((m) => getIdLabelPair(`${m.id}/dir`, `${m.label} Direct Input`)),
+		...ctx.state.namedChoices.matrices.map((m) => getIdLabelPair(`${m.id}/dir`, `${m.label} Direct Input`)),
 		...getMonitorOptions().map((m) => getIdLabelPair(`/cfg/mon/${m.id}`, m.label)),
 	]
 
 	const stateMatchesLevelOptions = (event: WithOptions<Partial<LevelComparison>>, cmd: string): boolean => {
-		const level = StateUtil.getNumberFromState(cmd, state)
+		const level = StateUtil.getNumberFromState(cmd, ctx.state)
 		if (level === undefined) return false
 		const comparison = ActionUtil.getStringWithVariables(event, 'comparison')
 		if (comparison === 'unity') return compareLevel(level, 'eq', 0)
@@ -212,7 +215,7 @@ export function createCommonFeedbacks(desk: DeskContext): CompanionFeedbackDefin
 			name: 'Mute',
 			description: "React to a change in a channel's mute state, optionally including DCA and mute group mutes",
 			options: [
-				GetDropdown('Selection', 'sel', [...allChannelsAndDcas, ...state.namedChoices.mutegroups]),
+				GetDropdown('Selection', 'sel', [...allChannelsAndDcas, ...ctx.state.namedChoices.mutegroups]),
 				GetMuteDropdown('mute', 'State', false),
 				GetCheckbox(
 					'Include DCA and mute group mutes',
@@ -229,8 +232,8 @@ export function createCommonFeedbacks(desk: DeskContext): CompanionFeedbackDefin
 				return cmd ? atPath(cmd) : { warning: `Mute: "${sel}" has no mute` }
 			},
 			callback: (event, cmd) => {
-				if (!cmd.endsWith('/$mute')) return stateMatchesNumberOption(state, event, cmd, 'mute')
-				const muted = StateUtil.getNumberFromState(cmd, state)
+				if (!cmd.endsWith('/$mute')) return stateMatchesNumberOption(ctx.state, event, cmd, 'mute')
+				const muted = StateUtil.getNumberFromState(cmd, ctx.state)
 				if (muted === undefined) return false
 				return (muted > 0 ? 1 : 0) === ActionUtil.getNumberWithVariables(event, 'mute')
 			},
@@ -249,7 +252,7 @@ export function createCommonFeedbacks(desk: DeskContext): CompanionFeedbackDefin
 					if (val != -1) {
 						val = val == 0 ? 1 : 0
 					}
-					const currentValue = StateUtil.getNumberFromState(path, state)
+					const currentValue = StateUtil.getNumberFromState(path, ctx.state)
 					return typeof currentValue === 'number' && currentValue == val
 				},
 			),
@@ -318,8 +321,8 @@ export function createCommonFeedbacks(desk: DeskContext): CompanionFeedbackDefin
 				(event) => ({ tap: ActionUtil.getStringWithVariables(event, 'tap') }),
 				(_event, { path, value }) =>
 					typeof value === 'string'
-						? StateUtil.getStringFromState(path, state) === value
-						: StateUtil.getNumberFromState(path, state) === value,
+						? StateUtil.getStringFromState(path, ctx.state) === value
+						: StateUtil.getNumberFromState(path, ctx.state) === value,
 			),
 		}),
 		[FeedbackId.SendPanLink]: createFeedback(ctx, {
@@ -330,7 +333,7 @@ export function createCommonFeedbacks(desk: DeskContext): CompanionFeedbackDefin
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			...sendFeedback<Partial<SendOptions & { link: string }>>(
 				() => 'plink',
-				(event, { path }) => stateMatchesNumberOption(state, event, path, 'link'),
+				(event, { path }) => stateMatchesNumberOption(ctx.state, event, path, 'link'),
 			),
 		}),
 		[FeedbackId.SendPreAlwaysOn]: createFeedback(ctx, {
@@ -344,7 +347,7 @@ export function createCommonFeedbacks(desk: DeskContext): CompanionFeedbackDefin
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			...sendFeedback<Partial<SendOptions & { pon: string }>>(
 				() => 'pon',
-				(event, { path }) => stateMatchesNumberOption(state, event, path, 'pon'),
+				(event, { path }) => stateMatchesNumberOption(ctx.state, event, path, 'pon'),
 			),
 		}),
 		[FeedbackId.Solo]: createFeedback(ctx, {
@@ -371,7 +374,7 @@ export function createCommonFeedbacks(desk: DeskContext): CompanionFeedbackDefin
 			},
 			callback: (event, { any, cmds }) => {
 				const solo = ActionUtil.getNumberWithVariables(event, 'solo')
-				const isSolo = (cmd: string): boolean => StateUtil.getNumberFromState(cmd, state) == solo
+				const isSolo = (cmd: string): boolean => StateUtil.getNumberFromState(cmd, ctx.state) == solo
 				return any ? cmds.some(isSolo) : cmds.every(isSolo)
 			},
 		}),
@@ -402,7 +405,7 @@ export function createCommonFeedbacks(desk: DeskContext): CompanionFeedbackDefin
 				const on = ActionUtil.getNumberWithVariables(event, 'on')
 				// Auxes have no post-insert, so a missing path reads as off
 				const isOn = (cmd: string | undefined): boolean =>
-					(cmd === undefined ? 0 : (StateUtil.getNumberFromState(cmd, state) ?? 0)) == on
+					(cmd === undefined ? 0 : (StateUtil.getNumberFromState(cmd, ctx.state) ?? 0)) == on
 
 				const preOn = isOn(pre)
 				const postOn = isOn(post)
@@ -420,14 +423,14 @@ export function createCommonFeedbacks(desk: DeskContext): CompanionFeedbackDefin
 			description: 'React to the assignment of a channel, aux or bus to a main',
 			options: [
 				GetDropdown('Selection', 'sel', mainAssignSources),
-				GetDropdown('Main', 'main', state.namedChoices.mains),
+				GetDropdown('Main', 'main', ctx.state.namedChoices.mains),
 			],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			resolve: (event) => {
 				const resolved = resolveMainAssign('Main Assign', event)
 				return 'warning' in resolved ? resolved : atPath(resolved.assign)
 			},
-			callback: (_event, cmd) => StateUtil.getNumberFromState(cmd, state) === 1,
+			callback: (_event, cmd) => StateUtil.getNumberFromState(cmd, ctx.state) === 1,
 		}),
 		[FeedbackId.StripAudible]: createFeedback(ctx, {
 			type: 'boolean',
@@ -436,7 +439,7 @@ export function createCommonFeedbacks(desk: DeskContext): CompanionFeedbackDefin
 				'React to whether a channel, aux or bus can be heard on a main: unmuted (also by DCAs and mute groups), fader above -oo and assigned to the main',
 			options: [
 				GetDropdown('Selection', 'sel', mainAssignSources),
-				GetDropdown('Main', 'main', state.namedChoices.mains),
+				GetDropdown('Main', 'main', ctx.state.namedChoices.mains),
 				GetCheckbox(
 					'Invert',
 					'invert',
@@ -456,9 +459,9 @@ export function createCommonFeedbacks(desk: DeskContext): CompanionFeedbackDefin
 				return { paths: [mute, fader, assign], target: { mute, fader, assign } }
 			},
 			callback: (event, { mute, fader, assign }) => {
-				const muted = StateUtil.getNumberFromState(mute, state)
-				const level = StateUtil.getNumberFromState(fader, state)
-				const assigned = StateUtil.getNumberFromState(assign, state)
+				const muted = StateUtil.getNumberFromState(mute, ctx.state)
+				const level = StateUtil.getNumberFromState(fader, ctx.state)
+				const assigned = StateUtil.getNumberFromState(assign, ctx.state)
 				if (muted === undefined || level === undefined || assigned === undefined) return false
 				const audible = muted === 0 && level > FADER_DOWN_DB && assigned === 1
 				return event.options.invert ? !audible : audible
@@ -479,7 +482,7 @@ export function createCommonFeedbacks(desk: DeskContext): CompanionFeedbackDefin
 			],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			resolve: resolveProcess,
-			callback: (_event, cmd) => (StateUtil.getNumberFromState(cmd, state) ?? 0) > 0,
+			callback: (_event, cmd) => (StateUtil.getNumberFromState(cmd, ctx.state) ?? 0) > 0,
 		}),
 	}
 }

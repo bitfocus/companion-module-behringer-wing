@@ -1,10 +1,11 @@
-import type { ModuleLogger } from '@companion-module/base'
+import { createModuleLogger } from '@companion-module/base'
 import type { ModelSpec } from '../models/types.js'
 import type { ConsoleSession } from './console-session.js'
 import { loadedVariableGroups, type WingConfig } from '../config.js'
-import { stripPath } from '../paths/index.js'
 import { getAllVariables, variablePaths } from '../variables/index.js'
 import { Library } from '../commands/control.js'
+
+const logger = createModuleLogger('Connection')
 
 type SendCommand = ConsoleSession['send']
 
@@ -17,38 +18,16 @@ export class StartupRequests {
 	private readonly send: SendCommand
 	private readonly prefetchTimers = new Set<NodeJS.Timeout>()
 
-	constructor(
-		send: SendCommand,
-		private readonly logger?: ModuleLogger,
-	) {
+	constructor(send: SendCommand) {
 		// Sends fail once the connection is closed, which ends the startup requests anyway
 		this.send = async (...args) => send(...args).catch(() => {})
 	}
 
 	requestNames(model: ModelSpec): void {
-		this.logger?.info('Requesting all names...')
+		logger.info('Requesting all names...')
 
-		for (let ch = 1; ch <= model.channels; ch++) {
-			void this.send(stripPath({ kind: 'ch', index: ch }, 'shownName'))
-		}
-		for (let aux = 1; aux <= model.auxes; aux++) {
-			void this.send(stripPath({ kind: 'aux', index: aux }, 'shownName'))
-		}
-		for (let bus = 1; bus <= model.busses; bus++) {
-			void this.send(stripPath({ kind: 'bus', index: bus }, 'name'))
-		}
-		for (let mtx = 1; mtx <= model.matrices; mtx++) {
-			void this.send(stripPath({ kind: 'mtx', index: mtx }, 'shownName'))
-		}
-		for (let main = 1; main <= model.mains; main++) {
-			void this.send(stripPath({ kind: 'main', index: main }, 'shownName'))
-		}
-		for (let dca = 1; dca <= model.dcas; dca++) {
-			void this.send(stripPath({ kind: 'dca', index: dca }, 'name'))
-		}
-		for (let mgrp = 1; mgrp <= model.mutegroups; mgrp++) {
-			void this.send(stripPath({ kind: 'mgrp', index: mgrp }, 'name'))
-		}
+		const names = getAllVariables(model, []).filter(({ variableId }) => variableId.endsWith('_name'))
+		for (const path of variablePaths(names)) void this.send(path)
 	}
 
 	/** Cancels a prefetch still running first. */

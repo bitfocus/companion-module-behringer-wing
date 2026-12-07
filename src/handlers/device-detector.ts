@@ -1,7 +1,9 @@
 import osc from 'osc'
 import { WingModel } from '../models/types.js'
 import { EventEmitter } from 'events'
-import type { ModuleLogger } from '@companion-module/base'
+import { createModuleLogger } from '@companion-module/base'
+
+const logger = createModuleLogger('Connection')
 
 export interface DeviceInfo {
 	deviceName: string
@@ -14,8 +16,6 @@ export interface WingDeviceDetectorInterface {
 	subscribe(instanceId: string): void
 	unsubscribe(instanceId: string): void
 	listKnown(): DeviceInfo[]
-	addLogger(logger: ModuleLogger): void
-	removeLogger(): void
 	on(event: 'no-device-detected', listener: () => void): this
 	off(event: 'no-device-detected', listener: () => void): this
 }
@@ -30,25 +30,6 @@ export class WingDeviceDetector extends EventEmitter implements WingDeviceDetect
 	private knownDevices = new Map<string, DeviceInfo>()
 	private queryTimer: NodeJS.Timeout | undefined
 	private noDeviceTimeout: NodeJS.Timeout | undefined
-	private logger?: ModuleLogger
-
-	constructor(logger?: ModuleLogger) {
-		super()
-		this.logger = logger
-	}
-
-	/**
-	 * Add a logger
-	 * @param logger An instance of a ModuleLogger
-	 */
-	public addLogger(logger: ModuleLogger): void {
-		this.logger = logger
-	}
-
-	public removeLogger(): void {
-		this.logger = undefined
-	}
-
 	/**
 	 * Register a subscriber to start device detection.
 	 * @param instanceId Unique identifier for the subscriber.
@@ -125,7 +106,7 @@ export class WingDeviceDetector extends EventEmitter implements WingDeviceDetect
 		})
 
 		this.osc.on('message', (message): void => {
-			this.logger?.debug(`received device detector message ${JSON.stringify(message)}`)
+			logger.debug(`received device detector message ${JSON.stringify(message)}`)
 			const args = message.args as osc.MetaArgument[]
 			if (!args || args.length === 0 || args[0].type !== 's') {
 				return
@@ -149,14 +130,14 @@ export class WingDeviceDetector extends EventEmitter implements WingDeviceDetect
 			}
 
 			if (!this.knownDevices.has(info.address)) {
-				this.logger?.info(`Detected console ${info.deviceName} at ${info.address}`)
+				logger.info(`Detected console ${info.deviceName} at ${info.address}`)
 			}
 
 			// If a device has not been seen for over a minute, remove it
 			this.knownDevices.set(info.address, info)
 			for (const [id, data] of Array.from(this.knownDevices.entries())) {
 				if (data.lastSeen < Date.now() - 20000) {
-					this.logger?.info(`Removing console ${data.deviceName} at ${data.address} from known devices due to timeout`)
+					logger.info(`Removing console ${data.deviceName} at ${data.address} from known devices due to timeout`)
 					this.knownDevices.delete(id)
 				}
 			}

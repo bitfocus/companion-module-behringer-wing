@@ -1,4 +1,4 @@
-import type { SomeCompanionConfigField, CompanionVariableValues, ModuleLogger } from '@companion-module/base'
+import type { SomeCompanionConfigField, CompanionVariableValues } from '@companion-module/base'
 import { InstanceBase, InstanceStatus, Regex, createModuleLogger } from '@companion-module/base'
 import type { WingTypes } from './types.js'
 import type { WingConfig } from './config.js'
@@ -23,6 +23,8 @@ import { UpgradeScripts } from './upgrades.js'
 
 export { UpgradeScripts }
 
+const logger = createModuleLogger('Connection')
+
 export default class WingInstance extends InstanceBase<WingTypes> {
 	config!: WingConfig
 	model: ModelSpec
@@ -35,10 +37,9 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 	tapTempo: TapTempo
 	connectionStatus: ConnectionStatus
 	oscForwarder: OscForwarder | undefined
-	logger: ModuleLogger | undefined
 	readonly desk: DeskContext = createDeskContext(this)
 	private readonly onNoDeviceDetected = (): void => {
-		this.logger?.warn(
+		logger.warn(
 			'The device detector was not able to detect a console on the network. This behavior is normal when multiple network interfaces are active. The module is still functional.',
 		)
 	}
@@ -52,7 +53,6 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 	}
 
 	async init(config: WingConfig): Promise<void> {
-		this.logger = createModuleLogger('Behringer-Wing')
 		await this.configUpdated(config)
 	}
 
@@ -111,9 +111,6 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 
 	private setupDeviceDetector(): void {
 		this.deviceDetector = WingDeviceDetectorInstance
-		if (this.logger !== undefined) {
-			this.deviceDetector.addLogger(this.logger)
-		}
 		this.deviceDetector.subscribe(this.id)
 		this.deviceDetector.off('no-device-detected', this.onNoDeviceDetected)
 		this.deviceDetector.on('no-device-detected', this.onNoDeviceDetected)
@@ -122,7 +119,6 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 	private releaseDeviceDetector(): void {
 		if (!this.deviceDetector) return
 		this.deviceDetector.off('no-device-detected', this.onNoDeviceDetected)
-		this.deviceDetector.removeLogger()
 		this.deviceDetector.unsubscribe(this.id)
 		this.deviceDetector = undefined
 	}
@@ -131,7 +127,6 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 		const session = new ConsoleSession({
 			model: this.model,
 			config: this.config,
-			logger: this.logger,
 			hooks: {
 				status: (status) => this.showStatus(status),
 				messages: (batch) => {
@@ -178,11 +173,11 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 				break
 			case 'ok':
 				this.updateStatus(InstanceStatus.Ok)
-				this.logger?.info(`Console at ${host} is answering`)
+				logger.info(`Console at ${host} is answering`)
 				break
 			case 'no-answer':
 				this.updateStatus(InstanceStatus.Disconnected, `No answer from console at ${host}`)
-				this.logger?.warn(`No answer from console at ${host}`)
+				logger.warn(`No answer from console at ${host}`)
 				break
 			case 'failed':
 				this.updateStatus(InstanceStatus.ConnectionFailure, status.message)
@@ -195,7 +190,7 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 	}
 
 	private setupStateHandler(): void {
-		this.stateHandler = new StateHandler(this.model, this.logger)
+		this.stateHandler = new StateHandler(this.model)
 		this.stateHandler.setTimeout(this.config.requestTimeout ?? 200)
 
 		this.stateHandler.on('request', (path: string, arg?: string | number) => {
@@ -218,7 +213,7 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 	}
 
 	private setupVariableHandler(): void {
-		this.variableHandler = new VariableHandler(this.model, this.config.variableUpdateRate, this.logger)
+		this.variableHandler = new VariableHandler(this.model, this.config.variableUpdateRate)
 
 		this.variableHandler.on('create-variables', (variables) => {
 			this.setVariableDefinitions(variables)
@@ -237,7 +232,7 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 
 	private setupOscForwarder(): void {
 		if (!this.oscForwarder) {
-			this.oscForwarder = new OscForwarder(this.logger)
+			this.oscForwarder = new OscForwarder()
 		}
 		this.oscForwarder?.setup(
 			this.config.enableOscForwarding,

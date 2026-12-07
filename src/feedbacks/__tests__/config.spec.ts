@@ -30,15 +30,15 @@ describe('Configuration feedbacks', () => {
 			fake.state.set('/cfg/talk/B/$on', [{ type: 'i', value: 1 }])
 			expect(await fb.run({ tb: 'B', on: 1 })).toBe(true)
 			expect(await fb.run({ tb: 'A', on: 1 })).toBe(false)
-			expect(fake.subscriptions.getFeedbacks('/cfg/talk/A/$on')).toEqual([FeedbackId.Talkback])
+			expect(fake.feedbackPaths.getFeedbacks('/cfg/talk/A/$on')).toEqual([FeedbackId.Talkback])
 		})
 
 		it('moves its subscription when the talkback changes', async () => {
 			const fb = getFeedback(fake, FeedbackId.Talkback)
 			await fb.run({ tb: 'A', on: 1 })
 			await fb.run({ tb: 'B', on: 1 }, { tb: 'A', on: 1 })
-			expect(fake.subscriptions.getFeedbacks('/cfg/talk/A/$on')).toEqual([])
-			expect(fake.subscriptions.getFeedbacks('/cfg/talk/B/$on')).toEqual([FeedbackId.Talkback])
+			expect(fake.feedbackPaths.getFeedbacks('/cfg/talk/A/$on')).toEqual([])
+			expect(fake.feedbackPaths.getFeedbacks('/cfg/talk/B/$on')).toEqual([FeedbackId.Talkback])
 		})
 	})
 

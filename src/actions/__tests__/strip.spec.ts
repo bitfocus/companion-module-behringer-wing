@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { captureLogs } from '../../__tests__/log-capture.js'
 import { CommonActions } from '../common.js'
 import { instant, setupActions, type ActionHarness } from './helpers.js'
+
+const logs = captureLogs()
 
 describe('Strip actions', () => {
 	let h: ActionHarness
@@ -80,7 +83,7 @@ describe('Strip actions', () => {
 		it('skips a strip without the parameter and names it readably', async () => {
 			await h.run(CommonActions.SetAutoSourceSwitch, { channel: '/bus/1', auto_source: 1 })
 			expect(h.fake.sent).toEqual([])
-			expect(h.fake.logger.warn).toHaveBeenCalledWith('/bus/1 has no auto source switch, action skipped')
+			expect(logs.warn).toHaveBeenCalledWith('/bus/1 has no auto source switch, action skipped')
 		})
 
 		it('sets the main connection group and index', async () => {

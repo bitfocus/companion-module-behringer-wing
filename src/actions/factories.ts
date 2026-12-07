@@ -1,3 +1,4 @@
+import { createModuleLogger } from '@companion-module/base'
 import type {
 	CompanionActionDefinitionBase,
 	CompanionActionDefinitionCallbackWithoutResult,
@@ -5,7 +6,6 @@ import type {
 	CompanionActionDefinitionSubscribeHooks,
 	CompanionActionInfo,
 	CompanionOptionValues,
-	ModuleLogger,
 	SomeCompanionActionInputField,
 	StringKeys,
 } from '@companion-module/base'
@@ -15,6 +15,8 @@ import { FadeDurationChoice, type FadeOptions } from '../choices/fades.js'
 import * as ActionUtil from './utils.js'
 import type { WithOptions } from './utils.js'
 import { resolveSel, type StripParam } from '../paths/index.js'
+
+const logger = createModuleLogger('Actions')
 
 type SendCommand = (path: string, value?: number | string, preferFloat?: boolean) => Promise<void>
 
@@ -49,18 +51,14 @@ function paramLabel(param: StripParam): string {
 /**
  * Path of `param` on the strip selected in option `optionId`.
  * @returns a reader of the path, or of undefined when the selection names no strip with `param`. With `log`
- * (the default) the reader then warns on `logger`.
+ * (the default) the reader then logs a warning.
  */
 export const stripParam =
-	<O extends CompanionOptionValues>(
-		param: StripParam,
-		logger: ModuleLogger | undefined,
-		optionId: NoInfer<StringKeys<O>>,
-	) =>
+	<O extends CompanionOptionValues>(param: StripParam, optionId: NoInfer<StringKeys<O>>) =>
 	(event: WithOptions<O>, log = true): string | undefined => {
 		const sel = ActionUtil.getStringWithVariables(event, optionId)
 		const cmd = resolveSel(sel, param)
-		if (cmd === undefined && log) logger?.warn(`${sel || 'No selection'} has no ${paramLabel(param)}, action skipped`)
+		if (cmd === undefined && log) logger.warn(`${sel || 'No selection'} has no ${paramLabel(param)}, action skipped`)
 		return cmd
 	}
 
@@ -165,7 +163,7 @@ export interface NumericFamily<
  * Builds the Set / Store / Restore / Adjust / Undo actions for one numeric parameter.
  * Store keeps the current value for a later Restore; Adjust remembers the change it made for Undo.
  * Set, Restore, Adjust and Undo fade with the event's fade options and update state immediately.
- * Restore with nothing stored warns on `desk.logger` and sends nothing.
+ * Restore with nothing stored logs a warning and sends nothing.
  * The caller places the returned definitions under its own action ids.
  */
 export function numericFamily<
@@ -210,7 +208,7 @@ export function numericFamily<
 		options: [...f.targetOptions, ...FadeDurationChoice()],
 		callback: withPath((cmd, event) => {
 			const stored = StateUtil.getValueFromKey(cmd, desk.state)
-			if (stored === undefined) return desk.logger?.warn(`${f.text.restore.name} skipped: nothing stored for ${cmd}`)
+			if (stored === undefined) return logger.warn(`${f.text.restore.name} skipped: nothing stored for ${cmd}`)
 			run(cmd, event, stored)
 			onStoredChange?.()
 		}),

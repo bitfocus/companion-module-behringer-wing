@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { captureLogs } from '../../__tests__/log-capture.js'
 import { FeedbackId } from '../utils.js'
 import { createFakeInstance, type FakeInstance } from '../../__tests__/mock/instance.js'
 import { getFeedback, type FeedbackRunner } from './helpers.js'
+
+const logs = captureLogs()
 
 describe('Fader Level feedback', () => {
 	let fake: FakeInstance
@@ -19,7 +22,7 @@ describe('Fader Level feedback', () => {
 		['/cfg/mon/1', '/cfg/mon/1/lvl'],
 	])('subscribes %s to %s', async (sel, path) => {
 		await fb.run({ sel, comparison: 'gt', level: 0 })
-		expect(fake.subscriptions.getFeedbacks(path)).toEqual([FeedbackId.FaderLevel])
+		expect(fake.feedbackPaths.getFeedbacks(path)).toEqual([FeedbackId.FaderLevel])
 		expect(fake.ensureLoaded).toHaveBeenCalledWith(path)
 	})
 
@@ -87,7 +90,7 @@ describe('Send Level feedback', () => {
 		['/main/1', '/mtx/2', '/main/1/send/MX2/lvl'],
 	])('subscribes %s -> %s to %s', async (src, dest, path) => {
 		await fb.run({ src, dest, comparison: 'gt', level: 0 })
-		expect(fake.subscriptions.getFeedbacks(path)).toEqual([FeedbackId.SendLevel])
+		expect(fake.feedbackPaths.getFeedbacks(path)).toEqual([FeedbackId.SendLevel])
 	})
 
 	it('compares the send level', async () => {
@@ -110,6 +113,6 @@ describe('Send Level feedback', () => {
 		const invalid = { src: '/main/1', dest: '/bus/2', comparison: 'gt', level: -144 }
 		expect(await fb.run(invalid)).toBe(false)
 		expect(fake.ensureLoaded).not.toHaveBeenCalled()
-		expect(fake.logger.warn).toHaveBeenCalledWith('Send Main 1 → Bus 2 skipped: no such send')
+		expect(logs.warn).toHaveBeenCalledWith('Send Main 1 → Bus 2 skipped: no such send')
 	})
 })

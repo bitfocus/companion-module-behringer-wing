@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { captureLogs } from '../../__tests__/log-capture.js'
 import { FeedbackId } from '../utils.js'
 import { createFakeInstance, type FakeInstance } from '../../__tests__/mock/instance.js'
 import { getFeedback, type FeedbackRunner } from './helpers.js'
+
+const logs = captureLogs()
 
 describe('Processing On feedback', () => {
 	let fake: FakeInstance
@@ -44,7 +47,7 @@ describe('Processing On feedback', () => {
 		['/aux/3', 'phantom', '/aux/3/in/set/$vph'],
 	])('%s %s follows %s', async (sel, process, path) => {
 		expect(await fb.run({ sel, process })).toBe(false)
-		expect(fake.subscriptions.getFeedbacks(path)).toEqual([FeedbackId.ProcessingOn])
+		expect(fake.feedbackPaths.getFeedbacks(path)).toEqual([FeedbackId.ProcessingOn])
 		expect(fake.ensureLoaded).toHaveBeenCalledWith(path)
 		set(path, 1)
 		expect(await fb.run({ sel, process })).toBe(true)
@@ -53,8 +56,8 @@ describe('Processing On feedback', () => {
 	it('moves its subscription when the process changes', async () => {
 		await fb.run({ sel: '/ch/1', process: 'gate' })
 		await fb.run({ sel: '/ch/1', process: 'phantom' }, { sel: '/ch/1', process: 'gate' })
-		expect(fake.subscriptions.getFeedbacks('/ch/1/gate/on')).toEqual([])
-		expect(fake.subscriptions.getFeedbacks('/ch/1/in/set/$vph')).toEqual([FeedbackId.ProcessingOn])
+		expect(fake.feedbackPaths.getFeedbacks('/ch/1/gate/on')).toEqual([])
+		expect(fake.feedbackPaths.getFeedbacks('/ch/1/in/set/$vph')).toEqual([FeedbackId.ProcessingOn])
 	})
 
 	it.each([
@@ -73,7 +76,7 @@ describe('Processing On feedback', () => {
 	])('%s %s is false, subscribes to nothing and warns', async (sel, process) => {
 		expect(await fb.run({ sel, process })).toBe(false)
 		expect(fake.ensureLoaded).not.toHaveBeenCalled()
-		expect(fake.logger.warn).toHaveBeenCalledOnce()
+		expect(logs.warn).toHaveBeenCalledOnce()
 	})
 
 	// Companion resolves expressions before the callback; they may pad the index

@@ -35,7 +35,7 @@ describe('Active Scene feedback', () => {
 		expect(await fb.run({ scene: 'Band' })).toBe(true)
 		expect(await fb.run({ scene: 'Intro' })).toBe(false)
 		expect(await fb.run({ scene: 'Unknown' })).toBe(false)
-		expect(fake.subscriptions.getFeedbacks('/$ctl/lib/$actidx')).toEqual([FeedbackId.ActiveScene])
+		expect(fake.feedbackPaths.getFeedbacks('/$ctl/lib/$actidx')).toEqual([FeedbackId.ActiveScene])
 	})
 
 	it('picks up scenes listed after the feedback was created', async () => {
@@ -120,6 +120,6 @@ describe('Strip Selected feedback', () => {
 		const fb = getFeedback(fake, FeedbackId.StripSelected)
 		await fb.run({ channel: '/ch/1' }, null, 'button-1')
 		await fb.run({ channel: '/bus/3' }, null, 'button-2')
-		expect(fake.subscriptions.getFeedbacks('/$ctl/$stat/selidx')).toEqual([FeedbackId.StripSelected])
+		expect(fake.feedbackPaths.getFeedbacks('/$ctl/$stat/selidx')).toEqual([FeedbackId.StripSelected])
 	})
 })

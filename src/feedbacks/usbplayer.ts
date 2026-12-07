@@ -16,7 +16,6 @@ export type UsbPlayerFeedbackSchemas = {
 
 export function createUsbPlayerFeedbacks(desk: DeskContext): CompanionFeedbackDefinitions<UsbPlayerFeedbackSchemas> {
 	const ctx = getFeedbackContext(desk)
-	const { state } = ctx
 
 	return {
 		[FeedbackId.RecorderState]: createFeedback(ctx, {
@@ -33,7 +32,7 @@ export function createUsbPlayerFeedbacks(desk: DeskContext): CompanionFeedbackDe
 			defaultStyle: { bgcolor: combineRgb(255, 0, 0), color: combineRgb(255, 255, 255) },
 			resolve: () => atPath(Recorder.activeState),
 			callback: (event, cmd) =>
-				StateUtil.getStringFromState(cmd, state) === ActionUtil.getStringWithVariables(event, 'state'),
+				StateUtil.getStringFromState(cmd, ctx.state) === ActionUtil.getStringWithVariables(event, 'state'),
 		}),
 		[FeedbackId.PlayerState]: createFeedback(ctx, {
 			type: 'boolean',
@@ -49,7 +48,7 @@ export function createUsbPlayerFeedbacks(desk: DeskContext): CompanionFeedbackDe
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			resolve: () => atPath(Player.activeState),
 			callback: (event, cmd) =>
-				StateUtil.getStringFromState(cmd, state) === ActionUtil.getStringWithVariables(event, 'state'),
+				StateUtil.getStringFromState(cmd, ctx.state) === ActionUtil.getStringWithVariables(event, 'state'),
 		}),
 	}
 }

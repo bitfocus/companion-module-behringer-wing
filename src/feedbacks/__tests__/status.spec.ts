@@ -36,7 +36,7 @@ describe('status feedbacks', () => {
 			expect(await fb.run({ aes: 'B', status: 'ERR' })).toBe(true)
 			expect(await fb.run({ aes: 'B', status: 'OK' })).toBe(false)
 			expect(await fb.run({ aes: 'A', status: 'ERR' })).toBe(false)
-			expect(fake.subscriptions.getFeedbacks('/$stat/A/stat')).toEqual([FeedbackId.AesStatus])
+			expect(fake.feedbackPaths.getFeedbacks('/$stat/A/stat')).toEqual([FeedbackId.AesStatus])
 		})
 
 		it('matches the "Not Connected" status', async () => {
@@ -78,8 +78,8 @@ describe('status feedbacks', () => {
 			const fb = getFeedback(fake, FeedbackId.WLiveSDState)
 			await fb.run({ card: 1, state: 'READY' })
 			await fb.run({ card: 2, state: 'READY' }, { card: 1, state: 'READY' })
-			expect(fake.subscriptions.getFeedbacks('/cards/wlive/1/$stat/sdstate')).toEqual([])
-			expect(fake.subscriptions.getFeedbacks('/cards/wlive/2/$stat/sdstate')).toEqual([FeedbackId.WLiveSDState])
+			expect(fake.feedbackPaths.getFeedbacks('/cards/wlive/1/$stat/sdstate')).toEqual([])
+			expect(fake.feedbackPaths.getFeedbacks('/cards/wlive/2/$stat/sdstate')).toEqual([FeedbackId.WLiveSDState])
 		})
 	})
 })
