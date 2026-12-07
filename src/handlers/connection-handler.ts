@@ -3,30 +3,25 @@ import osc from 'osc'
 
 import { EventEmitter } from 'events'
 import type { ModuleLogger, OSCSomeArguments } from '@companion-module/base'
-
-/** Interval in milliseconds at which the connection liveness is probed. */
-const LIVENESS_PROBE_INTERVAL = 2000
-/** Time in milliseconds without an answer after which the console counts as unreachable. */
-const LIVENESS_TIMEOUT = 5000
-
-type Liveness = 'waiting' | 'alive' | 'timed-out'
+import { Liveness } from './liveness.js'
 
 // The console answers the liveness probe on /*; /? is accepted too in case a firmware echoes the query's address
 export const IDENTITY_ADDRESSES: ReadonlySet<string> = new Set(['/*', '/?'])
 
 /**
  * Handles OSC UDP connection management, message sending, and event emission for the Behringer Wing module.
- * Emits 'ready', 'message', 'error' and 'close' events, plus the liveness events:
+ * Emits 'ready', 'message', 'error' and 'close' events, plus the {@link Liveness} signals:
  * - 'alive' (recovered: boolean) when the console answers; `recovered` is true after a 'timeout'.
- * - 'timeout' when the console has not answered for {@link LIVENESS_TIMEOUT} ms.
+ * - 'timeout' when the console has gone silent.
  */
 export class ConnectionHandler extends EventEmitter {
 	private osc: osc.UDPPort
 	private subscriptionTimer?: NodeJS.Timeout
 	private subscriptionInterval: number = 9000
-	private probeTimer?: NodeJS.Timeout
-	private livenessTimer?: NodeJS.Timeout
-	private liveness: Liveness = 'waiting'
+	private readonly liveness = new Liveness(() => this.sendProbe(), {
+		alive: (recovered) => this.emit('alive', recovered),
+		timeout: () => this.emit('timeout'),
+	})
 	private opened = false
 	private logger?: ModuleLogger
 
@@ -61,12 +56,12 @@ export class ConnectionHandler extends EventEmitter {
 
 		this.osc.on('ready', () => {
 			this.emit('ready')
-			this.startLivenessCheck()
+			this.liveness.start()
 		})
 
 		this.osc.on('error', (err: Error) => {
 			this.logger?.error(`OSC error: ${err.message}`)
-			if (this.liveness === 'alive') this.liveness = 'waiting'
+			this.liveness.forgetAnswer()
 			this.emit('error', err)
 		})
 
@@ -76,12 +71,12 @@ export class ConnectionHandler extends EventEmitter {
 				clearInterval(this.subscriptionTimer)
 				this.subscriptionTimer = undefined
 			}
-			this.stopLivenessCheck()
+			this.liveness.stop()
 			this.emit('close')
 		})
 
 		this.osc.on('message', (msg: OscMessage) => {
-			this.markAlive()
+			this.liveness.heard()
 			const args = msg.args as osc.MetaArgument[]
 			const stringValue = args[0]?.value
 			this.logger?.debug(`Received ${msg.address}: ${stringValue} (string)`)
@@ -123,54 +118,12 @@ export class ConnectionHandler extends EventEmitter {
 		}, this.subscriptionInterval)
 	}
 
-	/**
-	 * Start the liveness check: probe the console every {@link LIVENESS_PROBE_INTERVAL} ms
-	 * and emit 'timeout' when it does not answer for {@link LIVENESS_TIMEOUT} ms.
-	 */
-	private startLivenessCheck(): void {
-		this.stopLivenessCheck()
-		this.liveness = 'waiting'
-		this.sendProbe()
-		this.probeTimer = setInterval(() => this.sendProbe(), LIVENESS_PROBE_INTERVAL)
-		this.armLivenessTimeout()
-	}
-
-	private stopLivenessCheck(): void {
-		if (this.probeTimer) {
-			clearInterval(this.probeTimer)
-			this.probeTimer = undefined
-		}
-		if (this.livenessTimer) {
-			clearTimeout(this.livenessTimer)
-			this.livenessTimer = undefined
-		}
-	}
-
 	private sendProbe(): void {
 		try {
 			this.osc.send({ address: '/?', args: [] })
 		} catch {
 			// A send failure surfaces as a liveness timeout.
 		}
-	}
-
-	private armLivenessTimeout(): void {
-		if (this.livenessTimer) clearTimeout(this.livenessTimer)
-		this.livenessTimer = setTimeout(() => {
-			this.livenessTimer = undefined
-			if (this.liveness === 'timed-out') return
-			this.liveness = 'timed-out'
-			this.emit('timeout')
-		}, LIVENESS_TIMEOUT)
-	}
-
-	private markAlive(): void {
-		if (this.probeTimer === undefined) return
-		this.armLivenessTimeout()
-		if (this.liveness === 'alive') return
-		const recovered = this.liveness === 'timed-out'
-		this.liveness = 'alive'
-		this.emit('alive', recovered)
 	}
 
 	resubscribe(): void {
@@ -190,7 +143,7 @@ export class ConnectionHandler extends EventEmitter {
 	 */
 	close(): void {
 		this.stopSubscription()
-		this.stopLivenessCheck()
+		this.liveness.stop()
 		this.osc.close()
 		this.logger?.info('OSC Handler destroyed')
 	}
