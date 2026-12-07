@@ -32,10 +32,7 @@ it('a mute changed on the console while it was silent shows in a placed feedback
 	await host.until(() => muted.value === true, { timeout: 10_000 })
 })
 
-// Node delivers the old socket's own close one tick after the config change, before the new socket is ready,
-// so a late one is emitted by hand. Expected to fail: the instance acts on any close, leaving the status at
-// 'OSC connection closed' and clearing the state that placed feedbacks no longer read.
-it.fails('a close from the old socket after a config change leaves the new state and status alone', async () => {
+it('a close from the old socket after a config change leaves the new state and status alone', async () => {
 	const oldConnection = host.instance.connection!
 	await host.instance.configUpdated({ ...host.instance.config, subscriptionInterval: 8000 })
 	await host.until(() => host.status.status === InstanceStatus.Ok)
@@ -50,4 +47,15 @@ it.fails('a close from the old socket after a config change leaves the new state
 	emulator.edit('/ch/1/mute', '0')
 	await host.until(() => host.variables.ch1_mute === 0)
 	await host.until(() => muted.value === false)
+})
+
+it('a config change does not report the old socket closing', async () => {
+	const before = host.statusHistory.length
+	await host.instance.configUpdated({ ...host.instance.config, subscriptionInterval: 8000 })
+	await host.until(() => host.status.status === InstanceStatus.Ok)
+	await host.advance(1_000)
+
+	expect(host.statusHistory.slice(before)).not.toContainEqual(
+		expect.objectContaining({ status: InstanceStatus.Disconnected }),
+	)
 })
