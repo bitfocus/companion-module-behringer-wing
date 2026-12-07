@@ -36,11 +36,11 @@ This file tracks only what is still to be checked. When a check has run, delete 
 | WLive: Goto Marker     |                                | Not verified |                 |                 |
 | WLive: Name Session    |                                | Not verified |                 |                 |
 | WLive: Open Session    |                                | Not verified |                 |                 |
-| WLive: Set Auto Input  |                                | Not verified |                 |                 |
-| WLive: Set Auto Play   |                                | Not verified |                 |                 |
-| WLive: Set Auto Record |                                | Not verified |                 |                 |
-| WLive: Set Auto Stop   |                                | Not verified |                 |                 |
-| WLive: Set Link        |                                | Not verified |                 |                 |
+| WLive: Set Auto Input  |                                | Verified     | Compact         | 3.1.1           |
+| WLive: Set Auto Play   |                                | Verified     | Compact         | 3.1.1           |
+| WLive: Set Auto Record |                                | Verified     | Compact         | 3.1.1           |
+| WLive: Set Auto Stop   |                                | Verified     | Compact         | 3.1.1           |
+| WLive: Set Link        |                                | Verified     | Compact         | 3.1.1           |
 | WLive: Set Position    |                                | Not verified |                 |                 |
 
 ### Channel
@@ -92,7 +92,8 @@ This file tracks only what is still to be checked. When a check has run, delete 
 | Set Send Level                   | Channel or aux to main              | Verified     | Compact         | 3.1.1           |
 | Set Send Level                   | Bus to matrix                       | Verified     | Compact         | 3.1.1           |
 | Set Send Level                   | Bus to bus or main                  | Not verified |                 |                 |
-| Set Send Level                   | Main to matrix                      | Not verified |                 |                 |
+| Set Send Level                   | Main to matrix                      | Verified     | Compact         | 3.1.1           |
+| Set Send Level                   | Several sources                     | Verified     | Compact         | 3.1.1           |
 | Store Send Level                 |                                     | Verified     | Compact         | 3.1.1           |
 | Restore Send Level               |                                     | Verified     | Compact         | 3.1.1           |
 | Adjust Send Level                | Up from -oo                         | Verified     | Compact         | 3.1.1           |
@@ -117,9 +118,9 @@ This file tracks only what is still to be checked. When a check has run, delete 
 | Set Send Tap                     | Channel or aux to bus or matrix     | Verified     | Compact         | 3.1.1           |
 | Set Send Tap                     | Other sends (pre switch)            | Verified     | Compact         | 3.1.1           |
 | Set Solo                         | Strip type not stated               | Verified     | Rack            | 3.1             |
-| Set Solo                         | On/off                              | Not verified |                 |                 |
+| Set Solo                         | On/off                              | Verified     | Compact         | 3.1.1           |
 | Set Solo                         | Toggle                              | Not verified |                 |                 |
-| Clear Solo                       |                                     | Not verified |                 |                 |
+| Clear Solo                       |                                     | Verified     | Compact         | 3.1.1           |
 | Set Name                         | Channel, DCA                        | Verified     | Compact         | 3.1.1           |
 | Set Name                         | Aux, bus, matrix, main              | Not verified |                 |                 |
 | Set Name                         | On a WING Rack                      | Known issue  | Rack            | 3.1             |
@@ -155,23 +156,25 @@ This file tracks only what is still to be checked. When a check has run, delete 
 
 ### Configuration
 
-| Action                     | Variant           | Status       | Tested consoles | Latest firmware |
-| -------------------------- | ----------------- | ------------ | --------------- | --------------- |
-| Set Solo Dim               | Not stated        | Verified     | Rack            | unknown         |
-| Set Solo LR Swap           | Not stated        | Verified     | Rack            | unknown         |
-| Set Solo Mono              | Not stated        | Verified     | Rack            | unknown         |
-| Set Solo Mute              | On/off, toggle    | Not verified |                 |                 |
-| Set Monitor Source Level   |                   | Not verified |                 |                 |
-| Set Monitor PFL Dim        |                   | Not verified |                 |                 |
-| Set Monitor Level          | Rack only         | Not verified |                 |                 |
-| Talkback On                | Toggle            | Verified     | Rack            | unknown         |
-| Talkback On                | On/off            | Not verified |                 |                 |
-| Talkback Mode              |                   | Not verified |                 |                 |
-| Talkback Monitor Dim       |                   | Not verified |                 |                 |
-| Talkback Bus Dim           |                   | Not verified |                 |                 |
-| Talkback Assign            | Bus, matrix, main | Not verified |                 |                 |
-| Talkback Assign            | Toggle            | Not verified |                 |                 |
-| Talkback Individual Levels |                   | Not verified |                 |                 |
+| Action                     | Variant      | Status       | Tested consoles | Latest firmware |
+| -------------------------- | ------------ | ------------ | --------------- | --------------- |
+| Set Solo Dim               | On/off       | Verified     | Compact, Rack   | 3.1.1           |
+| Set Solo LR Swap           | On/off       | Verified     | Compact, Rack   | 3.1.1           |
+| Set Solo Mono              | On/off       | Verified     | Compact, Rack   | 3.1.1           |
+| Set Solo Mute              | On/off       | Verified     | Compact         | 3.1.1           |
+| Set Solo Mute              | Toggle       | Not verified |                 |                 |
+| Set Monitor Source Level   |              | Verified     | Compact         | 3.1.1           |
+| Set Monitor PFL Dim        |              | Verified     | Compact         | 3.1.1           |
+| Set Monitor Level          | Rack only    | Not verified |                 |                 |
+| Talkback On                | Toggle       | Verified     | Rack            | unknown         |
+| Talkback On                | On/off       | Verified     | Compact         | 3.1.1           |
+| Talkback Mode              |              | Verified     | Compact         | 3.1.1           |
+| Talkback Monitor Dim       |              | Verified     | Compact         | 3.1.1           |
+| Talkback Bus Dim           |              | Verified     | Compact         | 3.1.1           |
+| Talkback Assign            | Bus          | Verified     | Compact         | 3.1.1           |
+| Talkback Assign            | Matrix, main | Not verified |                 |                 |
+| Talkback Assign            | Toggle       | Not verified |                 |                 |
+| Talkback Individual Levels |              | Verified     | Compact         | 3.1.1           |
 
 ### Control
 
@@ -180,26 +183,35 @@ This file tracks only what is still to be checked. When a check has run, delete 
 | Recall Scene by Name   |                                | Not verified |                 |                 |
 | Recall Scene by Number |                                | Not verified |                 |                 |
 | Send Library Action    |                                | Not verified |                 |                 |
-| Set GPIO Mode          |                                | Not verified |                 |                 |
-| Set GPIO State         | On/off, toggle                 | Not verified |                 |                 |
+| Set GPIO Mode          |                                | Verified     | Compact         | 3.1.1           |
+| Set GPIO State         | On/off                         | Verified     | Compact         | 3.1.1           |
+| Set GPIO State         | Toggle                         | Not verified |                 |                 |
 | Save                   |                                | Not verified |                 |                 |
-| Set SOF                | Strip, toggle                  | Not verified |                 |                 |
-| Set Selected           |                                | Not verified |                 |                 |
+| Set SOF                | Strip, toggle                  | Verified     | Compact         | 3.1.1           |
+| Set Selected           |                                | Verified     | Compact         | 3.1.1           |
 | Set Light Intensities  | Lights Bright and Dark presets | Verified     | Compact         | 3.1.1           |
-| Set Light Intensities  | Other values, with fade        | Not verified |                 |                 |
+| Set Light Intensities  | Other values                   | Verified     | Compact         | 3.1.1           |
+| Set Light Intensities  | With fade                      | Not verified |                 |                 |
 
 ### FX
 
-| Action       | Variant | Status | Tested consoles | Latest firmware |
-| ------------ | ------- | ------ | --------------- | --------------- |
-| FX Tap Tempo |         | Partly | Compact         | 3.1.1           |
+| Action       | Variant | Status   | Tested consoles | Latest firmware |
+| ------------ | ------- | -------- | --------------- | --------------- |
+| FX Tap Tempo |         | Verified | Compact         | 3.1.1           |
 
 ### IO
 
-| Action              | Variant   | Status   | Tested consoles | Latest firmware |
-| ------------------- | --------- | -------- | --------------- | --------------- |
-| Set Global Main/Alt | Main, Alt | Verified | Compact, Rack   | 3.1             |
-| Set Global Main/Alt | Toggle    | Verified | Compact         | 3.1             |
+| Action              | Variant          | Status      | Tested consoles | Latest firmware |
+| ------------------- | ---------------- | ----------- | --------------- | --------------- |
+| Set Global Main/Alt | Main, Alt        | Verified    | Compact, Rack   | 3.1.1           |
+| Set Global Main/Alt | Toggle           | Verified    | Compact         | 3.1             |
+| Route Outputs       |                  | Verified    | Compact         | 3.1.1           |
+| Set Source Name     |                  | Verified    | Compact         | 3.1.1           |
+| Set Source Colour   |                  | Known issue | Compact         | 3.1.1           |
+| Set Source Icon     |                  | Verified    | Compact         | 3.1.1           |
+| Set Source Tags     |                  | Verified    | Compact         | 3.1.1           |
+| Copy Source Names   | Name, icon, tags | Verified    | Compact         | 3.1.1           |
+| Copy Source Names   | Colour           | Known issue | Compact         | 3.1.1           |
 
 ### Matrix
 
@@ -237,7 +249,7 @@ This file tracks only what is still to be checked. When a check has run, delete 
 | -------------------- | ---------- | ------------ | --------------- | --------------- |
 | USB: Playback Action |            | Not verified |                 |                 |
 | USB: Record Action   | Not stated | Verified     | unknown         | unknown         |
-| USB: Set Repeat      |            | Not verified |                 |                 |
+| USB: Set Repeat      |            | Verified     | Compact         | 3.1.1           |
 
 ## Feedbacks
 
@@ -254,43 +266,44 @@ This file tracks only what is still to be checked. When a check has run, delete 
 | -------------------- | ---------------------------------------- | ------------ | --------------- | --------------- |
 | Mute                 | Channel, own mute changed on the console | Verified     | Compact         | 3.1.1           |
 | Mute                 | Include DCA and mute group mutes         | Partly       | Compact         | 3.1.1           |
-| Mute                 | Bus, matrix, DCA                         | Verified     | Compact         | 3.1.1           |
+| Mute                 | Bus, matrix, DCA                         | Partly       | Compact         | 3.1.1           |
 | Mute                 | Aux, main, mute group                    | Not verified |                 |                 |
 | Mute                 | Change made by another OSC client        | Not verified |                 |                 |
-| Send Mute            |                                          | Verified     | Compact         | 3.1.1           |
-| Fader Level          | Strip                                    | Verified     | Compact         | 3.1.1           |
-| Fader Level          | Matrix direct input                      | Verified     | Compact         | 3.1.1           |
+| Send Mute            |                                          | Known issue  | Compact         | 3.1             |
+| Fader Level          | Strip                                    | Partly       | Compact         | 3.1.1           |
+| Fader Level          | Matrix direct input                      | Partly       | Compact         | 3.1.1           |
 | Fader Level          | Monitor                                  | Not verified |                 |                 |
-| Fader Level          | At unity, at -oo                         | Verified     | Compact         | 3.1.1           |
-| Send Level           |                                          | Verified     | Compact         | 3.1.1           |
-| Solo                 |                                          | Not verified |                 |                 |
-| Insert On            | Pre insert                               | Verified     | Compact         | 3.1.1           |
-| Insert On            | Post insert                              | Verified     | Compact         | 3.1.1           |
-| Send Tap             |                                          | Verified     | Compact         | 3.1.1           |
-| Send Pan Link        |                                          | Verified     | Compact         | 3.1.1           |
-| Send Pre Always On   |                                          | Verified     | Compact         | 3.1.1           |
+| Fader Level          | At unity, at -oo                         | Partly       | Compact         | 3.1.1           |
+| Send Level           |                                          | Partly       | Compact         | 3.1.1           |
+| Solo                 |                                          | Partly       | Compact         | 3.1.1           |
+| Insert On            | Pre insert                               | Partly       | Compact         | 3.1.1           |
+| Insert On            | Post insert                              | Partly       | Compact         | 3.1.1           |
+| Send Tap             |                                          | Partly       | Compact         | 3.1.1           |
+| Send Pan Link        |                                          | Partly       | Compact         | 3.1.1           |
+| Send Pre Always On   |                                          | Partly       | Compact         | 3.1.1           |
 | Fade Running         | Fader, send                              | Verified     | Compact         | 3.1.1           |
-| Changed Since Stored | Fader                                    | Verified     | Compact         | 3.1.1           |
+| Changed Since Stored | Fader                                    | Partly       | Compact         | 3.1.1           |
 | Changed Since Stored | Gain, OSC                                | Not verified |                 |                 |
 
 ### Configuration
 
-| Feedback        | Variant           | Status       | Tested consoles | Latest firmware |
-| --------------- | ----------------- | ------------ | --------------- | --------------- |
-| Solo Dim        |                   | Not verified |                 |                 |
-| Solo Mono       |                   | Not verified |                 |                 |
-| Solo LR Swap    |                   | Not verified |                 |                 |
-| Talkback        |                   | Not verified |                 |                 |
-| Talkback Assign | Bus, matrix, main | Not verified |                 |                 |
+| Feedback        | Variant      | Status       | Tested consoles | Latest firmware |
+| --------------- | ------------ | ------------ | --------------- | --------------- |
+| Solo Dim        |              | Partly       | Compact         | 3.1.1           |
+| Solo Mono       |              | Partly       | Compact         | 3.1.1           |
+| Solo LR Swap    |              | Partly       | Compact         | 3.1.1           |
+| Talkback        |              | Partly       | Compact         | 3.1.1           |
+| Talkback Assign | Bus          | Partly       | Compact         | 3.1.1           |
+| Talkback Assign | Matrix, main | Not verified |                 |                 |
 
 ### Control
 
 | Feedback       | Variant | Status       | Tested consoles | Latest firmware |
 | -------------- | ------- | ------------ | --------------- | --------------- |
-| GPIO State     |         | Not verified |                 |                 |
+| GPIO State     |         | Partly       | Compact         | 3.1.1           |
 | Active Scene   |         | Not verified |                 |                 |
-| SOF Active     |         | Partly       | unknown         | unknown         |
-| Strip Selected |         | Verified     | Compact         | 3.1.1           |
+| SOF Active     |         | Partly       | Compact         | 3.1.1           |
+| Strip Selected |         | Partly       | Compact         | 3.1.1           |
 
 ### FX
 
@@ -300,18 +313,18 @@ This file tracks only what is still to be checked. When a check has run, delete 
 
 ### IO
 
-| Feedback        | Variant | Status       | Tested consoles | Latest firmware |
-| --------------- | ------- | ------------ | --------------- | --------------- |
-| Global Main/Alt |         | Not verified |                 |                 |
-| AES Status      |         | Partly       | Full/Compact    | unknown         |
+| Feedback        | Variant | Status | Tested consoles | Latest firmware |
+| --------------- | ------- | ------ | --------------- | --------------- |
+| Global Main/Alt |         | Partly | Compact         | 3.1.1           |
+| AES Status      |         | Partly | Full/Compact    | unknown         |
 
 ### OSC
 
 | Feedback          | Variant       | Status       | Tested consoles | Latest firmware |
 | ----------------- | ------------- | ------------ | --------------- | --------------- |
-| OSC Value Matches | Number        | Verified     | Compact         | 3.1.1           |
+| OSC Value Matches | Number        | Partly       | Compact         | 3.1.1           |
 | OSC Value Matches | Text          | Not verified |                 |                 |
-| OSC Value         |               | Verified     | Compact         | 3.1.1           |
+| OSC Value         |               | Partly       | Compact         | 3.1.1           |
 | OSC Value Matches | `/#hash` path | Not verified |                 |                 |
 
 ### USB Player

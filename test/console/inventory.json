@@ -1074,7 +1074,7 @@
 			},
 			"sets": []
 		},
-		"main-alt-swtich": {
+		"main-alt-switch": {
 			"name": "Set Main/Alt Switch",
 			"tier": "disruptive",
 			"note": "switches every strip with an alt source at once",

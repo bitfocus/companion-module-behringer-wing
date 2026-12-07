@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { parseNodeDump, type DumpLeaf } from './node-dump.ts'
-import { SANDBOX_EXTRA_LEAVES, SANDBOX_NODES } from './sandbox.ts'
+import { narrowSandbox, SANDBOX_EXTRA_LEAVES, SANDBOX_NODES, widenSandbox } from './sandbox.ts'
 import { numeric, text, type OscArg, type Reply, type WingClient } from './wing-client.ts'
 
 export interface Identity {
@@ -96,6 +96,27 @@ export function saveSnapshot(snapshot: Snapshot, dir: string): string {
 	return file
 }
 
+/**
+ * Adds leaves outside the Sandbox nodes to the snapshot and rewrites its file, so a restore after a hard kill
+ * covers them too. A leaf already in the snapshot keeps its first value.
+ * @throws if the console does not answer for one of them
+ */
+export async function extendSnapshot(
+	client: WingClient,
+	snapshot: Snapshot,
+	file: string,
+	paths: readonly string[],
+): Promise<void> {
+	const known = new Set(snapshot.leaves.map((l) => l.path))
+	const added = paths.filter((p) => !known.has(p))
+	if (added.length === 0) return
+	const replies = await client.getMany(added)
+	const missing = added.filter((p) => !replies.get(p))
+	if (missing.length > 0) throw new Error(`The snapshot got no answer for ${missing.join(', ')}`)
+	for (const path of added) snapshot.leaves.push({ path, args: (replies.get(path) as Reply).args })
+	writeFileSync(file, JSON.stringify(snapshot, null, '\t'))
+}
+
 export function loadSnapshot(file: string): Snapshot {
 	return JSON.parse(readFileSync(file, 'utf8')) as Snapshot
 }
@@ -152,13 +173,21 @@ async function restoreChangedLeaves(client: WingClient, snapshot: Snapshot): Pro
 /**
  * Puts the Sandbox back as the snapshot has it. Stop every module instance first: a value set by this client
  * reaches no module, so a running one would keep the old value in its cache.
- * @param full also reads back every snapshot leaf one by one and sets again any that differs
+ * @param full also reads back every leaf of the node dumps, not only the leaves outside them
  */
 export async function restoreSnapshot(client: WingClient, snapshot: Snapshot, full: boolean): Promise<RestoreOutcome> {
+	widenSandbox(snapshot.leaves.map((l) => l.path))
+	try {
+		return await restoreLeaves(client, snapshot, full)
+	} finally {
+		narrowSandbox()
+	}
+}
+
+async function restoreLeaves(client: WingClient, snapshot: Snapshot, full: boolean): Promise<RestoreOutcome> {
 	let setsSent = await restoreChangedLeaves(client, snapshot)
-	const checked = full
-		? snapshot.leaves
-		: snapshot.leaves.filter((l) => (SANDBOX_EXTRA_LEAVES as readonly string[]).includes(l.path))
+	const dumped = new Set(dumpLeaves(snapshot.dumps).map((l) => l.path))
+	const checked = full ? snapshot.leaves : snapshot.leaves.filter((l) => !dumped.has(l.path))
 	for (let pass = 0; pass < 3; pass++) {
 		const replies = await client.getMany(checked.map((l) => l.path))
 		const differing = checked.filter((l) => !sameValue(l.args, replies.get(l.path)))
