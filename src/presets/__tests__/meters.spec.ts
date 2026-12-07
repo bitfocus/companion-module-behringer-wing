@@ -9,9 +9,9 @@ import { createPresets } from '../index.js'
 import { meterKinds } from '../../config.js'
 import { createMeterPresets } from '../meters.js'
 
-function presetsFor(meterGroups?: MeterGroup[]) {
+function presetsFor(meterGroups?: MeterGroup[], disableMeterVariables?: boolean) {
 	const fake = createFakeInstance(WingModel.Full)
-	const [sections, definitions] = createPresets(fake.desk, meterKinds({ meterGroups }))
+	const [sections, definitions] = createPresets(fake.desk, meterKinds({ disableMeterVariables, meterGroups }))
 	return { sections, definitions }
 }
 
@@ -20,8 +20,8 @@ const yellow = 0xffff00
 const red = 0xff0000
 
 describe('meter presets', () => {
-	it('leave out the Meters section while no meter group is enabled', () => {
-		expect(presetsFor(undefined).sections.map((s) => s.id)).not.toContain('meters')
+	it('leave out the Meters section while meter variables are off or no meter group is selected', () => {
+		expect(presetsFor(undefined, true).sections.map((s) => s.id)).not.toContain('meters')
 		expect(presetsFor([]).sections.map((s) => s.id)).not.toContain('meters')
 	})
 

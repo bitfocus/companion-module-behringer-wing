@@ -251,6 +251,8 @@ export async function startFakeHost(options: FakeHostOptions): Promise<FakeHost>
 		...withDefaults({ options: instance.getConfigFields() }, {}),
 		host: '127.0.0.1',
 		consolePort: options.consolePort,
+		// The Emulator serves meters on its own port, which only the meter tests pass in
+		disableMeterVariables: true,
 		...options.config,
 	} as WingConfig
 	await instance.init(config)

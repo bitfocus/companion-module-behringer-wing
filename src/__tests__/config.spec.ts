@@ -109,19 +109,15 @@ describe('config fields', () => {
 
 describe('loadedVariableGroups', () => {
 	it('loads every group except the skipped ones', () => {
-		expect(loadedVariableGroups({ skippedVariableGroups: ['channel-sends', 'usb', 'gpio'] })).toEqual([
-			'aux-sends',
-			'bus-sends',
-			'main-sends',
-			'talkback',
-			'wlive',
-			'show-control',
-		])
+		expect(
+			loadedVariableGroups({ disableMeterVariables: true, skippedVariableGroups: ['channel-sends', 'usb', 'gpio'] }),
+		).toEqual(['aux-sends', 'bus-sends', 'main-sends', 'talkback', 'wlive', 'show-control'])
 	})
 
 	it('loads nothing optional when every group is skipped', () => {
 		expect(
 			loadedVariableGroups({
+				disableMeterVariables: true,
 				skippedVariableGroups: [
 					'channel-sends',
 					'aux-sends',
@@ -137,9 +133,9 @@ describe('loadedVariableGroups', () => {
 		).toEqual([])
 	})
 
-	it('loads an opt-in meter group only when it is listed in the meter groups', () => {
-		expect(loadedVariableGroups({})).not.toContain('meters-ch')
+	it('loads the meter groups listed unless meter variables are off', () => {
 		expect(loadedVariableGroups({ meterGroups: [] })).not.toContain('meters-ch')
+		expect(loadedVariableGroups({ disableMeterVariables: true, meterGroups: ['meters-ch'] })).not.toContain('meters-ch')
 		expect(loadedVariableGroups({ meterGroups: ['meters-ch'] })).toContain('meters-ch')
 		expect(loadedVariableGroups({ meterGroups: ['meters-ch'], skippedVariableGroups: ['gpio'] })).toEqual([
 			'channel-sends',
@@ -154,9 +150,11 @@ describe('loadedVariableGroups', () => {
 		])
 	})
 
-	it('loads every group when the value is missing, so configs need no upgrade', () => {
-		expect(loadedVariableGroups({})).toHaveLength(9)
-		expect(loadedVariableGroups({ skippedVariableGroups: [] })).toHaveLength(9)
+	it('loads every group when the values are missing, so configs need no upgrade', () => {
+		expect(loadedVariableGroups({})).toHaveLength(14)
+		expect(loadedVariableGroups({})).toContain('meters-mtx')
+		expect(loadedVariableGroups({ skippedVariableGroups: [] })).toHaveLength(14)
+		expect(loadedVariableGroups({ disableMeterVariables: true })).toHaveLength(9)
 	})
 })
 
@@ -165,10 +163,25 @@ describe('meter fields', () => {
 	const ids = all.map((f) => f.id)
 	const field = (id: string) => all.find((f) => f.id === id)
 
-	it('offers the meter groups in the main section, none selected by default', () => {
+	it('has a Turn off meter variables checkbox in the advanced options, off by default', () => {
+		expect(field('disableMeterVariables')).toMatchObject({
+			type: 'checkbox',
+			label: 'Turn off meter variables',
+			default: false,
+			isVisibleExpression: `$(options:show-advanced-options) == true`,
+		})
+		expect(field('disableMeterVariables')?.tooltip).toMatch(/extra network connection/)
+		expect(ids.indexOf('disableMeterVariables')).toBe(ids.indexOf('skippedVariableGroups') + 1)
+	})
+
+	it('offers the meter groups in the advanced options unless meter variables are off, all selected by default', () => {
 		const meters = field('meterGroups')
-		expect(meters).toMatchObject({ type: 'multidropdown', label: 'Meters', default: [] })
-		expect(meters?.isVisibleExpression).toBeUndefined()
+		expect(meters).toMatchObject({
+			type: 'multidropdown',
+			label: 'Meter Groups',
+			default: ['meters-ch', 'meters-aux', 'meters-bus', 'meters-main', 'meters-mtx'],
+			isVisibleExpression: `$(options:show-advanced-options) == true && $(options:disableMeterVariables) != true`,
+		})
 		expect(meters?.type === 'multidropdown' && meters.choices).toEqual([
 			{ id: 'meters-ch', label: 'Channel meters' },
 			{ id: 'meters-aux', label: 'Aux meters' },
@@ -176,15 +189,20 @@ describe('meter fields', () => {
 			{ id: 'meters-main', label: 'Main meters' },
 			{ id: 'meters-mtx', label: 'Matrix meters' },
 		])
-		expect(meters?.tooltip).toMatch(/extra network connection/)
-		expect(ids.indexOf('meterGroups')).toBe(ids.indexOf('prefetchVariablesOnStartup') + 1)
+		expect(ids.indexOf('meterGroups')).toBe(ids.indexOf('disableMeterVariables') + 1)
 	})
 
-	it('has a meter update rate from 50 to 1000 ms, 10 updates/sec by default', () => {
-		expect(field('meterUpdateRate')).toMatchObject({ type: 'number', min: 50, max: 1000, default: 100 })
+	it('has a meter update rate next to the other update rates, from 50 to 1000 ms, 10 updates/sec by default', () => {
+		expect(field('meterUpdateRate')).toMatchObject({
+			type: 'number',
+			min: 50,
+			max: 1000,
+			default: 100,
+			isVisibleExpression: `$(options:disableMeterVariables) != true`,
+		})
 		expect(field('meterUpdateRate')?.label).toBe('Meter Update Rate (10 updates/sec)')
 		expect(fields({ meterUpdateRate: 250 }).find((f) => f.id === 'meterUpdateRate')?.label).toContain('4 updates/sec')
-		expect(ids.indexOf('meterUpdateRate')).toBe(ids.indexOf('meterGroups') + 1)
+		expect(ids.indexOf('meterUpdateRate')).toBe(ids.indexOf('variableUpdateRate') + 1)
 	})
 
 	it('has an advanced meter port next to the console port, defaulting to 2222', () => {
@@ -214,9 +232,15 @@ describe('meterKinds', () => {
 		)
 	})
 
-	it('gives none when no meter group is enabled or the value is missing', () => {
+	it('gives none when meter variables are off or no meter group is selected', () => {
+		expect(meterKinds({ disableMeterVariables: true })).toEqual([])
+		expect(meterKinds({ disableMeterVariables: true, meterGroups: ['meters-ch'] })).toEqual([])
 		expect(meterKinds({ meterGroups: [] })).toEqual([])
-		expect(meterKinds({})).toEqual([])
+	})
+
+	it('gives every kind when the values are missing, as for a config saved before meters existed', () => {
+		expect(meterKinds({})).toEqual(['ch', 'aux', 'bus', 'main', 'mtx'])
+		expect(meterKinds({ disableMeterVariables: false })).toEqual(['ch', 'aux', 'bus', 'main', 'mtx'])
 	})
 })
 

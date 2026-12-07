@@ -34,7 +34,8 @@ export type WingConfig = {
 	startupVariableRequestChunkWait?: number
 	/** Variable groups to leave out; unset means none. Opt-in groups are not listed here. */
 	skippedVariableGroups?: VariableGroup[]
-	/** Opt-in meter groups to load; unset means none, and then the module opens no Meter Stream */
+	disableMeterVariables?: boolean
+	/** Meter groups to load unless meter variables are off; unset means the default, an empty list means none */
 	meterGroups?: MeterGroup[]
 	meterUpdateRate?: number
 
@@ -63,22 +64,29 @@ export function meterPort(config: WingConfig): number {
 	return config.meterPort ?? meterPortDefault
 }
 
-/** The strip kinds whose meters the Meter Stream asks for, in group order; none means no Meter Stream. */
-export function meterKinds(config: Pick<WingConfig, 'meterGroups'>): MeterKind[] {
-	const enabled: readonly string[] = config.meterGroups ?? []
+const meterGroupsDefault = MeterGroups.map((g): MeterGroup => g.id)
+
+type MeterConfig = Pick<WingConfig, 'disableMeterVariables' | 'meterGroups'>
+
+function enabledMeterGroups(config: MeterConfig): readonly string[] {
+	if (config.disableMeterVariables) return []
+	return config.meterGroups ?? meterGroupsDefault
+}
+
+export function meterKinds(config: MeterConfig): MeterKind[] {
+	const enabled = enabledMeterGroups(config)
 	return MeterGroups.filter((g) => enabled.includes(g.id)).map((g) => g.meterKind)
 }
 
 /**
  * Variable groups the module defines, fetches and updates.
- * @returns every group not skipped, then the opt-in groups listed in `meterGroups`. Missing lists skip nothing and
- *   opt in to nothing, so groups added later load without an upgrade.
+ * @returns every group not skipped, then the meter groups unless meter variables are off. A missing skip list
+ *   skips nothing and a missing meter group list loads the default ones, so configs saved before meters need no
+ *   upgrade.
  */
-export function loadedVariableGroups(
-	config: Pick<WingConfig, 'skippedVariableGroups' | 'meterGroups'>,
-): VariableGroup[] {
+export function loadedVariableGroups(config: Pick<WingConfig, 'skippedVariableGroups'> & MeterConfig): VariableGroup[] {
 	const skipped: readonly string[] = config.skippedVariableGroups ?? []
-	const optedIn: readonly string[] = config.meterGroups ?? []
+	const optedIn = enabledMeterGroups(config)
 	return [
 		...DefaultVariableGroups.filter((g) => !skipped.includes(g)),
 		...MeterGroups.map((g) => g.id).filter((g) => optedIn.includes(g)),
@@ -168,24 +176,6 @@ export function GetConfigFields(config: Partial<WingConfig> | undefined): SomeCo
 			default: variableUpdateRateDefault,
 		},
 		{
-			type: 'checkbox',
-			id: 'prefetchVariablesOnStartup',
-			label: 'Fetch variables on startup',
-			tooltip: 'Request values for all variables when establishing a connection to a desk.',
-			width: 6,
-			default: true,
-		},
-		{
-			type: 'multidropdown',
-			id: 'meterGroups',
-			label: 'Meters',
-			tooltip:
-				'Live meter levels to create variables for. Meters use one extra network connection to the console, besides the OSC connection.',
-			width: 6,
-			choices: MeterGroups.map((g) => ({ id: g.id, label: g.label })),
-			default: [],
-		},
-		{
 			type: 'number',
 			id: 'meterUpdateRate',
 			label: `Meter Update Rate (${calcUpdateRate(config?.meterUpdateRate ?? meterUpdateRateDefault)} updates/sec)`,
@@ -195,6 +185,15 @@ export function GetConfigFields(config: Partial<WingConfig> | undefined): SomeCo
 			min: 50,
 			max: 1000,
 			default: meterUpdateRateDefault,
+			isVisibleExpression: `$(options:disableMeterVariables) != true`,
+		},
+		{
+			type: 'checkbox',
+			id: 'prefetchVariablesOnStartup',
+			label: 'Fetch variables on startup',
+			tooltip: 'Request values for all variables when establishing a connection to a desk.',
+			width: 6,
+			default: true,
 		},
 		{
 			type: 'checkbox',
@@ -259,6 +258,26 @@ export function GetConfigFields(config: Partial<WingConfig> | undefined): SomeCo
 			choices: VariableGroups.filter((g) => !g.optIn).map((g) => ({ id: g.id, label: g.label })),
 			default: [],
 			isVisibleExpression: `$(options:show-advanced-options) == true`,
+		},
+		{
+			type: 'checkbox',
+			id: 'disableMeterVariables',
+			label: 'Turn off meter variables',
+			tooltip:
+				'Create no live meter variables. While meters are in use, the module keeps one extra network connection to the console, besides the OSC connection.',
+			width: 6,
+			default: false,
+			isVisibleExpression: `$(options:show-advanced-options) == true`,
+		},
+		{
+			type: 'multidropdown',
+			id: 'meterGroups',
+			label: 'Meter Groups',
+			tooltip: 'The strip types to create meter variables for.',
+			width: 6,
+			choices: MeterGroups.map((g) => ({ id: g.id, label: g.label })),
+			default: meterGroupsDefault,
+			isVisibleExpression: `$(options:show-advanced-options) == true && $(options:disableMeterVariables) != true`,
 		},
 		{
 			type: 'number',

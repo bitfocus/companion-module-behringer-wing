@@ -119,11 +119,10 @@ describe('MeterHandler', () => {
 		handler = new MeterHandler({
 			host: options.host ?? '127.0.0.1',
 			port: testConsole.port,
-			plan,
 			updateRate: options.updateRate ?? 100,
 		})
 		handler.on('update-variables', (values: CompanionVariableValues) => emits.push(values))
-		handler.start()
+		handler.request('variables', plan.strips)
 	}
 
 	const declared = (): boolean => testConsole.connections.at(-1)?.udpPort !== undefined
@@ -186,6 +185,67 @@ describe('MeterHandler', () => {
 		}
 		expect(renewals() - before).toBeGreaterThanOrEqual(3)
 		expect(renewals() - before).toBeLessThanOrEqual(4)
+	})
+
+	describe('requests', () => {
+		it('opens no connection while nothing is requested', async () => {
+			startHandler()
+			handler.request('variables', [])
+			await advance(5_000)
+			expect(testConsole.connections).toEqual([])
+			expect(vi.getTimerCount()).toBe(0)
+		})
+
+		it('asks for the strips of every requester once, in strip order', async () => {
+			startHandler()
+			handler.request('feedbacks', [
+				{ kind: 'bus', index: 3 },
+				{ kind: 'ch', index: 2 },
+			])
+			await until(() => testConsole.connections.length === 2 && declared())
+			expect(testConsole.connections[0].closed).toBe(true)
+			expect(testConsole.connections[1].bytes.toString('hex')).toContain('dfd3d457494e47dcab00ab01ad02dedfd1')
+		})
+
+		it('keeps the connection when a request adds no strip', async () => {
+			await streaming()
+			handler.request('feedbacks', [{ kind: 'ch', index: 1 }])
+			await advance(500)
+			expect(testConsole.connections).toHaveLength(1)
+		})
+
+		it('closes the connection without flooring the meters when the last request is withdrawn', async () => {
+			await streaming()
+			handler.request('variables', [])
+			await until(() => testConsole.connections[0].closed)
+			expect(vi.getTimerCount()).toBe(0)
+			await advance(5_000)
+			expect(testConsole.connections).toHaveLength(1)
+			expect(latest().ch1_meter_in_l).toBe(-20)
+			expect(logger.warn).not.toHaveBeenCalled()
+		})
+
+		it('emits the levels again after a request is withdrawn and made again', async () => {
+			await streaming()
+			handler.request('variables', [])
+			handler.request('variables', plan.strips)
+			await until(() => testConsole.connections.length === 2 && declared())
+			const count = emits.length
+			await testConsole.send(levels(-20))
+			await until(() => emits.length > count)
+			expect(emits.at(-1)?.ch1_meter_in_l).toBe(-20)
+		})
+
+		it('stops retrying when the last request is withdrawn while waiting', async () => {
+			testConsole.refuse = true
+			startHandler()
+			await until(() => testConsole.connections.length === 2 && testConsole.connections[1].closed, 5_000)
+			await advance(100)
+			handler.request('variables', [])
+			expect(vi.getTimerCount()).toBe(0)
+			await advance(10_000)
+			expect(testConsole.connections).toHaveLength(2)
+		})
 	})
 
 	describe('drops a packet', () => {

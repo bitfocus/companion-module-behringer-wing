@@ -234,11 +234,9 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 		this.variableHandler?.setupVariables(loadedVariableGroups(this.config))
 	}
 
-	/** Opens the Meter Stream when a meter group is enabled. It runs apart from OSC, which works without it. */
+	/** The Meter Stream runs apart from OSC, which works without it, and connects only while meters are requested. */
 	private setupMeterHandler(): void {
-		const kinds = meterKinds(this.config)
-		if (kinds.length === 0) return
-		const plan = buildMeterPlan(kinds, this.model)
+		const plan = buildMeterPlan(meterKinds(this.config), this.model)
 		if (!isValidHost(this.config.host)) {
 			// Levels from an earlier config would otherwise stay frozen on the gauges.
 			this.setVariableValues(meterFloorValues(plan))
@@ -247,13 +245,12 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 		this.meterHandler = new MeterHandler({
 			host: this.config.host,
 			port: meterPort(this.config),
-			plan,
 			updateRate: this.config.meterUpdateRate ?? meterUpdateRateDefault,
 		})
 		this.meterHandler.on('update-variables', (updates: CompanionVariableValues) => {
 			this.setVariableValues(updates)
 		})
-		this.meterHandler.start()
+		this.meterHandler.request('variables', plan.strips)
 	}
 
 	private setupOscForwarder(): void {

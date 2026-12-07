@@ -56,13 +56,29 @@ export function meterVariableIds(strip: MeterStrip): string[] {
  * @param model sets the number of strips of each kind
  */
 export function buildMeterPlan(kinds: readonly MeterKind[], model: ModelSpec): MeterPlan {
-	const strips = [...new Set(kinds)].flatMap((kind) =>
-		Array.from({ length: meterStripCount(kind, model) }, (_, i): MeterStrip => ({ kind, index: i + 1 })),
+	return meterPlanOf(
+		[...new Set(kinds)].flatMap((kind) =>
+			Array.from({ length: meterStripCount(kind, model) }, (_, i): MeterStrip => ({ kind, index: i + 1 })),
+		),
 	)
+}
+
+export function meterPlanOf(strips: readonly MeterStrip[]): MeterPlan {
 	return {
 		strips,
 		requestBody: strips.flatMap((s) => [METER_TOKENS[s.kind], s.index - 1]),
 		packetLength: METER_HEADER_BYTES + METER_BLOCK_BYTES * strips.length,
 		variableIds: strips.flatMap(meterVariableIds),
 	}
+}
+
+const KIND_ORDER = Object.keys(METER_TOKENS) as MeterKind[]
+
+/** Every strip of the lists once, sorted by kind and index, so equal sets give equal plans. */
+export function mergeMeterStrips(lists: Iterable<readonly MeterStrip[]>): MeterStrip[] {
+	const unique = new Map<string, MeterStrip>()
+	for (const list of lists) for (const strip of list) unique.set(`${strip.kind}${strip.index}`, strip)
+	return [...unique.values()].sort(
+		(a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.index - b.index,
+	)
 }

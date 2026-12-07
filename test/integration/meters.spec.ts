@@ -9,7 +9,9 @@ let host: FakeHost | undefined
 /** The Emulator's meter log entries; its own log is a ring that the module's OSC startup burst overflows. */
 let meterLog: LogEntry[] = []
 
-async function start(config: Partial<WingConfig> = { meterGroups: ['meters-ch'] }): Promise<[Emulator, FakeHost]> {
+async function start(
+	config: Partial<WingConfig> = { disableMeterVariables: false, meterGroups: ['meters-ch'] },
+): Promise<[Emulator, FakeHost]> {
 	useIntegrationTimers()
 	const emu = await startEmulator()
 	emulator = emu
@@ -40,11 +42,26 @@ const oscStayedOk = (fake: FakeHost): boolean => {
 	return fake.statusHistory.slice(first).every((s) => s.status === InstanceStatus.Ok)
 }
 
-it('opens no meter connection and defines no meter variables without meter groups', async () => {
-	const [, fake] = await start({})
+it('opens no meter connection and defines no meter variables while meter variables are off', async () => {
+	const [, fake] = await start({ disableMeterVariables: true })
 	await fake.advance(2_000)
 	expect(logged('meters:connect')).toBe(0)
 	expect(Object.keys(fake.variableDefinitions).filter((id) => id.includes('_meter_'))).toEqual([])
+})
+
+it('opens no meter connection with no meter group selected', async () => {
+	const [, fake] = await start({ disableMeterVariables: false, meterGroups: [] })
+	await fake.advance(2_000)
+	expect(logged('meters:connect')).toBe(0)
+	expect(Object.keys(fake.variableDefinitions).filter((id) => id.includes('_meter_'))).toEqual([])
+})
+
+it('meters every strip type with the default config', async () => {
+	const [emu, fake] = await start({ disableMeterVariables: undefined, meterGroups: undefined })
+	expect(fake.variableDefinitions.ch40_meter_out_l).toBeDefined()
+	expect(fake.variableDefinitions.mtx8_meter_out_r).toBeDefined()
+	emu.setMeter('mtx', 8, { outputRight: -6 })
+	await fake.until(() => fake.variables.mtx8_meter_out_r === -6)
 })
 
 it('shows a level set on the console in the channel meter variable, rounded', async () => {
@@ -134,6 +151,7 @@ it('closes the meter connection when the module stops and asks for nothing after
 
 it('streams aux, bus, main and matrix meters into their variables from one request', async () => {
 	const [emu, fake] = await start({
+		disableMeterVariables: false,
 		meterGroups: ['meters-ch', 'meters-aux', 'meters-bus', 'meters-main', 'meters-mtx'],
 	})
 	emu.setMeter('aux', 8, { outputRight: -3 })

@@ -2,7 +2,7 @@ import dgram from 'node:dgram'
 import { EventEmitter } from 'node:events'
 import net from 'node:net'
 import { createModuleLogger, type CompanionVariableValues } from '@companion-module/base'
-import type { MeterPlan } from '../meters/plan.js'
+import { meterPlanOf, mergeMeterStrips, type MeterPlan, type MeterStrip } from '../meters/plan.js'
 import {
 	METER_FLOOR_DB,
 	METER_REPORT_ID,
@@ -28,7 +28,6 @@ export interface MeterHandlerOptions {
 	host: string
 	/** The console's native TCP port. */
 	port: number
-	plan: MeterPlan
 	/** The shortest time between two `update-variables` events, in ms. */
 	updateRate: number
 }
@@ -36,14 +35,16 @@ export interface MeterHandlerOptions {
 type State = 'idle' | 'connecting' | 'streaming' | 'waiting' | 'destroyed'
 
 /**
- * Keeps a Meter Stream to the console: a TCP connection that asks for the plan's meters and a UDP socket that
- * receives them. Reconnects with backoff when the stream is lost.
+ * Keeps a Meter Stream to the console while any requester asks for meters: a TCP connection that asks for the union
+ * of the requested strips and a UDP socket that receives them. Reconnects with backoff when the stream is lost.
  *
- * Emits `update-variables` with the meter variables that changed, at most once per update interval. When the stream
- * is lost or a connection attempt fails, every meter variable is set to the floor at once.
+ * Emits `update-variables` with the meter variables of the requested strips that changed, at most once per update
+ * interval. When the stream is lost or a connection attempt fails, every requested meter is set to the floor at once.
  */
 export class MeterHandler extends EventEmitter {
 	private readonly options: MeterHandlerOptions
+	private readonly requests = new Map<string, readonly MeterStrip[]>()
+	private plan: MeterPlan = meterPlanOf([])
 	private state: State = 'idle'
 	private tcp: net.Socket | undefined
 	private udp: dgram.Socket | undefined
@@ -71,9 +72,21 @@ export class MeterHandler extends EventEmitter {
 		this.options = options
 	}
 
-	/** Opens the stream. Does nothing unless the handler is new. */
-	start(): void {
-		if (this.state === 'idle') this.connect()
+	/**
+	 * Sets the strips one requester needs, replacing its earlier request; an empty list withdraws it. The stream opens
+	 * while the union of all requests has a strip, closes when it has none, and starts over on a new connection when
+	 * the union changes.
+	 */
+	request(requester: string, strips: readonly MeterStrip[]): void {
+		if (strips.length > 0) this.requests.set(requester, strips)
+		else this.requests.delete(requester)
+		const plan = meterPlanOf(mergeMeterStrips(this.requests.values()))
+		if (this.state === 'destroyed' || plan.requestBody.join() === this.plan.requestBody.join()) return
+		this.plan = plan
+		for (const id of this.emitted.keys()) if (!plan.variableIds.includes(id)) this.emitted.delete(id)
+		if (this.state === 'waiting' && plan.strips.length > 0) return
+		this.stop()
+		if (plan.strips.length > 0) this.connect()
 	}
 
 	/** Reconnects at once if the handler is waiting to retry; otherwise does nothing. */
@@ -87,17 +100,22 @@ export class MeterHandler extends EventEmitter {
 
 	/** Closes both sockets and clears every timer, without emitting. Safe to call more than once. */
 	destroy(): void {
+		this.stop()
 		this.state = 'destroyed'
+	}
+
+	private stop(): void {
 		this.closeSockets()
 		clearTimeout(this.retryTimer)
 		clearTimeout(this.throttle)
 		this.retryTimer = undefined
 		this.throttle = undefined
 		this.latestFrame = undefined
+		this.state = 'idle'
 	}
 
 	private connect(): void {
-		const { host, port, plan } = this.options
+		const { host, port } = this.options
 		this.state = 'connecting'
 		this.droppedLogged = false
 
@@ -115,7 +133,7 @@ export class MeterHandler extends EventEmitter {
 			)
 			tcp.on('connect', () => {
 				tcp.write(encodePortDeclaration(udp.address().port))
-				tcp.write(encodeMeterRequest(METER_REPORT_ID, plan))
+				tcp.write(encodeMeterRequest(METER_REPORT_ID, this.plan))
 				this.renewTimer = setInterval(() => tcp.write(encodeRenewal(METER_REPORT_ID)), RENEW_INTERVAL_MS)
 				clearTimeout(this.watchdog)
 				this.lastPacketAt = Date.now()
@@ -143,7 +161,7 @@ export class MeterHandler extends EventEmitter {
 
 	private receive(packet: Buffer, from: string): void {
 		if (this.state !== 'connecting' && this.state !== 'streaming') return
-		const values = parseMeterPacket(packet, METER_REPORT_ID, this.options.plan)
+		const values = parseMeterPacket(packet, METER_REPORT_ID, this.plan)
 		if (!values) {
 			if (!this.droppedLogged) {
 				this.droppedLogged = true
@@ -191,7 +209,7 @@ export class MeterHandler extends EventEmitter {
 	private emitChanged(values: readonly number[]): void {
 		const changed: CompanionVariableValues = {}
 		let any = false
-		this.options.plan.variableIds.forEach((id, i) => {
+		this.plan.variableIds.forEach((id, i) => {
 			if (this.emitted.get(id) === values[i]) return
 			this.emitted.set(id, values[i])
 			changed[id] = values[i]
@@ -202,11 +220,8 @@ export class MeterHandler extends EventEmitter {
 
 	private lose(reason: string): void {
 		if (this.state !== 'connecting' && this.state !== 'streaming') return
-		this.closeSockets()
-		clearTimeout(this.throttle)
-		this.throttle = undefined
-		this.latestFrame = undefined
-		this.emitChanged(this.options.plan.variableIds.map(() => METER_FLOOR_DB))
+		this.stop()
+		this.emitChanged(this.plan.variableIds.map(() => METER_FLOOR_DB))
 		if (!this.outage) {
 			this.outage = true
 			const what = this.everStreamed ? 'stopped' : 'could not start'
