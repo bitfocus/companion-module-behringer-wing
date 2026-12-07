@@ -229,7 +229,7 @@ export class WingState {
 	}
 }
 
-export class WingSubscriptions {
+export class FeedbackPaths {
 	private readonly data: Map<string, Map<string, FeedbackId>>
 	private readonly pollData: Set<string>
 
@@ -246,11 +246,8 @@ export class WingSubscriptions {
 			return []
 		}
 	}
-	/**
-	 * Subscribe a feedback instance to a path.
-	 * @returns true if the feedback instance was not yet subscribed to this path
-	 */
-	public subscribe(path: string, feedbackId: string, type: FeedbackId): boolean {
+	/** @returns true if the feedback instance did not have this path yet */
+	public add(path: string, feedbackId: string, type: FeedbackId): boolean {
 		let entries = this.data.get(path)
 		if (!entries) {
 			entries = new Map()
@@ -260,7 +257,7 @@ export class WingSubscriptions {
 		entries.set(feedbackId, type)
 		return isNew
 	}
-	public unsubscribe(path: string, feedbackId: string): void {
+	public remove(path: string, feedbackId: string): void {
 		const entries = this.data.get(path)
 		if (entries) {
 			entries.delete(feedbackId)
@@ -273,10 +270,10 @@ export class WingSubscriptions {
 	public getNeededPaths(): string[] {
 		return [...new Set([...this.data.keys(), ...this.pollData])]
 	}
-	public subscribePoll(path: string): void {
+	public addPoll(path: string): void {
 		this.pollData.add(path)
 	}
-	public unsubscribePoll(path: string): void {
+	public removePoll(path: string): void {
 		this.pollData.delete(path)
 	}
 }

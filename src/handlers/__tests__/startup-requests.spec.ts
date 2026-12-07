@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import { StartupRequests } from '../startup-requests.js'
 import { getDeskModel } from '../../models/index.js'
 import { getAllVariables, type VariableGroup } from '../../variables/index.js'
-import { createLogger } from './helpers.js'
 
 const model = getDeskModel()
 
@@ -15,7 +14,7 @@ describe('startup requests', () => {
 	beforeEach(() => {
 		vi.useFakeTimers()
 		send = vi.fn(async () => {})
-		requests = new StartupRequests(send, createLogger())
+		requests = new StartupRequests(send)
 	})
 
 	afterEach(() => {

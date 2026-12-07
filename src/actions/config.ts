@@ -1,3 +1,4 @@
+import { createModuleLogger } from '@companion-module/base'
 import type { CompanionActionDefinitions } from '@companion-module/base'
 import type { ActionSchema } from '../types.js'
 import type { DeskContext } from '../desk-context.js'
@@ -20,6 +21,8 @@ import {
 	GetNumberField,
 } from '../choices/common.js'
 import type { FadeOptions } from '../choices/fades.js'
+
+const logger = createModuleLogger('Actions')
 
 export enum ConfigActions {
 	// Solo
@@ -194,7 +197,7 @@ export function createConfigurationActions(desk: DeskContext): CompanionActionDe
 			path: (event) => {
 				const dest = ActionUtil.getStringWithVariables(event, 'dest')
 				const cmd = ActionUtil.getTalkbackAssignCommand(ActionUtil.getStringWithVariables(event, 'tb'), dest)
-				if (cmd === undefined) desk.logger?.warn(`${dest || 'No destination'} has no talkback assign, action skipped`)
+				if (cmd === undefined) logger.warn(`${dest || 'No destination'} has no talkback assign, action skipped`)
 				return cmd
 			},
 			value: num('assign'),

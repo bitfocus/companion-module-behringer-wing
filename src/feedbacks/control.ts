@@ -19,14 +19,13 @@ export type ControlFeedbackSchemas = {
 
 export function createControlFeedbacks(desk: DeskContext): CompanionFeedbackDefinitions<ControlFeedbackSchemas> {
 	const ctx = getFeedbackContext(desk)
-	const { state } = ctx
 	const model = desk.model
 	const selectableStrips = [
-		...state.namedChoices.channels,
-		...state.namedChoices.auxes,
-		...state.namedChoices.busses,
-		...state.namedChoices.mains,
-		...state.namedChoices.matrices,
+		...ctx.state.namedChoices.channels,
+		...ctx.state.namedChoices.auxes,
+		...ctx.state.namedChoices.busses,
+		...ctx.state.namedChoices.mains,
+		...ctx.state.namedChoices.matrices,
 	]
 
 	return {
@@ -40,19 +39,19 @@ export function createControlFeedbacks(desk: DeskContext): CompanionFeedbackDefi
 			],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			resolve: (event) => atPath(ControlCommands.GpioReadState(ActionUtil.getNumberWithVariables(event, 'sel'))),
-			callback: (event, cmd) => stateMatchesNumberOption(state, event, cmd, 'state'),
+			callback: (event, cmd) => stateMatchesNumberOption(ctx.state, event, cmd, 'state'),
 		}),
 		[FeedbackId.ActiveScene]: createFeedback(ctx, {
 			type: 'boolean',
 			name: 'Active Scene',
 			description: 'React to the currently active scene',
-			options: [GetDropdown('Scene', 'scene', state.namedChoices.scenes)],
+			options: [GetDropdown('Scene', 'scene', ctx.state.namedChoices.scenes)],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			resolve: () => atPath(Library.activeSceneIndex),
 			callback: (event, cmd) => {
 				const sceneName = ActionUtil.getStringWithVariables(event, 'scene')
-				const sceneNumber = state.sceneNameToIdMap.get(sceneName) ?? 0
-				const currentSceneNumber = StateUtil.getNumberFromState(cmd, state)
+				const sceneNumber = ctx.state.sceneNameToIdMap.get(sceneName) ?? 0
+				const currentSceneNumber = StateUtil.getNumberFromState(cmd, ctx.state)
 				return typeof currentSceneNumber === 'number' && currentSceneNumber === sceneNumber
 			},
 		}),
@@ -66,11 +65,11 @@ export function createControlFeedbacks(desk: DeskContext): CompanionFeedbackDefi
 					'channel',
 					[
 						{ id: 'off', label: 'Off' },
-						...state.namedChoices.channels,
-						...state.namedChoices.auxes,
-						...state.namedChoices.busses,
-						...state.namedChoices.mains,
-						...state.namedChoices.matrices,
+						...ctx.state.namedChoices.channels,
+						...ctx.state.namedChoices.auxes,
+						...ctx.state.namedChoices.busses,
+						...ctx.state.namedChoices.mains,
+						...ctx.state.namedChoices.matrices,
 					],
 					'off',
 				),
@@ -80,7 +79,7 @@ export function createControlFeedbacks(desk: DeskContext): CompanionFeedbackDefi
 			callback: (event, cmd) => {
 				const channel = ActionUtil.getStringWithVariables(event, 'channel')
 				const channelIndex = ActionUtil.getStripIndexFromString(model, channel)
-				const currentSelectedIndex = StateUtil.getNumberFromState(cmd, state)
+				const currentSelectedIndex = StateUtil.getNumberFromState(cmd, ctx.state)
 				return currentSelectedIndex === channelIndex
 			},
 		}),
@@ -92,7 +91,7 @@ export function createControlFeedbacks(desk: DeskContext): CompanionFeedbackDefi
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			resolve: () => atPath(Desk.selectedIndex),
 			callback: (event, cmd) => {
-				const selected = state.get(cmd)?.[0]
+				const selected = ctx.state.get(cmd)?.[0]
 				if (!selected) return false
 				const channel = ActionUtil.getStringWithVariables(event, 'channel')
 				return ActionUtil.getStripIndexFromSelidx(selected) === ActionUtil.getStripIndexFromString(model, channel)

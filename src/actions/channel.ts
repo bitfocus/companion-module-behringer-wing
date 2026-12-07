@@ -30,7 +30,7 @@ export function createChannelActions(desk: DeskContext): CompanionActionDefiniti
 				GetDropdown('Channel', 'channel', namedChoices.channels),
 				GetDropdown('Filter', 'filter', getFilterModelOptions()),
 			],
-			path: stripParam('filterModel', desk.logger, 'channel'),
+			path: stripParam('filterModel', 'channel'),
 			value: str('filter'),
 		}),
 		[ChannelActions.SetChannelEqType]: setter(send, {
@@ -40,7 +40,7 @@ export function createChannelActions(desk: DeskContext): CompanionActionDefiniti
 				GetDropdown('Channel', 'channel', namedChoices.channels),
 				GetDropdown('EQ Model', 'model', EqModelChoice),
 			],
-			path: stripParam('eqModel', desk.logger, 'channel'),
+			path: stripParam('eqModel', 'channel'),
 			value: str('model'),
 		}),
 		[ChannelActions.SetChannelProcessOrder]: setter(send, {
@@ -50,7 +50,7 @@ export function createChannelActions(desk: DeskContext): CompanionActionDefiniti
 				GetDropdown('Channel', 'channel', namedChoices.channels),
 				GetDropdown('Order', 'order', getChannelProcessOrderChoices()),
 			],
-			path: stripParam('processOrder', desk.logger, 'channel'),
+			path: stripParam('processOrder', 'channel'),
 			value: str('order'),
 		}),
 	}

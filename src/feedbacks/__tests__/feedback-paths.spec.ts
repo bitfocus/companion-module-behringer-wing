@@ -4,7 +4,7 @@ import { FeedbackId } from '../utils.js'
 import { createFakeInstance, type FakeInstance } from '../../__tests__/mock/instance.js'
 import { getFeedback } from './helpers.js'
 
-describe('feedback subscriptions', () => {
+describe('feedback paths', () => {
 	let fake: FakeInstance
 
 	beforeEach(() => {
@@ -22,16 +22,16 @@ describe('feedback subscriptions', () => {
 		expect(fake.ensureLoaded).toHaveBeenCalledTimes(2)
 
 		await fb.unsubscribe({ dim: 1 }, 'a')
-		expect(fake.subscriptions.getFeedbacks('/cfg/solo/$dim')).toEqual([FeedbackId.SoloDim])
+		expect(fake.feedbackPaths.getFeedbacks('/cfg/solo/$dim')).toEqual([FeedbackId.SoloDim])
 
 		await fb.unsubscribe({ dim: 0 }, 'b')
-		expect(fake.subscriptions.getFeedbacks('/cfg/solo/$dim')).toEqual([])
+		expect(fake.feedbackPaths.getFeedbacks('/cfg/solo/$dim')).toEqual([])
 	})
 
 	it('lists different feedback types watching the same path once each', async () => {
 		await getFeedback(fake, FeedbackId.Mute).run({ sel: '/ch/1', mute: 1 }, null, 'a')
 		await getFeedback(fake, FeedbackId.Mute).run({ sel: '/ch/1', mute: 0 }, null, 'b')
-		expect(fake.subscriptions.getFeedbacks('/ch/1/mute')).toEqual([FeedbackId.Mute])
+		expect(fake.feedbackPaths.getFeedbacks('/ch/1/mute')).toEqual([FeedbackId.Mute])
 	})
 
 	it('keeps paths shared by the old and new options when options change', async () => {
@@ -39,8 +39,8 @@ describe('feedback subscriptions', () => {
 		await fb.run({ insert: 'pre', sel: '/ch/1', on: 1 })
 		await fb.run({ insert: 'post', sel: '/ch/1', on: 0 }, { insert: 'pre', sel: '/ch/1', on: 1 })
 
-		expect(fake.subscriptions.getFeedbacks('/ch/1/preins/on')).toEqual([FeedbackId.InsertOn])
-		expect(fake.subscriptions.getFeedbacks('/ch/1/postins/on')).toEqual([FeedbackId.InsertOn])
+		expect(fake.feedbackPaths.getFeedbacks('/ch/1/preins/on')).toEqual([FeedbackId.InsertOn])
+		expect(fake.feedbackPaths.getFeedbacks('/ch/1/postins/on')).toEqual([FeedbackId.InsertOn])
 		expect(fake.ensureLoaded).toHaveBeenCalledTimes(2)
 	})
 
@@ -48,8 +48,8 @@ describe('feedback subscriptions', () => {
 		const fb = getFeedback(fake, FeedbackId.InsertOn)
 		await fb.run({ insert: 'both', sel: '/mtx/2', on: 1 })
 		await fb.unsubscribe({ insert: 'both', sel: '/mtx/2', on: 1 })
-		expect(fake.subscriptions.getFeedbacks('/mtx/2/preins/on')).toEqual([])
-		expect(fake.subscriptions.getFeedbacks('/mtx/2/postins/on')).toEqual([])
+		expect(fake.feedbackPaths.getFeedbacks('/mtx/2/preins/on')).toEqual([])
+		expect(fake.feedbackPaths.getFeedbacks('/mtx/2/postins/on')).toEqual([])
 	})
 
 	it('requests a path again after it was unsubscribed and re-added', async () => {
@@ -65,6 +65,6 @@ describe('feedback subscriptions', () => {
 		await fb.run({ tb: 'A', on: 1 }, null, 'a')
 		await fb.run({ tb: 'A', on: 1 }, null, 'b')
 		await fb.run({ tb: 'B', on: 1 }, { tb: 'A', on: 1 }, 'a')
-		expect(fake.subscriptions.getFeedbacks('/cfg/talk/A/$on')).toEqual([FeedbackId.Talkback])
+		expect(fake.feedbackPaths.getFeedbacks('/cfg/talk/A/$on')).toEqual([FeedbackId.Talkback])
 	})
 })

@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { captureLogs } from '../../__tests__/log-capture.js'
 import { FeedbackId } from '../utils.js'
 import { createFakeInstance, type FakeInstance } from '../../__tests__/mock/instance.js'
 import { getFeedback } from './helpers.js'
+
+const logs = captureLogs()
 
 describe.each([
 	[FeedbackId.SendPanLink, 'plink', 'link', 'pan link'],
@@ -18,7 +21,7 @@ describe.each([
 		['/aux/8', '/mtx/3', `/aux/8/send/MX3/${leaf}`],
 	])('subscribes %s -> %s to %s', async (src, dest, path) => {
 		await getFeedback(fake, id).run({ src, dest, [option]: '1' })
-		expect(fake.subscriptions.getFeedbacks(path)).toEqual([id])
+		expect(fake.feedbackPaths.getFeedbacks(path)).toEqual([id])
 		expect(fake.ensureLoaded).toHaveBeenCalledWith(path)
 	})
 
@@ -37,7 +40,7 @@ describe.each([
 		const invalid = { src: '/bus/1', dest: '/main/2', [option]: '0' }
 		expect(await getFeedback(fake, id).run(invalid)).toBe(false)
 		expect(fake.ensureLoaded).not.toHaveBeenCalled()
-		expect(fake.logger.warn).toHaveBeenCalledWith(`Send Bus 1 → Main 2 skipped: it has no ${name}`)
+		expect(logs.warn).toHaveBeenCalledWith(`Send Bus 1 → Main 2 skipped: it has no ${name}`)
 	})
 })
 

@@ -5,8 +5,10 @@ import PQueue from 'p-queue'
 import type { OscMessage } from 'osc'
 import type osc from 'osc'
 import debounceFn, { type DebouncedFunction } from 'debounce-fn'
-import type { ModuleLogger } from '@companion-module/base'
+import { createModuleLogger } from '@companion-module/base'
 import { match, resolve, type StripParam } from '../paths/index.js'
+
+const logger = createModuleLogger('State')
 
 const PLAIN_TWIN: Partial<Record<StripParam, StripParam>> = { effectiveFader: 'fader', effectiveMute: 'mute' }
 
@@ -28,7 +30,6 @@ interface InFlightRequest {
  */
 export class StateHandler extends EventEmitter {
 	private model: ModelSpec
-	private logger: ModuleLogger | undefined
 	state?: WingState
 
 	private inFlightRequests = new Map<string, InFlightRequest>()
@@ -49,12 +50,10 @@ export class StateHandler extends EventEmitter {
 	/**
 	 * Create a new StateHandler.
 	 * @param model Model specification for the device.
-	 * @param logger Optional logger for debug output.
 	 */
-	constructor(model: ModelSpec, logger?: ModuleLogger) {
+	constructor(model: ModelSpec) {
 		super()
 		this.model = model
-		this.logger = logger
 		this.state = new WingState(model)
 
 		this.debounceUpdateCompanion = debounceFn(this.updateCompanionWithState.bind(this), {
@@ -66,7 +65,7 @@ export class StateHandler extends EventEmitter {
 	}
 
 	private updateCompanionWithState(): void {
-		this.logger?.debug('Triggering Companion update from changed state')
+		logger.debug('Triggering Companion update from changed state')
 		this.state?.updateNames(this.model)
 		this.emit('update')
 	}
@@ -104,7 +103,7 @@ export class StateHandler extends EventEmitter {
 				}
 
 				if (!mapsEqual(this.state!.sceneNameToIdMap, newSceneNameToIdMap)) {
-					this.logger?.info('Updating scene map')
+					logger.info('Updating scene map')
 					this.state!.namedChoices.scenes = newScenes
 					this.state!.sceneNameToIdMap = newSceneNameToIdMap
 					return true
@@ -129,13 +128,13 @@ export class StateHandler extends EventEmitter {
 			if (nodeData?.includes('=')) this.nodeDataWaiters.get(address)?.forEach((settle) => settle(nodeData))
 			this.state?.set(address, value)
 			if (inFlight) {
-				this.logger?.debug(`Received answer for request ${address}`)
+				logger.debug(`Received answer for request ${address}`)
 				this.inFlightRequests.delete(address)
 				inFlight.settle(true)
 			}
 
 			const stringValue = value[0].value
-			this.logger?.debug(`State updated for ${address}: ${stringValue}`)
+			logger.debug(`State updated for ${address}: ${stringValue}`)
 
 			const hadStructuralChange = this.updateLists(msg)
 			if (!inFlight && hadStructuralChange) {
@@ -236,12 +235,12 @@ export class StateHandler extends EventEmitter {
 			const request = await this.requestQueue.add(async () => {
 				const inFlight = this.inFlightRequests.get(path)
 				if (inFlight) {
-					this.logger?.debug(`Request already in flight for ${path}, skipping`)
+					logger.debug(`Request already in flight for ${path}, skipping`)
 					// Waiting outside the queue keeps a duplicate from holding a slot or timing out on its own
 					return inFlight
 				}
 
-				this.logger?.debug(`Requesting ${path}`)
+				logger.debug(`Requesting ${path}`)
 				let settle: (answered: boolean) => void = () => {}
 				const answered = new Promise<boolean>((resolve) => (settle = resolve))
 				const ownRequest = { settle, answered }
@@ -256,7 +255,7 @@ export class StateHandler extends EventEmitter {
 			this.inFlightRequests.get(path)?.settle(false)
 			this.inFlightRequests.delete(path)
 			this.emit('request-failed', path)
-			this.logger?.warn(`Request failed for ${path} after timeout (${e})`)
+			logger.warn(`Request failed for ${path} after timeout (${e})`)
 			return false
 		}
 	}
@@ -275,7 +274,7 @@ export class StateHandler extends EventEmitter {
 		this.regets.forEach((reget) => clearTimeout(reget.timer))
 		this.regets.clear()
 		this.state = new WingState(this.model)
-		this.logger?.debug('State cleared')
+		logger.debug('State cleared')
 	}
 
 	/**

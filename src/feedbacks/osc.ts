@@ -61,7 +61,6 @@ export type OscFeedbackSchemas = {
 
 export function createOscFeedbacks(desk: DeskContext): CompanionFeedbackDefinitions<OscFeedbackSchemas> {
 	const ctx = getFeedbackContext(desk)
-	const { state } = ctx
 
 	const resolve = (event: CompanionFeedbackInfo<Partial<OscPath>>): Resolved<string> => {
 		const { path, warning } = ActionUtil.getOscPath(event)
@@ -96,7 +95,7 @@ export function createOscFeedbacks(desk: DeskContext): CompanionFeedbackDefiniti
 			resolve,
 			callback: (event, path) =>
 				oscValueMatches(
-					StateUtil.getOscValue(path, state),
+					StateUtil.getOscValue(path, ctx.state),
 					ActionUtil.getStringWithVariables(event, 'comparison'),
 					ActionUtil.getStringWithVariables(event, 'value'),
 				),
@@ -108,7 +107,7 @@ export function createOscFeedbacks(desk: DeskContext): CompanionFeedbackDefiniti
 			options: [pathField],
 			resolve,
 			callback: (_event, path) => {
-				const value = StateUtil.getOscValue(path, state)
+				const value = StateUtil.getOscValue(path, ctx.state)
 				return value.number ?? value.text ?? null
 			},
 		}),

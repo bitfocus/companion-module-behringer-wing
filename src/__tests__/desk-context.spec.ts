@@ -20,7 +20,6 @@ describe('desk context', () => {
 		const model = getDeskModel()
 		const source = {
 			model,
-			logger: undefined,
 			stateHandler: new StateHandler(model),
 			session: createSession(),
 			get transitions() {
@@ -46,11 +45,11 @@ describe('desk context', () => {
 		expect(desk.state.get('/ch/1/fdr')).toBeUndefined()
 	})
 
-	it('reads the subscriptions of the current session', () => {
+	it('reads the feedback paths of the current session', () => {
 		const { source, desk } = createDesk()
 		source.session = createSession()
 
-		expect(desk.subscriptions).toBe(source.session.subscriptions)
+		expect(desk.feedbackPaths).toBe(source.session.feedbackPaths)
 	})
 
 	it('passes the request argument on to the state handler', () => {

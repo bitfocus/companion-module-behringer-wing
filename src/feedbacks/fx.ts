@@ -24,7 +24,6 @@ export function createFxFeedbacks(
 	tapTempo: TapTempo,
 ): CompanionFeedbackDefinitions<FxFeedbackSchemas> {
 	const ctx = getFeedbackContext(desk)
-	const { state } = ctx
 	const slotOf = (event: ActionUtil.WithOptions<Partial<FxSlot>>) => ActionUtil.getNumberWithVariables(event, 'fx')
 
 	const tempo = createFeedback<Partial<FxSlot>, FxTarget>(ctx, {
@@ -44,9 +43,9 @@ export function createFxFeedbacks(
 				const previous = slotOf({ ...event, options: event.previousOptions })
 				if (previous !== fx) tapTempo.release(previous, event.id)
 			}
-			const model = StateUtil.getStringFromState(modelPath, state)
+			const model = StateUtil.getStringFromState(modelPath, ctx.state)
 			const hasDelay = model !== undefined && DELAY_TIME_RANGES.has(model)
-			const time = hasDelay ? StateUtil.getNumberFromState(timePath, state) : undefined
+			const time = hasDelay ? StateUtil.getNumberFromState(timePath, ctx.state) : undefined
 			return tapTempo.isOn(fx, event.id, time)
 		},
 	})

@@ -1,6 +1,6 @@
 import { vi, type Mock } from 'vitest'
 import type { CompanionActionEvent, CompanionFeedbackInfo, CompanionOptionValues } from '@companion-module/base'
-import { WingState, WingSubscriptions } from '../../state/index.js'
+import { WingState, FeedbackPaths } from '../../state/index.js'
 import { WingTransitions } from '../../handlers/transitions.js'
 import { FeedbackId } from '../../feedbacks/utils.js'
 import { TapTempo } from '../../handlers/tap-tempo.js'
@@ -10,11 +10,10 @@ import type { ModelSpec, WingModel } from '../../models/types.js'
 import type { DeskContext } from '../../desk-context.js'
 import type { ActionHooks } from '../../actions/index.js'
 import type { FeedbackHooks } from '../../feedbacks/index.js'
-import type { FakeLogger } from '../../handlers/__tests__/helpers.js'
 
 /**
  * A stand-in for the module instance with only the parts actions, feedbacks and presets use.
- * State and subscriptions are real, so tests can seed desk values and inspect subscriptions.
+ * State and feedback paths are real, so tests can seed desk values and inspect the feedback paths.
  * Everything sent to the desk is recorded in `sent` instead of going over the network.
  */
 export interface SentCommand {
@@ -31,7 +30,7 @@ export interface FakeInstance {
 	checkFeedbacksById: Mock<(...ids: string[]) => void>
 	model: ModelSpec
 	state: WingState
-	subscriptions: WingSubscriptions
+	feedbackPaths: FeedbackPaths
 	/** Starts as for a fresh connection to a console of the fake's model */
 	connectionStatus: ConnectionStatus
 	/** Every command sent to the desk, in order; `sendCommand.mock.calls` also has the prefer-float flag */
@@ -42,15 +41,15 @@ export interface FakeInstance {
 	getAndWait: Mock<(path: string) => Promise<boolean>>
 	/** Resolves undefined, as if the console did not answer */
 	get: Mock<(path: string) => Promise<string | undefined>>
-	logger: FakeLogger
 	/** Seed a desk value, as if the console had reported it */
 	setDesk: (path: string, value: number | string) => void
+	clearState: () => void
 }
 
 export function createFakeInstance(modelId?: WingModel): FakeInstance {
 	const model = getDeskModel(modelId)
-	const state = new WingState(model)
-	const subscriptions = new WingSubscriptions()
+	let state = new WingState(model)
+	const feedbackPaths = new FeedbackPaths()
 	const sent: SentCommand[] = []
 
 	const sendCommand = vi.fn(async (path: string, value?: number | string, _preferFloat?: boolean): Promise<void> => {
@@ -59,16 +58,16 @@ export function createFakeInstance(modelId?: WingModel): FakeInstance {
 	const ensureLoaded = vi.fn<(path: string, arg?: string | number) => void>()
 	const getAndWait = vi.fn<(path: string) => Promise<boolean>>(async () => true)
 	const get = vi.fn<(path: string) => Promise<string | undefined>>(async () => undefined)
-	const logger: FakeLogger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 
 	const checkFeedbacks = vi.fn<(...ids: string[]) => void>()
 	const checkFeedbacksById = vi.fn<(...ids: string[]) => void>()
-	const transitions = new WingTransitions({ send: sendCommand, logger }, () => checkFeedbacks(FeedbackId.FadeRunning))
+	const transitions = new WingTransitions({ send: sendCommand }, () => checkFeedbacks(FeedbackId.FadeRunning))
 	const desk: DeskContext = {
 		model,
-		logger,
-		state,
-		subscriptions,
+		get state() {
+			return state
+		},
+		feedbackPaths,
 		transitions,
 		send: sendCommand,
 		get,
@@ -96,16 +95,20 @@ export function createFakeInstance(modelId?: WingModel): FakeInstance {
 		checkFeedbacks,
 		checkFeedbacksById,
 		model,
-		state,
-		subscriptions,
+		get state() {
+			return state
+		},
+		feedbackPaths,
 		connectionStatus,
 		sent,
 		sendCommand,
 		ensureLoaded,
 		getAndWait,
 		get,
-		logger,
 		setDesk,
+		clearState: () => {
+			state = new WingState(model)
+		},
 	}
 }
 

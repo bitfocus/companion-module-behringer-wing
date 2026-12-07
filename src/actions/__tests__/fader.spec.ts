@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { captureLogs } from '../../__tests__/log-capture.js'
 import { CommonActions } from '../common.js'
 import { MatrixActions } from '../matrix.js'
 import { WingModel } from '../../models/types.js'
 import { instant, setupActions, type ActionHarness } from './helpers.js'
+
+const logs = captureLogs()
 
 describe('Fader actions', () => {
 	let h: ActionHarness
@@ -166,7 +169,7 @@ describe('Fader actions', () => {
 			h.fake.setDesk(path, -10)
 			await h.run(actionId, { ...options, ...instant })
 			expect(h.fake.sent).toEqual([])
-			expect(h.fake.logger.warn).toHaveBeenCalledExactlyOnceWith(`${name} skipped: nothing stored for ${path}`)
+			expect(logs.warn).toHaveBeenCalledExactlyOnceWith(`${name} skipped: nothing stored for ${path}`)
 		})
 	})
 })

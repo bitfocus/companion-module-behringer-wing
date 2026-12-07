@@ -1,5 +1,5 @@
 import type { CompanionActionDefinitions } from '@companion-module/base'
-import { Regex } from '@companion-module/base'
+import { Regex, createModuleLogger } from '@companion-module/base'
 import type { ActionSchema } from '../types.js'
 import type { DeskContext } from '../desk-context.js'
 import { ControlCommands, Desk, Library, Lights } from '../commands/control.js'
@@ -11,6 +11,8 @@ import { FadeDurationChoice, type FadeOptions } from '../choices/fades.js'
 import * as ActionUtil from './utils.js'
 import { num, setter, str } from './factories.js'
 import { GetDropdown, GetNumberField, GetOnOffToggleDropdown } from '../choices/common.js'
+
+const logger = createModuleLogger('Actions')
 
 export enum OtherActionId {
 	RecallSceneByName = 'recall-scene-by-name',
@@ -60,13 +62,13 @@ export function createControlActions(desk: DeskContext): CompanionActionDefiniti
 				await send(Library.action, 'GO')
 			},
 			subscribe: () => {
-				desk.subscriptions.subscribePoll(Library.scenes)
+				desk.feedbackPaths.addPoll(Library.scenes)
 				ensureLoaded(Library.activeSceneIndex)
 				ensureLoaded(Library.node, '?')
 			},
 			optionsToMonitorForSubscribe: [],
 			unsubscribe: () => {
-				desk.subscriptions.unsubscribePoll(Library.scenes)
+				desk.feedbackPaths.removePoll(Library.scenes)
 			},
 		},
 		[OtherActionId.RecallSceneByNumber]: {
@@ -211,7 +213,7 @@ export function createControlActions(desk: DeskContext): CompanionActionDefiniti
 				const channel = ActionUtil.getStringWithVariables(event, 'channel')
 				const channelIndex = ActionUtil.getStripIndexFromString(model, channel)
 				if (channelIndex <= 0) {
-					desk.logger?.warn(`Set Selected skipped: ${channel || 'no selection'} is not a strip`)
+					logger.warn(`Set Selected skipped: ${channel || 'no selection'} is not a strip`)
 					return
 				}
 				await send(Desk.selectedIndex, channelIndex)

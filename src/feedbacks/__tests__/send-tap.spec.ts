@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { captureLogs } from '../../__tests__/log-capture.js'
 import { FeedbackId } from '../utils.js'
 import { createFakeInstance, type FakeInstance } from '../../__tests__/mock/instance.js'
 import { getFeedback, type FeedbackRunner } from './helpers.js'
+
+const logs = captureLogs()
 
 describe('Send Tap feedback', () => {
 	let fake: FakeInstance
@@ -30,7 +33,7 @@ describe('Send Tap feedback', () => {
 		['/main/1', '/mtx/2', '/main/1/send/MX2/pre'],
 	])('subscribes %s -> %s to %s', async (src, dest, path) => {
 		await fb.run({ src, dest, tap: 'PRE' })
-		expect(fake.subscriptions.getFeedbacks(path)).toEqual([FeedbackId.SendTap])
+		expect(fake.feedbackPaths.getFeedbacks(path)).toEqual([FeedbackId.SendTap])
 		expect(fake.ensureLoaded).toHaveBeenCalledWith(path)
 	})
 
@@ -66,9 +69,7 @@ describe('Send Tap feedback', () => {
 	it('is false and warns for a Group tap on a send with only a pre switch', async () => {
 		fake.state.set('/bus/1/send/MX2/pre', [{ type: 'i', value: 0 }])
 		expect(await fb.run({ src: '/bus/1', dest: '/mtx/2', tap: 'GRP' })).toBe(false)
-		expect(fake.logger.warn).toHaveBeenCalledWith(
-			'Send Bus 1 → Matrix 2 skipped: it has no Group tap, only Pre or Post',
-		)
+		expect(logs.warn).toHaveBeenCalledWith('Send Bus 1 → Matrix 2 skipped: it has no Group tap, only Pre or Post')
 	})
 
 	describe('with a Main source and a non-matrix destination', () => {
@@ -81,7 +82,7 @@ describe('Send Tap feedback', () => {
 
 		it('warns that there is no such send', async () => {
 			await fb.run(invalid)
-			expect(fake.logger.warn).toHaveBeenCalledWith('Send Main 1 → Bus 2 skipped: no such send')
+			expect(logs.warn).toHaveBeenCalledWith('Send Main 1 → Bus 2 skipped: no such send')
 		})
 	})
 })

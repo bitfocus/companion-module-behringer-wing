@@ -19,16 +19,15 @@ export type StoredFeedbackSchemas = {
 
 export function createStoredFeedbacks(desk: DeskContext): CompanionFeedbackDefinitions<StoredFeedbackSchemas> {
 	const ctx = getFeedbackContext(desk)
-	const { state } = ctx
 
-	const inputs = [...state.namedChoices.channels, ...state.namedChoices.auxes]
+	const inputs = [...ctx.state.namedChoices.channels, ...ctx.state.namedChoices.auxes]
 	const strips = [
-		...state.namedChoices.channels,
-		...state.namedChoices.auxes,
-		...state.namedChoices.busses,
-		...state.namedChoices.matrices,
-		...state.namedChoices.mains,
-		...state.namedChoices.dcas,
+		...ctx.state.namedChoices.channels,
+		...ctx.state.namedChoices.auxes,
+		...ctx.state.namedChoices.busses,
+		...ctx.state.namedChoices.matrices,
+		...ctx.state.namedChoices.mains,
+		...ctx.state.namedChoices.dcas,
 	]
 
 	// Must be the key the matching Store action saves under
@@ -82,14 +81,14 @@ export function createStoredFeedbacks(desk: DeskContext): CompanionFeedbackDefin
 			defaultStyle: { bgcolor: combineRgb(255, 128, 0), color: combineRgb(0, 0, 0) },
 			resolve: resolveStored,
 			callback: (_event, { path, osc }) => {
-				const stored = state.peekPressValue(path)
+				const stored = ctx.state.peekPressValue(path)
 				if (stored === undefined) return false
 				// Store OSC Value reads only numeric arguments; the strip Stores also parse text
 				if (osc) {
-					const live = StateUtil.getOscValue(path, state).number
+					const live = StateUtil.getOscValue(path, ctx.state).number
 					return live !== undefined && !sameNumber(live, stored)
 				}
-				const live = StateUtil.getNumberFromState(path, state)
+				const live = StateUtil.getNumberFromState(path, ctx.state)
 				return live !== undefined && !levelsEqual(live, stored)
 			},
 		}),

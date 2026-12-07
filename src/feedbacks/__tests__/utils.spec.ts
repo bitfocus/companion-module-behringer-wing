@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { captureLogs } from '../../__tests__/log-capture.js'
 import type { CompanionBooleanFeedbackDefinition, CompanionValueFeedbackDefinition } from '@companion-module/base'
 import { createFeedback, createValueFeedback, FeedbackId, getFeedbackContext, type Resolved } from '../utils.js'
 import { callbackContext, createFakeInstance, feedbackEvent, type FakeInstance } from '../../__tests__/mock/instance.js'
+
+const logs = captureLogs()
 
 type Options = { sel?: string }
 
@@ -48,7 +51,7 @@ describe('createFeedback with a resolver', () => {
 	it('subscribes the resolved paths and passes the target to the callback', async () => {
 		expect(await run(build(), { sel: '/ch/1' })).toBe(true)
 		expect(await run(build(), { sel: '/ch/2' }, null, 'feedback-2')).toBe(false)
-		expect(fake.subscriptions.getFeedbacks('/ch/1/mute')).toEqual([FeedbackId.Mute])
+		expect(fake.feedbackPaths.getFeedbacks('/ch/1/mute')).toEqual([FeedbackId.Mute])
 		expect(fake.ensureLoaded).toHaveBeenCalledWith('/ch/1/mute')
 	})
 
@@ -58,20 +61,20 @@ describe('createFeedback with a resolver', () => {
 		it('is false, subscribes nothing and warns', async () => {
 			expect(await run(build(), invalid)).toBe(false)
 			expect(fake.ensureLoaded).not.toHaveBeenCalled()
-			expect(fake.logger.warn).toHaveBeenCalledWith('No strip /bus/1')
+			expect(logs.warn).toHaveBeenCalledWith('No strip /bus/1')
 		})
 
 		it('warns once across repeated checks', async () => {
 			const definition = build()
 			await run(definition, invalid)
 			await run(definition, invalid)
-			expect(fake.logger.warn).toHaveBeenCalledTimes(1)
+			expect(logs.warn).toHaveBeenCalledTimes(1)
 		})
 
 		it('does not warn again after the definitions are rebuilt', async () => {
 			await run(build(), invalid)
 			await run(build(), invalid)
-			expect(fake.logger.warn).toHaveBeenCalledTimes(1)
+			expect(logs.warn).toHaveBeenCalledTimes(1)
 		})
 
 		it('warns again after unsubscribe and resubscribe', async () => {
@@ -79,15 +82,15 @@ describe('createFeedback with a resolver', () => {
 			await run(definition, invalid)
 			await unsubscribe(definition, invalid)
 			await run(definition, invalid)
-			expect(fake.logger.warn).toHaveBeenCalledTimes(2)
+			expect(logs.warn).toHaveBeenCalledTimes(2)
 		})
 
 		it('warns again when the warning changes', async () => {
 			const definition = build()
 			await run(definition, invalid)
 			await run(definition, { sel: '/bus/2' }, invalid)
-			expect(fake.logger.warn).toHaveBeenCalledTimes(2)
-			expect(fake.logger.warn).toHaveBeenLastCalledWith('No strip /bus/2')
+			expect(logs.warn).toHaveBeenCalledTimes(2)
+			expect(logs.warn).toHaveBeenLastCalledWith('No strip /bus/2')
 		})
 
 		it('warns again after the target resolved in between', async () => {
@@ -95,21 +98,21 @@ describe('createFeedback with a resolver', () => {
 			await run(definition, invalid)
 			await run(definition, { sel: '/ch/1' }, invalid)
 			await run(definition, invalid, { sel: '/ch/1' })
-			expect(fake.logger.warn).toHaveBeenCalledTimes(2)
+			expect(logs.warn).toHaveBeenCalledTimes(2)
 		})
 
 		it('warns once per feedback instance', async () => {
 			const definition = build()
 			await run(definition, invalid, null, 'feedback-1')
 			await run(definition, invalid, null, 'feedback-2')
-			expect(fake.logger.warn).toHaveBeenCalledTimes(2)
+			expect(logs.warn).toHaveBeenCalledTimes(2)
 		})
 
 		it('drops the old subscription when the options stop resolving', async () => {
 			const definition = build()
 			await run(definition, { sel: '/ch/1' })
 			await run(definition, invalid, { sel: '/ch/1' })
-			expect(fake.subscriptions.getFeedbacks('/ch/1/mute')).toEqual([])
+			expect(fake.feedbackPaths.getFeedbacks('/ch/1/mute')).toEqual([])
 		})
 	})
 

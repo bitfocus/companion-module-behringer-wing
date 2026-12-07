@@ -21,7 +21,6 @@ export type ConfigFeedbackSchemas = {
 
 export function createConfigurationFeedbacks(desk: DeskContext): CompanionFeedbackDefinitions<ConfigFeedbackSchemas> {
 	const ctx = getFeedbackContext(desk)
-	const { state } = ctx
 
 	return {
 		[FeedbackId.SoloDim]: createFeedback(ctx, {
@@ -31,7 +30,7 @@ export function createConfigurationFeedbacks(desk: DeskContext): CompanionFeedba
 			options: [GetDropdown('Dim', 'dim', [getIdLabelPair('1', 'On'), getIdLabelPair('0', 'Off')])],
 			defaultStyle: { bgcolor: combineRgb(255, 255, 0), color: combineRgb(0, 0, 0) },
 			resolve: () => atPath(Solo.dim),
-			callback: (event, cmd) => stateMatchesNumberOption(state, event, cmd, 'dim'),
+			callback: (event, cmd) => stateMatchesNumberOption(ctx.state, event, cmd, 'dim'),
 		}),
 		[FeedbackId.SoloMono]: createFeedback(ctx, {
 			type: 'boolean',
@@ -40,7 +39,7 @@ export function createConfigurationFeedbacks(desk: DeskContext): CompanionFeedba
 			options: [GetDropdown('Mono', 'mono', [getIdLabelPair('1', 'On'), getIdLabelPair('0', 'Off')])],
 			defaultStyle: { bgcolor: combineRgb(255, 255, 0), color: combineRgb(0, 0, 0) },
 			resolve: () => atPath(Solo.mono),
-			callback: (event, cmd) => stateMatchesNumberOption(state, event, cmd, 'mono'),
+			callback: (event, cmd) => stateMatchesNumberOption(ctx.state, event, cmd, 'mono'),
 		}),
 		[FeedbackId.SoloLRSwap]: createFeedback(ctx, {
 			type: 'boolean',
@@ -49,7 +48,7 @@ export function createConfigurationFeedbacks(desk: DeskContext): CompanionFeedba
 			options: [GetDropdown('Swap', 'swap', [getIdLabelPair('1', 'On'), getIdLabelPair('0', 'Off')])],
 			defaultStyle: { bgcolor: combineRgb(255, 255, 0), color: combineRgb(0, 0, 0) },
 			resolve: () => atPath(Solo.swap),
-			callback: (event, cmd) => stateMatchesNumberOption(state, event, cmd, 'swap'),
+			callback: (event, cmd) => stateMatchesNumberOption(ctx.state, event, cmd, 'swap'),
 		}),
 		[FeedbackId.Talkback]: createFeedback(ctx, {
 			type: 'boolean',
@@ -61,7 +60,7 @@ export function createConfigurationFeedbacks(desk: DeskContext): CompanionFeedba
 			],
 			defaultStyle: { bgcolor: combineRgb(255, 0, 0), color: combineRgb(0, 0, 0) },
 			resolve: (event) => atPath(ConfigurationCommands.TalkbackOn(ActionUtil.getStringWithVariables(event, 'tb'))),
-			callback: (event, cmd) => stateMatchesNumberOption(state, event, cmd, 'on'),
+			callback: (event, cmd) => stateMatchesNumberOption(ctx.state, event, cmd, 'on'),
 		}),
 		[FeedbackId.TalkbackAssign]: createFeedback(ctx, {
 			type: 'boolean',
@@ -70,9 +69,9 @@ export function createConfigurationFeedbacks(desk: DeskContext): CompanionFeedba
 			options: [
 				GetDropdown('Talkback', 'tb', getTalkbackOptions()),
 				GetDropdown('Destination', 'dest', [
-					...state.namedChoices.busses,
-					...state.namedChoices.matrices,
-					...state.namedChoices.mains,
+					...ctx.state.namedChoices.busses,
+					...ctx.state.namedChoices.matrices,
+					...ctx.state.namedChoices.mains,
 				]),
 				GetDropdown('Assign', 'assign', [getIdLabelPair('1', 'Assigned'), getIdLabelPair('0', 'Not Assigned')]),
 			],
@@ -85,7 +84,7 @@ export function createConfigurationFeedbacks(desk: DeskContext): CompanionFeedba
 					? atPath(cmd)
 					: { warning: `Talkback Assign: talkback ${talkback} cannot be assigned to "${destination}"` }
 			},
-			callback: (event, cmd) => stateMatchesNumberOption(state, event, cmd, 'assign'),
+			callback: (event, cmd) => stateMatchesNumberOption(ctx.state, event, cmd, 'assign'),
 		}),
 	}
 }

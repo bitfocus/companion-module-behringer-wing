@@ -17,7 +17,6 @@ export type IoFeedbackSchemas = {
 
 export function createIoFeedbacks(desk: DeskContext): CompanionFeedbackDefinitions<IoFeedbackSchemas> {
 	const ctx = getFeedbackContext(desk)
-	const { state } = ctx
 
 	return {
 		[FeedbackId.MainAltSwitch]: createFeedback(ctx, {
@@ -29,7 +28,7 @@ export function createIoFeedbacks(desk: DeskContext): CompanionFeedbackDefinitio
 			resolve: () => atPath(IO.altSwitch),
 			callback: (event, cmd) => {
 				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const currentValue = StateUtil.getNumberFromState(cmd, state)
+				const currentValue = StateUtil.getNumberFromState(cmd, ctx.state)
 				return typeof currentValue === 'number' && `${currentValue}` === sel
 			},
 		}),
@@ -54,7 +53,7 @@ export function createIoFeedbacks(desk: DeskContext): CompanionFeedbackDefinitio
 			resolve: (event) => atPath(StatusCommands.AesStatus(ActionUtil.getStringWithVariables(event, 'aes'))),
 			callback: (event, cmd) => {
 				const status = ActionUtil.getStringWithVariables(event, 'status')
-				return StateUtil.getStringFromState(cmd, state) === status
+				return StateUtil.getStringFromState(cmd, ctx.state) === status
 			},
 		}),
 	}

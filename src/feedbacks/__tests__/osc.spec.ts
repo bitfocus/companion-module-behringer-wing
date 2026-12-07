@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { captureLogs } from '../../__tests__/log-capture.js'
 import { FeedbackId } from '../utils.js'
 import { oscValueMatches } from '../osc.js'
 import { createFakeInstance, type FakeInstance } from '../../__tests__/mock/instance.js'
 import { getFeedback } from './helpers.js'
+
+const logs = captureLogs()
 
 describe('oscValueMatches', () => {
 	const fader = { number: -3, text: '-3.0' }
@@ -82,7 +85,7 @@ describe('OSC feedbacks', () => {
 			await fb.run(fader)
 			await fb.run(fader, fader)
 
-			expect(fake.subscriptions.getFeedbacks('/ch/1/fdr')).toEqual([FeedbackId.OscValueMatches])
+			expect(fake.feedbackPaths.getFeedbacks('/ch/1/fdr')).toEqual([FeedbackId.OscValueMatches])
 			expect(fake.ensureLoaded.mock.calls).toEqual([['/ch/1/fdr']])
 		})
 
@@ -91,7 +94,7 @@ describe('OSC feedbacks', () => {
 			await fb.run(fader)
 			await fb.run({ ...fader, path: '/ch/2/fdr' }, fader)
 
-			expect(fake.subscriptions.getFeedbacks('/ch/1/fdr')).toEqual([])
+			expect(fake.feedbackPaths.getFeedbacks('/ch/1/fdr')).toEqual([])
 			expect(fake.ensureLoaded.mock.calls).toEqual([['/ch/1/fdr'], ['/ch/2/fdr']])
 		})
 
@@ -115,14 +118,14 @@ describe('OSC feedbacks', () => {
 			expect(await fb.run({ ...fader, path })).toBe(false)
 
 			expect(fake.ensureLoaded).not.toHaveBeenCalled()
-			expect(fake.logger.warn).toHaveBeenCalledOnce()
+			expect(logs.warn).toHaveBeenCalledOnce()
 		})
 
 		it('unsubscribes the path', async () => {
 			const fb = getFeedback(fake, FeedbackId.OscValueMatches)
 			await fb.run(fader)
 			await fb.unsubscribe(fader)
-			expect(fake.subscriptions.getFeedbacks('/ch/1/fdr')).toEqual([])
+			expect(fake.feedbackPaths.getFeedbacks('/ch/1/fdr')).toEqual([])
 		})
 	})
 
@@ -135,7 +138,7 @@ describe('OSC feedbacks', () => {
 			])
 			const fb = getFeedback(fake, FeedbackId.OscValue)
 			expect(await fb.run({ path: '/ch/1/fdr' })).toBe(-3)
-			expect(fake.subscriptions.getFeedbacks('/ch/1/fdr')).toEqual([FeedbackId.OscValue])
+			expect(fake.feedbackPaths.getFeedbacks('/ch/1/fdr')).toEqual([FeedbackId.OscValue])
 			expect(fake.ensureLoaded.mock.calls).toEqual([['/ch/1/fdr']])
 		})
 

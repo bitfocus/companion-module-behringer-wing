@@ -124,7 +124,7 @@ describe('Changed Since Stored feedback', () => {
 
 		it('subscribes to the path so console changes recheck it', async () => {
 			await feedback.run(options)
-			expect(h.fake.subscriptions.getFeedbacks(path)).toEqual([FeedbackId.ChangedSinceStored])
+			expect(h.fake.feedbackPaths.getFeedbacks(path)).toEqual([FeedbackId.ChangedSinceStored])
 		})
 
 		it('is false for an invalid path', async () => {

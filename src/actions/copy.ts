@@ -1,9 +1,12 @@
+import { createModuleLogger } from '@companion-module/base'
 import type { CompanionActionDefinitions, DropdownChoice } from '@companion-module/base'
 import type { ActionSchema } from '../types.js'
 import type { DeskContext } from '../desk-context.js'
 import { GetDropdown } from '../choices/common.js'
 import { getStringWithVariables } from './utils.js'
 import { parseStrip, sectionPath, type StripSection } from '../paths/index.js'
+
+const logger = createModuleLogger('Actions')
 
 export enum CopyActions {
 	CopyStripSettings = 'copy-strip-settings',
@@ -19,7 +22,6 @@ export type CopyActionSchemas = {
 
 export function createCopyActions(desk: DeskContext): CompanionActionDefinitions<CopyActionSchemas> {
 	const send = desk.send
-	const logger = desk.logger
 	const namedChoices = desk.state.namedChoices
 
 	const strips = [
@@ -58,13 +60,13 @@ export function createCopyActions(desk: DeskContext): CompanionActionDefinitions
 				const srcSel = getStringWithVariables(event, 'src')
 				const src = parseStrip(srcSel)
 				if (!src) {
-					logger?.warn(`Copy Strip Settings skipped: ${srcSel} is not a strip`)
+					logger.warn(`Copy Strip Settings skipped: ${srcSel} is not a strip`)
 					return
 				}
 				const lacking = sections.filter((section) => sectionPath(src, section) === undefined)
 				if (lacking.length > 0) {
 					const names = lacking.map((section) => SECTION_LABELS[section]).join(', ')
-					logger?.warn(`Copy Strip Settings: ${srcSel} has no ${names}, copying the rest`)
+					logger.warn(`Copy Strip Settings: ${srcSel} has no ${names}, copying the rest`)
 				}
 
 				const dumps = await Promise.all(
@@ -75,7 +77,7 @@ export function createCopyActions(desk: DeskContext): CompanionActionDefinitions
 				const missing = dumps.filter(({ data }) => data === undefined)
 				if (missing.length > 0) {
 					const nodes = missing.map(({ section }) => sectionPath(src, section)).join(', ')
-					logger?.warn(`Copy Strip Settings skipped: no answer for ${nodes}`)
+					logger.warn(`Copy Strip Settings skipped: no answer for ${nodes}`)
 					return
 				}
 
@@ -83,7 +85,7 @@ export function createCopyActions(desk: DeskContext): CompanionActionDefinitions
 					const dest = parseStrip(destSel)
 					if (!dest || (dest.index === src.index && dest.kind === src.kind)) continue
 					if (dest.kind !== src.kind) {
-						logger?.warn(`Copy Strip Settings skipped ${destSel}: copying from ${srcSel} needs the same strip type`)
+						logger.warn(`Copy Strip Settings skipped ${destSel}: copying from ${srcSel} needs the same strip type`)
 						continue
 					}
 					for (const { section, data } of dumps) {

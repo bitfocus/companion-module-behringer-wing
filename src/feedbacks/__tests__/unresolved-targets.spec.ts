@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { captureLogs } from '../../__tests__/log-capture.js'
 import type { CompanionOptionValues } from '@companion-module/base'
 import { FeedbackId } from '../utils.js'
 import { createFakeInstance, type FakeInstance } from '../../__tests__/mock/instance.js'
 import { getFeedback } from './helpers.js'
+
+const logs = captureLogs()
 
 const MAIN_ONLY = 'only channels, auxes and buses can be assigned to mains 1 to 4'
 
@@ -51,7 +54,7 @@ describe('A feedback whose options name no target', () => {
 		expect(await getFeedback(fake, id).run(options)).toBeFalsy()
 		expect(await getFeedback(fake, id).run(options, options)).toBeFalsy()
 		expect(fake.ensureLoaded).not.toHaveBeenCalled()
-		expect(fake.logger.warn).toHaveBeenCalledOnce()
-		expect(fake.logger.warn).toHaveBeenCalledWith(warning)
+		expect(logs.warn).toHaveBeenCalledOnce()
+		expect(logs.warn).toHaveBeenCalledWith(warning)
 	})
 })

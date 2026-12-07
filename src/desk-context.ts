@@ -1,16 +1,14 @@
-import type { ModuleLogger } from '@companion-module/base'
 import type { ModelSpec } from './models/types.js'
-import type { WingState, WingSubscriptions } from './state/index.js'
+import type { WingState, FeedbackPaths } from './state/index.js'
 import type { WingTransitions } from './handlers/transitions.js'
 import type { ConsoleSession } from './handlers/console-session.js'
 import type { StateHandler } from './handlers/state-handler.js'
 
 export interface DeskContext {
 	readonly model: ModelSpec
-	readonly logger: ModuleLogger | undefined
 	/** Read on every access: clearing the state replaces it, so holding on to it would go stale */
 	readonly state: WingState
-	readonly subscriptions: WingSubscriptions
+	readonly feedbackPaths: FeedbackPaths
 	readonly transitions: WingTransitions
 	readonly send: (path: string, value?: number | string, preferFloat?: boolean) => Promise<void>
 	/** @returns the node data, or undefined when the console did not answer in time */
@@ -22,30 +20,26 @@ export interface DeskContext {
 
 interface DeskSource {
 	readonly model: ModelSpec
-	readonly logger?: ModuleLogger | undefined
 	readonly transitions: WingTransitions
 	readonly session?: ConsoleSession | undefined
 	readonly stateHandler?: StateHandler | undefined
 }
 
-/** Throws on `state` or `subscriptions` before the instance has started its handlers. */
+/** Throws on `state` or `feedbackPaths` before the instance has started its handlers. */
 export function createDeskContext(source: DeskSource): DeskContext {
 	return {
 		get model() {
 			return source.model
-		},
-		get logger() {
-			return source.logger
 		},
 		get state() {
 			const state = source.stateHandler?.state
 			if (!state) throw new Error('The desk state is not available before the module starts')
 			return state
 		},
-		get subscriptions() {
-			const subscriptions = source.session?.subscriptions
-			if (!subscriptions) throw new Error('The feedback subscriptions are not available before the module starts')
-			return subscriptions
+		get feedbackPaths() {
+			const feedbackPaths = source.session?.feedbackPaths
+			if (!feedbackPaths) throw new Error('The feedback paths are not available before the module starts')
+			return feedbackPaths
 		},
 		get transitions() {
 			return source.transitions

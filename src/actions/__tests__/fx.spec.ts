@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { captureLogs } from '../../__tests__/log-capture.js'
 import { FxActionId } from '../fx.js'
 import { createActions } from '../index.js'
 import { actionEvent, callbackContext } from '../../__tests__/mock/instance.js'
 import { setupActions, type ActionHarness } from './helpers.js'
+
+const logs = captureLogs()
 
 describe('FX actions', () => {
 	describe('Tap Tempo (#244)', () => {
@@ -83,8 +86,8 @@ describe('FX actions', () => {
 			h.fake.setDesk('/fx/3/mdl', 'HALL')
 			await tapAt(500)
 			expect(h.fake.sent).toEqual([])
-			expect(h.fake.logger.warn).toHaveBeenCalledTimes(1)
-			expect(h.fake.logger.warn.mock.calls[0][0]).toContain('HALL')
+			expect(logs.warn).toHaveBeenCalledTimes(1)
+			expect(logs.warn.mock.calls[0][0]).toContain('HALL')
 		})
 
 		it('requests the model and sends nothing while it is unknown', async () => {

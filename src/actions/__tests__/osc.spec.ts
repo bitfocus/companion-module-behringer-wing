@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { captureLogs } from '../../__tests__/log-capture.js'
 import { encodeOscArgument, OscActionId } from '../osc.js'
 import { CommonActions } from '../common.js'
 import { instant, setupActions, type ActionHarness } from './helpers.js'
+
+const logs = captureLogs()
 
 describe('encodeOscArgument', () => {
 	it.each([
@@ -69,21 +72,19 @@ describe('Send OSC', () => {
 	it.each(['', '   ', 'ch/1/fdr'])('warns and sends nothing for the path %j', async (path) => {
 		await h.run(OscActionId.SendOsc, { path, type: 'float', value: '1' })
 		expect(h.fake.sent).toEqual([])
-		expect(h.fake.logger.warn).toHaveBeenCalledTimes(1)
+		expect(logs.warn).toHaveBeenCalledTimes(1)
 	})
 
 	it.each(['int', 'float'])('warns and sends nothing for a non-numeric %s', async (type) => {
 		await h.run(OscActionId.SendOsc, { path: '/ch/1/fdr', type, value: 'loud' })
 		expect(h.fake.sent).toEqual([])
-		expect(h.fake.logger.warn).toHaveBeenCalledTimes(1)
+		expect(logs.warn).toHaveBeenCalledTimes(1)
 	})
 
 	it('warns and sends nothing for an unknown argument type', async () => {
 		await h.run(OscActionId.SendOsc, { path: '/ch/1/fdr', type: 'f', value: '1' })
 		expect(h.fake.sent).toEqual([])
-		expect(h.fake.logger.warn).toHaveBeenCalledExactlyOnceWith(
-			"Send OSC to /ch/1/fdr skipped: unknown argument type 'f'",
-		)
+		expect(logs.warn).toHaveBeenCalledExactlyOnceWith("Send OSC to /ch/1/fdr skipped: unknown argument type 'f'")
 	})
 
 	it('replaces the three Send Command actions', () => {
@@ -124,7 +125,7 @@ describe('Read OSC Value', () => {
 		h.fake.getAndWait.mockResolvedValue(false)
 
 		await expect(h.run(OscActionId.ReadOscValue, { path: '/ch/1/fdr' })).resolves.toBe(-10)
-		expect(h.fake.logger.warn).toHaveBeenCalledOnce()
+		expect(logs.warn).toHaveBeenCalledOnce()
 	})
 
 	it('returns null when the console does not answer and nothing is stored', async () => {
@@ -135,7 +136,7 @@ describe('Read OSC Value', () => {
 	it.each(['', 'ch/1/fdr'])('sends nothing and warns for the invalid path %j', async (path) => {
 		await expect(h.run(OscActionId.ReadOscValue, { path })).resolves.toBeNull()
 		expect(h.fake.getAndWait).not.toHaveBeenCalled()
-		expect(h.fake.logger.warn).toHaveBeenCalledOnce()
+		expect(logs.warn).toHaveBeenCalledOnce()
 	})
 })
 
@@ -147,7 +148,7 @@ describe('Set OSC Value family', () => {
 	})
 
 	const warned = (text: string) =>
-		h.fake.logger.warn.mock.calls.some(([message]) => typeof message === 'string' && message.includes(text))
+		logs.warn.mock.calls.some(([message]) => typeof message === 'string' && message.includes(text))
 
 	it('Set sends the number as a float without clamping and remembers it', async () => {
 		await h.run(OscActionId.SetOscValue, { path: '/ch/1/fdr', value: 25, ...instant })
@@ -180,7 +181,7 @@ describe('Set OSC Value family', () => {
 	it('Set warns and sends nothing for an invalid path', async () => {
 		await h.run(OscActionId.SetOscValue, { path: 'ch/1/fdr', value: 0, ...instant })
 		expect(h.fake.sent).toEqual([])
-		expect(h.fake.logger.warn).toHaveBeenCalledOnce()
+		expect(logs.warn).toHaveBeenCalledOnce()
 	})
 
 	it('Learn fills the value from the stored number, never from text', async () => {
@@ -269,7 +270,7 @@ describe('Set OSC Value family', () => {
 	it('Restore with nothing stored warns and sends nothing', async () => {
 		await h.run(OscActionId.RestoreOscValue, { path: '/ch/1/fdr', ...instant })
 		expect(h.fake.sent).toEqual([])
-		expect(h.fake.logger.warn).toHaveBeenCalledOnce()
+		expect(logs.warn).toHaveBeenCalledOnce()
 	})
 
 	it.each([
@@ -283,6 +284,6 @@ describe('Set OSC Value family', () => {
 		await h.subscribe(id, { path: ' /ch/1/fdr ' })
 		await h.subscribe(id, { path: 'ch/1/fdr' })
 		expect(h.fake.ensureLoaded.mock.calls).toEqual([['/ch/1/fdr']])
-		expect(h.fake.logger.warn).not.toHaveBeenCalled()
+		expect(logs.warn).not.toHaveBeenCalled()
 	})
 })

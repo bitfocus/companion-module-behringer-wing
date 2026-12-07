@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { captureLogs } from '../../__tests__/log-capture.js'
 import { FeedbackId } from '../utils.js'
 import { createFakeInstance, type FakeInstance } from '../../__tests__/mock/instance.js'
 import { getFeedback, type FeedbackRunner } from './helpers.js'
+
+const logs = captureLogs()
 
 // WRP p.45: $mute is 0 unmuted, 1 muted by the strip itself, 2 muted by a DCA or mute group;
 // $fdr is the fader level as affected by DCA. The console follows DCA and mute group membership itself.
@@ -45,7 +48,7 @@ describe('Strip Audible feedback', () => {
 		it('subscribes to and requests the mute, fader and assign paths', async () => {
 			await fb.run(options)
 			for (const path of [`${sel}/$mute`, `${sel}/$fdr`, `${sel}/main/2/on`]) {
-				expect(fake.subscriptions.getFeedbacks(path)).toEqual([FeedbackId.StripAudible])
+				expect(fake.feedbackPaths.getFeedbacks(path)).toEqual([FeedbackId.StripAudible])
 				expect(fake.ensureLoaded).toHaveBeenCalledWith(path)
 			}
 		})
@@ -79,20 +82,20 @@ describe('Strip Audible feedback', () => {
 		expect(await fb.run({ sel: '/ch/1', main: '/main/1', invert: true })).toBe(false)
 	})
 
-	it('moves the subscriptions when the strip changes', async () => {
+	it('moves the feedback paths when the strip changes', async () => {
 		await fb.run({ sel: '/ch/1', main: '/main/1', invert: false })
 		await fb.run({ sel: '/ch/2', main: '/main/1', invert: false }, { sel: '/ch/1', main: '/main/1', invert: false })
-		expect(fake.subscriptions.getFeedbacks('/ch/1/$mute')).toEqual([])
-		expect(fake.subscriptions.getFeedbacks('/ch/1/$fdr')).toEqual([])
-		expect(fake.subscriptions.getFeedbacks('/ch/1/main/1/on')).toEqual([])
-		expect(fake.subscriptions.getFeedbacks('/ch/2/$mute')).toEqual([FeedbackId.StripAudible])
+		expect(fake.feedbackPaths.getFeedbacks('/ch/1/$mute')).toEqual([])
+		expect(fake.feedbackPaths.getFeedbacks('/ch/1/$fdr')).toEqual([])
+		expect(fake.feedbackPaths.getFeedbacks('/ch/1/main/1/on')).toEqual([])
+		expect(fake.feedbackPaths.getFeedbacks('/ch/2/$mute')).toEqual([FeedbackId.StripAudible])
 	})
 
 	describe.each(['/mtx/1', '/main/1', '/dca/1'])('with %s from an expression', (sel) => {
 		it('is false, subscribes nothing and warns', async () => {
 			expect(await fb.run({ sel, main: '/main/1', invert: true })).toBe(false)
 			expect(fake.ensureLoaded).not.toHaveBeenCalled()
-			expect(fake.logger.warn).toHaveBeenCalledWith(
+			expect(logs.warn).toHaveBeenCalledWith(
 				`Strip Audible ${sel} → /main/1 skipped: only channels, auxes and buses can be assigned to mains 1 to 4`,
 			)
 		})

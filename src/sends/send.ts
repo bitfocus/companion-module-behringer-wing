@@ -100,6 +100,11 @@ export function resolveSends(
 	sources: string[],
 	dest: string,
 	part: SendLeaf | SendTapPart,
+): { sends: Resolved[]; warning?: string }
+export function resolveSends(
+	sources: string[],
+	dest: string,
+	part: SendLeaf | SendTapPart,
 ): { sends: Resolved[]; warning?: string } {
 	const others = sources.filter((src) => src !== dest)
 	return resolveEach(others, dest, part)

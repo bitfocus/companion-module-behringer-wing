@@ -1,3 +1,4 @@
+import { createModuleLogger } from '@companion-module/base'
 import type { CompanionActionDefinitions } from '@companion-module/base'
 import type { ActionSchema } from '../types.js'
 import type { DeskContext } from '../desk-context.js'
@@ -13,6 +14,8 @@ import {
 import { sourceGroupSizes } from './copy-source-names.js'
 import { num, setter, str } from './factories.js'
 import { getNumberWithVariables, getStringWithVariables, type WithOptions } from './utils.js'
+
+const logger = createModuleLogger('Actions')
 
 export enum SourceSettingsActionId {
 	SetSourceName = 'set-source-name',
@@ -34,7 +37,6 @@ export function createSourceSettingsActions(
 	desk: DeskContext,
 ): CompanionActionDefinitions<SourceSettingsActionSchemas> {
 	const send = desk.send
-	const logger = desk.logger
 	const sizes = sourceGroupSizes(desk.model)
 	const groupChoices = getSourceGroupChoices().filter((choice) => String(choice.id) in sizes)
 	const maxSize = Math.max(...Object.values(sizes))
@@ -49,7 +51,7 @@ export function createSourceSettingsActions(
 		const source = getNumberWithVariables(event, 'source')
 		const size = sizes[group]
 		if (size === undefined || !Number.isInteger(source) || source < 1 || source > size) {
-			logger?.warn(`${actionName} skipped: ${group || 'no group'} has no source ${source}`)
+			logger.warn(`${actionName} skipped: ${group || 'no group'} has no source ${source}`)
 			return undefined
 		}
 		return IO.sourceParam(group, source, param)

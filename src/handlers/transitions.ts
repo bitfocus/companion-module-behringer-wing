@@ -1,6 +1,8 @@
-import type { ModuleLogger } from '@companion-module/base'
+import { createModuleLogger } from '@companion-module/base'
 import { Easing } from '../easings.js'
 import type { DeskContext } from '../desk-context.js'
+
+const logger = createModuleLogger('Actions')
 
 export interface TransitionInfo {
 	steps: number[]
@@ -19,7 +21,7 @@ export class WingTransitions {
 	 * @param onChange Called after a fade starts, ends, is replaced or is cancelled.
 	 */
 	constructor(
-		private readonly desk: Pick<DeskContext, 'send' | 'logger'>,
+		private readonly desk: Pick<DeskContext, 'send'>,
 		private readonly onChange: () => void,
 	) {
 		this.transitions = new Map()
@@ -116,8 +118,8 @@ export class WingTransitions {
 		} else {
 			// Map the transition in dB to a linear scale (=linear fader movement)
 			if (mapLinearToDb != false) {
-				from = dbToFloat(from, this.desk.logger)
-				to = dbToFloat(to, this.desk.logger)
+				from = dbToFloat(from)
+				to = dbToFloat(to)
 			}
 			const diff = to - from
 			const steps: number[] = []
@@ -128,7 +130,7 @@ export class WingTransitions {
 				if (mapLinearToDb == false) {
 					steps.push(from + diff * fraction)
 				} else {
-					steps.push(floatToDb(from + diff * fraction, this.desk.logger)) // map back to dB
+					steps.push(floatToDb(from + diff * fraction)) // map back to dB
 				}
 			}
 
@@ -146,13 +148,12 @@ export class WingTransitions {
 /**
  * Converts a fader position in float to the value of that fader in dB
  * @param f Fader position between 0.0 and 1.0
- * @param logger Module logger
  * @returns Value of the fader position in dB
  */
-function floatToDb(f: number, logger?: ModuleLogger): number {
+function floatToDb(f: number): number {
 	if (f > 1.0 || f < 0.0) {
 		// Eased steps can overshoot the range, so this is not a warning
-		logger?.debug(`Illegal value for fader float ([0.0, 1.0]) = ${f}`)
+		logger.debug(`Illegal value for fader float ([0.0, 1.0]) = ${f}`)
 	}
 	if (f >= 0.5) {
 		return f * 40 - 30
@@ -170,12 +171,11 @@ function floatToDb(f: number, logger?: ModuleLogger): number {
 /**
  * Converts a fader value in dB to a fader position
  * @param d A value of a fader in dB
- * @param logger Module logger
  * @returns The fader position between 0.0 and 1.0
  */
-function dbToFloat(d: number, logger?: ModuleLogger): number {
+function dbToFloat(d: number): number {
 	if (d > 10 || d < -144) {
-		logger?.warn(`Illegal value for fader ([-144 10]) = ${d}`)
+		logger.warn(`Illegal value for fader ([-144 10]) = ${d}`)
 	}
 
 	let f: number

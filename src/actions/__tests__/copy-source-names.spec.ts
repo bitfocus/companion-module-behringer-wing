@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { captureLogs } from '../../__tests__/log-capture.js'
 import { setupActions } from './helpers.js'
+
+const logs = captureLogs()
 
 const COPY = 'copy-source-names'
 const namesOnly = { name: true, colour: false, icon: false, tags: false }
@@ -101,7 +104,7 @@ describe('Copy Source Names', () => {
 		await run(COPY, { from: 'A', fromStart: 1, to: ['USB'], toStart: 1, count: 2, ...namesOnly })
 
 		expect(fake.sent).toEqual([])
-		expect(fake.logger.warn).toHaveBeenCalledWith(expect.stringContaining('/io/in/A/2/name'))
+		expect(logs.warn).toHaveBeenCalledWith(expect.stringContaining('/io/in/A/2/name'))
 	})
 
 	it('sets nothing when the console answers without the value', async () => {
@@ -111,7 +114,7 @@ describe('Copy Source Names', () => {
 		await run(COPY, { from: 'A', fromStart: 1, to: ['USB'], toStart: 1, count: 2, ...namesOnly })
 
 		expect(fake.sent).toEqual([])
-		expect(fake.logger.warn).toHaveBeenCalledWith(expect.stringContaining('/io/in/A/2/name'))
+		expect(logs.warn).toHaveBeenCalledWith(expect.stringContaining('/io/in/A/2/name'))
 	})
 
 	it('skips destination values already known to match', async () => {
@@ -215,6 +218,6 @@ describe('Copy Source Names', () => {
 		await run(COPY, { from: 'A', fromStart: 1, to: 'USB, CRD,CH', toStart: 1, count: 1, ...namesOnly })
 
 		expect(fake.sent.map((c) => c.path)).toEqual(['/io/in/USB/1/name', '/io/in/CRD/1/name'])
-		expect(fake.logger.warn).toHaveBeenCalledWith(expect.stringContaining("'CH'"))
+		expect(logs.warn).toHaveBeenCalledWith(expect.stringContaining("'CH'"))
 	})
 })

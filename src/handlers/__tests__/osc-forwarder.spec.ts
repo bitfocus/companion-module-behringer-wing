@@ -1,16 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { captureLogs } from '../../__tests__/log-capture.js'
 import { OscForwarder } from '../osc-forwarder.js'
-import { FakeUDPPort, createLogger, oscMsg, type FakeLogger } from './helpers.js'
+import { FakeUDPPort, oscMsg } from './helpers.js'
 
 vi.mock('osc', async () => (await import('./helpers.js')).oscModuleMock)
 
+const logs = captureLogs()
+
 describe('OscForwarder', () => {
 	let forwarder: OscForwarder
-	let logger: FakeLogger
 
 	beforeEach(() => {
-		logger = createLogger()
-		forwarder = new OscForwarder(logger)
+		forwarder = new OscForwarder()
 	})
 
 	afterEach(() => {
@@ -70,6 +71,6 @@ describe('OscForwarder', () => {
 		})
 
 		expect(() => forwarder.send(oscMsg('/ch/1/mute', 1))).not.toThrow()
-		expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('EHOSTUNREACH'))
+		expect(logs.warn).toHaveBeenCalledWith(expect.stringContaining('EHOSTUNREACH'))
 	})
 })

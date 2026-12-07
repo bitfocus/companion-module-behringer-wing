@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { captureLogs } from '../../__tests__/log-capture.js'
 import { OtherActionId as ControlActionId } from '../control.js'
 import { ConfigActions } from '../config.js'
 import { WingModel } from '../../models/types.js'
 import { instant, setupActions, type ActionHarness } from './helpers.js'
+
+const logs = captureLogs()
 
 describe('Control actions', () => {
 	let h: ActionHarness
@@ -134,7 +137,7 @@ describe('Configuration actions', () => {
 	it.each(['/ch/1', '', '/bus'])('warns and sends nothing for talkback destination %j', async (dest) => {
 		await h.run(ConfigActions.TalkbackAssign, { tb: 'A', dest, assign: '1' })
 		expect(h.fake.sent).toEqual([])
-		expect(h.fake.logger.warn).toHaveBeenCalledTimes(1)
+		expect(logs.warn).toHaveBeenCalledTimes(1)
 	})
 
 	it('switches talkback on', async () => {

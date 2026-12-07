@@ -1,3 +1,4 @@
+import { createModuleLogger } from '@companion-module/base'
 import type { CompanionActionDefinitions, CompanionOptionValues, StringKeys } from '@companion-module/base'
 import {
 	GetDropdown,
@@ -23,6 +24,7 @@ import {
 	resolveSends,
 	type SendOptions,
 	type SendSourcesOptions,
+	type SendTapPart,
 } from '../sends/send.js'
 import { getSendFields } from '../sends/fields.js'
 import type { ActionSchema } from '../types.js'
@@ -42,6 +44,8 @@ import {
 	EqBandValueFields,
 	type EqBandParameter,
 } from '../choices/eq.js'
+
+const logger = createModuleLogger('Actions')
 
 export enum CommonActions {
 	// Setup
@@ -175,7 +179,6 @@ export function createCommonActions(
 ): CompanionActionDefinitions<CommonActionSchemas> {
 	const send = desk.send
 	const ensureLoaded = desk.ensureLoaded
-	const logger = desk.logger
 	const namedChoices = desk.state.namedChoices
 
 	const allChannels = [
@@ -189,21 +192,24 @@ export function createCommonActions(
 	const sendFields = getSendFields(namedChoices)
 
 	const strip = <O extends CompanionOptionValues>(param: StripParam, optionId: NoInfer<StringKeys<O>>) =>
-		stripParam<O>(param, logger, optionId)
+		stripParam<O>(param, optionId)
 
-	const pickedSends = (event: WithOptions<Partial<SendSourcesOptions>>) => ({
-		sources: parseSendSources(event.options.src),
-		dest: ActionUtil.getStringWithVariables(event, 'dest'),
-	})
+	const pickedSends = (
+		event: WithOptions<Partial<SendSourcesOptions>>,
+		part: SendLeaf | SendTapPart,
+		log: boolean,
+	): { path: string; value?: string | number }[] => {
+		const sources = parseSendSources(event.options.src)
+		const dest = ActionUtil.getStringWithVariables(event, 'dest')
+		const { sends, warning } = resolveSends(sources, dest, part)
+		if (log && warning) logger.warn(warning)
+		return sends
+	}
 
 	const pickedSendPaths =
 		(leaf: SendLeaf) =>
-		(event: WithOptions<Partial<SendSourcesOptions>>, log: boolean): string[] => {
-			const { sources, dest } = pickedSends(event)
-			const { sends, warning } = resolveSends(sources, dest, leaf)
-			if (log && warning) logger?.warn(warning)
-			return sends.map(({ path }) => path)
-		}
+		(event: WithOptions<Partial<SendSourcesOptions>>, log: boolean): string[] =>
+			pickedSends(event, leaf, log).map(({ path }) => path)
 
 	const sendTarget =
 		(leaf: SendLeaf) =>
@@ -212,7 +218,7 @@ export function createCommonActions(
 			const dest = ActionUtil.getStringWithVariables(event, 'dest')
 			const send = resolveSend(src, dest, leaf)
 			if ('path' in send) return send.path
-			if (log) logger?.warn(send.warning)
+			if (log) logger.warn(send.warning)
 			return undefined
 		}
 
@@ -233,7 +239,7 @@ export function createCommonActions(
 		const target = parseStrip(sel)
 		const cmd = target && eqBandPath(target, band, parameter)
 		if (!cmd) {
-			logger?.warn(`EQ band ${band} skipped: ${sel} has no such band`)
+			logger.warn(`EQ band ${band} skipped: ${sel} has no such band`)
 			return undefined
 		}
 		return { cmd, parameter }
@@ -451,7 +457,7 @@ export function createCommonActions(
 				const groupCmd = resolveSel(sel, 'mainConnectionGroup')
 				const indexCmd = resolveSel(sel, 'mainConnectionIndex')
 				if (groupCmd === undefined || indexCmd === undefined) {
-					logger?.warn(`Nothing sent: ${sel || 'no selection'} has no input connection`)
+					logger.warn(`Nothing sent: ${sel || 'no selection'} has no input connection`)
 					return
 				}
 				await send(groupCmd, group)
@@ -473,7 +479,7 @@ export function createCommonActions(
 				const groupCmd = resolveSel(sel, 'altConnectionGroup')
 				const indexCmd = resolveSel(sel, 'altConnectionIndex')
 				if (groupCmd === undefined || indexCmd === undefined) {
-					logger?.warn(`Nothing sent: ${sel || 'no selection'} has no input connection`)
+					logger.warn(`Nothing sent: ${sel || 'no selection'} has no input connection`)
 					return
 				}
 				await send(groupCmd, group)
@@ -648,7 +654,7 @@ export function createCommonActions(
 				const modeCmd = resolveSel(sel, 'delayMode')
 				const amountCmd = resolveSel(sel, 'delayAmount')
 				if (modeCmd === undefined || amountCmd === undefined) {
-					logger?.warn(`Nothing sent: ${sel || 'no selection'} has no delay`)
+					logger.warn(`Nothing sent: ${sel || 'no selection'} has no delay`)
 					return
 				}
 				await send(modeCmd, mode)
@@ -777,11 +783,8 @@ export function createCommonActions(
 			description: 'Set where the sends from one or more sources tap their signal.',
 			options: [...sendFields.multi, GetSendTapDropdown()],
 			callback: async (event) => {
-				const { sources, dest } = pickedSends(event)
 				const tap = ActionUtil.getStringWithVariables(event, 'tap')
-				const { sends, warning } = resolveSends(sources, dest, { tap })
-				if (warning) logger?.warn(warning)
-				for (const { path, value } of sends) await send(path, value)
+				for (const { path, value } of pickedSends(event, { tap }, true)) await send(path, value)
 			},
 		},
 		////////////////////////////////////////////////////////////////

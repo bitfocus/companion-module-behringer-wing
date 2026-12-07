@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { captureLogs } from '../../__tests__/log-capture.js'
 import type { SomeCompanionActionInputField } from '@companion-module/base'
 import { setupActions } from './helpers.js'
+
+const logs = captureLogs()
 
 describe('Set Source Name, Colour, Icon and Tags', () => {
 	it.each([
@@ -34,7 +37,7 @@ describe('Set Source Name, Colour, Icon and Tags', () => {
 		await run('set-source-name', { ...options, name: 'X' })
 
 		expect(fake.sent).toEqual([])
-		expect(fake.logger.warn).toHaveBeenCalledWith(expect.stringContaining('Set Source Name skipped'))
+		expect(logs.warn).toHaveBeenCalledWith(expect.stringContaining('Set Source Name skipped'))
 	})
 
 	it('offers only the input groups the desk has', () => {

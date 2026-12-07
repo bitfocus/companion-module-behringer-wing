@@ -1,3 +1,4 @@
+import { createModuleLogger } from '@companion-module/base'
 import type {
 	CompanionActionDefinitions,
 	CompanionInputFieldMultiDropdown,
@@ -17,6 +18,8 @@ import {
 } from '../choices/common.js'
 import { getNumberWithVariables, getStringWithVariables, type WithOptions } from './utils.js'
 import { optionToString } from '../options.js'
+
+const logger = createModuleLogger('Actions')
 
 export enum CopySourceNamesActionId {
 	CopySourceNames = 'copy-source-names',
@@ -87,7 +90,6 @@ export function createCopySourceNamesActions(
 	desk: DeskContext,
 ): CompanionActionDefinitions<CopySourceNamesActionSchemas> {
 	const send = desk.send
-	const logger = desk.logger
 	const sizes = sourceGroupSizes(desk.model)
 	const groupChoices = getSourceGroupChoices().filter((choice) => String(choice.id) in sizes)
 	const maxSize = Math.max(...Object.values(sizes))
@@ -134,12 +136,12 @@ export function createCopySourceNamesActions(
 
 				const roomFrom = (group: string, start: number) => Math.max(0, (sizes[group] ?? 0) - start + 1)
 				if (sizes[from] === undefined) {
-					logger?.warn(`Copy Source Names skipped: '${from}' is not a source group`)
+					logger.warn(`Copy Source Names skipped: '${from}' is not a source group`)
 					return
 				}
 				const destinations = destinationGroups(event).filter((group) => {
 					if (sizes[group] !== undefined) return true
-					logger?.warn(`Copy Source Names: '${group}' is not a source group, left out`)
+					logger.warn(`Copy Source Names: '${group}' is not a source group, left out`)
 					return false
 				})
 				const wanted = count > 0 ? count : Infinity
@@ -159,7 +161,7 @@ export function createCopySourceNamesActions(
 					(path, i) => !answered[i] || valueAt(path, params[i % params.length].kind) === undefined,
 				)
 				if (missing.length > 0) {
-					logger?.warn(`Copy Source Names skipped: no answer for ${missing.join(', ')}`)
+					logger.warn(`Copy Source Names skipped: no answer for ${missing.join(', ')}`)
 					return
 				}
 
