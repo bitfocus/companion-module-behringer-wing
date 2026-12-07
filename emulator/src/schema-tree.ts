@@ -7,17 +7,18 @@ export const FADER_MAX = 10
 /** A fader set at or below this level drops to -oo. */
 export const FADER_FLOOR = -90
 
-/** Params whose Get int is one less than their Set and their ascii text, as a WING Compact on FW 3.1.1 showed. */
-const READ_OFFSET_PATHS = new Set(['/$ctl/$stat/selidx', '/$ctl/$stat/chsetuptab'])
-
 /**
- * Params whose int differs from the ascii text, which is what the definitions' range is in: a colour int 0 shows "1",
- * a sends-on-fader int 0 shows "-1". Probed on a WING Compact, FW 3.1.1.
+ * Params whose Get int is one less than their Set and their ascii text, as a WING Compact on FW 3.1.1 showed: a Set of
+ * colour `,i 9` reads back "9" with int 8.
  */
-function displayOffset(path: string, min: number | undefined): number | undefined {
-	if (path === '/$ctl/$stat/sof') return -1
-	if ((path.endsWith('/col') || path.endsWith('/$col')) && min === 1) return 1
-	return undefined
+function hasReadOffset(path: string, min: number | undefined): boolean {
+	if (path === '/$ctl/$stat/selidx' || path === '/$ctl/$stat/chsetuptab') return true
+	return (path.endsWith('/col') || path.endsWith('/$col')) && min === 1
+}
+
+/** Params whose int differs from the ascii text, which is what the definitions' range is in: a sends-on-fader int 0 shows "-1". */
+function displayOffset(path: string): number | undefined {
+	return path === '/$ctl/$stat/sof' ? -1 : undefined
 }
 
 let cached: Tree | undefined
@@ -34,8 +35,8 @@ function build(options?: LoadSchemaOptions): Tree {
 	for (const [path, definition] of loadSchema(options).definitions) {
 		const converted = convert(definition)
 		if (converted.type === 'int') {
-			if (READ_OFFSET_PATHS.has(path)) converted.readOffset = -1
-			const offset = displayOffset(path, definition.min)
+			if (hasReadOffset(path, definition.min)) converted.readOffset = -1
+			const offset = displayOffset(path)
 			if (offset !== undefined) {
 				converted.displayOffset = offset
 				converted.min -= offset
