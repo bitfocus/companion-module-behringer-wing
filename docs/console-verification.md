@@ -4,7 +4,7 @@ This file records which actions and feedbacks have been checked on a real WING, 
 
 ## What counts as verified
 
-A row is **Verified** when someone pressed the action through this module on a real console and saw the result: on the console, or read back over OSC. For a feedback, the button followed a change on a real console. Unit tests, integration tests and checks against the WING Emulator do not count.
+A row is **Verified** when someone pressed the action through this module on a real console and saw the result: on the console, or read back over OSC. For a feedback, the feedback followed a change made on a real console, at the desk; when only the module's own actions changed the value, the feedback row is **Partly**. Unit tests, integration tests and checks against the WING Emulator do not count.
 
 - **Verified**: a console check showed the expected result.
 - **Partly**: a console check confirmed part of it, for example the path or the value format with a plain OSC probe, but nobody pressed the action through the module.
@@ -20,6 +20,8 @@ A variant is an option choice that sends a different path or value: the strip ty
 After a check on a real console, set the Status, add the model to Tested consoles if it is missing, and raise Latest firmware if the console ran a newer one. Add a row if the variant is missing.
 
 This file tracks only what is still to be checked. When a check has run, delete it from Open console checks, or the part of it that ran; its result goes into the Status, not into this file.
+
+The guided console run updates the feedback rows itself: `WING_HOST=<console address> yarn test:console:guided` prompts one change at a time in the terminal, such as "Mute Bus 16 on the console.", waits without a time limit until the module receives it, checks the feedback, its variable and the log, then prompts the undo and checks again. A row whose checks all passed becomes Verified, a row with a failed check a Known issue. `WING_ONLY=<part of a case name>` picks cases. To skip a case at the desk, create the file `.scratch/console-runs/guided-skip`. The run report in `.scratch/console-runs/` lists every check and the changed rows; review the diff of this file before committing it.
 
 ## Actions
 

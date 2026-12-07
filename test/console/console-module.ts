@@ -3,7 +3,7 @@ import type { OscMessage } from 'osc'
 import { startFakeHost, type FakeHost } from '../integration/fake-host.ts'
 import type { WingConfig } from '../../src/config.ts'
 import { WingModel } from '../../src/models/types.ts'
-import { isAllowed } from './sandbox.ts'
+import { isAllowed, isSet } from './sandbox.ts'
 import type { OscArg } from './wing-client.ts'
 
 export interface SentMessage {
@@ -17,11 +17,20 @@ export interface ConsoleModule {
 	/** What the module sent since it started, gets included. */
 	readonly sent: readonly SentMessage[]
 	readonly blocked: readonly SentMessage[]
+	/** The latest message the module received on each address, events and get answers alike. */
+	received(address: string): OscArg[] | undefined
 	/** Warnings and errors in the module log, without the device detector's note about other interfaces. */
 	problems(): string[]
 	/** Places the action, waits for its subscribe gets, then presses it. A single value for a multidropdown is wrapped in a list. */
 	press(actionId: string, options: CompanionOptionValues): Promise<unknown>
 	stop(): Promise<void>
+}
+
+export interface ConsoleModuleOptions {
+	config?: Partial<WingConfig>
+	consolePort?: number
+	/** When given, the module may set only these addresses, even inside the Sandbox. */
+	allowSets?: readonly string[]
 }
 
 const DETECTOR_NOTE = 'The device detector was not able to detect a console'
@@ -43,26 +52,49 @@ function normalize(host: FakeHost, actionId: string, options: CompanionOptionVal
  * A fresh module instance on the console, as Companion would run it, with every set it sends checked against
  * the Sandbox. Prefetch is off unless asked for, so startup sends only the requests the module needs to run.
  */
-export async function startConsoleModule(host: string, config: Partial<WingConfig> = {}): Promise<ConsoleModule> {
+export async function startConsoleModule(host: string, options: ConsoleModuleOptions = {}): Promise<ConsoleModule> {
+	const { config = {}, consolePort = 2223, allowSets } = options
 	const sent: SentMessage[] = []
 	let stopped: Promise<void> | undefined
 	const fake = await startFakeHost({
-		consolePort: 2223,
+		consolePort,
 		config: { host, model: WingModel.Compact, prefetchVariablesOnStartup: false, ...config },
 	})
 	const port = fake.socket as unknown as { send: (message: OscMessage) => void }
 	const send = port.send.bind(port)
 	port.send = (message: OscMessage): void => {
 		const args = (Array.isArray(message.args) ? message.args : message.args ? [message.args] : []) as OscArg[]
-		const blocked = !isAllowed(message.address, args)
+		const blocked =
+			!isAllowed(message.address, args) ||
+			(allowSets !== undefined &&
+				isSet(args) &&
+				!message.address.startsWith('/*') &&
+				!allowSets.includes(message.address))
 		sent.push({ address: message.address, args, blocked })
 		if (!blocked) send(message)
 	}
 	await fake.until(() => fake.status.status === InstanceStatus.Ok, { timeout: 10_000 })
 
+	const received = new Map<string, OscArg[]>()
+	let listening: unknown
+	// A reconnect opens a new socket, so the listener moves along with it.
+	const listen = (): void => {
+		const socket = fake.instance.session?.port as unknown as { on: (e: string, l: (m: OscMessage) => void) => void }
+		if (!socket || socket === listening) return
+		listening = socket
+		socket.on('message', (message) => {
+			received.set(message.address, (message.args ?? []) as OscArg[])
+		})
+	}
+	listen()
+
 	return {
 		host: fake,
 		sent,
+		received: (address) => {
+			listen()
+			return received.get(address)
+		},
 		get blocked() {
 			return sent.filter((m) => m.blocked)
 		},

@@ -17,6 +17,7 @@
 		"test:watch": "vitest",
 		"test:console:prefetch-grid": "run build && node test/console/prefetch-grid.ts",
 		"test:console": "vitest run --config test/console/vitest.config.mjs",
+		"test:console:guided": "WING_GUIDED=1 vitest run --config test/console/vitest.config.mjs",
 		"test:console:restore": "node test/console/restore.ts",
 		"typecheck": "tsc --noEmit -p tsconfig.json && tsc -p test/tsconfig.json"
 	},

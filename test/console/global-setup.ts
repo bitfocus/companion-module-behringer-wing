@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { TestProject } from 'vitest/node'
@@ -15,6 +16,7 @@ import {
 	unrestoredSnapshot,
 	type Snapshot,
 } from './snapshot.ts'
+import { updateVerificationDoc } from './verification-doc.ts'
 import { WingClient } from './wing-client.ts'
 
 declare module 'vitest' {
@@ -75,7 +77,9 @@ export default async function setup(project: TestProject): Promise<() => Promise
 		// The cases add the leaves they change outside the Sandbox nodes to the file.
 		const outcome = await restoreSnapshot(client, loadSnapshot(snapshotFile), true)
 		await client.close()
-		writeReport(join(dir, `run-${stamp}`), snapshot, readResults(resultsFile), outcome)
+		const results = readResults(resultsFile)
+		const docChanges = process.env.WING_GUIDED === '1' ? updateDoc(results, snapshot.identity) : []
+		writeReport(join(dir, `run-${stamp}`), snapshot, results, outcome, docChanges)
 		if (outcome.ok) {
 			clearUnrestored()
 			console.log('Sandbox restored and read back.')
@@ -83,4 +87,19 @@ export default async function setup(project: TestProject): Promise<() => Promise
 			console.error(`Sandbox NOT restored: ${outcome.unrestored.map((u) => u.path).join(', ')}. See the run report.`)
 		}
 	}
+}
+
+const VERIFICATION_DOC = fileURLToPath(new URL('../../docs/console-verification.md', import.meta.url))
+
+/** Rewrites docs/console-verification.md in this checkout; review the diff before committing it. */
+function updateDoc(results: Parameters<typeof updateVerificationDoc>[1], identity: Snapshot['identity']): string[] {
+	const { text, changes } = updateVerificationDoc(
+		readFileSync(VERIFICATION_DOC, 'utf8'),
+		results,
+		identity,
+		new Date().toISOString().slice(0, 10),
+	)
+	if (changes.length > 0) writeFileSync(VERIFICATION_DOC, text)
+	console.log(changes.length > 0 ? `docs/console-verification.md: ${changes.join('; ')}` : 'No doc row changed.')
+	return changes
 }

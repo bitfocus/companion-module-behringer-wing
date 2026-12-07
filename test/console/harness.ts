@@ -6,7 +6,7 @@ import { isSet, narrowSandbox, widenSandbox } from './sandbox.ts'
 import { extendSnapshot, loadSnapshot, restoreSnapshot, type Snapshot } from './snapshot.ts'
 import { numeric, text, WingClient, type OscArg, type Reply } from './wing-client.ts'
 
-export type Tier = 'safe' | 'disruptive' | 'never'
+export type Tier = 'safe' | 'disruptive' | 'never' | 'guided'
 
 export interface CaseContext {
 	readonly host: string
@@ -26,6 +26,10 @@ export interface ConsoleCase {
 	skip?: string
 	/** Leaves outside the Sandbox nodes that the case changes; they are snapshotted before it runs. */
 	sandbox?: readonly string[]
+	/** When given, the only addresses its module instances may set; a guided case lets the module set nothing. */
+	moduleSets?: readonly string[]
+	/** Rows of docs/console-verification.md a failure of the case itself (a throw, a blocked set) counts against. */
+	docRows?: string[]
 	run(ctx: CaseContext): Promise<void>
 }
 
@@ -38,7 +42,9 @@ export interface Expectation {
 	relative?: number
 }
 
+/** `WING_GUIDED=1` runs the guided cases alone. */
 export function selectedTiers(): Tier[] {
+	if (process.env.WING_GUIDED === '1') return ['guided']
 	return (process.env.WING_TIERS ?? 'safe').split(',').map((t) => t.trim() as Tier)
 }
 
@@ -111,79 +117,91 @@ export function registerCases(cases: readonly ConsoleCase[]): void {
 			})
 			continue
 		}
-		it(c.name, async () => {
-			if (stopRun) throw new Error(`Not run: ${stopRun}`)
-			console.log(`\n> ${c.name}`)
-			const modules: ConsoleModule[] = []
-			const rows: CaseResult[] = []
-			const ctx: CaseContext = {
-				host,
-				client,
-				snapshot,
-				baseline: (path) => snapshot.leaves.find((l) => l.path === path)?.args,
-				startModule: async (config) => {
-					const m = await startConsoleModule(host, config)
-					modules.push(m)
-					return m
-				},
-				record: (r) => {
-					rows.push({ case: c.name, group: c.group, tier: c.tier, ...r })
-					console.log(
-						`    ${r.outcome.toUpperCase().padEnd(4)} ${[r.path, r.expected && `want ${r.expected}`, r.actual && `got ${r.actual}`, r.note].filter(Boolean).join(' | ')}`,
-					)
-				},
-			}
-			let error: Error | undefined
-			try {
-				if (c.sandbox) {
-					await extendSnapshot(client, snapshot, inject('snapshotFile'), c.sandbox)
-					widenSandbox(c.sandbox)
+		it(
+			c.name,
+			async () => {
+				if (stopRun) throw new Error(`Not run: ${stopRun}`)
+				console.log(`\n> ${c.name}`)
+				const modules: ConsoleModule[] = []
+				const rows: CaseResult[] = []
+				const ctx: CaseContext = {
+					host,
+					client,
+					snapshot,
+					baseline: (path) => snapshot.leaves.find((l) => l.path === path)?.args,
+					startModule: async (config) => {
+						const m = await startConsoleModule(host, { config, allowSets: c.moduleSets })
+						modules.push(m)
+						return m
+					},
+					record: (r) => {
+						rows.push({ case: c.name, group: c.group, tier: c.tier, ...r })
+						console.log(
+							`    ${r.outcome.toUpperCase().padEnd(4)} ${[r.path, r.expected && `want ${r.expected}`, r.actual && `got ${r.actual}`, r.note].filter(Boolean).join(' | ')}`,
+						)
+					},
 				}
-				await c.run(ctx)
-			} catch (e) {
-				error = e instanceof Error ? e : new Error('The case threw a non-Error', { cause: e })
-				rows.push({ case: c.name, group: c.group, tier: c.tier, outcome: 'fail', note: `threw: ${error.message}` })
-			} finally {
-				const firstFail = rows.find((r) => r.outcome === 'fail')
-				if (firstFail) {
-					const sets = modules.flatMap((m) => m.sent.filter((s) => isSet(s.args)))
-					const sent = sets.map((s) => `${s.address} ${s.args.map((a) => `,${a.type} ${String(a.value)}`).join(' ')}`)
-					firstFail.note = [firstFail.note, `module sent: ${sent.join('; ') || 'no set'}`].filter(Boolean).join('; ')
-				}
-				for (const m of modules) {
-					const blocked = m.blocked.map((b) => b.address)
-					if (blocked.length > 0) {
-						rows.push({
-							case: c.name,
-							group: c.group,
-							tier: c.tier,
-							outcome: 'fail',
-							note: `Sandbox guard blocked sets to ${blocked.join(', ')}`,
-						})
+				let error: Error | undefined
+				try {
+					if (c.sandbox) {
+						await extendSnapshot(client, snapshot, inject('snapshotFile'), c.sandbox)
+						widenSandbox(c.sandbox)
 					}
-					await m.stop().catch(() => undefined)
+					await c.run(ctx)
+				} catch (e) {
+					error = e instanceof Error ? e : new Error('The case threw a non-Error', { cause: e })
+					rows.push({
+						case: c.name,
+						group: c.group,
+						tier: c.tier,
+						outcome: 'fail',
+						note: `threw: ${error.message}`,
+						docRows: c.docRows,
+					})
+				} finally {
+					const firstFail = rows.find((r) => r.outcome === 'fail')
+					if (firstFail) {
+						const sets = modules.flatMap((m) => m.sent.filter((s) => isSet(s.args)))
+						const sent = sets.map((s) => `${s.address} ${s.args.map((a) => `,${a.type} ${String(a.value)}`).join(' ')}`)
+						firstFail.note = [firstFail.note, `module sent: ${sent.join('; ') || 'no set'}`].filter(Boolean).join('; ')
+					}
+					for (const m of modules) {
+						const blocked = m.blocked.map((b) => b.address)
+						if (blocked.length > 0) {
+							rows.push({
+								case: c.name,
+								group: c.group,
+								tier: c.tier,
+								outcome: 'fail',
+								note: `Sandbox guard blocked sets to ${blocked.join(', ')}`,
+								docRows: c.docRows,
+							})
+						}
+						await m.stop().catch(() => undefined)
+					}
+					narrowSandbox()
+					const restore = await restoreSnapshot(client, snapshot, false)
+					console.log(
+						restore.ok
+							? `    restored (${restore.setsSent} sets)`
+							: `    NOT RESTORED: ${restore.unrestored.map((u) => u.path).join(', ')}`,
+					)
+					if (!restore.ok) {
+						stopRun = `${c.name} left ${restore.unrestored.map((u) => u.path).join(', ')} unrestored`
+						const last = rows.at(-1)
+						if (last) last.unrestored = restore.unrestored.map((u) => `${u.path} (want ${u.expected}, got ${u.actual})`)
+					}
+					for (const r of rows) appendResult(resultsFile(), r)
 				}
-				narrowSandbox()
-				const restore = await restoreSnapshot(client, snapshot, false)
-				console.log(
-					restore.ok
-						? `    restored (${restore.setsSent} sets)`
-						: `    NOT RESTORED: ${restore.unrestored.map((u) => u.path).join(', ')}`,
-				)
-				if (!restore.ok) {
-					stopRun = `${c.name} left ${restore.unrestored.map((u) => u.path).join(', ')} unrestored`
-					const last = rows.at(-1)
-					if (last) last.unrestored = restore.unrestored.map((u) => `${u.path} (want ${u.expected}, got ${u.actual})`)
-				}
-				for (const r of rows) appendResult(resultsFile(), r)
-			}
-			if (error) throw error
-			if (stopRun) throw new Error(stopRun)
-			expect(
-				rows
-					.filter((r) => r.outcome === 'fail')
-					.map((r) => `${r.path ?? ''} ${r.note ?? ''} want ${r.expected} got ${r.actual}`),
-			).toEqual([])
-		})
+				if (error) throw error
+				if (stopRun) throw new Error(stopRun)
+				expect(
+					rows
+						.filter((r) => r.outcome === 'fail')
+						.map((r) => `${r.path ?? ''} ${r.note ?? ''} want ${r.expected} got ${r.actual}`),
+				).toEqual([])
+			},
+			c.tier === 'guided' ? 0 : undefined,
+		)
 	}
 }
