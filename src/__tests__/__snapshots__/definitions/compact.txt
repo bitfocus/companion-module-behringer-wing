@@ -1,5 +1,5 @@
 actions 116 b848d3b5411bd372
-feedbacks 34 6bdb13aa6c2e1b1e
+feedbacks 35 2ae2119f7f5907ac
 variables 8074 4e74616ee46492c2
 presetSections 7 6adafc9fbece14ab
 presets 341 200e386003965a57
@@ -153,6 +153,7 @@ feedbacks/osc-value 0919b8178e00
 feedbacks/changed-since-stored 3d1c5f6e0949
 feedbacks/connection-state f8281b71062e
 feedbacks/signal-present c154565490c8
+feedbacks/clip 5e5a714d6431
 variables/ch#_name b779a9f3260d
 variables/ch#_gain d22272a0ee14
 variables/ch#_phantom 4776dd5b3c2c

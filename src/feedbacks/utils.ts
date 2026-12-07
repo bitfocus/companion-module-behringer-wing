@@ -48,6 +48,7 @@ export enum FeedbackId {
 	ChangedSinceStored = 'changed-since-stored',
 	ConnectionState = 'connection-state',
 	SignalPresent = 'signal-present',
+	Clip = 'clip',
 }
 
 const logger = createModuleLogger('Feedbacks')

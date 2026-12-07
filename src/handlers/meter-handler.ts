@@ -41,8 +41,8 @@ type State = 'idle' | 'connecting' | 'streaming' | 'waiting' | 'destroyed'
  * of the requested strips and a UDP socket that receives them. Reconnects with backoff when the stream is lost.
  *
  * Emits `levels` with the levels of the requested strips that changed, keyed by meter variable id, at most once per
- * update interval. When the stream is lost or a connection attempt fails, every requested meter is set to the floor at
- * once.
+ * update interval: the loudest level of each meter since the last update, so a short peak is not lost. When the
+ * stream is lost or a connection attempt fails, every requested meter is set to the floor at once.
  */
 export class MeterHandler extends EventEmitter {
 	private readonly options: MeterHandlerOptions
@@ -68,7 +68,7 @@ export class MeterHandler extends EventEmitter {
 	private foreignWarned = false
 	/** Set once a dropped packet was logged on the current connection. */
 	private droppedLogged = false
-	private latestFrame: number[] | undefined
+	private heldFrame: number[] | undefined
 	private readonly emitted = new Map<string, number>()
 
 	constructor(options: MeterHandlerOptions) {
@@ -131,7 +131,7 @@ export class MeterHandler extends EventEmitter {
 		clearTimeout(this.throttle)
 		this.retryTimer = undefined
 		this.throttle = undefined
-		this.latestFrame = undefined
+		this.heldFrame = undefined
 		this.state = 'idle'
 	}
 
@@ -213,7 +213,8 @@ export class MeterHandler extends EventEmitter {
 			logger.info(`Meters are streaming from ${this.options.host}`)
 		}
 		this.lastPacketAt = Date.now()
-		this.latestFrame = values
+		const held = this.heldFrame
+		this.heldFrame = held ? values.map((db, i) => Math.max(db, held[i])) : values
 		if (!this.throttle) this.flush()
 	}
 
@@ -223,10 +224,10 @@ export class MeterHandler extends EventEmitter {
 		return from === this.options.host || from === remote
 	}
 
-	/** Emits the latest frame and holds later frames back for one update interval. */
+	/** Emits the held frame and holds later frames back for one update interval. */
 	private flush(): void {
-		const frame = this.latestFrame
-		this.latestFrame = undefined
+		const frame = this.heldFrame
+		this.heldFrame = undefined
 		if (!frame) return
 		this.emitChanged(frame.map(meterValue))
 		this.throttle = setTimeout(() => {

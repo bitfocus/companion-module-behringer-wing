@@ -30,6 +30,7 @@ import { MeterHandler } from './handlers/meter-handler.js'
 import { buildMeterPlan } from './meters/plan.js'
 import { meterFloorValues } from './meters/protocol.js'
 import { MeterWatchers } from './meters/watchers.js'
+import { ClipHolds } from './meters/clip-holds.js'
 import { UpgradeScripts } from './upgrades.js'
 
 export { UpgradeScripts }
@@ -54,6 +55,7 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 		recheck: (...ids) => this.checkFeedbacksById(...ids),
 		level: (id) => this.meterHandler?.level(id),
 	})
+	readonly clipHolds = new ClipHolds((id) => this.checkFeedbacksById(id))
 	readonly desk: DeskContext = createDeskContext(this)
 	private readonly wire = createConsoleWire(this)
 	private readonly onNoDeviceDetected = (): void => {
@@ -78,6 +80,7 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 		this.releaseDeviceDetector()
 		this.transitions.stopAll()
 		this.tapTempo.stopAll()
+		this.clipHolds.destroy()
 		this.stop()
 	}
 
