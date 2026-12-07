@@ -1,10 +1,10 @@
 import type { SomeCompanionConfigField, CompanionVariableValues, ModuleLogger } from '@companion-module/base'
 import { InstanceBase, InstanceStatus, Regex, createModuleLogger } from '@companion-module/base'
-import type { InstanceBaseExt, WingTypes } from './types.js'
+import type { WingTypes } from './types.js'
 import type { WingConfig } from './config.js'
 import { GetConfigFields, consolePort, loadedVariableGroups } from './config.js'
 import { createActions } from './actions/index.js'
-import { FeedbackId, GetFeedbacksList } from './feedbacks/index.js'
+import { FeedbackId, createFeedbacks } from './feedbacks/index.js'
 import type { OscMessage } from 'osc'
 import { WingTransitions } from './handlers/transitions.js'
 import { createDeskContext, type DeskContext } from './desk-context.js'
@@ -15,8 +15,9 @@ import { WingDeviceDetectorInstance } from './handlers/device-detector.js'
 import type { ModelSpec } from './models/types.js'
 import { WingModel } from './models/types.js'
 import { getDeskModel } from './models/index.js'
-import { GetPresets } from './presets/index.js'
+import { createPresets } from './presets/index.js'
 import { ConnectionHandler, IDENTITY_ADDRESSES } from './handlers/connection-handler.js'
+import { StartupRequests } from './handlers/startup-requests.js'
 import { StateHandler } from './handlers/state-handler.js'
 import { FeedbackHandler } from './handlers/feedback-handler.js'
 import { VariableHandler } from './handlers/variable-handler.js'
@@ -26,7 +27,7 @@ import { UpgradeScripts } from './upgrades.js'
 
 export { UpgradeScripts }
 
-export default class WingInstance extends InstanceBase<WingTypes> implements InstanceBaseExt<WingConfig> {
+export default class WingInstance extends InstanceBase<WingTypes> {
 	private readonly debounceHandleMessages: DebouncedFunction<[], void>
 	private readonly messages = new Set<OscMessage>()
 
@@ -35,6 +36,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 
 	deviceDetector: WingDeviceDetectorInterface | undefined
 	connection: ConnectionHandler | undefined
+	private startupRequests: StartupRequests | undefined
 	stateHandler: StateHandler | undefined
 	feedbackHandler: FeedbackHandler | undefined
 	variableHandler: VariableHandler | undefined
@@ -101,6 +103,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 		for (const handler of [this.connection, this.stateHandler, this.feedbackHandler, this.variableHandler]) {
 			handler?.removeAllListeners()
 		}
+		this.startupRequests?.cancel()
 		this.connection?.close()
 		this.stateHandler?.destroy()
 		this.feedbackHandler?.destroy()
@@ -118,7 +121,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 	}
 
 	getConfigFields(): SomeCompanionConfigField[] {
-		return GetConfigFields(this)
+		return GetConfigFields(this.config)
 	}
 
 	updateActions(): void {
@@ -131,7 +134,9 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 	}
 
 	updateFeedbacks(): void {
-		this.setFeedbackDefinitions(GetFeedbacksList(this))
+		this.setFeedbackDefinitions(
+			createFeedbacks(this.desk, { tapTempo: this.tapTempo, connectionStatus: this.connectionStatus }),
+		)
 	}
 
 	private setupDeviceDetector(): void {
@@ -153,7 +158,9 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 	}
 
 	private setupConnectionHandler(): void {
-		this.connection = new ConnectionHandler(this.logger)
+		const connection = new ConnectionHandler(this.logger)
+		this.connection = connection
+		this.startupRequests = new StartupRequests(async (...args) => connection.sendCommand(...args), this.logger)
 		this.connectionStatus.reset(this.model.id)
 
 		const ipPattern = Regex.IP.replace(/^\/|\/$/g, '')
@@ -197,6 +204,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 		this.connection?.on('close', () => {
 			this.updateStatus(InstanceStatus.Disconnected, 'OSC connection closed')
 			this.connectionStatus.setAnswering(false)
+			this.startupRequests?.cancel()
 			this.stateHandler?.clearState()
 		})
 
@@ -213,9 +221,9 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 
 	private runStartupSteps(): void {
 		this.feedbackHandler?.startPolling()
-		this.stateHandler?.state?.requestNames(this)
+		this.startupRequests?.requestNames(this.model)
 		if (this.config.prefetchVariablesOnStartup) {
-			void this.stateHandler?.state?.requestAllVariables(this)
+			this.startupRequests?.prefetchVariables(this.model, this.config)
 		}
 		this.stateHandler?.requestUpdate()
 	}
@@ -243,7 +251,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 		this.stateHandler.on('update', () => {
 			this.updateActions()
 			this.updateFeedbacks()
-			const [presetSections, presetDefinitions] = GetPresets(this)
+			const [presetSections, presetDefinitions] = createPresets(this.desk)
 			this.setPresetDefinitions(presetSections, presetDefinitions)
 			this.checkAllFeedbacks()
 		})

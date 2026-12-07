@@ -1,9 +1,10 @@
 import type { ModuleLogger } from '@companion-module/base'
-import type { WingConfig } from './config.js'
-import type { InstanceBaseExt } from './types.js'
 import type { ModelSpec } from './models/types.js'
 import type { WingState, WingSubscriptions } from './state/index.js'
 import type { WingTransitions } from './handlers/transitions.js'
+import type { ConnectionHandler } from './handlers/connection-handler.js'
+import type { StateHandler } from './handlers/state-handler.js'
+import type { FeedbackHandler } from './handlers/feedback-handler.js'
 
 export interface DeskContext {
 	readonly model: ModelSpec
@@ -20,10 +21,14 @@ export interface DeskContext {
 	readonly ensureLoaded: (path: string, arg?: string | number) => void
 }
 
-type DeskSource = Pick<
-	InstanceBaseExt<WingConfig>,
-	'model' | 'logger' | 'transitions' | 'connection' | 'stateHandler' | 'feedbackHandler'
->
+interface DeskSource {
+	readonly model: ModelSpec
+	readonly logger?: ModuleLogger | undefined
+	readonly transitions: WingTransitions
+	readonly connection?: ConnectionHandler | undefined
+	readonly stateHandler?: StateHandler | undefined
+	readonly feedbackHandler?: FeedbackHandler | undefined
+}
 
 /** Throws on `state` or `subscriptions` before the instance has started its handlers. */
 export function createDeskContext(source: DeskSource): DeskContext {

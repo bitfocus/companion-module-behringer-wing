@@ -1,6 +1,7 @@
 import type { CompanionFeedbackDefinitions } from '@companion-module/base'
-import type { InstanceBaseExt } from '../types.js'
-import type { WingConfig } from '../config.js'
+import type { DeskContext } from '../desk-context.js'
+import type { TapTempo } from '../handlers/tap-tempo.js'
+import type { ConnectionStatus } from '../handlers/connection-status.js'
 import { createCommonFeedbacks, type CommonFeedbackSchemas } from './common.js'
 import { createConfigurationFeedbacks, type ConfigFeedbackSchemas } from './config.js'
 import { createControlFeedbacks, type ControlFeedbackSchemas } from './control.js'
@@ -26,18 +27,26 @@ export type WingFeedbackSchemas = IoFeedbackSchemas &
 	StoredFeedbackSchemas &
 	ConnectionFeedbackSchemas
 
-export function GetFeedbacksList(self: InstanceBaseExt<WingConfig>): CompanionFeedbackDefinitions<WingFeedbackSchemas> {
+export interface FeedbackHooks {
+	tapTempo: TapTempo
+	connectionStatus: ConnectionStatus
+}
+
+export function createFeedbacks(
+	desk: DeskContext,
+	hooks: FeedbackHooks,
+): CompanionFeedbackDefinitions<WingFeedbackSchemas> {
 	const feedbacks: CompanionFeedbackDefinitions<WingFeedbackSchemas> = {
-		...createIoFeedbacks(self),
-		...createCommonFeedbacks(self),
-		...createUsbPlayerFeedbacks(self),
-		...createCardsFeedbacks(self),
-		...createControlFeedbacks(self),
-		...createConfigurationFeedbacks(self),
-		...createFxFeedbacks(self),
-		...createOscFeedbacks(self),
-		...createStoredFeedbacks(self),
-		...createConnectionFeedbacks(self),
+		...createIoFeedbacks(desk),
+		...createCommonFeedbacks(desk),
+		...createUsbPlayerFeedbacks(desk),
+		...createCardsFeedbacks(desk),
+		...createControlFeedbacks(desk),
+		...createConfigurationFeedbacks(desk),
+		...createFxFeedbacks(desk, hooks.tapTempo),
+		...createOscFeedbacks(desk),
+		...createStoredFeedbacks(desk),
+		...createConnectionFeedbacks(hooks.connectionStatus),
 	}
 
 	return feedbacks

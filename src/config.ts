@@ -1,7 +1,6 @@
 import type { SomeCompanionConfigField } from '@companion-module/base'
 import { WingDeviceDetectorInstance } from './handlers/device-detector.js'
 import { ModelChoices, WingModel } from './models/types.js'
-import type { InstanceBaseExt } from './types.js'
 import { AllVariableGroups, VariableGroups, type VariableGroup } from './variables/index.js'
 // import { ModelChoices, WingModel } from './models/types.js'
 
@@ -51,12 +50,12 @@ export function consolePort(config: WingConfig): number {
  * Variable groups the module defines, fetches and updates.
  * @returns every group not skipped; a missing skip list skips nothing, so groups added later load without an upgrade
  */
-export function loadedVariableGroups(config: WingConfig): VariableGroup[] {
+export function loadedVariableGroups(config: Pick<WingConfig, 'skippedVariableGroups'>): VariableGroup[] {
 	const skipped = config.skippedVariableGroups ?? []
 	return AllVariableGroups.filter((g) => !skipped.includes(g))
 }
 
-export function GetConfigFields(_self: InstanceBaseExt<WingConfig>): SomeCompanionConfigField[] {
+export function GetConfigFields(config: Partial<WingConfig> | undefined): SomeCompanionConfigField[] {
 	// Companion drops config fields with duplicate ids
 	const spacer = (n: number): SomeCompanionConfigField => ({
 		type: 'static-text',
@@ -119,7 +118,7 @@ export function GetConfigFields(_self: InstanceBaseExt<WingConfig>): SomeCompani
 		{
 			type: 'number',
 			id: 'fadeUpdateRate',
-			label: `Fader Update Rate (${calcUpdateRate(_self.config?.fadeUpdateRate ?? fadeUpdateRateDefault)} updates/sec)`,
+			label: `Fader Update Rate (${calcUpdateRate(config?.fadeUpdateRate ?? fadeUpdateRateDefault)} updates/sec)`,
 			tooltip:
 				'Update rate of the faders in milliseconds. A lower values makes the transitions smoother but increases system load.',
 			width: 6,
@@ -130,7 +129,7 @@ export function GetConfigFields(_self: InstanceBaseExt<WingConfig>): SomeCompani
 		{
 			type: 'number',
 			id: 'variableUpdateRate',
-			label: `Variable Update Rate (${calcUpdateRate(_self.config?.variableUpdateRate ?? variableUpdateRateDefault)} updates/sec)`,
+			label: `Variable Update Rate (${calcUpdateRate(config?.variableUpdateRate ?? variableUpdateRateDefault)} updates/sec)`,
 			tooltip:
 				'Defines how many milliseconds elapse between variable updates. A lower number makes variables more responsive but may decrease system performance.',
 			width: 6,

@@ -1,7 +1,7 @@
 import type { CompanionFeedbackDefinitions } from '@companion-module/base'
 import { combineRgb } from '@companion-module/base'
-import type { FeedbackSchema, InstanceBaseExt } from '../types.js'
-import type { WingConfig } from '../config.js'
+import type { FeedbackSchema } from '../types.js'
+import type { ConnectionStatus } from '../handlers/connection-status.js'
 import { GetDropdown } from '../choices/common.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import * as ActionUtil from '../actions/utils.js'
@@ -12,7 +12,7 @@ export type ConnectionFeedbackSchemas = {
 }
 
 export function createConnectionFeedbacks(
-	self: InstanceBaseExt<WingConfig>,
+	connectionStatus: ConnectionStatus,
 ): CompanionFeedbackDefinitions<ConnectionFeedbackSchemas> {
 	return {
 		[FeedbackId.ConnectionState]: {
@@ -27,7 +27,7 @@ export function createConnectionFeedbacks(
 				]),
 			],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
-			callback: (event) => self.connectionStatus.state === ActionUtil.getStringWithVariables(event, 'state'),
+			callback: (event) => connectionStatus.state === ActionUtil.getStringWithVariables(event, 'state'),
 		},
 	}
 }

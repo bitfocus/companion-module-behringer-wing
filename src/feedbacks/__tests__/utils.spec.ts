@@ -18,7 +18,7 @@ describe('createFeedback with a resolver', () => {
 	})
 
 	function build(): CompanionBooleanFeedbackDefinition<Options> {
-		return createFeedback(getFeedbackContext(fake.self), {
+		return createFeedback(getFeedbackContext(fake.desk), {
 			type: 'boolean',
 			name: 'Test',
 			options: [],
@@ -114,7 +114,7 @@ describe('createFeedback with a resolver', () => {
 	})
 
 	it('gives a value feedback null when the resolver warns', async () => {
-		const definition: CompanionValueFeedbackDefinition<Options> = createValueFeedback(getFeedbackContext(fake.self), {
+		const definition: CompanionValueFeedbackDefinition<Options> = createValueFeedback(getFeedbackContext(fake.desk), {
 			type: 'value',
 			name: 'Test',
 			options: [],

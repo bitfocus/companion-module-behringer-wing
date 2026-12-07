@@ -15,20 +15,19 @@ describe('Fade Running feedback', () => {
 	beforeEach(() => {
 		vi.useFakeTimers()
 		fake = createFakeInstance()
-		checkFeedbacks = vi.fn<(...ids: string[]) => void>()
-		fake.self.checkFeedbacks = checkFeedbacks
+		checkFeedbacks = fake.checkFeedbacks
 		fb = getFeedback(fake, FeedbackId.FadeRunning)
 	})
 
 	afterEach(() => {
-		fake.self.transitions.stopAll()
+		fake.desk.transitions.stopAll()
 		vi.useRealTimers()
 	})
 
 	it('is true while a fader fade runs and false once it ends', async () => {
 		expect(await fb.run(ch1)).toBe(false)
 
-		fake.self.transitions.run('/ch/1/fdr', -30, 0, 1000)
+		fake.desk.transitions.run('/ch/1/fdr', -30, 0, 1000)
 		expect(await fb.run(ch1)).toBe(true)
 
 		await vi.advanceTimersByTimeAsync(2000)
@@ -36,7 +35,7 @@ describe('Fade Running feedback', () => {
 	})
 
 	it('rechecks when a fade starts and when it ends', async () => {
-		fake.self.transitions.run('/ch/1/fdr', -30, 0, 1000)
+		fake.desk.transitions.run('/ch/1/fdr', -30, 0, 1000)
 		expect(checkFeedbacks).toHaveBeenCalledWith(FeedbackId.FadeRunning)
 
 		checkFeedbacks.mockClear()
@@ -48,11 +47,11 @@ describe('Fade Running feedback', () => {
 	})
 
 	it('stays true when a fade is replaced by another and ends with the new one', async () => {
-		fake.self.transitions.run('/ch/1/fdr', -30, 0, 1000)
+		fake.desk.transitions.run('/ch/1/fdr', -30, 0, 1000)
 		await vi.advanceTimersByTimeAsync(500)
 
 		checkFeedbacks.mockClear()
-		fake.self.transitions.run('/ch/1/fdr', -10, -30, 1000)
+		fake.desk.transitions.run('/ch/1/fdr', -10, -30, 1000)
 		expect(checkFeedbacks).toHaveBeenCalledWith(FeedbackId.FadeRunning)
 
 		await vi.advanceTimersByTimeAsync(700)
@@ -63,32 +62,32 @@ describe('Fade Running feedback', () => {
 	})
 
 	it('turns false when a fade is replaced by an instant change', async () => {
-		fake.self.transitions.run('/ch/1/fdr', -30, 0, 1000)
+		fake.desk.transitions.run('/ch/1/fdr', -30, 0, 1000)
 
 		checkFeedbacks.mockClear()
-		fake.self.transitions.run('/ch/1/fdr', -30, -5, 0)
+		fake.desk.transitions.run('/ch/1/fdr', -30, -5, 0)
 		expect(checkFeedbacks).toHaveBeenCalledWith(FeedbackId.FadeRunning)
 		expect(await fb.run(ch1)).toBe(false)
 	})
 
 	it('turns false when all fades are cancelled', async () => {
-		fake.self.transitions.run('/ch/1/fdr', -30, 0, 1000)
+		fake.desk.transitions.run('/ch/1/fdr', -30, 0, 1000)
 
 		checkFeedbacks.mockClear()
-		fake.self.transitions.stopAll()
+		fake.desk.transitions.stopAll()
 		expect(checkFeedbacks).toHaveBeenCalledWith(FeedbackId.FadeRunning)
 		expect(await fb.run(ch1)).toBe(false)
 	})
 
 	it('does not recheck an instant change when no fade was running', () => {
-		fake.self.transitions.run('/ch/1/fdr', -30, -5, 0)
+		fake.desk.transitions.run('/ch/1/fdr', -30, -5, 0)
 		expect(checkFeedbacks).not.toHaveBeenCalled()
 	})
 
 	it('tracks fades on different targets separately', async () => {
 		const ch2 = { target: 'fader', sel: '/ch/2' }
-		fake.self.transitions.run('/ch/1/fdr', -30, 0, 500)
-		fake.self.transitions.run('/ch/2/fdr', -30, 0, 1500)
+		fake.desk.transitions.run('/ch/1/fdr', -30, 0, 500)
+		fake.desk.transitions.run('/ch/2/fdr', -30, 0, 1500)
 		expect(await fb.run(ch1)).toBe(true)
 		expect(await fb.run(ch2)).toBe(true)
 		expect(await fb.run({ target: 'fader', sel: '/ch/3' })).toBe(false)
@@ -107,14 +106,14 @@ describe('Fade Running feedback', () => {
 		['/cfg/mon/1', '/cfg/mon/1/lvl'],
 		['/dca/2', '/dca/2/fdr'],
 	])('follows a fade on %s', async (sel, path) => {
-		fake.self.transitions.run(path, -30, 0, 1000)
+		fake.desk.transitions.run(path, -30, 0, 1000)
 		expect(await fb.run({ target: 'fader', sel })).toBe(true)
 	})
 
 	it('follows a send level fade', async () => {
 		const send = { target: 'send', src: '/ch/1', dest: '/bus/2' }
 		expect(await fb.run(send)).toBe(false)
-		fake.self.transitions.run('/ch/1/send/2/lvl', -30, 0, 1000)
+		fake.desk.transitions.run('/ch/1/send/2/lvl', -30, 0, 1000)
 		expect(await fb.run(send)).toBe(true)
 		expect(await fb.run(ch1)).toBe(false)
 	})

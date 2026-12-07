@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import type { SomeCompanionActionInputField } from '@companion-module/base'
 import { createFakeInstance } from '../../__tests__/mock/instance.js'
 import { createActions } from '../../actions/index.js'
-import { GetFeedbacksList } from '../../feedbacks/index.js'
+import { createFeedbacks } from '../../feedbacks/index.js'
 import { getAllVariables } from '../../variables/index.js'
 import { WingModel } from '../../models/types.js'
-import { GetPresets } from '../index.js'
+import { createPresets } from '../index.js'
 
 interface PresetRef {
 	presetId: string
@@ -43,13 +43,16 @@ interface LooseGroup {
 
 function load(model: WingModel) {
 	const fake = createFakeInstance(model)
-	const [sections, definitions] = GetPresets(fake.self)
+	const [sections, definitions] = createPresets(fake.desk)
 	const presets = definitions as unknown as Record<string, LoosePreset>
 	const actions = createActions(fake.desk, fake.actionHooks) as Record<
 		string,
 		{ options: SomeCompanionActionInputField[] }
 	>
-	const feedbacks = GetFeedbacksList(fake.self) as Record<string, { options: SomeCompanionActionInputField[] }>
+	const feedbacks = createFeedbacks(fake.desk, fake.feedbackHooks) as Record<
+		string,
+		{ options: SomeCompanionActionInputField[] }
+	>
 
 	const refs: PresetRef[] = []
 	for (const [presetId, preset] of Object.entries(presets)) {

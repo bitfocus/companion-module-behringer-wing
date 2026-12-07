@@ -1,7 +1,7 @@
 import type { CompanionFeedbackDefinitions } from '@companion-module/base'
 import { combineRgb } from '@companion-module/base'
-import type { FeedbackSchema, InstanceBaseExt } from '../types.js'
-import type { WingConfig } from '../config.js'
+import type { FeedbackSchema } from '../types.js'
+import type { DeskContext } from '../desk-context.js'
 import { GetDropdown } from '../choices/common.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import { getTalkbackOptions } from '../choices/config.js'
@@ -19,10 +19,8 @@ export type ConfigFeedbackSchemas = {
 	[FeedbackId.TalkbackAssign]: FeedbackSchema<'boolean', Talkback & { dest: string; assign: string }>
 }
 
-export function createConfigurationFeedbacks(
-	self: InstanceBaseExt<WingConfig>,
-): CompanionFeedbackDefinitions<ConfigFeedbackSchemas> {
-	const ctx = getFeedbackContext(self)
+export function createConfigurationFeedbacks(desk: DeskContext): CompanionFeedbackDefinitions<ConfigFeedbackSchemas> {
+	const ctx = getFeedbackContext(desk)
 	const { state } = ctx
 
 	return {

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { InstanceStatus, type CompanionOptionValues } from '@companion-module/base'
 import { startEmulator, type Emulator } from '../../emulator/src/index.ts'
 import { startFakeHost, useIntegrationTimers, type FakeHost, type PlacedAction } from './fake-host.ts'
-import { GetPresets } from '../../src/presets/index.ts'
+import { createPresets } from '../../src/presets/index.ts'
 
 let emulator: Emulator
 let host: FakeHost
@@ -96,7 +96,7 @@ async function runPreset(preset: SetupPreset): Promise<void> {
 }
 
 function setupPreset(group: string): SetupPreset {
-	const [, definitions] = GetPresets(host.instance)
+	const [, definitions] = createPresets(host.instance.desk)
 	return definitions[`source-setup-${group.toLowerCase()}`] as unknown as SetupPreset
 }
 

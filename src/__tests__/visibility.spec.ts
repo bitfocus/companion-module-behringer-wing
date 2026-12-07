@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createFakeInstance } from './mock/instance.js'
 import { createActions } from '../actions/index.js'
-import { GetFeedbacksList } from '../feedbacks/index.js'
+import { createFeedbacks } from '../feedbacks/index.js'
 import { WingModel } from '../models/types.js'
 
 interface Field {
@@ -15,8 +15,8 @@ interface Field {
  * so every field a visibility rule reads must set `disableAutoExpression`.
  */
 describe.each([WingModel.Full, WingModel.Compact, WingModel.Rack])('visibility rules on the %s desk', (model) => {
-	const { self, desk, actionHooks } = createFakeInstance(model)
-	const definitions = { action: createActions(desk, actionHooks), feedback: GetFeedbacksList(self) }
+	const { desk, actionHooks, feedbackHooks } = createFakeInstance(model)
+	const definitions = { action: createActions(desk, actionHooks), feedback: createFeedbacks(desk, feedbackHooks) }
 	const cases: [string, string, string, boolean | undefined][] = []
 	for (const [kind, defs] of Object.entries(definitions)) {
 		for (const [defId, def] of Object.entries(defs)) {

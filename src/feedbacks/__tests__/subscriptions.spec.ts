@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { GetFeedbacksList } from '../index.js'
+import { createFeedbacks } from '../index.js'
 import { FeedbackId } from '../utils.js'
 import { createFakeInstance, type FakeInstance } from '../../__tests__/mock/instance.js'
 import { getFeedback } from './helpers.js'
@@ -12,7 +12,7 @@ describe('feedback subscriptions', () => {
 	})
 
 	it('registers every feedback id', () => {
-		expect(Object.keys(GetFeedbacksList(fake.self)).sort()).toEqual(Object.values(FeedbackId).sort())
+		expect(Object.keys(createFeedbacks(fake.desk, fake.feedbackHooks)).sort()).toEqual(Object.values(FeedbackId).sort())
 	})
 
 	it('keeps a shared path subscribed until the last instance unsubscribes', async () => {
