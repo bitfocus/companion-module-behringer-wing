@@ -48,6 +48,15 @@ describe('desk context', () => {
 		expect(desk.subscriptions).toBe(source.feedbackHandler.subscriptions)
 	})
 
+	it('passes the request argument on to the state handler', () => {
+		const { source, desk } = createDesk()
+		const ensureLoaded = vi.spyOn(source.stateHandler, 'ensureLoaded')
+
+		desk.ensureLoaded('/$ctl/lib', '?')
+
+		expect(ensureLoaded).toHaveBeenCalledWith('/$ctl/lib', '?')
+	})
+
 	it('sends fades over the connection as floats once it is open', async () => {
 		vi.useFakeTimers()
 		const { source, desk } = createDesk()

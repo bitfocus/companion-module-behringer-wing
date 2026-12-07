@@ -1,6 +1,6 @@
 import type { CompanionActionDefinitions } from '@companion-module/base'
-import type { ActionSchema, InstanceBaseExt } from '../types.js'
-import type { WingConfig } from '../config.js'
+import type { ActionSchema } from '../types.js'
+import type { DeskContext } from '../desk-context.js'
 import { IO } from '../commands/io.js'
 import {
 	GetDropdown,
@@ -31,11 +31,11 @@ export type SourceSettingsActionSchemas = {
 }
 
 export function createSourceSettingsActions(
-	self: InstanceBaseExt<WingConfig>,
+	desk: DeskContext,
 ): CompanionActionDefinitions<SourceSettingsActionSchemas> {
-	const send = self.connection!.sendCommand.bind(self.connection)
-	const logger = self.logger
-	const sizes = sourceGroupSizes(self.model)
+	const send = desk.send
+	const logger = desk.logger
+	const sizes = sourceGroupSizes(desk.model)
 	const groupChoices = getSourceGroupChoices().filter((choice) => String(choice.id) in sizes)
 	const maxSize = Math.max(...Object.values(sizes))
 

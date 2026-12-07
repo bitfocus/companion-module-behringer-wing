@@ -3,8 +3,8 @@ import type {
 	CompanionInputFieldMultiDropdown,
 	DropdownChoice,
 } from '@companion-module/base'
-import type { ActionSchema, InstanceBaseExt } from '../types.js'
-import type { WingConfig } from '../config.js'
+import type { ActionSchema } from '../types.js'
+import type { DeskContext } from '../desk-context.js'
 import type { ModelSpec } from '../models/types.js'
 import { IO } from '../commands/io.js'
 import { StateUtil } from '../state/index.js'
@@ -84,12 +84,11 @@ export function destinationGroupsDropdown(choices: DropdownChoice[]): CompanionI
 }
 
 export function createCopySourceNamesActions(
-	self: InstanceBaseExt<WingConfig>,
+	desk: DeskContext,
 ): CompanionActionDefinitions<CopySourceNamesActionSchemas> {
-	const send = self.connection!.sendCommand.bind(self.connection)
-	const stateHandler = self.stateHandler!
-	const logger = self.logger
-	const sizes = sourceGroupSizes(self.model)
+	const send = desk.send
+	const logger = desk.logger
+	const sizes = sourceGroupSizes(desk.model)
 	const groupChoices = getSourceGroupChoices().filter((choice) => String(choice.id) in sizes)
 	const maxSize = Math.max(...Object.values(sizes))
 
@@ -153,8 +152,8 @@ export function createCopySourceNamesActions(
 				const sourcePaths = Array.from({ length: sourceLength }, (_, offset) =>
 					params.map(({ param }) => sourcePath(offset, param)),
 				).flat()
-				const answered = await Promise.all(sourcePaths.map(async (path) => stateHandler.getAndWait(path)))
-				const state = stateHandler.state!
+				const answered = await Promise.all(sourcePaths.map(async (path) => desk.getAndWait(path)))
+				const state = desk.state
 				const valueAt = (path: string, kind: 'text' | 'number') => StateUtil.getOscValue(path, state)[kind]
 				const missing = sourcePaths.filter(
 					(path, i) => !answered[i] || valueAt(path, params[i % params.length].kind) === undefined,

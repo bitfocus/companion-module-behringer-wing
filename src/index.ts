@@ -122,7 +122,12 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 	}
 
 	updateActions(): void {
-		this.setActionDefinitions(createActions(this))
+		this.setActionDefinitions(
+			createActions(this.desk, {
+				tapTempo: this.tapTempo,
+				onStoredChange: () => this.checkFeedbacks(FeedbackId.ChangedSinceStored),
+			}),
+		)
 	}
 
 	updateFeedbacks(): void {

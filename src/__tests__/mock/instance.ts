@@ -9,6 +9,7 @@ import { getDeskModel } from '../../models/index.js'
 import type { ModelSpec, WingModel } from '../../models/types.js'
 import type { InstanceBaseExt } from '../../types.js'
 import type { DeskContext } from '../../desk-context.js'
+import type { ActionHooks } from '../../actions/index.js'
 import type { FakeLogger } from '../../handlers/__tests__/helpers.js'
 import type { WingConfig } from '../../config.js'
 
@@ -25,6 +26,7 @@ export interface SentCommand {
 export interface FakeInstance {
 	self: InstanceBaseExt<WingConfig>
 	desk: DeskContext
+	actionHooks: ActionHooks
 	model: ModelSpec
 	state: WingState
 	subscriptions: WingSubscriptions
@@ -33,7 +35,7 @@ export interface FakeInstance {
 	/** Every command sent to the desk, in order; `sendCommand.mock.calls` also has the prefer-float flag */
 	sent: SentCommand[]
 	sendCommand: Mock<(path: string, value?: number | string, preferFloat?: boolean) => Promise<void>>
-	ensureLoaded: Mock<(path: string) => void>
+	ensureLoaded: Mock<(path: string, arg?: string | number) => void>
 	/** Resolves true, as if the console answered without changing the state; tests seed the reply themselves */
 	getAndWait: Mock<(path: string) => Promise<boolean>>
 	/** Resolves undefined, as if the console did not answer */
@@ -52,7 +54,7 @@ export function createFakeInstance(modelId?: WingModel): FakeInstance {
 	const sendCommand = vi.fn(async (path: string, value?: number | string, _preferFloat?: boolean): Promise<void> => {
 		sent.push({ path, value })
 	})
-	const ensureLoaded = vi.fn<(path: string) => void>()
+	const ensureLoaded = vi.fn<(path: string, arg?: string | number) => void>()
 	const getAndWait = vi.fn<(path: string) => Promise<boolean>>(async () => true)
 	const get = vi.fn<(path: string) => Promise<string | undefined>>(async () => undefined)
 	const logger: FakeLogger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }
@@ -88,6 +90,10 @@ export function createFakeInstance(modelId?: WingModel): FakeInstance {
 	self.tapTempo = new TapTempo((ids) => self.checkFeedbacksById(...ids))
 	self.connectionStatus = new ConnectionStatus(() => self.checkFeedbacks(FeedbackId.ConnectionState))
 	self.connectionStatus.reset(model.id)
+	const actionHooks: ActionHooks = {
+		tapTempo: self.tapTempo,
+		onStoredChange: () => self.checkFeedbacks(FeedbackId.ChangedSinceStored),
+	}
 
 	function setDesk(path: string, value: number | string): void {
 		state.set(path, [typeof value === 'number' ? { type: 'f', value } : { type: 's', value }])
@@ -96,6 +102,7 @@ export function createFakeInstance(modelId?: WingModel): FakeInstance {
 	return {
 		self,
 		desk,
+		actionHooks,
 		model,
 		state,
 		subscriptions,

@@ -25,12 +25,12 @@ import {
 	type SendSourcesOptions,
 } from '../sends/send.js'
 import { getSendFields } from '../sends/fields.js'
-import type { ActionSchema, InstanceBaseExt } from '../types.js'
-import type { WingConfig } from '../config.js'
+import type { ActionSchema } from '../types.js'
+import type { DeskContext } from '../desk-context.js'
+import type { ActionHooks } from './index.js'
 import * as ActionUtil from './utils.js'
 import type { WithOptions } from './utils.js'
 import { StateUtil } from '../state/index.js'
-import { FeedbackId } from '../feedbacks/utils.js'
 import { FadeDurationChoice, type FadeOptions } from '../choices/fades.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import { getSourceGroupChoices } from '../choices/common.js'
@@ -170,27 +170,23 @@ export type CommonActionSchemas = {
 }
 
 export function createCommonActions(
-	self: InstanceBaseExt<WingConfig>,
+	desk: DeskContext,
+	hooks: Pick<ActionHooks, 'onStoredChange'>,
 ): CompanionActionDefinitions<CommonActionSchemas> {
-	const send = self.connection!.sendCommand.bind(self.connection)
-	const ensureLoaded = self.stateHandler!.ensureLoaded.bind(self.stateHandler)
-	const state = self.stateHandler?.state
-	const logger = self.logger
-	if (!state) {
-		logger?.error('State handler or state is not available for creating common actions')
-		throw new Error('State handler or state is not available')
-	}
-	const transitions = self.transitions
+	const send = desk.send
+	const ensureLoaded = desk.ensureLoaded
+	const logger = desk.logger
+	const namedChoices = desk.state.namedChoices
 
 	const allChannels = [
-		...state.namedChoices.channels,
-		...state.namedChoices.auxes,
-		...state.namedChoices.busses,
-		...state.namedChoices.matrices,
-		...state.namedChoices.mains,
+		...namedChoices.channels,
+		...namedChoices.auxes,
+		...namedChoices.busses,
+		...namedChoices.matrices,
+		...namedChoices.mains,
 	]
 
-	const sendFields = getSendFields(state.namedChoices)
+	const sendFields = getSendFields(namedChoices)
 
 	const strip = <O extends CompanionOptionValues>(param: StripParam, optionId: NoInfer<StringKeys<O>>) =>
 		stripParam<O>(param, logger, optionId)
@@ -247,179 +243,195 @@ export function createCommonActions(
 	const sendEqBand = async (target: { cmd: string; parameter: EqBandParameter }, value: number): Promise<void> => {
 		const { min, max } = EqBandRanges[target.parameter]
 		const clamped = Math.min(Math.max(value, min), max)
-		state.set(target.cmd, [{ type: 'f', value: clamped }])
+		desk.state.set(target.cmd, [{ type: 'f', value: clamped }])
 		await send(target.cmd, clamped)
 	}
 
-	const family = {
-		state,
-		transitions,
-		ensureLoaded,
-		logger,
-		onStoredChange: () => self.checkFeedbacks(FeedbackId.ChangedSinceStored),
-	}
-	const strips = [...allChannels, ...state.namedChoices.dcas]
-	const inputs = [...state.namedChoices.channels, ...state.namedChoices.auxes]
+	const strips = [...allChannels, ...namedChoices.dcas]
+	const inputs = [...namedChoices.channels, ...namedChoices.auxes]
 
-	const gain = numericFamily<Sel, { gain: number }, { gain: number }>(family, {
-		text: {
-			set: { name: 'Set Gain', description: 'Set the input gain of a channel or aux.' },
-			store: { name: 'Store Gain', description: 'Store the gain of a channel or aux.' },
-			restore: { name: 'Restore Gain', description: 'Restore the gain of a channel or aux.' },
-			delta: { name: 'Adjust Gain', description: 'Adjust the input gain of a channel or aux.' },
-			undo: { name: 'Undo Gain Adjust', description: 'Undo the previous input gain adjustment on a channel or aux.' },
+	const gain = numericFamily<Sel, { gain: number }, { gain: number }>(
+		desk,
+		{
+			text: {
+				set: { name: 'Set Gain', description: 'Set the input gain of a channel or aux.' },
+				store: { name: 'Store Gain', description: 'Store the gain of a channel or aux.' },
+				restore: { name: 'Restore Gain', description: 'Restore the gain of a channel or aux.' },
+				delta: { name: 'Adjust Gain', description: 'Adjust the input gain of a channel or aux.' },
+				undo: { name: 'Undo Gain Adjust', description: 'Undo the previous input gain adjustment on a channel or aux.' },
+			},
+			setTargetOptions: [GetDropdown('Channel', 'sel', inputs)],
+			targetOptions: [GetDropdown('Selection', 'sel', inputs)],
+			optionsToMonitorForSubscribe: ['sel'],
+			path: strip('gain', 'sel'),
+			valueId: 'gain',
+			setFields: [GetNumberField('Gain (dB)', 'gain', -3.0, 45.5, 0.5, 0), ...FadeDurationChoice()],
+			deltaFields: [GetNumberField('Gain (dB)', 'gain', -48.5, 48.5, 0.5, 0), ...FadeDurationChoice()],
+			deltaOptionId: 'gain',
+			mapLinearToDb: false,
+			clamp: withinRange(-3, 45.5),
+			learn: true,
+			restoreSubscribes: false,
 		},
-		setTargetOptions: [GetDropdown('Channel', 'sel', inputs)],
-		targetOptions: [GetDropdown('Selection', 'sel', inputs)],
-		optionsToMonitorForSubscribe: ['sel'],
-		path: strip('gain', 'sel'),
-		valueId: 'gain',
-		setFields: [GetNumberField('Gain (dB)', 'gain', -3.0, 45.5, 0.5, 0), ...FadeDurationChoice()],
-		deltaFields: [GetNumberField('Gain (dB)', 'gain', -48.5, 48.5, 0.5, 0), ...FadeDurationChoice()],
-		deltaOptionId: 'gain',
-		mapLinearToDb: false,
-		clamp: withinRange(-3, 45.5),
-		learn: true,
-		restoreSubscribes: false,
-	})
+		hooks.onStoredChange,
+	)
 
-	const fader = numericFamily<Sel, { level: number | string }, { delta: number }>(family, {
-		text: {
-			set: {
-				name: 'Set Level',
-				description: 'Set the fader level of a channel, aux, bus, dca, matrix or main to a value.',
+	const fader = numericFamily<Sel, { level: number | string }, { delta: number }>(
+		desk,
+		{
+			text: {
+				set: {
+					name: 'Set Level',
+					description: 'Set the fader level of a channel, aux, bus, dca, matrix or main to a value.',
+				},
+				store: {
+					name: 'Store Level',
+					description: 'Store the fader level of a channel, aux, bus, dca, matrix or main.',
+				},
+				restore: {
+					name: 'Restore Level',
+					description: 'Restore the fader level of a channel, aux, bus, dca, matrix or main.',
+				},
+				delta: {
+					name: 'Adjust Fader Level',
+					description: 'Adjust the level of a channel, aux, bus, dca, matrix or main.',
+				},
+				undo: {
+					name: 'Undo Level Adjust',
+					description: 'Undo the previous level adjustment on a channel, aux, bus, dca, matrix or main.',
+				},
 			},
-			store: { name: 'Store Level', description: 'Store the fader level of a channel, aux, bus, dca, matrix or main.' },
-			restore: {
-				name: 'Restore Level',
-				description: 'Restore the fader level of a channel, aux, bus, dca, matrix or main.',
-			},
-			delta: {
-				name: 'Adjust Fader Level',
-				description: 'Adjust the level of a channel, aux, bus, dca, matrix or main.',
-			},
-			undo: {
-				name: 'Undo Level Adjust',
-				description: 'Undo the previous level adjustment on a channel, aux, bus, dca, matrix or main.',
-			},
+			targetOptions: [GetDropdown('Selection', 'sel', strips)],
+			optionsToMonitorForSubscribe: ['sel'],
+			path: strip('fader', 'sel'),
+			valueId: 'level',
+			setFields: GetFaderInputField('level'),
+			deltaFields: GetFaderDeltaInputField('delta', 'Adjust'),
+			deltaOptionId: 'delta',
+			mapLinearToDb: true,
+			floor: -90,
+			clamp: faderLevel,
+			learn: true,
+			restoreSubscribes: false,
 		},
-		targetOptions: [GetDropdown('Selection', 'sel', strips)],
-		optionsToMonitorForSubscribe: ['sel'],
-		path: strip('fader', 'sel'),
-		valueId: 'level',
-		setFields: GetFaderInputField('level'),
-		deltaFields: GetFaderDeltaInputField('delta', 'Adjust'),
-		deltaOptionId: 'delta',
-		mapLinearToDb: true,
-		floor: -90,
-		clamp: faderLevel,
-		learn: true,
-		restoreSubscribes: false,
-	})
+		hooks.onStoredChange,
+	)
 
-	const pan = numericFamily<Sel, { pan: number }, { pan: number }>(family, {
-		text: {
-			set: { name: 'Set Panorama', description: 'Set the panorama of a channel, aux, bus, matrix or main.' },
-			store: { name: 'Store Panorama', description: 'Store the panorama of a channel, aux, bus, matrix or main.' },
-			restore: {
-				name: 'Restore Panorama',
-				description: 'Restore the panorama of a channel, aux, bus, matrix or main.',
+	const pan = numericFamily<Sel, { pan: number }, { pan: number }>(
+		desk,
+		{
+			text: {
+				set: { name: 'Set Panorama', description: 'Set the panorama of a channel, aux, bus, matrix or main.' },
+				store: { name: 'Store Panorama', description: 'Store the panorama of a channel, aux, bus, matrix or main.' },
+				restore: {
+					name: 'Restore Panorama',
+					description: 'Restore the panorama of a channel, aux, bus, matrix or main.',
+				},
+				delta: { name: 'Adjust Panorama', description: 'Adjust the panorama of a channel, aux, bus, matrix or main.' },
+				undo: {
+					name: 'Undo Panorama Adjust',
+					description: 'Undo the previous adjustment on the panorama of a channel, aux, bus, matrix or main.',
+				},
 			},
-			delta: { name: 'Adjust Panorama', description: 'Adjust the panorama of a channel, aux, bus, matrix or main.' },
-			undo: {
-				name: 'Undo Panorama Adjust',
-				description: 'Undo the previous adjustment on the panorama of a channel, aux, bus, matrix or main.',
-			},
+			targetOptions: [GetDropdown('Selection', 'sel', allChannels)],
+			optionsToMonitorForSubscribe: ['sel'],
+			path: strip('pan', 'sel'),
+			valueId: 'pan',
+			setFields: GetPanoramaSlider('pan'),
+			deltaFields: GetPanoramaDeltaSlider('pan', 'Panorama'),
+			deltaOptionId: 'pan',
+			mapLinearToDb: false,
+			clamp: withinRange(-100, 100),
+			learn: true,
+			restoreSubscribes: false,
 		},
-		targetOptions: [GetDropdown('Selection', 'sel', allChannels)],
-		optionsToMonitorForSubscribe: ['sel'],
-		path: strip('pan', 'sel'),
-		valueId: 'pan',
-		setFields: GetPanoramaSlider('pan'),
-		deltaFields: GetPanoramaDeltaSlider('pan', 'Panorama'),
-		deltaOptionId: 'pan',
-		mapLinearToDb: false,
-		clamp: withinRange(-100, 100),
-		learn: true,
-		restoreSubscribes: false,
-	})
+		hooks.onStoredChange,
+	)
 
-	const sendLevel = numericFamily<SendSourcesOptions, { level: number | string }, { delta: number }>(family, {
-		text: {
-			set: {
-				name: 'Set Send Level',
-				description: 'Set the level of the sends from one or more sources to a destination.',
+	const sendLevel = numericFamily<SendSourcesOptions, { level: number | string }, { delta: number }>(
+		desk,
+		{
+			text: {
+				set: {
+					name: 'Set Send Level',
+					description: 'Set the level of the sends from one or more sources to a destination.',
+				},
+				store: {
+					name: 'Store Send Level',
+					description: 'Store the send level from a destination channel strip to a source',
+				},
+				restore: {
+					name: 'Restore Send Level',
+					description: 'Restore the send level from a destination channel strip to a source',
+				},
+				delta: {
+					name: 'Adjust Send Level',
+					description: 'Adjust the send level from a destination channel strip to a source',
+				},
+				undo: {
+					name: 'Undo Send Level Adjust',
+					description: 'Undo the previous send level adjustment from a destination channel strip to a source',
+				},
 			},
-			store: {
-				name: 'Store Send Level',
-				description: 'Store the send level from a destination channel strip to a source',
-			},
-			restore: {
-				name: 'Restore Send Level',
-				description: 'Restore the send level from a destination channel strip to a source',
-			},
-			delta: {
-				name: 'Adjust Send Level',
-				description: 'Adjust the send level from a destination channel strip to a source',
-			},
-			undo: {
-				name: 'Undo Send Level Adjust',
-				description: 'Undo the previous send level adjustment from a destination channel strip to a source',
-			},
+			targetOptions: sendFields.single,
+			setTargetOptions: sendFields.multi,
+			optionsToMonitorForSubscribe: ['src', 'dest'],
+			path: sendTarget('lvl'),
+			setPaths: pickedSendPaths('lvl'),
+			valueId: 'level',
+			setFields: GetFaderInputField('level'),
+			deltaFields: GetFaderDeltaInputField('delta', 'Adjust'),
+			deltaOptionId: 'delta',
+			mapLinearToDb: true,
+			floor: -90,
+			clamp: faderLevel,
+			learn: false,
+			restoreSubscribes: false,
 		},
-		targetOptions: sendFields.single,
-		setTargetOptions: sendFields.multi,
-		optionsToMonitorForSubscribe: ['src', 'dest'],
-		path: sendTarget('lvl'),
-		setPaths: pickedSendPaths('lvl'),
-		valueId: 'level',
-		setFields: GetFaderInputField('level'),
-		deltaFields: GetFaderDeltaInputField('delta', 'Adjust'),
-		deltaOptionId: 'delta',
-		mapLinearToDb: true,
-		floor: -90,
-		clamp: faderLevel,
-		learn: false,
-		restoreSubscribes: false,
-	})
+		hooks.onStoredChange,
+	)
 
-	const sendPan = numericFamily<SendSourcesOptions, { pan: number }, { delta: number }>(family, {
-		text: {
-			set: {
-				name: 'Set Send Panorama',
-				description: 'Set the panorama of the sends from one or more channels or auxes to a bus or matrix.',
+	const sendPan = numericFamily<SendSourcesOptions, { pan: number }, { delta: number }>(
+		desk,
+		{
+			text: {
+				set: {
+					name: 'Set Send Panorama',
+					description: 'Set the panorama of the sends from one or more channels or auxes to a bus or matrix.',
+				},
+				store: {
+					name: 'Store Send Panorama',
+					description: 'Store the panorama of a send from a channel or aux to a bus or matrix.',
+				},
+				restore: {
+					name: 'Restore Send Panorama',
+					description: 'Restore the panorama of a send from a channel or aux to a bus or matrix.',
+				},
+				delta: {
+					name: 'Adjust Send Panorama',
+					description: 'Adjust the panorama of a send from a channel or aux to a bus or matrix.',
+				},
+				undo: {
+					name: 'Undo Send Panorama Adjust',
+					description: 'Undo the panorama adjustment of a send from a channel or aux to a bus or matrix.',
+				},
 			},
-			store: {
-				name: 'Store Send Panorama',
-				description: 'Store the panorama of a send from a channel or aux to a bus or matrix.',
-			},
-			restore: {
-				name: 'Restore Send Panorama',
-				description: 'Restore the panorama of a send from a channel or aux to a bus or matrix.',
-			},
-			delta: {
-				name: 'Adjust Send Panorama',
-				description: 'Adjust the panorama of a send from a channel or aux to a bus or matrix.',
-			},
-			undo: {
-				name: 'Undo Send Panorama Adjust',
-				description: 'Undo the panorama adjustment of a send from a channel or aux to a bus or matrix.',
-			},
+			targetOptions: sendFields.panSingle,
+			setTargetOptions: sendFields.panMulti,
+			optionsToMonitorForSubscribe: ['src', 'dest'],
+			path: sendTarget('pan'),
+			setPaths: pickedSendPaths('pan'),
+			valueId: 'pan',
+			setFields: GetPanoramaSlider('pan'),
+			deltaFields: GetPanoramaDeltaSlider('delta', 'Panorama'),
+			deltaOptionId: 'delta',
+			mapLinearToDb: false,
+			clamp: withinRange(-100, 100),
+			learn: true,
+			restoreSubscribes: false,
 		},
-		targetOptions: sendFields.panSingle,
-		setTargetOptions: sendFields.panMulti,
-		optionsToMonitorForSubscribe: ['src', 'dest'],
-		path: sendTarget('pan'),
-		setPaths: pickedSendPaths('pan'),
-		valueId: 'pan',
-		setFields: GetPanoramaSlider('pan'),
-		deltaFields: GetPanoramaDeltaSlider('delta', 'Panorama'),
-		deltaOptionId: 'delta',
-		mapLinearToDb: false,
-		clamp: withinRange(-100, 100),
-		learn: true,
-		restoreSubscribes: false,
-	})
+		hooks.onStoredChange,
+	)
 	const actions: CompanionActionDefinitions<CommonActionSchemas> = {
 		////////////////////////////////////////////////////////////////
 		// Setup
@@ -428,7 +440,7 @@ export function createCommonActions(
 			name: 'Set Channel/Aux Main Connection',
 			description: 'Set the index of the main connection of a channel or aux',
 			options: [
-				GetDropdown('Channel', 'channel', [...state.namedChoices.channels, ...state.namedChoices.auxes]),
+				GetDropdown('Channel', 'channel', [...namedChoices.channels, ...namedChoices.auxes]),
 				GetDropdown('Group', 'group', getSourceGroupChoices()),
 				GetNumberField('Index', 'index', 1, 64, 1, 1),
 			],
@@ -450,7 +462,7 @@ export function createCommonActions(
 			name: 'Set Channel/Aux Alt Connection',
 			description: 'Set the index of the alt connection of a channel or aux',
 			options: [
-				GetDropdown('Channel', 'channel', [...state.namedChoices.channels, ...state.namedChoices.auxes]),
+				GetDropdown('Channel', 'channel', [...namedChoices.channels, ...namedChoices.auxes]),
 				GetDropdown('Group', 'group', getSourceGroupChoices()),
 				GetNumberField('Index', 'index', 1, 64, 1, 1),
 			],
@@ -513,10 +525,7 @@ export function createCommonActions(
 		[CommonActions.SetName]: setter(send, {
 			name: 'Set Name',
 			description: 'Set the name of a channel, aux, bus, dca, matrix, main, or a mutegroup.',
-			options: [
-				GetDropdown('Selection', 'sel', [...strips, ...state.namedChoices.mutegroups]),
-				getTextField('Name', 'name'),
-			],
+			options: [GetDropdown('Selection', 'sel', [...strips, ...namedChoices.mutegroups]), getTextField('Name', 'name')],
 			path: strip('name', 'sel'),
 			value: str('name'),
 		}),
@@ -542,7 +551,7 @@ export function createCommonActions(
 			name: 'Set Mute',
 			description: 'Set the mute state of a channel, aux, bus, dca, matrix or main.',
 			options: [
-				GetDropdown('Selection', 'sel', [...strips, ...state.namedChoices.mutegroups]),
+				GetDropdown('Selection', 'sel', [...strips, ...namedChoices.mutegroups]),
 				GetMuteDropdown('mute', 'Mute', true),
 			],
 			path: strip('mute', 'sel'),
@@ -594,10 +603,10 @@ export function createCommonActions(
 			description: 'Set the on-state of the delay of a channel, bus, matrix or main.',
 			options: [
 				GetDropdown('Selection', 'sel', [
-					...state.namedChoices.channels,
-					...state.namedChoices.matrices,
-					...state.namedChoices.busses,
-					...state.namedChoices.mains,
+					...namedChoices.channels,
+					...namedChoices.matrices,
+					...namedChoices.busses,
+					...namedChoices.mains,
 				]),
 				GetOnOffToggleDropdown('delay', 'Delay', true),
 			],
@@ -610,10 +619,10 @@ export function createCommonActions(
 			description: 'Set the delay mode of a channel, bus, matrix or main.',
 			options: [
 				GetDropdown('Selection', 'sel', [
-					...state.namedChoices.channels,
-					...state.namedChoices.matrices,
-					...state.namedChoices.busses,
-					...state.namedChoices.mains,
+					...namedChoices.channels,
+					...namedChoices.matrices,
+					...namedChoices.busses,
+					...namedChoices.mains,
 				]),
 				{ ...GetDropdown('Delay Mode', 'mode', getDelayModes()), disableAutoExpression: true },
 				{
@@ -666,7 +675,7 @@ export function createCommonActions(
 			name: 'Set Gate On',
 			description: 'Set the on-state of a gate on a channel',
 			options: [
-				GetDropdown('Selection', 'sel', state.namedChoices.channels),
+				GetDropdown('Selection', 'sel', namedChoices.channels),
 				GetOnOffToggleDropdown('enable', 'Enable', true),
 			],
 			path: strip('gateOn', 'sel'),
@@ -705,7 +714,7 @@ export function createCommonActions(
 			learn: async (event) => {
 				const target = eqBandTarget(event)
 				if (!target) return undefined
-				return { [target.parameter]: StateUtil.getNumberFromState(target.cmd, state) }
+				return { [target.parameter]: StateUtil.getNumberFromState(target.cmd, desk.state) }
 			},
 		},
 		[CommonActions.DeltaEqBand]: {
@@ -720,7 +729,7 @@ export function createCommonActions(
 			callback: async (event) => {
 				const target = eqBandTarget(event)
 				if (!target) return
-				const current = StateUtil.getNumberFromState(target.cmd, state)
+				const current = StateUtil.getNumberFromState(target.cmd, desk.state)
 				if (current === undefined) return
 				const delta = ActionUtil.getNumberWithVariables(event, target.parameter)
 				const value = target.parameter === 'frequency' ? current * 2 ** delta : current + delta
@@ -818,7 +827,7 @@ export function createCommonActions(
 				if (insert.includes('pre')) {
 					const cmd = resolveSel(sel, 'preInsertOn')
 					if (cmd === undefined) return
-					const currentVal = StateUtil.getBooleanFromState(cmd, state)
+					const currentVal = StateUtil.getBooleanFromState(cmd, desk.state)
 					if (val < 2) {
 						await send(cmd, val)
 					} else {
@@ -828,7 +837,7 @@ export function createCommonActions(
 				if (insert.includes('post')) {
 					const cmd = resolveSel(sel, 'postInsertOn')
 					if (cmd === undefined) return
-					const currentVal = StateUtil.getBooleanFromState(cmd, state)
+					const currentVal = StateUtil.getBooleanFromState(cmd, desk.state)
 					if (val < 2) {
 						await send(cmd, val)
 					} else {

@@ -1,7 +1,7 @@
 import type { CompanionActionDefinitions } from '@companion-module/base'
-import type { ActionSchema, InstanceBaseExt } from '../types.js'
+import type { ActionSchema } from '../types.js'
+import type { DeskContext } from '../desk-context.js'
 import { Player, Recorder } from '../commands/usbplayer.js'
-import type { WingConfig } from '../config.js'
 import { getUsbPlayerActionChoices, getUsbRecorderActionChoices } from '../choices/usbplayer.js'
 import { getNumberWithVariables } from './utils.js'
 import { setter, str } from './factories.js'
@@ -19,10 +19,8 @@ export type UsbPlayerActionSchemas = {
 	[UsbPlayerActionId.RecordAction]: ActionSchema<{ action: string }>
 }
 
-export function createUsbPlayerActions(
-	self: InstanceBaseExt<WingConfig>,
-): CompanionActionDefinitions<UsbPlayerActionSchemas> {
-	const send = self.connection!.sendCommand.bind(self.connection)
+export function createUsbPlayerActions(desk: DeskContext): CompanionActionDefinitions<UsbPlayerActionSchemas> {
+	const send = desk.send
 
 	const actions: CompanionActionDefinitions<UsbPlayerActionSchemas> = {
 		[UsbPlayerActionId.PlaybackAction]: setter(send, {

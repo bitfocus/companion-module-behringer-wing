@@ -111,7 +111,7 @@ describe('FX actions', () => {
 		it('keeps the timing when the module rebuilds its actions', async () => {
 			await h.run(FxActionId.TapTempo, { fx: '3' })
 			vi.advanceTimersByTime(500)
-			const rebuilt = createActions(h.fake.self)[FxActionId.TapTempo]
+			const rebuilt = createActions(h.fake.desk, h.fake.actionHooks)[FxActionId.TapTempo]
 			if (!rebuilt) throw new Error('Tap Tempo action missing')
 			await rebuilt.callback(actionEvent(FxActionId.TapTempo, { fx: '3' }), callbackContext)
 			expect(h.fake.sent).toEqual([{ path: '/fx/3/time', value: 500 }])

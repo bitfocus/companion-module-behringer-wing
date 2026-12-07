@@ -1,6 +1,6 @@
 import type { CompanionActionDefinitions } from '@companion-module/base'
-import type { ActionSchema, InstanceBaseExt } from '../types.js'
-import type { WingConfig } from '../config.js'
+import type { ActionSchema } from '../types.js'
+import type { DeskContext } from '../desk-context.js'
 import * as ActionUtil from './utils.js'
 import { num, setter, str } from './factories.js'
 import { ConfigurationCommands, Solo } from '../commands/config.js'
@@ -61,14 +61,11 @@ export type ConfigActionSchemas = {
 	[ConfigActions.TalkbackIndividualLevels]: ActionSchema<Talkback & { mode: string }>
 }
 
-export function createConfigurationActions(
-	self: InstanceBaseExt<WingConfig>,
-): CompanionActionDefinitions<ConfigActionSchemas> {
-	const send = self.connection!.sendCommand.bind(self.connection)
-	const state = self.stateHandler?.state
-	if (!state) throw new Error('State handler or state is not available')
-	const transitions = self.transitions
-	const model = self.model
+export function createConfigurationActions(desk: DeskContext): CompanionActionDefinitions<ConfigActionSchemas> {
+	const send = desk.send
+	const namedChoices = desk.state.namedChoices
+	const transitions = desk.transitions
+	const model = desk.model
 
 	const actions: CompanionActionDefinitions<ConfigActionSchemas> = {
 		////////////////////////////////////////////////////////////////
@@ -119,7 +116,7 @@ export function createConfigurationActions(
 							const monitor = ActionUtil.getNumberWithVariables(event, 'mon')
 							const level = ActionUtil.getNumberWithVariables(event, 'level')
 							const cmd = ConfigurationCommands.MonitorLevel(monitor)
-							ActionUtil.runTransition(cmd, 'level', event, state, transitions, level)
+							ActionUtil.runTransition(cmd, 'level', event, desk.state, transitions, level)
 						},
 					}
 				: undefined,
@@ -131,7 +128,7 @@ export function createConfigurationActions(
 				const monitor = ActionUtil.getNumberWithVariables(event, 'mon')
 				const level = ActionUtil.getNumberWithVariables(event, 'level')
 				const cmd = ConfigurationCommands.MonitorSourceLevel(monitor)
-				ActionUtil.runTransition(cmd, 'level', event, state, transitions, level)
+				ActionUtil.runTransition(cmd, 'level', event, desk.state, transitions, level)
 			},
 		},
 		[ConfigActions.SetMonitorPflDim]: setter(send, {
@@ -187,11 +184,7 @@ export function createConfigurationActions(
 			description: 'Set the assignment of a talkback to a bus, matrix or main.',
 			options: [
 				GetDropdown('Talkback', 'tb', getTalkbackOptions()),
-				GetDropdown('Destination', 'dest', [
-					...state.namedChoices.busses,
-					...state.namedChoices.matrices,
-					...state.namedChoices.mains,
-				]),
+				GetDropdown('Destination', 'dest', [...namedChoices.busses, ...namedChoices.matrices, ...namedChoices.mains]),
 				GetDropdown('Assign', 'assign', [
 					getIdLabelPair('1', 'Assign'),
 					getIdLabelPair('0', 'Not Assign'),
@@ -201,7 +194,7 @@ export function createConfigurationActions(
 			path: (event) => {
 				const dest = ActionUtil.getStringWithVariables(event, 'dest')
 				const cmd = ActionUtil.getTalkbackAssignCommand(ActionUtil.getStringWithVariables(event, 'tb'), dest)
-				if (cmd === undefined) self.logger?.warn(`${dest || 'No destination'} has no talkback assign, action skipped`)
+				if (cmd === undefined) desk.logger?.warn(`${dest || 'No destination'} has no talkback assign, action skipped`)
 				return cmd
 			},
 			value: num('assign'),
