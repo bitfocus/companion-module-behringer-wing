@@ -5,9 +5,6 @@ import type { FadeOptions } from '../choices/fades.js'
 import type { ModelSpec } from '../models/types.js'
 import * as StateUtils from '../state/utils.js'
 import { ConfigurationCommands } from '../commands/config.js'
-import { describeSendNode } from '../sends/send.js'
-
-export { describeSendNode }
 
 export interface WithOptions<O extends CompanionOptionValues> {
 	readonly options: O
@@ -95,14 +92,6 @@ export function GetSendSourceDestinationFieldsWithVariables(event: WithOptions<P
 export type SendOptions = { src: string; dest: string }
 // An expression can give several sources as one comma-separated text.
 export type SendSourcesOptions = { src: string | string[]; dest: string }
-
-/**
- * @returns A warning if the desk cannot send from `src` to `dest`, otherwise undefined.
- */
-export function getInvalidSendWarning(src: string, dest: string): string | undefined {
-	if (!src.startsWith('/main') || dest.startsWith('/mtx')) return undefined
-	return `Send ${describeSendNode(src)} → ${describeSendNode(dest)} skipped: Main sources can only send to Matrices`
-}
 
 /**
  * Read a user-entered console path, with variables already resolved by Companion.

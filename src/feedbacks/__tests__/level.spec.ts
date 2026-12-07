@@ -112,5 +112,6 @@ describe('Send Level feedback', () => {
 		await fb.run(invalid)
 		expect(fake.ensureLoaded).not.toHaveBeenCalled()
 		expect(fake.logger.warn).toHaveBeenCalledTimes(1)
+		expect(fake.logger.warn).toHaveBeenCalledWith('Send Main 1 → Bus 2 skipped: no such send')
 	})
 })
