@@ -1,4 +1,6 @@
 import { WingModel } from '../models/types.js'
+import type { DeskContext } from '../desk-context.js'
+import { FeedbackId } from '../feedbacks/utils.js'
 
 export type ConnectionState = 'connected' | 'connecting' | 'wrong-model'
 
@@ -7,10 +9,7 @@ export class ConnectionStatus {
 	private expected: WingModel | undefined
 	private reported: WingModel | undefined
 
-	/**
-	 * @param changed Called whenever {@link state} changes.
-	 */
-	constructor(private readonly changed: () => void) {}
+	constructor(private readonly desk: Pick<DeskContext, 'recheck'>) {}
 
 	get state(): ConnectionState {
 		if (!this.answering) return 'connecting'
@@ -46,7 +45,7 @@ export class ConnectionStatus {
 	private update(apply: () => void): void {
 		const before = this.state
 		apply()
-		if (this.state !== before) this.changed()
+		if (this.state !== before) this.desk.recheck(FeedbackId.ConnectionState)
 	}
 }
 

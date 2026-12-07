@@ -7,7 +7,7 @@ import type {
 } from '@companion-module/base'
 import type { ActionSchema, ActionSchemaWithResult } from '../types.js'
 import type { DeskContext } from '../desk-context.js'
-import type { ActionHooks } from './index.js'
+import { FeedbackId } from '../feedbacks/utils.js'
 import { fadeTo, getNumberWithVariables, getOscPath, getStringWithVariables, type WithOptions } from './utils.js'
 import { getTextField } from '../choices/common.js'
 import { FadeDurationChoice, type FadeOptions } from '../choices/fades.js'
@@ -92,10 +92,7 @@ export type OscActionSchemas = {
 	[OscActionId.RestoreOscValue]: ActionSchema<OscPath & FadeOptions>
 }
 
-export function createOscActions(
-	desk: DeskContext,
-	hooks: Pick<ActionHooks, 'onStoredChange'>,
-): CompanionActionDefinitions<OscActionSchemas> {
+export function createOscActions(desk: DeskContext): CompanionActionDefinitions<OscActionSchemas> {
 	const osc = desk.osc
 	const transitions = desk.transitions
 
@@ -256,7 +253,7 @@ export function createOscActions(
 				const current = await numberAt(path)
 				if (current === undefined) return noNumber('Store OSC Value', path)
 				StateUtil.storeValueWithKey(path, desk.state, current)
-				hooks.onStoredChange()
+				desk.recheck(FeedbackId.ChangedSinceStored)
 			}),
 			...subscription,
 		},
@@ -269,7 +266,7 @@ export function createOscActions(
 				const stored = StateUtil.getValueFromKey(path, state)
 				if (stored === undefined) return logger.warn(`Restore OSC Value skipped: nothing stored for ${path}`)
 				fadeTo(path, event, state, transitions, StateUtil.getOscValue(path, state).number, stored, false)
-				hooks.onStoredChange()
+				desk.recheck(FeedbackId.ChangedSinceStored)
 			}),
 			...subscription,
 		},

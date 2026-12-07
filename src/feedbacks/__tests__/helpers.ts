@@ -15,7 +15,7 @@ export interface FeedbackRunner {
 }
 
 export function getFeedback(fake: FakeInstance, id: FeedbackId): FeedbackRunner {
-	const definition = createFeedbacks(fake.desk, fake.feedbackHooks)[id] as CompanionBooleanFeedbackDefinition
+	const definition = createFeedbacks(fake.desk)[id] as CompanionBooleanFeedbackDefinition
 	const event = (options: CompanionOptionValues, previous: CompanionOptionValues | null, instanceId: string) => ({
 		...feedbackEvent(id, options, previous),
 		id: instanceId,

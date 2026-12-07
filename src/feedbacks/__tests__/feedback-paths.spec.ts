@@ -12,7 +12,7 @@ describe('feedback paths', () => {
 	})
 
 	it('registers every feedback id', () => {
-		expect(Object.keys(createFeedbacks(fake.desk, fake.feedbackHooks)).sort()).toEqual(Object.values(FeedbackId).sort())
+		expect(Object.keys(createFeedbacks(fake.desk)).sort()).toEqual(Object.values(FeedbackId).sort())
 	})
 
 	it('keeps a shared path subscribed until the last instance unsubscribes', async () => {

@@ -1,7 +1,5 @@
 import type { CompanionFeedbackDefinitions } from '@companion-module/base'
 import type { DeskContext } from '../desk-context.js'
-import type { TapTempo } from '../handlers/tap-tempo.js'
-import type { ConnectionStatus } from '../handlers/connection-status.js'
 import { createCommonFeedbacks, type CommonFeedbackSchemas } from './common.js'
 import { createConfigurationFeedbacks, type ConfigFeedbackSchemas } from './config.js'
 import { createControlFeedbacks, type ControlFeedbackSchemas } from './control.js'
@@ -27,15 +25,7 @@ export type WingFeedbackSchemas = IoFeedbackSchemas &
 	StoredFeedbackSchemas &
 	ConnectionFeedbackSchemas
 
-export interface FeedbackHooks {
-	tapTempo: TapTempo
-	connectionStatus: ConnectionStatus
-}
-
-export function createFeedbacks(
-	desk: DeskContext,
-	hooks: FeedbackHooks,
-): CompanionFeedbackDefinitions<WingFeedbackSchemas> {
+export function createFeedbacks(desk: DeskContext): CompanionFeedbackDefinitions<WingFeedbackSchemas> {
 	const feedbacks: CompanionFeedbackDefinitions<WingFeedbackSchemas> = {
 		...createIoFeedbacks(desk),
 		...createCommonFeedbacks(desk),
@@ -43,10 +33,10 @@ export function createFeedbacks(
 		...createCardsFeedbacks(desk),
 		...createControlFeedbacks(desk),
 		...createConfigurationFeedbacks(desk),
-		...createFxFeedbacks(desk, hooks.tapTempo),
+		...createFxFeedbacks(desk),
 		...createOscFeedbacks(desk),
 		...createStoredFeedbacks(desk),
-		...createConnectionFeedbacks(hooks.connectionStatus),
+		...createConnectionFeedbacks(desk),
 	}
 
 	return feedbacks

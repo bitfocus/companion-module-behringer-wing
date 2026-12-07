@@ -1,16 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConnectionStatus } from '../connection-status.js'
 import { WingModel } from '../../models/types.js'
+import type { FeedbackId } from '../../feedbacks/utils.js'
 
 const identity = (model: string) => `WING,192.168.1.10,WING-1,${model},S1234,3.1.0`
 
 describe('ConnectionStatus', () => {
-	let changed: ReturnType<typeof vi.fn<() => void>>
+	let changed: ReturnType<typeof vi.fn<(...ids: FeedbackId[]) => void>>
 	let status: ConnectionStatus
 
 	beforeEach(() => {
 		changed = vi.fn()
-		status = new ConnectionStatus(changed)
+		status = new ConnectionStatus({ recheck: changed })
 		status.reset(WingModel.Compact)
 	})
 

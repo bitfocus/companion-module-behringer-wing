@@ -1,7 +1,7 @@
 import type { CompanionFeedbackDefinitions } from '@companion-module/base'
 import { combineRgb } from '@companion-module/base'
 import type { FeedbackSchema } from '../types.js'
-import type { ConnectionStatus } from '../handlers/connection-status.js'
+import type { DeskContext } from '../desk-context.js'
 import { GetDropdown } from '../choices/common.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import * as ActionUtil from '../actions/utils.js'
@@ -12,8 +12,9 @@ export type ConnectionFeedbackSchemas = {
 }
 
 export function createConnectionFeedbacks(
-	connectionStatus: ConnectionStatus,
+	desk: Pick<DeskContext, 'connectionStatus'>,
 ): CompanionFeedbackDefinitions<ConnectionFeedbackSchemas> {
+	const connectionStatus = desk.connectionStatus
 	return {
 		[FeedbackId.ConnectionState]: {
 			type: 'boolean',

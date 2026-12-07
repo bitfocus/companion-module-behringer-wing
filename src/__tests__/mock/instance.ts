@@ -2,14 +2,12 @@ import { vi, type Mock } from 'vitest'
 import type { CompanionActionEvent, CompanionFeedbackInfo, CompanionOptionValues } from '@companion-module/base'
 import { WingState, FeedbackPaths } from '../../state/index.js'
 import { WingTransitions } from '../../handlers/transitions.js'
-import { FeedbackId } from '../../feedbacks/utils.js'
+import type { FeedbackId } from '../../feedbacks/utils.js'
 import { TapTempo } from '../../handlers/tap-tempo.js'
 import { ConnectionStatus } from '../../handlers/connection-status.js'
 import { getDeskModel } from '../../models/index.js'
 import type { ModelSpec, WingModel } from '../../models/types.js'
 import type { DeskContext, DeskOsc } from '../../desk-context.js'
-import type { ActionHooks } from '../../actions/index.js'
-import type { FeedbackHooks } from '../../feedbacks/index.js'
 
 /**
  * A stand-in for the module instance with only the parts actions, feedbacks and presets use.
@@ -32,8 +30,6 @@ export interface FakeOsc {
 
 export interface FakeInstance {
 	desk: DeskContext
-	actionHooks: ActionHooks
-	feedbackHooks: FeedbackHooks
 	tapTempo: TapTempo
 	checkFeedbacks: Mock<(...ids: string[]) => void>
 	checkFeedbacksById: Mock<(...ids: string[]) => void>
@@ -67,7 +63,18 @@ export function createFakeInstance(modelId?: WingModel): FakeInstance {
 
 	const checkFeedbacks = vi.fn<(...ids: string[]) => void>()
 	const checkFeedbacksById = vi.fn<(...ids: string[]) => void>()
-	const transitions = new WingTransitions({ osc }, () => checkFeedbacks(FeedbackId.FadeRunning))
+	const recheck = {
+		recheck: (...ids: FeedbackId[]) => {
+			if (ids.length > 0) checkFeedbacks(...ids)
+		},
+		recheckById: (...ids: string[]) => {
+			if (ids.length > 0) checkFeedbacksById(...ids)
+		},
+	}
+	const transitions = new WingTransitions({ osc, ...recheck })
+	const tapTempo = new TapTempo(recheck)
+	const connectionStatus = new ConnectionStatus(recheck)
+	connectionStatus.reset(model.id)
 	const desk: DeskContext = {
 		model,
 		get state() {
@@ -76,15 +83,10 @@ export function createFakeInstance(modelId?: WingModel): FakeInstance {
 		feedbackPaths,
 		transitions,
 		osc,
-	}
-	const tapTempo = new TapTempo((ids) => checkFeedbacksById(...ids))
-	const connectionStatus = new ConnectionStatus(() => checkFeedbacks(FeedbackId.ConnectionState))
-	connectionStatus.reset(model.id)
-	const actionHooks: ActionHooks = {
 		tapTempo,
-		onStoredChange: () => checkFeedbacks(FeedbackId.ChangedSinceStored),
+		connectionStatus,
+		...recheck,
 	}
-	const feedbackHooks: FeedbackHooks = { tapTempo, connectionStatus }
 
 	function setDesk(path: string, value: number | string): void {
 		state.set(path, [typeof value === 'number' ? { type: 'f', value } : { type: 's', value }])
@@ -92,8 +94,6 @@ export function createFakeInstance(modelId?: WingModel): FakeInstance {
 
 	return {
 		desk,
-		actionHooks,
-		feedbackHooks,
 		tapTempo,
 		checkFeedbacks,
 		checkFeedbacksById,

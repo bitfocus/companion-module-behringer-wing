@@ -5,7 +5,7 @@ import { createModuleLogger } from '@companion-module/base'
 import type { FeedbackId } from '../feedbacks/utils.js'
 import type { ModelSpec } from '../models/types.js'
 import type { WingConfig } from '../config.js'
-import type { DeskOsc } from '../desk-context.js'
+import type { DeskContext, DeskOsc } from '../desk-context.js'
 import { FeedbackPaths } from '../state/index.js'
 import { Liveness } from './liveness.js'
 import { StartupRequests, type PrefetchConfig } from './startup-requests.js'
@@ -34,7 +34,6 @@ export interface SessionHooks {
 	status(status: SessionStatus): void
 	/** Incoming messages, batched; feedbacks are checked after this returns. */
 	messages(batch: ReadonlySet<OscMessage>): void
-	checkFeedbacks(ids: FeedbackId[]): void
 	/** Runs after the session requested its paths on every ready and recovery. */
 	refetch(): void
 }
@@ -46,6 +45,7 @@ export interface SessionOptions {
 	config: SessionConfig
 	hooks: SessionHooks
 	osc: Pick<DeskOsc, 'read'>
+	recheck: DeskContext['recheck']
 	openPort?: (remoteAddress: string, remotePort: number) => SessionPort
 }
 
@@ -93,6 +93,7 @@ export class ConsoleSession {
 	private readonly config: SessionConfig
 	private readonly hooks: SessionHooks
 	private readonly osc: SessionOptions['osc']
+	private readonly recheck: SessionOptions['recheck']
 	private readonly openPort: NonNullable<SessionOptions['openPort']>
 
 	constructor(options: SessionOptions) {
@@ -100,6 +101,7 @@ export class ConsoleSession {
 		this.config = options.config
 		this.hooks = options.hooks
 		this.osc = options.osc
+		this.recheck = options.recheck
 		this.openPort = options.openPort ?? openUdpPort
 		this.startupRequests = new StartupRequests(this)
 		this.debounceBatch = debounceFn(() => this.handOnBatch(), { wait: 20, maxWait: 100, before: false, after: true })
@@ -107,7 +109,7 @@ export class ConsoleSession {
 			() => {
 				const ids = [...this.changedFeedbacks]
 				this.changedFeedbacks.clear()
-				this.hooks.checkFeedbacks(ids)
+				this.recheck(...ids)
 			},
 			{ wait: 100, maxWait: 500, before: true, after: true },
 		)

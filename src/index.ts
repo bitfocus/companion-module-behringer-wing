@@ -4,7 +4,7 @@ import type { WingTypes } from './types.js'
 import type { WingConfig } from './config.js'
 import { GetConfigFields, consolePort, loadedVariableGroups } from './config.js'
 import { createActions } from './actions/index.js'
-import { FeedbackId, createFeedbacks } from './feedbacks/index.js'
+import { createFeedbacks } from './feedbacks/index.js'
 import { WingTransitions } from './handlers/transitions.js'
 import { createConsoleWire, createDeskContext, type DeskContext } from './desk-context.js'
 import { TapTempo } from './handlers/tap-tempo.js'
@@ -48,9 +48,9 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 	constructor(internal: unknown) {
 		super(internal)
 		this.model = getDeskModel(WingModel.Full) // later populated correctly
-		this.transitions = new WingTransitions(this.desk, () => this.checkFeedbacks(FeedbackId.FadeRunning))
-		this.tapTempo = new TapTempo((ids) => this.checkFeedbacksById(...ids))
-		this.connectionStatus = new ConnectionStatus(() => this.checkFeedbacks(FeedbackId.ConnectionState))
+		this.transitions = new WingTransitions(this.desk)
+		this.tapTempo = new TapTempo(this.desk)
+		this.connectionStatus = new ConnectionStatus(this.desk)
 	}
 
 	async init(config: WingConfig): Promise<void> {
@@ -96,18 +96,11 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 	}
 
 	updateActions(): void {
-		this.setActionDefinitions(
-			createActions(this.desk, {
-				tapTempo: this.tapTempo,
-				onStoredChange: () => this.checkFeedbacks(FeedbackId.ChangedSinceStored),
-			}),
-		)
+		this.setActionDefinitions(createActions(this.desk))
 	}
 
 	updateFeedbacks(): void {
-		this.setFeedbackDefinitions(
-			createFeedbacks(this.desk, { tapTempo: this.tapTempo, connectionStatus: this.connectionStatus }),
-		)
+		this.setFeedbackDefinitions(createFeedbacks(this.desk))
 	}
 
 	private setupDeviceDetector(): void {
@@ -141,15 +134,13 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 					this.stateHandler?.processMessage(batch)
 					this.variableHandler?.processMessage(batch)
 				},
-				checkFeedbacks: (ids) => {
-					if (ids.length > 0) this.checkFeedbacks(...(ids as [FeedbackId, ...FeedbackId[]]))
-				},
 				refetch: () => {
 					this.subscribeActions()
 					this.stateHandler?.requestUpdate()
 				},
 			},
 			osc: this.desk.osc,
+			recheck: this.desk.recheck,
 		})
 		this.session = session
 		this.connectionStatus.reset(this.model.id)

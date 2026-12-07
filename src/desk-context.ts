@@ -3,6 +3,9 @@ import type { WingState, FeedbackPaths } from './state/index.js'
 import type { WingTransitions } from './handlers/transitions.js'
 import type { ConsoleSession, ConsoleWire } from './handlers/console-session.js'
 import type { StateHandler } from './handlers/state-handler.js'
+import type { TapTempo } from './handlers/tap-tempo.js'
+import type { ConnectionStatus } from './handlers/connection-status.js'
+import type { FeedbackId } from './feedbacks/utils.js'
 
 export interface DeskContext {
 	readonly model: ModelSpec
@@ -11,6 +14,11 @@ export interface DeskContext {
 	readonly feedbackPaths: FeedbackPaths
 	readonly transitions: WingTransitions
 	readonly osc: DeskOsc
+	readonly tapTempo: TapTempo
+	readonly connectionStatus: ConnectionStatus
+	readonly recheck: (...feedbackTypes: FeedbackId[]) => void
+	/** Takes the ids of feedback instances, not feedback types. */
+	readonly recheckById: (...feedbackIds: string[]) => void
 }
 
 export interface DeskOsc {
@@ -31,6 +39,10 @@ interface ConnectionSource {
 interface DeskSource extends ConnectionSource {
 	readonly model: ModelSpec
 	readonly transitions: WingTransitions
+	readonly tapTempo: TapTempo
+	readonly connectionStatus: ConnectionStatus
+	checkFeedbacks(feedbackType: FeedbackId, ...feedbackTypes: FeedbackId[]): void
+	checkFeedbacksById(...feedbackIds: string[]): void
 }
 
 /** Looks up the session and state handler on every call, so neither holds the other and a reconnect leaves no stale one. */
@@ -66,6 +78,20 @@ export function createDeskContext(source: DeskSource): DeskContext {
 		get transitions() {
 			return source.transitions
 		},
+		get tapTempo() {
+			return source.tapTempo
+		},
+		get connectionStatus() {
+			return source.connectionStatus
+		},
 		osc: createDeskOsc(source),
+		// Companion rechecks every feedback when called without ids
+		recheck: (...feedbackTypes) => {
+			const [first, ...rest] = feedbackTypes
+			if (first !== undefined) source.checkFeedbacks(first, ...rest)
+		},
+		recheckById: (...feedbackIds) => {
+			if (feedbackIds.length > 0) source.checkFeedbacksById(...feedbackIds)
+		},
 	}
 }

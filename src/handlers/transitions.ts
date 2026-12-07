@@ -1,6 +1,7 @@
 import { createModuleLogger } from '@companion-module/base'
 import { Easing } from '../easings.js'
 import type { DeskContext } from '../desk-context.js'
+import { FeedbackId } from '../feedbacks/utils.js'
 
 const logger = createModuleLogger('Actions')
 
@@ -17,13 +18,7 @@ export class WingTransitions {
 
 	private tickInterval: NodeJS.Timeout | undefined
 
-	/**
-	 * @param onChange Called after a fade starts, ends, is replaced or is cancelled.
-	 */
-	constructor(
-		private readonly desk: Pick<DeskContext, 'osc'>,
-		private readonly onChange: () => void,
-	) {
+	constructor(private readonly desk: Pick<DeskContext, 'osc' | 'recheck'>) {
 		this.transitions = new Map()
 		this.fadeUpdateRate = 50
 	}
@@ -47,7 +42,7 @@ export class WingTransitions {
 	public stopAll(): void {
 		const hadFades = this.transitions.size > 0
 		this.transitions.clear()
-		if (hadFades) this.onChange()
+		if (hadFades) this.desk.recheck(FeedbackId.FadeRunning)
 
 		if (this.tickInterval) {
 			clearInterval(this.tickInterval)
@@ -74,7 +69,7 @@ export class WingTransitions {
 		for (const path of completedPaths) {
 			this.transitions.delete(path)
 		}
-		if (completedPaths.length > 0) this.onChange()
+		if (completedPaths.length > 0) this.desk.recheck(FeedbackId.FadeRunning)
 
 		// If nothing is left, stop the timer
 		if (this.transitions.size === 0) {
@@ -104,7 +99,7 @@ export class WingTransitions {
 		const stepCount = Math.ceil(duration / interval)
 
 		if (stepCount <= 1 || typeof from !== 'number') {
-			if (this.transitions.delete(path)) this.onChange()
+			if (this.transitions.delete(path)) this.desk.recheck(FeedbackId.FadeRunning)
 			this.desk.osc.set(path, to, { float: true })
 		} else {
 			// Map the transition in dB to a linear scale (=linear fader movement)
@@ -126,7 +121,7 @@ export class WingTransitions {
 			}
 
 			this.transitions.set(path, { steps })
-			this.onChange()
+			this.desk.recheck(FeedbackId.FadeRunning)
 
 			// Start the tick if not already running
 			if (!this.tickInterval) {

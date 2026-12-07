@@ -29,7 +29,6 @@ describe('ConsoleSession', () => {
 			hooks: {
 				status: (status) => statuses.push(status),
 				messages: (batch) => batches.push([...batch].map((m) => m.address)),
-				checkFeedbacks: (ids) => checks.push(ids),
 				refetch: () => refetches++,
 			},
 			osc: {
@@ -38,6 +37,7 @@ describe('ConsoleSession', () => {
 					return true
 				},
 			},
+			recheck: (...ids) => checks.push(ids),
 		})
 		session.feedbackPaths.add('/ch/1/mute', 'fb-a', FeedbackId.Mute)
 		session.feedbackPaths.addPoll('/$ctl/lib/$scenes')
@@ -191,10 +191,10 @@ describe('ConsoleSession', () => {
 			hooks: {
 				status: () => {},
 				messages: () => {},
-				checkFeedbacks: () => {},
 				refetch: () => {},
 			},
 			osc: { read: async () => true },
+			recheck: () => {},
 		})
 		session.set('/ch/1/mute', 1)
 		session.get('/ch/1/mute')
