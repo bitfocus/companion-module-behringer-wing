@@ -52,68 +52,68 @@ export type CardsActionSchemas = {
 }
 
 export function createCardsActions(desk: DeskContext): CompanionActionDefinitions<CardsActionSchemas> {
-	const send = desk.send
+	const osc = desk.osc
 	const card = num<Partial<Card>>('card')
 	const cardField = () => GetDropdown('Card', 'card', getCardsChoices())
 
 	const actions: CompanionActionDefinitions<CardsActionSchemas> = {
-		[CardsActionId.SetLink]: setter(send, {
+		[CardsActionId.SetLink]: setter(osc, {
 			name: 'WLive: Set Link',
 			description: 'Set the link state of the USB cards.',
 			options: [GetDropdown('Link', 'link', getCardsLinkChoices())],
 			path: () => WLive.sdLink,
 			value: str('link'),
 		}),
-		[CardsActionId.SetAutoInput]: setter(send, {
+		[CardsActionId.SetAutoInput]: setter(osc, {
 			name: 'WLive: Set Auto Input',
 			description: 'Set which cards should be used for auto input selection.',
 			options: [GetDropdown('Selection', 'selection', getCardsAutoInChoices())],
 			path: () => WLive.autoIn,
 			value: str('selection'),
 		}),
-		[CardsActionId.SetAutoStop]: setter(send, {
+		[CardsActionId.SetAutoStop]: setter(osc, {
 			name: 'WLive: Set Auto Stop',
 			description: 'Set input actions on stop',
 			options: [GetDropdown('Selection', 'selection', getCardsAutoRoutingChoices())],
 			path: () => WLive.autoStop,
 			value: str('selection'),
 		}),
-		[CardsActionId.SetAutoPlay]: setter(send, {
+		[CardsActionId.SetAutoPlay]: setter(osc, {
 			name: 'WLive: Set Auto Play',
 			description: 'Set input actions on play',
 			options: [GetDropdown('Selection', 'selection', getCardsAutoRoutingChoices())],
 			path: () => WLive.autoPlay,
 			value: str('selection'),
 		}),
-		[CardsActionId.SetAutoRecord]: setter(send, {
+		[CardsActionId.SetAutoRecord]: setter(osc, {
 			name: 'WLive: Set Auto Record',
 			description: 'Set input actions on record',
 			options: [GetDropdown('Selection', 'selection', getCardsAutoRoutingChoices())],
 			path: () => WLive.autoRecord,
 			value: str('selection'),
 		}),
-		[CardsActionId.CardAction]: setter(send, {
+		[CardsActionId.CardAction]: setter(osc, {
 			name: 'WLive: Card Action',
 			description: 'Control the transport of a card.',
 			options: [cardField(), GetDropdown('Action', 'action', getCardsActionChoices())],
 			path: (event) => Commands.WLiveCardControl(card(event)),
 			value: str('action'),
 		}),
-		[CardsActionId.OpenSession]: setter(send, {
+		[CardsActionId.OpenSession]: setter(osc, {
 			name: 'WLive: Open Session',
 			description: 'Open a session on a card.',
 			options: [cardField(), GetNumberField('Session Number', 'session', 1, 100, 1, 1)],
 			path: (event) => Commands.WLiveCardOpenSession(card(event)),
 			value: num('session'),
 		}),
-		[CardsActionId.DeleteSession]: setter(send, {
+		[CardsActionId.DeleteSession]: setter(osc, {
 			name: 'WLive: Delete Session',
 			description: 'Delete a session on a card.',
 			options: [cardField(), GetNumberField('Session Number', 'session', 1, 100, 1, 1)],
 			path: (event) => Commands.WLiveCardDeleteSession(card(event)),
 			value: num('session'),
 		}),
-		[CardsActionId.NameSession]: setter(send, {
+		[CardsActionId.NameSession]: setter(osc, {
 			name: 'WLive: Name Session',
 			description: 'Name the current session on a card.',
 			options: [
@@ -130,39 +130,39 @@ export function createCardsActions(desk: DeskContext): CompanionActionDefinition
 			callback: async (event) => {
 				const index = card(event)
 				const position = getNumberWithVariables(event, 'position')
-				await send(Commands.WLiveCardTime(index), position, true)
-				await send(Commands.WLiveCardGotoMarker(index), 101)
+				osc.set(Commands.WLiveCardTime(index), position, { float: true })
+				osc.set(Commands.WLiveCardGotoMarker(index), 101)
 			},
 		},
-		[CardsActionId.AddMarker]: setter(send, {
+		[CardsActionId.AddMarker]: setter(osc, {
 			name: 'WLive: Add Marker',
 			description: 'Add a marker to a recording on a card.',
 			options: [cardField()],
 			path: (event) => Commands.WLiveCardSetMarker(card(event)),
 			value: () => 1,
 		}),
-		[CardsActionId.EditMarker]: setter(send, {
+		[CardsActionId.EditMarker]: setter(osc, {
 			name: 'WLive: Edit Marker',
 			description: 'Edit a marker in a recording on a card. Sets the marker number to the current position.',
 			options: [cardField(), GetNumberField('Marker Number', 'marker', 1, 100, 1, 1)],
 			path: (event) => Commands.WLiveCardEditMarker(card(event)),
 			value: num('marker'),
 		}),
-		[CardsActionId.GotoMarker]: setter(send, {
+		[CardsActionId.GotoMarker]: setter(osc, {
 			name: 'WLive: Goto Marker',
 			description: 'Go to a marker in a recording on a card.',
 			options: [cardField(), GetNumberField('Marker Number', 'marker', 1, 100, 1, 1)],
 			path: (event) => Commands.WLiveCardGotoMarker(card(event)),
 			value: num('marker'),
 		}),
-		[CardsActionId.DeleteMarker]: setter(send, {
+		[CardsActionId.DeleteMarker]: setter(osc, {
 			name: 'WLive: Delete Marker',
 			description: 'Delete a marker from a recording on a card.',
 			options: [cardField(), GetNumberField('Marker Number', 'marker', 1, 100, 1, 1)],
 			path: (event) => Commands.WLiveCardDeleteMarker(card(event)),
 			value: num('marker'),
 		}),
-		[CardsActionId.FormatCard]: setter(send, {
+		[CardsActionId.FormatCard]: setter(osc, {
 			name: 'WLive: Format Card',
 			description: 'Format (delete all contents) of a card.',
 			options: [cardField()],

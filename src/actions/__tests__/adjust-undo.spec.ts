@@ -154,7 +154,7 @@ describe('Undo OSC Adjust after the console clamped the Adjust', () => {
 
 	// The console answers a get with the value it kept, and reports that value again as a change event.
 	const clampOnConsole = (max: number) =>
-		h.fake.getAndWait.mockImplementation(async (path) => {
+		h.fake.osc.read.mockImplementation(async (path) => {
 			const sent = h.fake.sent.filter((s) => s.path === path).at(-1)
 			if (sent) h.fake.setDesk(path, Math.min(sent.value as number, max))
 			return true
@@ -180,7 +180,7 @@ describe('Undo OSC Adjust after the console clamped the Adjust', () => {
 
 	it('undoes the requested amount when the console does not answer', async () => {
 		h.fake.setDesk('/ch/1/in/set/trim', 2)
-		h.fake.getAndWait.mockResolvedValue(false)
+		h.fake.osc.read.mockResolvedValue(false)
 		await h.run(OscActionId.AdjustOscValue, { path: '/ch/1/in/set/trim', delta: 1.5 })
 		await h.run(OscActionId.UndoOscAdjust, { path: '/ch/1/in/set/trim', ...instant })
 		expect(h.fake.sent.map((s) => s.value)).toEqual([3.5, 2])

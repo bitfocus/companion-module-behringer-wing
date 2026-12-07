@@ -17,7 +17,7 @@ describe('Configuration feedbacks', () => {
 	])('%s follows %s at %s', async (id, option, path) => {
 		const fb = getFeedback(fake, id)
 		expect(await fb.run({ [option]: 1 })).toBe(false)
-		expect(fake.ensureLoaded).toHaveBeenCalledWith(path)
+		expect(fake.osc.read).toHaveBeenCalledWith(path)
 
 		fake.state.set(path, [{ type: 'i', value: 1 }])
 		expect(await fb.run({ [option]: 1 })).toBe(true)
@@ -57,7 +57,7 @@ describe('Configuration feedbacks', () => {
 		it('is false and subscribes nothing for a destination that is no bus, matrix or main', async () => {
 			const fb = getFeedback(fake, FeedbackId.TalkbackAssign)
 			expect(await fb.run({ tb: 'A', dest: '/ch/1', assign: 0 })).toBe(false)
-			expect(fake.ensureLoaded).not.toHaveBeenCalled()
+			expect(fake.osc.read).not.toHaveBeenCalled()
 		})
 
 		it('is false while the assignment is unknown', async () => {

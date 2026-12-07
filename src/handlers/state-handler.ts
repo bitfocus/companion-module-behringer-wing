@@ -7,6 +7,7 @@ import type osc from 'osc'
 import debounceFn, { type DebouncedFunction } from 'debounce-fn'
 import { createModuleLogger } from '@companion-module/base'
 import { match, resolve, type StripParam } from '../paths/index.js'
+import type { ConsoleWire } from './console-session.js'
 
 const logger = createModuleLogger('State')
 
@@ -30,6 +31,7 @@ interface InFlightRequest {
  */
 export class StateHandler extends EventEmitter {
 	private model: ModelSpec
+	private readonly wire: ConsoleWire
 	state?: WingState
 
 	private inFlightRequests = new Map<string, InFlightRequest>()
@@ -51,9 +53,10 @@ export class StateHandler extends EventEmitter {
 	 * Create a new StateHandler.
 	 * @param model Model specification for the device.
 	 */
-	constructor(model: ModelSpec) {
+	constructor(model: ModelSpec, wire: ConsoleWire) {
 		super()
 		this.model = model
+		this.wire = wire
 		this.state = new WingState(model)
 
 		this.debounceUpdateCompanion = debounceFn(this.updateCompanionWithState.bind(this), {
@@ -124,7 +127,7 @@ export class StateHandler extends EventEmitter {
 			const inFlight = this.inFlightRequests.get(address)
 			const value = args as osc.MetaArgument[]
 			const nodeData = value.length === 1 && value[0].type === 's' ? value[0].value : undefined
-			// The Get the connection appends to every command answers on the same address with the child names
+			// A plain Get on a node also answers on its address, with the child names, which are no node data
 			if (nodeData?.includes('=')) this.nodeDataWaiters.get(address)?.forEach((settle) => settle(nodeData))
 			this.state?.set(address, value)
 			if (inFlight) {
@@ -175,7 +178,7 @@ export class StateHandler extends EventEmitter {
 	}
 
 	private startReget(path: string): void {
-		this.ensureLoaded(path)
+		void this.request(path)
 		const reget = {
 			pending: false,
 			timer: setTimeout(() => {
@@ -187,20 +190,11 @@ export class StateHandler extends EventEmitter {
 	}
 
 	/**
-	 * Ensure a value is loaded by sending a request and waiting for a response.
-	 * @param path OSC address to request.
-	 * @param arg Optional argument for the request.
-	 */
-	ensureLoaded(path: string, arg?: string | number): void {
-		void this.request(path, arg)
-	}
-
-	/**
 	 * Get the value at `path` from the console and wait for the reply, joining a request already in flight.
 	 * @returns true once the reply is in the state; false when no reply arrived within the request timeout,
 	 * or when the state was cleared meanwhile.
 	 */
-	async getAndWait(path: string): Promise<boolean> {
+	async read(path: string): Promise<boolean> {
 		return new Promise<boolean>((resolve) => {
 			const settle = (answered: boolean): void => {
 				this.waiters.delete(settle)
@@ -211,10 +205,14 @@ export class StateHandler extends EventEmitter {
 		})
 	}
 
+	list(path: string): void {
+		void this.request(path, '?')
+	}
+
 	/**
 	 * @returns the data, or undefined when no answer arrived within the request timeout or the state was cleared
 	 */
-	async getNodeData(path: string): Promise<string | undefined> {
+	async readNode(path: string): Promise<string | undefined> {
 		return new Promise((resolve) => {
 			const waiters = this.nodeDataWaiters.get(path) ?? new Set()
 			const settle = (data: string | undefined): void => {
@@ -226,11 +224,11 @@ export class StateHandler extends EventEmitter {
 			const timer = setTimeout(() => settle(undefined), this.requestQueue.timeout ?? 200)
 			waiters.add(settle)
 			this.nodeDataWaiters.set(path, waiters)
-			this.emit('request', path, '*')
+			this.wire.get(path, { node: '*' })
 		})
 	}
 
-	private async request(path: string, arg?: string | number): Promise<boolean> {
+	private async request(path: string, node?: '?'): Promise<boolean> {
 		try {
 			const request = await this.requestQueue.add(async () => {
 				const inFlight = this.inFlightRequests.get(path)
@@ -246,7 +244,7 @@ export class StateHandler extends EventEmitter {
 				const ownRequest = { settle, answered }
 				this.inFlightRequests.set(path, ownRequest)
 
-				this.emit('request', path, arg)
+				this.wire.get(path, { node })
 				await answered
 				return ownRequest
 			})

@@ -12,7 +12,8 @@ const createSession = () =>
 	new ConsoleSession({
 		model: getDeskModel(),
 		config: {},
-		hooks: { status: () => {}, messages: () => {}, checkFeedbacks: () => {}, request: () => {}, refetch: () => {} },
+		hooks: { status: () => {}, messages: () => {}, checkFeedbacks: () => {}, refetch: () => {} },
+		osc: { read: async () => true },
 	})
 
 describe('desk context', () => {
@@ -20,7 +21,7 @@ describe('desk context', () => {
 		const model = getDeskModel()
 		const source = {
 			model,
-			stateHandler: new StateHandler(model),
+			stateHandler: new StateHandler(model, { get: () => {} }),
 			session: createSession(),
 			get transitions() {
 				return transitions
@@ -52,13 +53,22 @@ describe('desk context', () => {
 		expect(desk.feedbackPaths).toBe(source.session.feedbackPaths)
 	})
 
-	it('passes the request argument on to the state handler', () => {
+	it('passes a node listing on to the state handler', () => {
 		const { source, desk } = createDesk()
-		const ensureLoaded = vi.spyOn(source.stateHandler, 'ensureLoaded')
+		const list = vi.spyOn(source.stateHandler, 'list')
 
-		desk.ensureLoaded('/$ctl/lib', '?')
+		desk.osc.list('/$ctl/lib')
 
-		expect(ensureLoaded).toHaveBeenCalledWith('/$ctl/lib', '?')
+		expect(list).toHaveBeenCalledWith('/$ctl/lib')
+	})
+
+	it('reads through the state handler of the moment', async () => {
+		const { source, desk } = createDesk()
+		source.stateHandler = new StateHandler(getDeskModel(), { get: () => {} })
+		const read = vi.spyOn(source.stateHandler, 'read').mockResolvedValue(true)
+
+		expect(await desk.osc.read('/ch/1/fdr')).toBe(true)
+		expect(read).toHaveBeenCalledWith('/ch/1/fdr')
 	})
 
 	it('sends fades over the connection as floats once it is open', async () => {

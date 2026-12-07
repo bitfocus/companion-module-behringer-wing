@@ -7,11 +7,13 @@ import { oscMsg } from './helpers.js'
 describe('VariableHandler', () => {
 	let handler: VariableHandler
 	let updates: CompanionVariableValues[]
+	let sent: string[]
 
 	const receive = (...msgs: ReturnType<typeof oscMsg>[]) => handler.processMessage(new Set(msgs))
 
 	function create(updateRate?: number): void {
-		handler = new VariableHandler(getDeskModel(), updateRate)
+		sent = []
+		handler = new VariableHandler(getDeskModel(), { get: (path) => sent.push(path) }, updateRate)
 		updates = []
 		handler.on('update-variables', (values: CompanionVariableValues) => updates.push(values))
 	}
@@ -63,8 +65,6 @@ describe('VariableHandler', () => {
 		})
 
 		it('neither updates nor sends for messages still pending when it is destroyed', async () => {
-			const sent: string[] = []
-			handler.on('send', (cmd: string) => sent.push(cmd))
 			receive(oscMsg('/ch/1/fdr', -10), oscMsg('/ch/2/name', 'Kick'))
 
 			handler.destroy()
@@ -176,13 +176,6 @@ describe('VariableHandler', () => {
 
 	// A strip without its own name shows its input source's name, which only the console's $name reports
 	describe('shown names', () => {
-		let sent: string[]
-
-		beforeEach(() => {
-			sent = []
-			handler.on('send', (cmd: string) => sent.push(cmd))
-		})
-
 		it.each(['/ch/2', '/aux/3', '/mtx/4', '/main/1'])(
 			'an empty %s/name does not blank the shown name',
 			async (node) => {
@@ -213,13 +206,6 @@ describe('VariableHandler', () => {
 
 	// Like the name, a strip linked to an input source shows the source's colour, which only $col reports
 	describe('shown colours', () => {
-		let sent: string[]
-
-		beforeEach(() => {
-			sent = []
-			handler.on('send', (cmd: string) => sent.push(cmd))
-		})
-
 		it.each(['/ch/2', '/aux/3', '/mtx/4', '/main/1'])(
 			'%s/col asks for the shown colour instead of overwriting it',
 			async (node) => {

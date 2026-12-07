@@ -9,7 +9,7 @@ import type {
 	SomeCompanionActionInputField,
 	StringKeys,
 } from '@companion-module/base'
-import type { DeskContext } from '../desk-context.js'
+import type { DeskContext, DeskOsc } from '../desk-context.js'
 import { StateUtil } from '../state/index.js'
 import { FadeDurationChoice, type FadeOptions } from '../choices/fades.js'
 import * as ActionUtil from './utils.js'
@@ -17,8 +17,6 @@ import type { WithOptions } from './utils.js'
 import { resolveSel, type StripParam } from '../paths/index.js'
 
 const logger = createModuleLogger('Actions')
-
-type SendCommand = (path: string, value?: number | string, preferFloat?: boolean) => Promise<void>
 
 type ActionDefinition<O extends CompanionOptionValues> = CompanionActionDefinitionBase<O> &
 	(CompanionActionDefinitionSubscribeHooks<O> | CompanionActionDefinitionNoSubscribeHooks) &
@@ -69,8 +67,8 @@ export interface Setter<O extends CompanionOptionValues> {
 	/** Undefined skips the action; the reader reports why. */
 	path: (event: CompanionActionInfo<O>) => string | undefined
 	value: (event: CompanionActionInfo<O>) => number | string
-	/** Forwarded to `sendCommand` so integral values still go out as floats. */
-	preferFloat?: boolean
+	/** Sends integral values as floats too. */
+	float?: boolean
 }
 
 /**
@@ -78,7 +76,7 @@ export interface Setter<O extends CompanionOptionValues> {
  * The path is resolved before the value is read, so a missing value option throws after the path builder ran.
  * Sends nothing when the path is undefined.
  */
-export function setter<O extends CompanionOptionValues>(send: SendCommand, s: Setter<NoInfer<O>>): ActionDefinition<O> {
+export function setter<O extends CompanionOptionValues>(osc: DeskOsc, s: Setter<NoInfer<O>>): ActionDefinition<O> {
 	return {
 		name: s.name,
 		description: s.description,
@@ -88,8 +86,8 @@ export function setter<O extends CompanionOptionValues>(send: SendCommand, s: Se
 			if (cmd === undefined) return
 			const value = s.value(event)
 			// Exact arity: callers and tests distinguish "no flag" from an explicit undefined.
-			if (s.preferFloat) await send(cmd, value, true)
-			else await send(cmd, value)
+			if (s.float) osc.set(cmd, value, { float: true })
+			else osc.set(cmd, value)
 		},
 	}
 }
@@ -198,7 +196,7 @@ export function numericFamily<
 	const subscription = {
 		subscribe: (event: CompanionActionInfo<Partial<Target>>) => {
 			const cmd = f.path(event, false)
-			if (cmd !== undefined) desk.ensureLoaded(cmd)
+			if (cmd !== undefined) void desk.osc.read(cmd)
 		},
 		optionsToMonitorForSubscribe: f.optionsToMonitorForSubscribe,
 	}
@@ -230,7 +228,7 @@ export function numericFamily<
 				for (const cmd of setPaths(event, true)) run(cmd, event, value)
 			},
 			subscribe: (event) => {
-				for (const cmd of setPaths(event, false)) desk.ensureLoaded(cmd)
+				for (const cmd of setPaths(event, false)) void desk.osc.read(cmd)
 			},
 			optionsToMonitorForSubscribe: f.optionsToMonitorForSubscribe,
 			...(f.learn && {

@@ -21,7 +21,7 @@ export class WingTransitions {
 	 * @param onChange Called after a fade starts, ends, is replaced or is cancelled.
 	 */
 	constructor(
-		private readonly desk: Pick<DeskContext, 'send'>,
+		private readonly desk: Pick<DeskContext, 'osc'>,
 		private readonly onChange: () => void,
 	) {
 		this.transitions = new Map()
@@ -34,15 +34,6 @@ export class WingTransitions {
 	 */
 	public setUpdateRate(rate: number): void {
 		this.fadeUpdateRate = rate
-	}
-
-	/**
-	 * Send an OSC command with an optional argument.
-	 * @param cmd OSC address string.
-	 * @param arg Optional argument.
-	 */
-	private sendOsc(cmd: string, arg?: string | number): void {
-		this.desk.send(cmd, arg, true).catch(() => {})
 	}
 
 	/** @param path The faded path, or undefined for any path. */
@@ -72,7 +63,7 @@ export class WingTransitions {
 		for (const [path, info] of this.transitions.entries()) {
 			const newValue = info.steps.shift()
 			if (newValue !== undefined) {
-				this.sendOsc(path, newValue)
+				this.desk.osc.set(path, newValue, { float: true })
 			}
 			if (info.steps.length === 0) {
 				completedPaths.push(path)
@@ -114,7 +105,7 @@ export class WingTransitions {
 
 		if (stepCount <= 1 || typeof from !== 'number') {
 			if (this.transitions.delete(path)) this.onChange()
-			this.sendOsc(path, to)
+			this.desk.osc.set(path, to, { float: true })
 		} else {
 			// Map the transition in dB to a linear scale (=linear fader movement)
 			if (mapLinearToDb != false) {

@@ -23,7 +23,7 @@ describe('Fader Level feedback', () => {
 	])('subscribes %s to %s', async (sel, path) => {
 		await fb.run({ sel, comparison: 'gt', level: 0 })
 		expect(fake.feedbackPaths.getFeedbacks(path)).toEqual([FeedbackId.FaderLevel])
-		expect(fake.ensureLoaded).toHaveBeenCalledWith(path)
+		expect(fake.osc.read).toHaveBeenCalledWith(path)
 	})
 
 	it.each([
@@ -112,7 +112,7 @@ describe('Send Level feedback', () => {
 	it('is false and warns for a Main source to a non-matrix destination', async () => {
 		const invalid = { src: '/main/1', dest: '/bus/2', comparison: 'gt', level: -144 }
 		expect(await fb.run(invalid)).toBe(false)
-		expect(fake.ensureLoaded).not.toHaveBeenCalled()
+		expect(fake.osc.read).not.toHaveBeenCalled()
 		expect(logs.warn).toHaveBeenCalledWith('Send Main 1 → Bus 2 skipped: no such send')
 	})
 })

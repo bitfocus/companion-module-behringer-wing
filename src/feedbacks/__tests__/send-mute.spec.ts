@@ -36,7 +36,7 @@ describe('Send Mute feedback', () => {
 	])('subscribes %s -> %s to %s', async (src, dest, path) => {
 		await fb.run({ src, dest, mute: 1 })
 		expect(fake.feedbackPaths.getFeedbacks(path)).toEqual([FeedbackId.SendMute])
-		expect(fake.ensureLoaded).toHaveBeenCalledWith(path)
+		expect(fake.osc.read).toHaveBeenCalledWith(path)
 	})
 
 	// The desk reports send "on", so a muted send is on = 0
@@ -70,7 +70,7 @@ describe('Send Mute feedback', () => {
 
 		it('is false, subscribes nothing and does not ask the desk', async () => {
 			expect(await fb.run(invalid)).toBe(false)
-			expect(fake.ensureLoaded).not.toHaveBeenCalled()
+			expect(fake.osc.read).not.toHaveBeenCalled()
 			expect(fake.feedbackPaths.getFeedbacks('')).toEqual([])
 		})
 

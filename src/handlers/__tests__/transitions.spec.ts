@@ -36,7 +36,7 @@ describe('WingTransitions', () => {
 	it('sends fade steps as floats', async () => {
 		transitions.run('/ch/1/fdr', -30, 0, 200)
 		await vi.advanceTimersByTimeAsync(50)
-		expect(fake.sendCommand).toHaveBeenCalledWith('/ch/1/fdr', expect.any(Number), true)
+		expect(fake.osc.set).toHaveBeenCalledWith('/ch/1/fdr', expect.any(Number), { float: true })
 	})
 
 	it('sends the target once for a zero duration', async () => {

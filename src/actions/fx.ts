@@ -37,8 +37,7 @@ export function createFxActions(
 	desk: DeskContext,
 	hooks: Pick<ActionHooks, 'tapTempo'>,
 ): CompanionActionDefinitions<FxActionSchemas> {
-	const send = desk.send
-	const ensureLoaded = desk.ensureLoaded
+	const osc = desk.osc
 
 	const actions: CompanionActionDefinitions<FxActionSchemas> = {
 		[FxActionId.TapTempo]: {
@@ -52,7 +51,7 @@ export function createFxActions(
 
 				const model = StateUtil.getStringFromState(FxCommands.Model(fx), desk.state)
 				if (model === undefined) {
-					ensureLoaded(FxCommands.Model(fx))
+					void osc.read(FxCommands.Model(fx))
 					logger.debug(`Tap tempo: model of FX ${fx} not known yet`)
 					return
 				}
@@ -62,10 +61,10 @@ export function createFxActions(
 					return
 				}
 				const time = Math.min(range.max, Math.max(range.min, Math.round(average)))
-				await send(FxCommands.Time(fx), time, true)
+				osc.set(FxCommands.Time(fx), time, { float: true })
 			},
 			subscribe: (event) => {
-				ensureLoaded(FxCommands.Model(ActionUtil.getNumberWithVariables(event, 'fx')))
+				void osc.read(FxCommands.Model(ActionUtil.getNumberWithVariables(event, 'fx')))
 			},
 			optionsToMonitorForSubscribe: ['fx'],
 		},

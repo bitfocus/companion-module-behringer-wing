@@ -135,6 +135,6 @@ describe('Fade Running feedback', () => {
 
 	it('subscribes to no desk paths', async () => {
 		await fb.run(ch1)
-		expect(fake.ensureLoaded).not.toHaveBeenCalled()
+		expect(fake.osc.read).not.toHaveBeenCalled()
 	})
 })

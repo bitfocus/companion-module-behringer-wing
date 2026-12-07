@@ -8,7 +8,7 @@ const logs = captureLogs()
 
 describe('StateHandler', () => {
 	let handler: StateHandler
-	let requests: [string, string | number | undefined][]
+	let requests: [string, string | undefined][]
 	let failed: string[]
 	let updates: number
 
@@ -16,11 +16,10 @@ describe('StateHandler', () => {
 
 	beforeEach(() => {
 		vi.useFakeTimers()
-		handler = new StateHandler(getDeskModel())
 		requests = []
+		handler = new StateHandler(getDeskModel(), { get: (path, opts) => requests.push([path, opts?.node]) })
 		failed = []
 		updates = 0
-		handler.on('request', (path: string, arg?: string | number) => requests.push([path, arg]))
 		handler.on('request-failed', (path: string) => failed.push(path))
 		handler.on('update', () => updates++)
 	})
@@ -91,17 +90,17 @@ describe('StateHandler', () => {
 		})
 	})
 
-	describe('ensureLoaded', () => {
-		it('emits a request with the path and argument', async () => {
-			handler.ensureLoaded('/$ctl/lib', '?')
+	describe('requests', () => {
+		it('sends a node listing with its query', async () => {
+			handler.list('/$ctl/lib')
 			await vi.advanceTimersByTimeAsync(0)
 			expect(requests).toEqual([['/$ctl/lib', '?']])
 		})
 
 		it('requests a path only once while the request is in flight', async () => {
-			handler.ensureLoaded('/ch/1/fdr')
-			handler.ensureLoaded('/ch/1/fdr')
-			handler.ensureLoaded('/ch/2/fdr')
+			void handler.read('/ch/1/fdr')
+			void handler.read('/ch/1/fdr')
+			void handler.read('/ch/2/fdr')
 			await vi.advanceTimersByTimeAsync(0)
 
 			expect(requests).toEqual([
@@ -111,19 +110,19 @@ describe('StateHandler', () => {
 		})
 
 		it('settles the request when the reply arrives, without a failure', async () => {
-			handler.ensureLoaded('/ch/1/fdr')
+			void handler.read('/ch/1/fdr')
 			await vi.advanceTimersByTimeAsync(50)
 			receive(oscMsg('/ch/1/fdr', -5))
 			await vi.advanceTimersByTimeAsync(1000)
 
 			expect(failed).toEqual([])
-			handler.ensureLoaded('/ch/1/fdr')
+			void handler.read('/ch/1/fdr')
 			await vi.advanceTimersByTimeAsync(0)
 			expect(requests.map(([path]) => path)).toEqual(['/ch/1/fdr', '/ch/1/fdr'])
 		})
 
 		it('reports a request as failed after the timeout and allows a retry', async () => {
-			handler.ensureLoaded('/ch/1/fdr')
+			void handler.read('/ch/1/fdr')
 			await vi.advanceTimersByTimeAsync(199)
 			expect(failed).toEqual([])
 
@@ -131,14 +130,14 @@ describe('StateHandler', () => {
 			expect(failed).toEqual(['/ch/1/fdr'])
 			expect(logs.warn).toHaveBeenCalledOnce()
 
-			handler.ensureLoaded('/ch/1/fdr')
+			void handler.read('/ch/1/fdr')
 			await vi.advanceTimersByTimeAsync(0)
 			expect(requests).toHaveLength(2)
 		})
 
 		it('uses the configured request timeout', async () => {
 			handler.setTimeout(1000)
-			handler.ensureLoaded('/ch/1/fdr')
+			void handler.read('/ch/1/fdr')
 			await vi.advanceTimersByTimeAsync(999)
 			expect(failed).toEqual([])
 
@@ -147,7 +146,7 @@ describe('StateHandler', () => {
 		})
 
 		it('clearState settles the requests in flight without a failure and allows a new request', async () => {
-			handler.ensureLoaded('/ch/1/fdr')
+			void handler.read('/ch/1/fdr')
 			await vi.advanceTimersByTimeAsync(50)
 
 			handler.clearState()
@@ -155,14 +154,14 @@ describe('StateHandler', () => {
 			expect(failed).toEqual([])
 			expect(logs.warn).not.toHaveBeenCalled()
 
-			handler.ensureLoaded('/ch/1/fdr')
+			void handler.read('/ch/1/fdr')
 			await vi.advanceTimersByTimeAsync(0)
 			expect(requests).toHaveLength(2)
 		})
 
 		it('clearState drops the queued requests', async () => {
 			const queued = Array.from({ length: 150 }, (_, i) => `/ch/${i + 1}/fdr`)
-			queued.forEach((path) => handler.ensureLoaded(path))
+			queued.forEach((path) => void handler.read(path))
 			await vi.advanceTimersByTimeAsync(0)
 			const sentBeforeClear = requests.length
 
@@ -175,9 +174,9 @@ describe('StateHandler', () => {
 		})
 	})
 
-	describe('getAndWait', () => {
+	describe('read', () => {
 		it('sends a Get and resolves true once the reply is stored', async () => {
-			const answered = handler.getAndWait('/ch/1/fdr')
+			const answered = handler.read('/ch/1/fdr')
 			await vi.advanceTimersByTimeAsync(50)
 			expect(requests).toEqual([['/ch/1/fdr', undefined]])
 
@@ -187,7 +186,7 @@ describe('StateHandler', () => {
 		})
 
 		it('resolves false after the request timeout and reports the request as failed', async () => {
-			const answered = handler.getAndWait('/ch/1/fdr')
+			const answered = handler.read('/ch/1/fdr')
 			await vi.advanceTimersByTimeAsync(200)
 
 			await expect(answered).resolves.toBe(false)
@@ -195,9 +194,9 @@ describe('StateHandler', () => {
 		})
 
 		it('waits for a request already in flight instead of sending a second Get', async () => {
-			handler.ensureLoaded('/ch/1/fdr')
+			void handler.read('/ch/1/fdr')
 			await vi.advanceTimersByTimeAsync(50)
-			const answered = handler.getAndWait('/ch/1/fdr')
+			const answered = handler.read('/ch/1/fdr')
 			await vi.advanceTimersByTimeAsync(50)
 
 			receive(oscMsg('/ch/1/fdr', -5))
@@ -206,9 +205,9 @@ describe('StateHandler', () => {
 		})
 
 		it('resolves false when the request already in flight times out', async () => {
-			handler.ensureLoaded('/ch/1/fdr')
+			void handler.read('/ch/1/fdr')
 			await vi.advanceTimersByTimeAsync(100)
-			const answered = handler.getAndWait('/ch/1/fdr')
+			const answered = handler.read('/ch/1/fdr')
 			await vi.advanceTimersByTimeAsync(100)
 
 			await expect(answered).resolves.toBe(false)
@@ -216,8 +215,8 @@ describe('StateHandler', () => {
 		})
 
 		it('resolves false when clearState drops the request before it is sent', async () => {
-			Array.from({ length: 150 }, (_, i) => handler.ensureLoaded(`/ch/${i + 1}/fdr`))
-			const answered = handler.getAndWait('/bus/1/fdr')
+			Array.from({ length: 150 }, (_, i) => void handler.read(`/ch/${i + 1}/fdr`))
+			const answered = handler.read('/bus/1/fdr')
 			await vi.advanceTimersByTimeAsync(0)
 
 			handler.clearState()

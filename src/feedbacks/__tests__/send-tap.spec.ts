@@ -34,7 +34,7 @@ describe('Send Tap feedback', () => {
 	])('subscribes %s -> %s to %s', async (src, dest, path) => {
 		await fb.run({ src, dest, tap: 'PRE' })
 		expect(fake.feedbackPaths.getFeedbacks(path)).toEqual([FeedbackId.SendTap])
-		expect(fake.ensureLoaded).toHaveBeenCalledWith(path)
+		expect(fake.osc.read).toHaveBeenCalledWith(path)
 	})
 
 	it('matches the mode of a channel send to a bus', async () => {
@@ -77,7 +77,7 @@ describe('Send Tap feedback', () => {
 
 		it('is false, subscribes nothing and does not ask the desk', async () => {
 			expect(await fb.run(invalid)).toBe(false)
-			expect(fake.ensureLoaded).not.toHaveBeenCalled()
+			expect(fake.osc.read).not.toHaveBeenCalled()
 		})
 
 		it('warns that there is no such send', async () => {

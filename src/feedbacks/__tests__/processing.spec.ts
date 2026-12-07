@@ -48,7 +48,7 @@ describe('Processing On feedback', () => {
 	])('%s %s follows %s', async (sel, process, path) => {
 		expect(await fb.run({ sel, process })).toBe(false)
 		expect(fake.feedbackPaths.getFeedbacks(path)).toEqual([FeedbackId.ProcessingOn])
-		expect(fake.ensureLoaded).toHaveBeenCalledWith(path)
+		expect(fake.osc.read).toHaveBeenCalledWith(path)
 		set(path, 1)
 		expect(await fb.run({ sel, process })).toBe(true)
 	})
@@ -75,7 +75,7 @@ describe('Processing On feedback', () => {
 		['/ch/1', 'reverb'],
 	])('%s %s is false, subscribes to nothing and warns', async (sel, process) => {
 		expect(await fb.run({ sel, process })).toBe(false)
-		expect(fake.ensureLoaded).not.toHaveBeenCalled()
+		expect(fake.osc.read).not.toHaveBeenCalled()
 		expect(logs.warn).toHaveBeenCalledOnce()
 	})
 

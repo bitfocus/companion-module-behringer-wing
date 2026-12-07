@@ -89,9 +89,8 @@ it('stops the FX Tempo blink timer once the module stops (#244)', async () => {
 	expect(recheck).not.toHaveBeenCalled()
 })
 
-// The prefetch binds the send function when it starts, so the spy has to be in place before the module starts.
 it('sends nothing once the module stops in the middle of the variable prefetch', async () => {
-	const send = vi.spyOn(ConsoleSession.prototype, 'send')
+	const get = vi.spyOn(ConsoleSession.prototype, 'get')
 	useIntegrationTimers()
 	const emulator = await startEmulator()
 	const chunkWait = 1000
@@ -103,10 +102,10 @@ it('sends nothing once the module stops in the middle of the variable prefetch',
 
 	await host.stop()
 	await emulator.stop()
-	const sentBeforeStop = send.mock.calls.length
+	const sentBeforeStop = get.mock.calls.length
 	await vi.advanceTimersByTimeAsync(100 * chunkWait)
 
-	expect(send).toHaveBeenCalledTimes(sentBeforeStop)
+	expect(get).toHaveBeenCalledTimes(sentBeforeStop)
 })
 
 it('processes no message still waiting in the debounce once the module stops', async () => {

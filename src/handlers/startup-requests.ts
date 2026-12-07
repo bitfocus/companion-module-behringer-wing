@@ -1,13 +1,11 @@
 import { createModuleLogger } from '@companion-module/base'
 import type { ModelSpec } from '../models/types.js'
-import type { ConsoleSession } from './console-session.js'
+import type { ConsoleWire } from './console-session.js'
 import { loadedVariableGroups, type WingConfig } from '../config.js'
 import { getAllVariables, variablePaths } from '../variables/index.js'
 import { Library } from '../commands/control.js'
 
 const logger = createModuleLogger('Connection')
-
-type SendCommand = ConsoleSession['send']
 
 export type PrefetchConfig = Pick<
 	WingConfig,
@@ -15,19 +13,15 @@ export type PrefetchConfig = Pick<
 >
 
 export class StartupRequests {
-	private readonly send: SendCommand
 	private readonly prefetchTimers = new Set<NodeJS.Timeout>()
 
-	constructor(send: SendCommand) {
-		// Sends fail once the connection is closed, which ends the startup requests anyway
-		this.send = async (...args) => send(...args).catch(() => {})
-	}
+	constructor(private readonly wire: ConsoleWire) {}
 
 	requestNames(model: ModelSpec): void {
 		logger.info('Requesting all names...')
 
 		const names = getAllVariables(model, []).filter(({ variableId }) => variableId.endsWith('_name'))
-		for (const path of variablePaths(names)) void this.send(path)
+		for (const path of variablePaths(names)) this.wire.get(path)
 	}
 
 	/** Cancels a prefetch still running first. */
@@ -42,13 +36,13 @@ export class StartupRequests {
 			const pathChunk = paths.slice(c * chunkSize, (c + 1) * chunkSize)
 			const timer = setTimeout(() => {
 				this.prefetchTimers.delete(timer)
-				for (const path of pathChunk) void this.send(path, undefined, undefined, true)
+				for (const path of pathChunk) this.wire.get(path, { quiet: true })
 			}, c * chunkWait)
 			this.prefetchTimers.add(timer)
 		}
 
 		// Lists the library content, including the scene list
-		void this.send(Library.node, '?')
+		this.wire.get(Library.node, { node: '?' })
 	}
 
 	cancel(): void {

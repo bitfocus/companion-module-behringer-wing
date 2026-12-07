@@ -84,14 +84,14 @@ describe('Copy Source Names', () => {
 
 	it('reads each source value from the console before setting', async () => {
 		const { fake, run } = setupActions()
-		fake.getAndWait.mockImplementation(async (path) => {
+		fake.osc.read.mockImplementation(async (path) => {
 			fake.setDesk(path, path === '/io/in/A/1/name' ? 'Kick' : 'Snare')
 			return true
 		})
 
 		await run(COPY, { from: 'A', fromStart: 1, to: ['USB'], toStart: 1, count: 2, ...namesOnly })
 
-		expect(fake.getAndWait.mock.calls.map(([path]) => path)).toEqual(['/io/in/A/1/name', '/io/in/A/2/name'])
+		expect(fake.osc.read.mock.calls.map(([path]) => path)).toEqual(['/io/in/A/1/name', '/io/in/A/2/name'])
 		expect(fake.sent.map((c) => c.value)).toEqual(['Kick', 'Snare'])
 	})
 
@@ -99,7 +99,7 @@ describe('Copy Source Names', () => {
 		const { fake, run } = setupActions()
 		fake.setDesk('/io/in/A/1/name', 'Kick')
 		fake.setDesk('/io/in/A/2/name', 'Snare')
-		fake.getAndWait.mockImplementation(async (path) => path !== '/io/in/A/2/name')
+		fake.osc.read.mockImplementation(async (path) => path !== '/io/in/A/2/name')
 
 		await run(COPY, { from: 'A', fromStart: 1, to: ['USB'], toStart: 1, count: 2, ...namesOnly })
 
@@ -166,7 +166,7 @@ describe('Copy Source Names', () => {
 				{ path: '/io/in/USB/47/name', value: 'A 1' },
 				{ path: '/io/in/USB/48/name', value: 'A 2' },
 			])
-			expect(fake.getAndWait).toHaveBeenCalledTimes(2)
+			expect(fake.osc.read).toHaveBeenCalledTimes(2)
 		})
 
 		it('copies all 48 AES50 A names to USB and Card', async () => {
@@ -196,7 +196,7 @@ describe('Copy Source Names', () => {
 			await run(COPY, { from: 'AES', fromStart: 3, to: ['USB'], toStart: 1, count: 0, ...namesOnly })
 
 			expect(fake.sent).toEqual([])
-			expect(fake.getAndWait).not.toHaveBeenCalled()
+			expect(fake.osc.read).not.toHaveBeenCalled()
 		})
 	})
 

@@ -41,7 +41,7 @@ describe('Main Assign feedback', () => {
 			fake.state.set(path, [{ type: 'i', value: 0 }])
 			expect(await fb.run({ sel, main })).toBe(false)
 			expect(fake.feedbackPaths.getFeedbacks(path)).toEqual([FeedbackId.MainAssign])
-			expect(fake.ensureLoaded).toHaveBeenCalledWith(path)
+			expect(fake.osc.read).toHaveBeenCalledWith(path)
 		})
 	})
 
@@ -59,7 +59,7 @@ describe('Main Assign feedback', () => {
 	describe.each(['/mtx/1', '/main/1', '/dca/1'])('with %s from an expression', (sel) => {
 		it('is false, subscribes nothing and warns', async () => {
 			expect(await fb.run({ sel, main: '/main/1' })).toBe(false)
-			expect(fake.ensureLoaded).not.toHaveBeenCalled()
+			expect(fake.osc.read).not.toHaveBeenCalled()
 			expect(logs.warn).toHaveBeenCalledWith(
 				`Main Assign ${sel} → /main/1 skipped: only channels, auxes and buses can be assigned to mains 1 to 4`,
 			)

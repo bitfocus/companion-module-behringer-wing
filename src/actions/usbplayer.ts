@@ -20,10 +20,10 @@ export type UsbPlayerActionSchemas = {
 }
 
 export function createUsbPlayerActions(desk: DeskContext): CompanionActionDefinitions<UsbPlayerActionSchemas> {
-	const send = desk.send
+	const osc = desk.osc
 
 	const actions: CompanionActionDefinitions<UsbPlayerActionSchemas> = {
-		[UsbPlayerActionId.PlaybackAction]: setter(send, {
+		[UsbPlayerActionId.PlaybackAction]: setter(osc, {
 			name: 'USB: Playback Action',
 			description: 'Control the transport of the USB player.',
 			options: [GetDropdown('Action', 'action', getUsbPlayerActionChoices())],
@@ -37,10 +37,10 @@ export function createUsbPlayerActions(desk: DeskContext): CompanionActionDefini
 			callback: async (event) => {
 				const repeat = getNumberWithVariables(event, 'repeat')
 				const cmd = Player.repeat
-				await send(cmd, repeat == 1 ? 1 : 0)
+				osc.set(cmd, repeat == 1 ? 1 : 0)
 			},
 		},
-		[UsbPlayerActionId.RecordAction]: setter(send, {
+		[UsbPlayerActionId.RecordAction]: setter(osc, {
 			name: 'USB: Record Action',
 			description: 'Control the transport of the USB recorder.',
 			options: [GetDropdown('Action', 'action', getUsbRecorderActionChoices())],

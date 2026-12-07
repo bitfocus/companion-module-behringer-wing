@@ -130,7 +130,7 @@ describe('Fader actions', () => {
 
 		it('requests the fader value from the desk when subscribed', async () => {
 			await h.subscribe(CommonActions.DeltaFader, { sel: '/main/2' })
-			expect(h.fake.ensureLoaded).toHaveBeenCalledWith('/main/2/fdr')
+			expect(h.fake.osc.read).toHaveBeenCalledWith('/main/2/fdr')
 		})
 	})
 

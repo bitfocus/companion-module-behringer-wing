@@ -53,7 +53,7 @@ describe('A feedback whose options name no target', () => {
 	it.each(cases)('%s %j reads as unset and warns once: %s', async (id, options, warning) => {
 		expect(await getFeedback(fake, id).run(options)).toBeFalsy()
 		expect(await getFeedback(fake, id).run(options, options)).toBeFalsy()
-		expect(fake.ensureLoaded).not.toHaveBeenCalled()
+		expect(fake.osc.read).not.toHaveBeenCalled()
 		expect(logs.warn).toHaveBeenCalledOnce()
 		expect(logs.warn).toHaveBeenCalledWith(warning)
 	})

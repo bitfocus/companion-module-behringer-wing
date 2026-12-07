@@ -93,7 +93,7 @@ function outputGroupSizes(model: ModelSpec): Record<string, number> {
 }
 
 export function createRouteOutputsActions(desk: DeskContext): CompanionActionDefinitions<RouteOutputsActionSchemas> {
-	const send = desk.send
+	const osc = desk.osc
 	const sourceSizes = routeSourceSizes(desk.model)
 	const outputSizes = outputGroupSizes(desk.model)
 	const sourceChoices = SOURCE_CHOICES.filter((choice) => choice.id === OFF || String(choice.id) in sourceSizes)
@@ -156,7 +156,7 @@ export function createRouteOutputsActions(desk: DeskContext): CompanionActionDef
 					logger.warn(`Route Outputs skipped ${skipped.join(', ')}: past the end of the source or output group`)
 				}
 
-				for (const [path, value] of sets) await send(path, value)
+				for (const [path, value] of sets) osc.set(path, value)
 			},
 		},
 	}

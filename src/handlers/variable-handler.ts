@@ -7,7 +7,7 @@ import debounceFn, { type DebouncedFunction } from 'debounce-fn'
 import { createModuleLogger } from '@companion-module/base'
 import { AllVariableGroups, getAllVariables, variablesByPath, type TabledVariable } from '../variables/index.js'
 import { match, resolve } from '../paths/index.js'
-import { IDENTITY_ADDRESSES } from './console-session.js'
+import { IDENTITY_ADDRESSES, type ConsoleWire } from './console-session.js'
 
 // Buses have $name and $col on the console, outside the paths table since they are unchecked there. Their values
 // count as the bus name and colour.
@@ -26,7 +26,11 @@ export class VariableHandler extends EventEmitter {
 	/** Variables of the groups left out, whose values are never set */
 	private leftOut = new Set<string>()
 
-	constructor(model: ModelSpec, updateRate?: number) {
+	constructor(
+		model: ModelSpec,
+		private readonly wire: ConsoleWire,
+		updateRate?: number,
+	) {
 		super()
 		this.model = model
 		this.byPath = variablesByPath(getAllVariables(model))
@@ -108,14 +112,14 @@ export class VariableHandler extends EventEmitter {
 	/**
 	 * Only $name and $col hold the values of a strip linked to its source. Re-get them, because the console's event for
 	 * them after an OSC Set is unreliable.
-	 * @returns whether `path` is a name or colour that has a shown value; emits 'send' with the shown value's path
+	 * @returns whether `path` is a name or colour that has a shown value; gets the shown value
 	 */
 	private regetShownValue(path: string): boolean {
 		const hit = match(path)
 		if (hit?.type !== 'strip' || (hit.param !== 'name' && hit.param !== 'color')) return false
 		const shown = resolve(hit.strip, hit.param === 'name' ? 'shownName' : 'shownColor')
 		if (shown === undefined) return false
-		this.emit('send', shown)
+		this.wire.get(shown)
 		return true
 	}
 

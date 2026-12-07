@@ -44,9 +44,8 @@ export type ControlActionSchemas = {
 }
 
 export function createControlActions(desk: DeskContext): CompanionActionDefinitions<ControlActionSchemas> {
-	const send = desk.send
+	const osc = desk.osc
 	const namedChoices = desk.state.namedChoices
-	const ensureLoaded = desk.ensureLoaded
 	const model = desk.model
 
 	const actions: CompanionActionDefinitions<ControlActionSchemas> = {
@@ -58,13 +57,13 @@ export function createControlActions(desk: DeskContext): CompanionActionDefiniti
 			callback: async (event) => {
 				const sceneName = ActionUtil.getStringWithVariables(event, 'sceneName')
 				const sceneId = desk.state.sceneNameToIdMap.get(sceneName) ?? 0
-				await send(Library.sceneSelectionIndex, sceneId)
-				await send(Library.action, 'GO')
+				osc.set(Library.sceneSelectionIndex, sceneId)
+				osc.set(Library.action, 'GO')
 			},
 			subscribe: () => {
 				desk.feedbackPaths.addPoll(Library.scenes)
-				ensureLoaded(Library.activeSceneIndex)
-				ensureLoaded(Library.node, '?')
+				void osc.read(Library.activeSceneIndex)
+				osc.list(Library.node)
 			},
 			optionsToMonitorForSubscribe: [],
 			unsubscribe: () => {
@@ -77,12 +76,12 @@ export function createControlActions(desk: DeskContext): CompanionActionDefiniti
 			options: [GetNumberField('Scene Number', 'sceneId', 1, 16384)],
 			callback: async (event) => {
 				const sceneId = ActionUtil.getNumberWithVariables(event, 'sceneId')
-				await send(Library.sceneSelectionIndex, sceneId)
-				await send(Library.action, 'GO')
+				osc.set(Library.sceneSelectionIndex, sceneId)
+				osc.set(Library.action, 'GO')
 			},
 			subscribe: () => {
-				ensureLoaded(Library.activeSceneIndex)
-				ensureLoaded(Library.node, '?')
+				void osc.read(Library.activeSceneIndex)
+				osc.list(Library.node)
 			},
 			optionsToMonitorForSubscribe: [],
 			learn: () => {
@@ -112,13 +111,13 @@ export function createControlActions(desk: DeskContext): CompanionActionDefiniti
 			callback: async (event) => {
 				const act = ActionUtil.getStringWithVariables(event, 'act')
 				if (act === 'GO') {
-					await send(Library.sceneSelectionIndex, 0) // required for 'GO' with PREV/NEXT
+					osc.set(Library.sceneSelectionIndex, 0) // required for 'GO' with PREV/NEXT
 				}
 				const cmd = Library.action
-				await send(cmd, act)
+				osc.set(cmd, act)
 			},
 		},
-		[OtherActionId.SetGpioMode]: setter(send, {
+		[OtherActionId.SetGpioMode]: setter(osc, {
 			name: 'Set GPIO Mode',
 			description: 'Configure the mode of a GPIO',
 			options: [
@@ -128,7 +127,7 @@ export function createControlActions(desk: DeskContext): CompanionActionDefiniti
 			path: (event) => ControlCommands.GpioMode(ActionUtil.getNumberWithVariables(event, 'gpio')),
 			value: str('mode'),
 		}),
-		[OtherActionId.SetGpioState]: setter(send, {
+		[OtherActionId.SetGpioState]: setter(osc, {
 			name: 'Set GPIO State',
 			description: 'Set the state of a GPIO',
 			options: [
@@ -144,7 +143,7 @@ export function createControlActions(desk: DeskContext): CompanionActionDefiniti
 				'Save console data to internal flash. CAUTION: excessive writes to the internal flash memory can cause it to wear out.',
 			options: [],
 			callback: async () => {
-				await send(Desk.saveNow, 1)
+				osc.set(Desk.saveNow, 1)
 			},
 		},
 		[OtherActionId.SetSOF]: {
@@ -191,9 +190,9 @@ export function createControlActions(desk: DeskContext): CompanionActionDefiniti
 				 * which is always lower by 1 compared to the integer
 				 */
 				if (toggle && channelIndex === currentSelectedIndex) {
-					await send(cmd, 1)
+					osc.set(cmd, 1)
 				} else {
-					await send(cmd, channelIndex + 1)
+					osc.set(cmd, channelIndex + 1)
 				}
 			},
 		},
@@ -216,7 +215,7 @@ export function createControlActions(desk: DeskContext): CompanionActionDefiniti
 					logger.warn(`Set Selected skipped: ${channel || 'no selection'} is not a strip`)
 					return
 				}
-				await send(Desk.selectedIndex, channelIndex)
+				osc.set(Desk.selectedIndex, channelIndex)
 			},
 		},
 		////////////////////////////////////////////////////////////////
@@ -354,17 +353,17 @@ export function createControlActions(desk: DeskContext): CompanionActionDefiniti
 				}
 			},
 			subscribe: () => {
-				ensureLoaded(Lights.buttons)
-				ensureLoaded(Lights.leds)
-				ensureLoaded(Lights.meters)
-				ensureLoaded(Lights.colorLeds)
-				ensureLoaded(Lights.channelLcds)
-				ensureLoaded(Lights.channelLcdContrast)
-				ensureLoaded(Lights.channelStrip)
-				ensureLoaded(Lights.touchscreen)
-				ensureLoaded(Lights.underConsole)
-				ensureLoaded(Lights.patchPanel)
-				ensureLoaded(Lights.lamp)
+				void osc.read(Lights.buttons)
+				void osc.read(Lights.leds)
+				void osc.read(Lights.meters)
+				void osc.read(Lights.colorLeds)
+				void osc.read(Lights.channelLcds)
+				void osc.read(Lights.channelLcdContrast)
+				void osc.read(Lights.channelStrip)
+				void osc.read(Lights.touchscreen)
+				void osc.read(Lights.underConsole)
+				void osc.read(Lights.patchPanel)
+				void osc.read(Lights.lamp)
 			},
 			optionsToMonitorForSubscribe: [],
 		},

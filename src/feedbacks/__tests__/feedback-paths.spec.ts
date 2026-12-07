@@ -19,7 +19,7 @@ describe('feedback paths', () => {
 		const fb = getFeedback(fake, FeedbackId.SoloDim)
 		await fb.run({ dim: 1 }, null, 'a')
 		await fb.run({ dim: 0 }, null, 'b')
-		expect(fake.ensureLoaded).toHaveBeenCalledTimes(2)
+		expect(fake.osc.read).toHaveBeenCalledTimes(2)
 
 		await fb.unsubscribe({ dim: 1 }, 'a')
 		expect(fake.feedbackPaths.getFeedbacks('/cfg/solo/$dim')).toEqual([FeedbackId.SoloDim])
@@ -41,7 +41,7 @@ describe('feedback paths', () => {
 
 		expect(fake.feedbackPaths.getFeedbacks('/ch/1/preins/on')).toEqual([FeedbackId.InsertOn])
 		expect(fake.feedbackPaths.getFeedbacks('/ch/1/postins/on')).toEqual([FeedbackId.InsertOn])
-		expect(fake.ensureLoaded).toHaveBeenCalledTimes(2)
+		expect(fake.osc.read).toHaveBeenCalledTimes(2)
 	})
 
 	it('unsubscribes every path of a multi-path feedback', async () => {
@@ -57,7 +57,7 @@ describe('feedback paths', () => {
 		await fb.run({ state: 'PLAY' })
 		await fb.unsubscribe({ state: 'PLAY' })
 		await fb.run({ state: 'PLAY' })
-		expect(fake.ensureLoaded).toHaveBeenCalledTimes(2)
+		expect(fake.osc.read).toHaveBeenCalledTimes(2)
 	})
 
 	it('does not touch other instances when one changes options', async () => {
