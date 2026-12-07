@@ -15,7 +15,7 @@ describe('Mute feedback', () => {
 
 	beforeEach(() => {
 		fake = createFakeInstance()
-		mute = createCommonFeedbacks(fake.self)[FeedbackId.Mute] as CompanionBooleanFeedbackDefinition
+		mute = createCommonFeedbacks(fake.desk)[FeedbackId.Mute] as CompanionBooleanFeedbackDefinition
 	})
 
 	it('is true when the desk mute matches the selected state', async () => {

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, type Mock } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { FeedbackId } from '../utils.js'
 import { getFeedback, type FeedbackRunner } from './helpers.js'
 import { instant, setupActions, type ActionHarness } from '../../actions/__tests__/helpers.js'
@@ -8,7 +8,7 @@ import { OscActionId } from '../../actions/osc.js'
 describe('Changed Since Stored feedback', () => {
 	let h: ActionHarness
 	let feedback: FeedbackRunner
-	const checked = () => (h.fake.self.checkFeedbacks as Mock).mock.calls
+	const checked = () => h.fake.checkFeedbacks.mock.calls
 
 	beforeEach(() => {
 		h = setupActions()

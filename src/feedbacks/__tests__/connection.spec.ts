@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { FeedbackId } from '../utils.js'
 import { createFakeInstance, type FakeInstance } from '../../__tests__/mock/instance.js'
 import { WingModel } from '../../models/types.js'
@@ -28,7 +28,7 @@ describe('Connection State feedback', () => {
 	it('is rechecked on every state change', () => {
 		fake.connectionStatus.setAnswering(true)
 		fake.connectionStatus.setAnswering(false)
-		const checked = (fake.self.checkFeedbacks as ReturnType<typeof vi.fn>).mock.calls
+		const checked = fake.checkFeedbacks.mock.calls
 		expect(checked).toEqual([[FeedbackId.ConnectionState], [FeedbackId.ConnectionState]])
 	})
 

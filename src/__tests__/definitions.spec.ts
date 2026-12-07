@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { createFakeInstance } from './mock/instance.js'
 import { diffFingerprints, fingerprint, type DefinitionSet } from './definition-fingerprints.js'
 import { createActions } from '../actions/index.js'
-import { GetFeedbacksList } from '../feedbacks/index.js'
+import { createFeedbacks } from '../feedbacks/index.js'
 import { getAllVariables } from '../variables/index.js'
-import { GetPresets } from '../presets/index.js'
+import { createPresets } from '../presets/index.js'
 import { WingModel } from '../models/types.js'
 
 /**
@@ -19,12 +19,12 @@ const dumpDir = new URL('../../definitions-dump/', import.meta.url)
 
 describe.each(models)('definitions for the %s desk', (model) => {
 	it('are unchanged', async () => {
-		const { self, desk, actionHooks } = createFakeInstance(model)
+		const { desk, actionHooks, feedbackHooks } = createFakeInstance(model)
 		const defs: DefinitionSet = {
 			actions: createActions(desk, actionHooks),
-			feedbacks: GetFeedbacksList(self),
-			variables: getAllVariables(self.model),
-			presets: GetPresets(self),
+			feedbacks: createFeedbacks(desk, feedbackHooks),
+			variables: getAllVariables(desk.model),
+			presets: createPresets(desk),
 		}
 
 		if (process.env.DUMP_DEFINITIONS) {

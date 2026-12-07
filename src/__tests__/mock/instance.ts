@@ -7,11 +7,10 @@ import { TapTempo } from '../../handlers/tap-tempo.js'
 import { ConnectionStatus } from '../../handlers/connection-status.js'
 import { getDeskModel } from '../../models/index.js'
 import type { ModelSpec, WingModel } from '../../models/types.js'
-import type { InstanceBaseExt } from '../../types.js'
 import type { DeskContext } from '../../desk-context.js'
 import type { ActionHooks } from '../../actions/index.js'
+import type { FeedbackHooks } from '../../feedbacks/index.js'
 import type { FakeLogger } from '../../handlers/__tests__/helpers.js'
-import type { WingConfig } from '../../config.js'
 
 /**
  * A stand-in for the module instance with only the parts actions, feedbacks and presets use.
@@ -24,9 +23,12 @@ export interface SentCommand {
 }
 
 export interface FakeInstance {
-	self: InstanceBaseExt<WingConfig>
 	desk: DeskContext
 	actionHooks: ActionHooks
+	feedbackHooks: FeedbackHooks
+	tapTempo: TapTempo
+	checkFeedbacks: Mock<(...ids: string[]) => void>
+	checkFeedbacksById: Mock<(...ids: string[]) => void>
 	model: ModelSpec
 	state: WingState
 	subscriptions: WingSubscriptions
@@ -59,21 +61,9 @@ export function createFakeInstance(modelId?: WingModel): FakeInstance {
 	const get = vi.fn<(path: string) => Promise<string | undefined>>(async () => undefined)
 	const logger: FakeLogger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 
-	const self = {
-		model,
-		logger,
-		config: { host: '192.168.1.10' } as WingConfig,
-		connection: { sendCommand },
-		stateHandler: { state, ensureLoaded, getAndWait },
-		feedbackHandler: { subscriptions },
-		checkFeedbacks: vi.fn(),
-		checkFeedbacksById: vi.fn(),
-		setVariableValues: vi.fn(),
-		log: vi.fn(),
-	} as unknown as InstanceBaseExt<WingConfig>
-	const transitions = new WingTransitions({ send: sendCommand, logger }, () =>
-		self.checkFeedbacks(FeedbackId.FadeRunning),
-	)
+	const checkFeedbacks = vi.fn<(...ids: string[]) => void>()
+	const checkFeedbacksById = vi.fn<(...ids: string[]) => void>()
+	const transitions = new WingTransitions({ send: sendCommand, logger }, () => checkFeedbacks(FeedbackId.FadeRunning))
 	const desk: DeskContext = {
 		model,
 		logger,
@@ -85,28 +75,30 @@ export function createFakeInstance(modelId?: WingModel): FakeInstance {
 		getAndWait,
 		ensureLoaded,
 	}
-	self.desk = desk
-	self.transitions = transitions
-	self.tapTempo = new TapTempo((ids) => self.checkFeedbacksById(...ids))
-	self.connectionStatus = new ConnectionStatus(() => self.checkFeedbacks(FeedbackId.ConnectionState))
-	self.connectionStatus.reset(model.id)
+	const tapTempo = new TapTempo((ids) => checkFeedbacksById(...ids))
+	const connectionStatus = new ConnectionStatus(() => checkFeedbacks(FeedbackId.ConnectionState))
+	connectionStatus.reset(model.id)
 	const actionHooks: ActionHooks = {
-		tapTempo: self.tapTempo,
-		onStoredChange: () => self.checkFeedbacks(FeedbackId.ChangedSinceStored),
+		tapTempo,
+		onStoredChange: () => checkFeedbacks(FeedbackId.ChangedSinceStored),
 	}
+	const feedbackHooks: FeedbackHooks = { tapTempo, connectionStatus }
 
 	function setDesk(path: string, value: number | string): void {
 		state.set(path, [typeof value === 'number' ? { type: 'f', value } : { type: 's', value }])
 	}
 
 	return {
-		self,
 		desk,
 		actionHooks,
+		feedbackHooks,
+		tapTempo,
+		checkFeedbacks,
+		checkFeedbacksById,
 		model,
 		state,
 		subscriptions,
-		connectionStatus: self.connectionStatus,
+		connectionStatus,
 		sent,
 		sendCommand,
 		ensureLoaded,

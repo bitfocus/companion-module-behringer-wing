@@ -7,8 +7,7 @@ import type {
 	JsonValue,
 	StringKeys,
 } from '@companion-module/base'
-import type { InstanceBaseExt } from '../types.js'
-import type { WingConfig } from '../config.js'
+import type { DeskContext } from '../desk-context.js'
 import type { WingState, WingSubscriptions } from '../state/index.js'
 import { StateUtil } from '../state/index.js'
 import * as ActionUtil from '../actions/utils.js'
@@ -60,13 +59,8 @@ export interface FeedbackContext {
 // Definitions are rebuilt on every state update, so the warn-once memory is kept per subscription registry
 const loggedWarningsBySubs = new WeakMap<WingSubscriptions, Map<string, string>>()
 
-export function getFeedbackContext(self: InstanceBaseExt<WingConfig>): FeedbackContext {
-	const state = self.stateHandler?.state
-	if (!state) throw new Error('State handler or state is not available')
-	const subs = self.feedbackHandler?.subscriptions
-	if (!subs) throw new Error('Feedback handler or subscriptions are not available')
-	const stateHandler = self.stateHandler
-	if (!stateHandler) throw new Error('State handler or ensureLoaded is not available')
+export function getFeedbackContext(desk: DeskContext): FeedbackContext {
+	const { state, subscriptions: subs } = desk
 	let loggedWarnings = loggedWarningsBySubs.get(subs)
 	if (!loggedWarnings) {
 		loggedWarnings = new Map()
@@ -75,8 +69,8 @@ export function getFeedbackContext(self: InstanceBaseExt<WingConfig>): FeedbackC
 	return {
 		state,
 		subs,
-		ensureLoaded: (path) => stateHandler.ensureLoaded(path),
-		warn: (message) => self.logger?.warn(message),
+		ensureLoaded: (path) => desk.ensureLoaded(path),
+		warn: (message) => desk.logger?.warn(message),
 		loggedWarnings,
 	}
 }

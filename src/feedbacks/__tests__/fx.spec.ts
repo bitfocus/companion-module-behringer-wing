@@ -31,7 +31,7 @@ describe('FX Tempo feedback (#244)', () => {
 		return values
 	}
 
-	const checkedIds = () => (h.fake.self.checkFeedbacksById as ReturnType<typeof vi.fn>).mock.calls
+	const checkedIds = () => h.fake.checkFeedbacksById.mock.calls
 
 	it('flashes for 120 ms at the start of each beat', async () => {
 		expect(await valuesAt(0, 119, 120, 499, 500, 619, 620, 1000)).toEqual([
@@ -76,7 +76,7 @@ describe('FX Tempo feedback (#244)', () => {
 		vi.advanceTimersByTime(300)
 		expect(await fb.run({ fx: '3' })).toBe(false)
 
-		h.fake.self.checkFeedbacksById = vi.fn()
+		h.fake.checkFeedbacksById.mockClear()
 		await h.run(FxActionId.TapTempo, { fx: '3' })
 		expect(checkedIds()).toEqual([['feedback-1']])
 		expect(await valuesAt(0, 119, 120, 499, 500)).toEqual([true, true, false, false, true])
@@ -87,7 +87,7 @@ describe('FX Tempo feedback (#244)', () => {
 		vi.advanceTimersByTime(200)
 		h.fake.setDesk('/fx/3/time', 1000)
 		expect(await fb.run({ fx: '3' })).toBe(false)
-		h.fake.self.checkFeedbacksById = vi.fn()
+		h.fake.checkFeedbacksById.mockClear()
 		vi.advanceTimersByTime(800)
 		expect(checkedIds()).toHaveLength(1)
 		expect(await valuesAt(0, 119, 120, 500, 999, 1000)).toEqual([true, true, false, false, false, true])

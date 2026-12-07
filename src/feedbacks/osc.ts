@@ -1,7 +1,7 @@
 import type { CompanionFeedbackDefinitions, CompanionFeedbackInfo } from '@companion-module/base'
 import { combineRgb } from '@companion-module/base'
-import type { FeedbackSchema, InstanceBaseExt } from '../types.js'
-import type { WingConfig } from '../config.js'
+import type { FeedbackSchema } from '../types.js'
+import type { DeskContext } from '../desk-context.js'
 import { GetDropdown, getTextField } from '../choices/common.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import * as ActionUtil from '../actions/utils.js'
@@ -59,10 +59,8 @@ export type OscFeedbackSchemas = {
 	[FeedbackId.OscValue]: FeedbackSchema<'value', OscPath>
 }
 
-export function createOscFeedbacks(
-	self: InstanceBaseExt<WingConfig>,
-): CompanionFeedbackDefinitions<OscFeedbackSchemas> {
-	const ctx = getFeedbackContext(self)
+export function createOscFeedbacks(desk: DeskContext): CompanionFeedbackDefinitions<OscFeedbackSchemas> {
+	const ctx = getFeedbackContext(desk)
 	const { state } = ctx
 
 	const resolve = (event: CompanionFeedbackInfo<Partial<OscPath>>): Resolved<string> => {

@@ -1,7 +1,7 @@
 import type { CompanionFeedbackDefinitions } from '@companion-module/base'
 import { combineRgb } from '@companion-module/base'
-import type { FeedbackSchema, InstanceBaseExt } from '../types.js'
-import type { WingConfig } from '../config.js'
+import type { FeedbackSchema } from '../types.js'
+import type { DeskContext } from '../desk-context.js'
 import { GetDropdown, getTextField } from '../choices/common.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import * as ActionUtil from '../actions/utils.js'
@@ -17,10 +17,8 @@ export type StoredFeedbackSchemas = {
 	[FeedbackId.ChangedSinceStored]: FeedbackSchema<'boolean', ChangedSinceStored>
 }
 
-export function createStoredFeedbacks(
-	self: InstanceBaseExt<WingConfig>,
-): CompanionFeedbackDefinitions<StoredFeedbackSchemas> {
-	const ctx = getFeedbackContext(self)
+export function createStoredFeedbacks(desk: DeskContext): CompanionFeedbackDefinitions<StoredFeedbackSchemas> {
+	const ctx = getFeedbackContext(desk)
 	const { state } = ctx
 
 	const inputs = [...state.namedChoices.channels, ...state.namedChoices.auxes]

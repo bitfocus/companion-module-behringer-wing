@@ -1,21 +1,9 @@
 import type osc from 'osc'
-import type WingInstance from '../index.js'
 import type { FeedbackId } from '../feedbacks/index.js'
 import type { DropdownChoice } from '@companion-module/base'
 import type { ModelSpec } from '../models/types.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import { stripId, stripPath } from '../paths/index.js'
-import { getAllVariables, variablePaths } from '../variables/index.js'
-import { loadedVariableGroups } from '../config.js'
-import type { ConnectionHandler } from '../handlers/connection-handler.js'
-import { Library } from '../commands/control.js'
-
-type SendCommand = ConnectionHandler['sendCommand']
-
-// Sends fail once the connection is closed, which ends the startup requests anyway
-function startupSender(connection: ConnectionHandler): SendCommand {
-	return async (...args) => connection.sendCommand(...args).catch(() => {})
-}
 
 type NameChoices = {
 	channels: DropdownChoice[]
@@ -42,7 +30,6 @@ export class WingState {
 	private readonly data: Map<string, osc.MetaArgument[]>
 	private readonly pressStorage: Map<string, number>
 	private readonly deltaStorage: Map<string, number>
-	private readonly prefetchTimers = new Set<NodeJS.Timeout>()
 	namedChoices: NameChoices = {
 		channels: [],
 		auxes: [],
@@ -239,73 +226,6 @@ export class WingState {
 				),
 			)
 		}
-	}
-
-	public requestNames(self: WingInstance): void {
-		const model = self.model
-		self.logger?.info('Requesting all names...')
-		const sendCommand = startupSender(self.connection!)
-
-		for (let ch = 1; ch <= model.channels; ch++) {
-			void sendCommand(stripPath({ kind: 'ch', index: ch }, 'shownName'))
-		}
-		for (let aux = 1; aux <= model.auxes; aux++) {
-			void sendCommand(stripPath({ kind: 'aux', index: aux }, 'shownName'))
-		}
-		for (let bus = 1; bus <= model.busses; bus++) {
-			void sendCommand(stripPath({ kind: 'bus', index: bus }, 'name'))
-		}
-		for (let mtx = 1; mtx <= model.matrices; mtx++) {
-			void sendCommand(stripPath({ kind: 'mtx', index: mtx }, 'shownName'))
-		}
-		for (let main = 1; main <= model.mains; main++) {
-			void sendCommand(stripPath({ kind: 'main', index: main }, 'shownName'))
-		}
-		for (let dca = 1; dca <= model.dcas; dca++) {
-			void sendCommand(stripPath({ kind: 'dca', index: dca }, 'name'))
-		}
-		for (let mgrp = 1; mgrp <= model.mutegroups; mgrp++) {
-			void sendCommand(stripPath({ kind: 'mgrp', index: mgrp }, 'name'))
-		}
-	}
-
-	/**
-	 * Request the values of the variables in the groups not skipped from the console, in timed chunks.
-	 * Also requests the desk status and the scene list, which the module needs regardless of the groups.
-	 * Cancels the chunks of a prefetch still running, so two runs never overlap.
-	 * @param self The module instance, whose connection sends the requests and whose config sets the chunking and skipped groups.
-	 */
-	public async requestAllVariables(self: WingInstance): Promise<void> {
-		const model = self.model
-		const sendCommand = startupSender(self.connection!)
-
-		this.cancelVariableRequests()
-		const groups = loadedVariableGroups(self.config)
-		const paths = variablePaths(getAllVariables(model, groups))
-
-		const chunkSize = self.config.startupVariableRequestChunkSize ?? 500
-		const chunkWait = self.config.startupVariableRequestChunkWait ?? 100
-		const chunks = Math.ceil(paths.length / chunkSize)
-		for (let c = 0; c < chunks; c++) {
-			const wait = c * chunkWait
-			const pathChunk = paths.slice(c * chunkSize, (c + 1) * chunkSize)
-			const timer = setTimeout(() => {
-				this.prefetchTimers.delete(timer)
-				for (const path of pathChunk) void sendCommand(path, undefined, undefined, true)
-			}, wait)
-			this.prefetchTimers.add(timer)
-		}
-
-		// Lists the library content, including the scene list
-		void sendCommand(Library.node, '?')
-	}
-
-	/**
-	 * Drop the variable requests of a prefetch that are not sent yet.
-	 */
-	public cancelVariableRequests(): void {
-		this.prefetchTimers.forEach((timer) => clearTimeout(timer))
-		this.prefetchTimers.clear()
 	}
 }
 

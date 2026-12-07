@@ -1,7 +1,7 @@
 import type { CompanionFeedbackDefinitions, CompanionFeedbackInfo } from '@companion-module/base'
 import { combineRgb } from '@companion-module/base'
-import type { FeedbackSchema, InstanceBaseExt } from '../types.js'
-import type { WingConfig } from '../config.js'
+import type { FeedbackSchema } from '../types.js'
+import type { DeskContext } from '../desk-context.js'
 import {
 	GetCheckbox,
 	GetDropdown,
@@ -139,10 +139,8 @@ export type CommonFeedbackSchemas = {
 	[FeedbackId.ProcessingOn]: FeedbackSchema<'boolean', ProcessingOn>
 }
 
-export function createCommonFeedbacks(
-	self: InstanceBaseExt<WingConfig>,
-): CompanionFeedbackDefinitions<CommonFeedbackSchemas> {
-	const ctx = getFeedbackContext(self)
+export function createCommonFeedbacks(desk: DeskContext): CompanionFeedbackDefinitions<CommonFeedbackSchemas> {
+	const ctx = getFeedbackContext(desk)
 	const { state } = ctx
 
 	const allChannels = [
@@ -308,7 +306,7 @@ export function createCommonFeedbacks(
 				const fader = resolveFaderLevel('Fade Running', event)
 				return 'warning' in fader ? fader : { paths: [], target: fader.target }
 			},
-			callback: (_event, path) => self.transitions.isRunning(path),
+			callback: (_event, path) => desk.transitions.isRunning(path),
 		}),
 		[FeedbackId.SendTap]: createFeedback(ctx, {
 			type: 'boolean',

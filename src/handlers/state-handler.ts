@@ -262,11 +262,10 @@ export class StateHandler extends EventEmitter {
 	}
 
 	/**
-	 * Reset the internal state to initial values and stop the re-gets, variable prefetch and requests still pending.
+	 * Reset the internal state to initial values and stop the re-gets and requests still pending.
 	 * Requests in flight settle as answered, so none of them is reported as failed.
 	 */
 	clearState(): void {
-		this.state?.cancelVariableRequests()
 		this.requestQueue.clear()
 		// Cleared queue tasks never run, so their waiters would wait forever
 		this.waiters.forEach((settle) => settle(false))
