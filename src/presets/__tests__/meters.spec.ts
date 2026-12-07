@@ -64,7 +64,7 @@ describe('meter presets', () => {
 			{ isExpression: true, value: '$(wing:ch3_meter_out_r)' },
 		])
 		for (const gauge of gauges) {
-			expect(gauge).toMatchObject({ orientation: 'vertical', min: -60, max: 0 })
+			expect(gauge).toMatchObject({ orientation: 'vertical', min: -60, max: 0, trackStyle: 'dimmed', trackAmount: 10 })
 			expect(gauge.stops).toEqual([
 				{ value: -60, color: green, gradient: false },
 				{ value: -18, color: yellow, gradient: false },

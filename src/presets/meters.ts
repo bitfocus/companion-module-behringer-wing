@@ -32,6 +32,9 @@ function gauge(id: string, variable: string, x: number): ButtonGraphicsGaugeElem
 		max: 0,
 		multiColour: true,
 		stops,
+		// Companion draws the unfilled track at 70% of the stop colours by default, which competes with the level.
+		trackStyle: 'dimmed',
+		trackAmount: 10,
 		value: { isExpression: true, value: `$(wing:${variable})` },
 	}
 }
