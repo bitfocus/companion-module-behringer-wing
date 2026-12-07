@@ -73,40 +73,35 @@ describe('steps', () => {
 	})
 })
 
-// Unverified on a console: whether a mode change converts, clamps or resets the stored delay. The Emulator clamps.
 describe('mode change', () => {
-	test('a Set of the mode clamps the stored delay to the new range', async () => {
+	test.each([
+		['FT', '333.5'],
+		['MS', '333.4'],
+		['SMP', '339'],
+	] as const)('a Set of mode %s keeps the place of 100 m in the range, as %s', async (mode, ascii) => {
+		emulator.edit('/ch/40/in/set/dly', '100')
+		await sendApplied(emulator, client, '/ch/40/in/set/dlymode', { type: 's', value: mode })
+
+		expect(emulator.get('/ch/40/in/set/dly').ascii).toBe(ascii)
+	})
+
+	test('a mode change at the console moves the stored delay too', () => {
 		emulator.edit('/bus/1/dly/mode', 'FT')
 		emulator.edit('/bus/1/dly/dly', '400')
-		await sendApplied(emulator, client, '/bus/1/dly/mode', { type: 's', value: 'M' })
+		emulator.edit('/bus/1/dly/mode', 'M')
 
-		expect(emulator.get('/bus/1/dly/dly').ascii).toBe('150')
+		expect(emulator.get('/bus/1/dly/dly').ascii).toBe('120')
 	})
 
-	test('a mode change at the console raises the stored delay to the new bottom', () => {
-		emulator.edit('/ch/1/in/set/dly', '10')
-		emulator.edit('/ch/1/in/set/dlymode', 'SMP')
-
-		expect(emulator.get('/ch/1/in/set/dly').ascii).toBe('16')
-	})
-
-	test('a delay inside the new range is kept', () => {
+	test('the holder hears the moved delay', async () => {
 		emulator.edit('/ch/1/in/set/dlymode', 'MS')
-		emulator.edit('/ch/1/in/set/dly', '20')
-		emulator.edit('/ch/1/in/set/dlymode', 'FT')
-
-		expect(emulator.get('/ch/1/in/set/dly').ascii).toBe('20')
-	})
-
-	test('the holder hears the clamped delay', async () => {
-		emulator.edit('/ch/1/in/set/dlymode', 'MS')
-		emulator.edit('/ch/1/in/set/dly', '300')
+		emulator.edit('/ch/1/in/set/dly', '0.5')
 		client.send('/*S')
 		await client.quiet()
-		await sendApplied(emulator, client, '/ch/1/in/set/dlymode', { type: 's', value: 'M' })
+		await sendApplied(emulator, client, '/ch/1/in/set/dlymode', { type: 's', value: 'SMP' })
 
 		const events = await client.quiet()
-		expect(events).toContainEqual({ address: '/ch/1/in/set/dly', args: [{ type: 'f', value: 150 }] })
+		expect(events).toContainEqual({ address: '/ch/1/in/set/dly', args: [{ type: 'f', value: 16 }] })
 	})
 
 	test('the startup state takes the delay in the mode it sets', async () => {

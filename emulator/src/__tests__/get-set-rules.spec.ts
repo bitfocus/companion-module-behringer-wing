@@ -40,12 +40,24 @@ describe('send pans', () => {
 		'/ch/13/send/12/pan',
 		'/aux/8/send/16/pan',
 		'/ch/40/send/1/pan',
-	])('a Set on %s changes the pan', async (path) => {
+	])('a Set on %s changes the pan while the pan link is off', async (path) => {
 		const logged = emulator.waitFor({ address: path, direction: 'in' })
 		client.send(path, { type: 'f', value: 37 })
 
 		expect(await logged).not.toHaveProperty('problem')
 		expect(emulator.get(path).value).toBe(37)
+	})
+
+	test.each([
+		['/ch/40/send/16', '1'],
+		['/aux/8/send/MX8', '2'],
+	])('a Set on the pan of %s is read-only while plink is %s', async (send, plink) => {
+		emulator.edit(`${send}/plink`, plink)
+		const logged = emulator.waitFor({ address: `${send}/pan`, direction: 'in' })
+		client.send(`${send}/pan`, { type: 'f', value: 30 })
+
+		expect(await logged).toMatchObject({ problem: 'read-only' })
+		expect(emulator.get(`${send}/pan`).value).toBe(0)
 	})
 })
 

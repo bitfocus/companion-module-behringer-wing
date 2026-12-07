@@ -13,10 +13,11 @@ import { eventArgs, formatAscii, getReplyArgs, rawValue, reported } from './form
 import { createMeterStore, type MeterStrip } from './meters.ts'
 import { openNativeServer, type MeterFault, type MeterReport } from './native-server.ts'
 import { createMessageLog, type LogEntry, type LogMatch, type Problem, type WaitOptions } from './log.ts'
-import { delayAmountPath, definitionInMode } from './delay.ts'
+import { delayAmountPath, delayInMode, definitionInMode } from './delay.ts'
 import { respondToNode } from './nodes.ts'
 import { applyConsoleValue, applySet } from './set-rules.ts'
 import { loadTree } from './schema-tree.ts'
+import { isLinkedSendPan } from './send-pan.ts'
 import { resolveState, type StartupState } from './state.ts'
 import { createSubscription, SUBSCRIBE_ADDRESSES } from './subscription.ts'
 import { decodeMessage, openTransport, peerLabel, samePeer, type Message, type Peer } from './transport.ts'
@@ -204,15 +205,18 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 		if (twinDefinition) send(holder, { address: twin, args: eventArgs(twinDefinition, value) })
 	}
 
-	/** After a delay mode change, holds the stored delay in the new mode's range, as a console-side change. */
-	const fitDelayToMode = (modePath: string): void => {
-		const amount = delayAmountPath(modePath)
-		if (!amount) return
-		const { definition, value } = leaf(amount)
-		const fitted = applySet(definition, { type: 'f', value: Number(value) }).value
-		if (fitted === undefined || fitted === value) return
-		values.set(amount, fitted)
-		notify(amount, false)
+	/** Stores a value; a delay mode change also moves the stored delay, as a console-side change. Returns what it moved. */
+	const store = (path: string, value: Value): string[] => {
+		const amount = delayAmountPath(path)
+		const before = amount === undefined ? undefined : find(amount)
+		values.set(path, value)
+		if (!amount || !before) return []
+		const after = leaf(amount).definition
+		if (before.definition.type !== 'float' || after.type !== 'float') return []
+		const moved = delayInMode(Number(before.value), before.definition, after)
+		if (moved === before.value) return []
+		values.set(amount, moved)
+		return [amount]
 	}
 
 	/** The single way out: every outgoing message is logged. */
@@ -239,18 +243,18 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 		if (message.args.length === 0) {
 			return { reply: { address: message.address, args: getReplyArgs(definition, value) } }
 		}
-		if (definition.readOnly) {
+		if (definition.readOnly || isLinkedSendPan(message.address, (path) => values.get(path))) {
 			return { reply: { address: message.address, args: eventArgs(definition, value) }, problem: 'read-only' }
 		}
 		const outcome = applySet(definition, message.args[0], value)
 		if (outcome.value === undefined) return { problem: outcome.problem }
-		values.set(message.address, outcome.value)
-		return { problem: outcome.problem, changed: [message.address] }
+		const moved = store(message.address, outcome.value)
+		return { problem: outcome.problem, changed: [message.address], moved }
 	}
 
 	const receive = (message: Message, peer: Peer): void => {
 		// A restarting console acts on nothing, so a renewal during the restart does not count.
-		const { reply, problem, changed }: Response = restarting ? {} : respond(message, peer)
+		const { reply, problem, changed, moved }: Response = restarting ? {} : respond(message, peer)
 		log.add({
 			direction: 'in',
 			peer: logLabel(peer),
@@ -259,10 +263,8 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 			...(problem && { problem }),
 		})
 		if (reply) send(peer, reply)
-		changed?.forEach((path) => {
-			notify(path, true)
-			fitDelayToMode(path)
-		})
+		changed?.forEach((path) => notify(path, true))
+		moved?.forEach((path) => notify(path, false))
 	}
 
 	const transport = await openTransport(host, options.port ?? 0, (data, peer) => {
@@ -328,9 +330,9 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 			const { definition } = leaf(path)
 			const outcome = applyConsoleValue(definition, { type: 's', value: ascii })
 			if (outcome.value === undefined) throw new Error(`${path} does not accept ${JSON.stringify(ascii)}`)
-			values.set(path, outcome.value)
+			const moved = store(path, outcome.value)
 			notify(path, false)
-			fitDelayToMode(path)
+			moved.forEach((amount) => notify(amount, false))
 			const stored = formatAscii(definition, outcome.value)
 			return outcome.problem === 'clamped' ? { ascii: stored, problem: 'clamped' } : { ascii: stored }
 		},
@@ -411,6 +413,7 @@ interface Response {
 	reply?: Message
 	problem?: Problem
 	changed?: string[]
+	moved?: string[]
 }
 
 /** The `$` sibling whose event follows a change to `path`; none when `path` is itself a twin. */
