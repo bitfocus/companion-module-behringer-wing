@@ -42,11 +42,10 @@ type Names = {
 	mutegroups: string[]
 	scenes: string[]
 }
-export class WingState implements IStoredChannelSubject {
+export class WingState {
 	private readonly data: Map<string, osc.MetaArgument[]>
 	private readonly pressStorage: Map<string, number>
 	private readonly deltaStorage: Map<string, number>
-	private storedChannel: number
 	private readonly prefetchTimers = new Set<NodeJS.Timeout>()
 	namedChoices: NameChoices = {
 		channels: [],
@@ -76,30 +75,8 @@ export class WingState implements IStoredChannelSubject {
 		this.data = new Map()
 		this.pressStorage = new Map()
 		this.deltaStorage = new Map()
-		this.storedChannel = 1
 		this.sceneNameToIdMap = new Map()
 		this.updateNames(model)
-	}
-
-	// StoredChannelSubject
-	private observers: IStoredChannelObserver[] = []
-
-	attach(observer: IStoredChannelObserver): void {
-		if (!this.observers.includes(observer)) {
-			this.observers.push(observer)
-		}
-	}
-	detach(observer: IStoredChannelObserver): void {
-		const observerIndex = this.observers.indexOf(observer)
-		if (observerIndex !== -1) {
-			this.observers.splice(observerIndex, 1)
-		}
-	}
-
-	notify(): void {
-		for (const observer of this.observers) {
-			observer.storedChannelChanged()
-		}
 	}
 
 	public get(path: string): osc.MetaArgument[] | undefined {
@@ -387,15 +364,6 @@ export class WingState implements IStoredChannelSubject {
 		this.prefetchTimers.forEach((timer) => clearTimeout(timer))
 		this.prefetchTimers.clear()
 	}
-
-	public setStoredChannel(channel: number): void {
-		this.storedChannel = channel
-		this.notify()
-	}
-
-	public getStoredChannel(): number {
-		return this.storedChannel
-	}
 }
 
 export class WingSubscriptions {
@@ -448,14 +416,4 @@ export class WingSubscriptions {
 	public unsubscribePoll(path: string): void {
 		this.pollData.delete(path)
 	}
-}
-
-interface IStoredChannelSubject {
-	attach(observer: IStoredChannelObserver): void
-	detach(observer: IStoredChannelObserver): void
-	notify(): void
-}
-
-export interface IStoredChannelObserver {
-	storedChannelChanged(): void
 }
