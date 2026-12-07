@@ -9,7 +9,7 @@ import { resolveSel } from '../paths/index.js'
 import { StateUtil } from '../state/index.js'
 import { levelsEqual } from './common.js'
 import { sameNumber } from './osc.js'
-import { createFeedback, FeedbackId, getFeedbackContext } from './utils.js'
+import { createFeedback, FeedbackId, getFeedbackContext, type Resolved } from './utils.js'
 
 type ChangedSinceStored = { parameter: string; sel: string; input: string; path: string }
 
@@ -34,18 +34,28 @@ export function createStoredFeedbacks(
 	]
 
 	// Must be the key the matching Store action saves under
-	const storedPath = (event: ActionUtil.WithOptions<Partial<ChangedSinceStored>>): string | undefined => {
-		switch (ActionUtil.getStringWithVariables(event, 'parameter')) {
+	const resolveStored = (
+		event: ActionUtil.WithOptions<Partial<ChangedSinceStored>>,
+	): Resolved<{ path: string; osc: boolean }> => {
+		const stripPath = (option: 'sel' | 'input', param: 'fader' | 'gain', label: string) => {
+			const sel = ActionUtil.getStringWithVariables(event, option)
+			const path = resolveSel(sel, param)
+			return path
+				? { paths: [path], target: { path, osc: false } }
+				: { warning: `Changed Since Stored: "${sel}" has no ${label}` }
+		}
+		const parameter = ActionUtil.getStringWithVariables(event, 'parameter')
+		switch (parameter) {
 			case 'fader':
-				return resolveSel(ActionUtil.getStringWithVariables(event, 'sel'), 'fader')
+				return stripPath('sel', 'fader', 'level')
 			case 'gain':
-				return resolveSel(ActionUtil.getStringWithVariables(event, 'input'), 'gain')
+				return stripPath('input', 'gain', 'gain')
 			case 'osc': {
 				const { path, warning } = ActionUtil.getOscPath(event)
-				return warning ? undefined : path
+				return warning ? { warning } : { paths: [path], target: { path, osc: true } }
 			}
 			default:
-				return undefined
+				return { warning: `Changed Since Stored: unknown parameter "${parameter}"` }
 		}
 	}
 
@@ -72,16 +82,12 @@ export function createStoredFeedbacks(
 				},
 			],
 			defaultStyle: { bgcolor: combineRgb(255, 128, 0), color: combineRgb(0, 0, 0) },
-			paths: (event) => {
-				const path = storedPath(event)
-				return path ? [path] : []
-			},
-			callback: (event, [path]) => {
-				if (path === undefined) return false
+			resolve: resolveStored,
+			callback: (_event, { path, osc }) => {
 				const stored = state.peekPressValue(path)
 				if (stored === undefined) return false
 				// Store OSC Value reads only numeric arguments; the strip Stores also parse text
-				if (ActionUtil.getStringWithVariables(event, 'parameter') === 'osc') {
+				if (osc) {
 					const live = StateUtil.getOscValue(path, state).number
 					return live !== undefined && !sameNumber(live, stored)
 				}

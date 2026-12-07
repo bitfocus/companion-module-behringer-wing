@@ -7,7 +7,7 @@ import { getIdLabelPair } from '../choices/utils.js'
 import * as ActionUtil from '../actions/utils.js'
 import { StateUtil } from '../state/index.js'
 import type { OscValue } from '../state/utils.js'
-import { createFeedback, createValueFeedback, FeedbackId, getFeedbackContext } from './utils.js'
+import { atPath, createFeedback, createValueFeedback, FeedbackId, getFeedbackContext, type Resolved } from './utils.js'
 
 // Values arrive as float32, so an entered 0.1 must equal the stored 0.100000001
 const RELATIVE_TOLERANCE = 1e-6
@@ -65,17 +65,9 @@ export function createOscFeedbacks(
 	const ctx = getFeedbackContext(self)
 	const { state } = ctx
 
-	// Warn once per feedback, not on every check
-	const loggedWarnings = new Map<string, string>()
-	const paths = (event: CompanionFeedbackInfo<Partial<OscPath>>): string[] => {
+	const resolve = (event: CompanionFeedbackInfo<Partial<OscPath>>): Resolved<string> => {
 		const { path, warning } = ActionUtil.getOscPath(event)
-		return warning ? [] : [path]
-	}
-	const warnInvalidPath = (event: CompanionFeedbackInfo<Partial<OscPath>>): void => {
-		const { warning } = ActionUtil.getOscPath(event)
-		if (warning && loggedWarnings.get(event.id) !== warning) self.logger?.warn(warning)
-		if (warning) loggedWarnings.set(event.id, warning)
-		else loggedWarnings.delete(event.id)
+		return warning ? { warning } : atPath(path)
 	}
 
 	return {
@@ -103,26 +95,21 @@ export function createOscFeedbacks(
 				getTextField('Value', 'value', ''),
 			],
 			defaultStyle: { bgcolor: combineRgb(255, 0, 0), color: combineRgb(255, 255, 255) },
-			paths,
-			callback: (event, [path]) => {
-				warnInvalidPath(event)
-				if (path === undefined) return false
-				return oscValueMatches(
+			resolve,
+			callback: (event, path) =>
+				oscValueMatches(
 					StateUtil.getOscValue(path, state),
 					ActionUtil.getStringWithVariables(event, 'comparison'),
 					ActionUtil.getStringWithVariables(event, 'value'),
-				)
-			},
+				),
 		}),
 		[FeedbackId.OscValue]: createValueFeedback(ctx, {
 			type: 'value',
 			name: 'OSC Value',
 			description: 'The value at any console path: a number in its units, or text',
 			options: [pathField],
-			paths,
-			callback: (event, [path]) => {
-				warnInvalidPath(event)
-				if (path === undefined) return null
+			resolve,
+			callback: (_event, path) => {
 				const value = StateUtil.getOscValue(path, state)
 				return value.number ?? value.text ?? null
 			},

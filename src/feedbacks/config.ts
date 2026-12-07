@@ -7,7 +7,7 @@ import { getIdLabelPair } from '../choices/utils.js'
 import { getTalkbackOptions } from '../choices/config.js'
 import { ConfigurationCommands, Solo } from '../commands/config.js'
 import * as ActionUtil from '../actions/utils.js'
-import { createFeedback, FeedbackId, getFeedbackContext, stateMatchesNumberOption } from './utils.js'
+import { atPath, createFeedback, FeedbackId, getFeedbackContext, stateMatchesNumberOption } from './utils.js'
 
 type Talkback = { tb: string }
 
@@ -32,8 +32,8 @@ export function createConfigurationFeedbacks(
 			description: 'React to the dim state of the solo output.',
 			options: [GetDropdown('Dim', 'dim', [getIdLabelPair('1', 'On'), getIdLabelPair('0', 'Off')])],
 			defaultStyle: { bgcolor: combineRgb(255, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: () => [Solo.dim],
-			callback: (event, [cmd]) => stateMatchesNumberOption(state, event, cmd, 'dim'),
+			resolve: () => atPath(Solo.dim),
+			callback: (event, cmd) => stateMatchesNumberOption(state, event, cmd, 'dim'),
 		}),
 		[FeedbackId.SoloMono]: createFeedback(ctx, {
 			type: 'boolean',
@@ -41,8 +41,8 @@ export function createConfigurationFeedbacks(
 			description: 'React to the mono state of the solo output.',
 			options: [GetDropdown('Mono', 'mono', [getIdLabelPair('1', 'On'), getIdLabelPair('0', 'Off')])],
 			defaultStyle: { bgcolor: combineRgb(255, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: () => [Solo.mono],
-			callback: (event, [cmd]) => stateMatchesNumberOption(state, event, cmd, 'mono'),
+			resolve: () => atPath(Solo.mono),
+			callback: (event, cmd) => stateMatchesNumberOption(state, event, cmd, 'mono'),
 		}),
 		[FeedbackId.SoloLRSwap]: createFeedback(ctx, {
 			type: 'boolean',
@@ -50,8 +50,8 @@ export function createConfigurationFeedbacks(
 			description: 'React to the left-right channel swap state of the solo output.',
 			options: [GetDropdown('Swap', 'swap', [getIdLabelPair('1', 'On'), getIdLabelPair('0', 'Off')])],
 			defaultStyle: { bgcolor: combineRgb(255, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: () => [Solo.swap],
-			callback: (event, [cmd]) => stateMatchesNumberOption(state, event, cmd, 'swap'),
+			resolve: () => atPath(Solo.swap),
+			callback: (event, cmd) => stateMatchesNumberOption(state, event, cmd, 'swap'),
 		}),
 		[FeedbackId.Talkback]: createFeedback(ctx, {
 			type: 'boolean',
@@ -62,8 +62,8 @@ export function createConfigurationFeedbacks(
 				GetDropdown('On/Off', 'on', [getIdLabelPair('1', 'On'), getIdLabelPair('0', 'Off')]),
 			],
 			defaultStyle: { bgcolor: combineRgb(255, 0, 0), color: combineRgb(0, 0, 0) },
-			paths: (event) => [ConfigurationCommands.TalkbackOn(ActionUtil.getStringWithVariables(event, 'tb'))],
-			callback: (event, [cmd]) => stateMatchesNumberOption(state, event, cmd, 'on'),
+			resolve: (event) => atPath(ConfigurationCommands.TalkbackOn(ActionUtil.getStringWithVariables(event, 'tb'))),
+			callback: (event, cmd) => stateMatchesNumberOption(state, event, cmd, 'on'),
 		}),
 		[FeedbackId.TalkbackAssign]: createFeedback(ctx, {
 			type: 'boolean',
@@ -79,13 +79,15 @@ export function createConfigurationFeedbacks(
 				GetDropdown('Assign', 'assign', [getIdLabelPair('1', 'Assigned'), getIdLabelPair('0', 'Not Assigned')]),
 			],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: (event) => {
+			resolve: (event) => {
 				const talkback = ActionUtil.getStringWithVariables(event, 'tb')
 				const destination = ActionUtil.getStringWithVariables(event, 'dest')
 				const cmd = ActionUtil.getTalkbackAssignCommand(talkback, destination)
-				return cmd ? [cmd] : []
+				return cmd
+					? atPath(cmd)
+					: { warning: `Talkback Assign: talkback ${talkback} cannot be assigned to "${destination}"` }
 			},
-			callback: (event, [cmd]) => cmd !== undefined && stateMatchesNumberOption(state, event, cmd, 'assign'),
+			callback: (event, cmd) => stateMatchesNumberOption(state, event, cmd, 'assign'),
 		}),
 	}
 }

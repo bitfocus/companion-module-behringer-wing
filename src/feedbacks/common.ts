@@ -19,7 +19,14 @@ import { resolveSend, type SendOptions, type SendTapPart } from '../sends/send.j
 import { getSendFields } from '../sends/fields.js'
 import { ConfigurationCommands } from '../commands/config.js'
 import { StateUtil } from '../state/index.js'
-import { createFeedback, FeedbackId, getFeedbackContext, stateMatchesNumberOption, type Resolved } from './utils.js'
+import {
+	atPath,
+	createFeedback,
+	FeedbackId,
+	getFeedbackContext,
+	stateMatchesNumberOption,
+	type Resolved,
+} from './utils.js'
 
 // Matches the console's 0.1 dB display step, so a level shown as "-10.0" counts as equal to -10
 const LEVEL_TOLERANCE_DB = 0.05
@@ -94,13 +101,13 @@ const PROCESSES = {
 	phantom: { label: '48V phantom', param: 'phantom' },
 } as const satisfies Record<string, { label: string; param: StripParam }>
 
-function getProcessCommand(event: WithOptions<Partial<ProcessingOn>>): { cmd: string } | { warning: string } {
+function resolveProcess(event: WithOptions<Partial<ProcessingOn>>): Resolved<string> {
 	const id = ActionUtil.getStringWithVariables(event, 'process')
 	const sel = ActionUtil.getStringWithVariables(event, 'sel')
 	const process = Object.hasOwn(PROCESSES, id) ? PROCESSES[id as keyof typeof PROCESSES] : undefined
 	if (!process) return { warning: `Processing On: unknown process "${id}"` }
 	const cmd = resolveSel(sel, process.param)
-	return cmd ? { cmd } : { warning: `Processing On: "${sel}" has no ${process.label}` }
+	return cmd ? atPath(cmd) : { warning: `Processing On: "${sel}" has no ${process.label}` }
 }
 
 /** Level path for a Fader Level selection: a strip, a matrix direct input or a monitor. */
@@ -150,10 +157,6 @@ export function createCommonFeedbacks(
 
 	const sendFields = getSendFields(state.namedChoices)
 
-	// Warn once per feedback, not on every check
-	const loggedProcessWarnings = new Map<string, string>()
-	const loggedMainAssignWarnings = new Map<string, string>()
-
 	const resolveEventSend = (event: WithOptions<Partial<SendOptions>>, part: SendLeaf | SendTapPart) =>
 		resolveSend(ActionUtil.getStringWithVariables(event, 'src'), ActionUtil.getStringWithVariables(event, 'dest'), part)
 
@@ -168,6 +171,24 @@ export function createCommonFeedbacks(
 		callback: matches,
 	})
 
+	const resolveMainAssign = (
+		name: string,
+		event: WithOptions<Partial<MainAssign>>,
+	): { sel: string; assign: string } | { warning: string } => {
+		const sel = ActionUtil.getStringWithVariables(event, 'sel')
+		const main = ActionUtil.getStringWithVariables(event, 'main')
+		const assign = mainAssignSelPath(sel, main)
+		return assign
+			? { sel, assign }
+			: { warning: `${name} ${sel} → ${main} skipped: only channels, auxes and buses can be assigned to mains 1 to 4` }
+	}
+
+	const resolveFaderLevel = (name: string, event: WithOptions<Partial<Sel>>): Resolved<string> => {
+		const sel = ActionUtil.getStringWithVariables(event, 'sel')
+		const cmd = getFaderLevelCommand(sel)
+		return cmd ? atPath(cmd) : { warning: `${name}: "${sel}" has no level` }
+	}
+
 	const mainAssignSources = [...state.namedChoices.channels, ...state.namedChoices.auxes, ...state.namedChoices.busses]
 
 	const faderLevelChoices = [
@@ -176,8 +197,7 @@ export function createCommonFeedbacks(
 		...getMonitorOptions().map((m) => getIdLabelPair(`/cfg/mon/${m.id}`, m.label)),
 	]
 
-	const stateMatchesLevelOptions = (event: WithOptions<Partial<LevelComparison>>, cmd: string | undefined): boolean => {
-		if (!cmd) return false
+	const stateMatchesLevelOptions = (event: WithOptions<Partial<LevelComparison>>, cmd: string): boolean => {
 		const level = StateUtil.getNumberFromState(cmd, state)
 		if (level === undefined) return false
 		const comparison = ActionUtil.getStringWithVariables(event, 'comparison')
@@ -204,14 +224,13 @@ export function createCommonFeedbacks(
 				),
 			],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: (event) => {
+			resolve: (event) => {
 				const sel = ActionUtil.getStringWithVariables(event, 'sel')
 				const effective = event.options.include_dca_mgrp ? resolveSel(sel, 'effectiveMute') : undefined
 				const cmd = effective ?? resolveSel(sel, 'mute')
-				return cmd ? [cmd] : []
+				return cmd ? atPath(cmd) : { warning: `Mute: "${sel}" has no mute` }
 			},
-			callback: (event, [cmd]) => {
-				if (cmd === undefined) return false
+			callback: (event, cmd) => {
 				if (!cmd.endsWith('/$mute')) return stateMatchesNumberOption(state, event, cmd, 'mute')
 				const muted = StateUtil.getNumberFromState(cmd, state)
 				if (muted === undefined) return false
@@ -243,11 +262,8 @@ export function createCommonFeedbacks(
 			description: 'React to a strip, matrix direct input or monitor level compared to a level',
 			options: [GetDropdown('Selection', 'sel', faderLevelChoices), ...levelComparisonOptions],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: (event) => {
-				const cmd = getFaderLevelCommand(ActionUtil.getStringWithVariables(event, 'sel'))
-				return cmd ? [cmd] : []
-			},
-			callback: (event, [cmd]) => stateMatchesLevelOptions(event, cmd),
+			resolve: (event) => resolveFaderLevel('Fader Level', event),
+			callback: (event, cmd) => stateMatchesLevelOptions(event, cmd),
 		}),
 		[FeedbackId.SendLevel]: createFeedback(ctx, {
 			type: 'boolean',
@@ -282,17 +298,17 @@ export function createCommonFeedbacks(
 			],
 			defaultStyle: { bgcolor: combineRgb(255, 255, 0), color: combineRgb(0, 0, 0) },
 			// Fades are tracked by the module, not reported by the desk
-			paths: () => [],
-			callback: (event) => {
+			resolve: (event): Resolved<string | undefined> => {
 				const target = ActionUtil.getStringWithVariables(event, 'target')
-				if (target === 'any') return self.transitions.isRunning()
+				if (target === 'any') return { paths: [], target: undefined }
 				if (target === 'send') {
 					const send = resolveEventSend(event, 'lvl')
-					return 'path' in send && self.transitions.isRunning(send.path)
+					return 'warning' in send ? send : { paths: [], target: send.path }
 				}
-				const cmd = getFaderLevelCommand(ActionUtil.getStringWithVariables(event, 'sel'))
-				return cmd !== undefined && self.transitions.isRunning(cmd)
+				const fader = resolveFaderLevel('Fade Running', event)
+				return 'warning' in fader ? fader : { paths: [], target: fader.target }
 			},
+			callback: (_event, path) => self.transitions.isRunning(path),
 		}),
 		[FeedbackId.SendTap]: createFeedback(ctx, {
 			type: 'boolean',
@@ -346,23 +362,19 @@ export function createCommonFeedbacks(
 				GetDropdown('Solo', 'solo', [getIdLabelPair('1', 'On'), getIdLabelPair('0', 'Off')]),
 			],
 			defaultStyle: { bgcolor: combineRgb(255, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: (event) => {
+			resolve: (event): Resolved<{ any: boolean; cmds: string[] }> => {
 				const sel = ActionUtil.getStringWithVariables(event, 'sel')
 				if (sel == 'any' || sel == 'all') {
-					return allChannelsAndDcas.flatMap((s) => resolveSel(s.id as string, 'solo') ?? [])
+					const cmds = allChannelsAndDcas.flatMap((s) => resolveSel(s.id as string, 'solo') ?? [])
+					return { paths: cmds, target: { any: sel == 'any', cmds } }
 				}
 				const cmd = resolveSel(sel, 'solo')
-				return cmd ? [cmd] : []
+				return cmd ? { paths: [cmd], target: { any: false, cmds: [cmd] } } : { warning: `Solo: "${sel}" has no solo` }
 			},
-			callback: (event, cmds) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
+			callback: (event, { any, cmds }) => {
 				const solo = ActionUtil.getNumberWithVariables(event, 'solo')
 				const isSolo = (cmd: string): boolean => StateUtil.getNumberFromState(cmd, state) == solo
-				if (sel == 'any') return cmds.some(isSolo)
-				if (sel == 'all') return cmds.every(isSolo)
-				if (cmds.length === 0) return false
-				const currentValue = StateUtil.getNumberFromState(cmds[0], state)
-				return typeof currentValue === 'number' && currentValue == solo
+				return any ? cmds.some(isSolo) : cmds.every(isSolo)
 			},
 		}),
 		[FeedbackId.InsertOn]: createFeedback(ctx, {
@@ -380,20 +392,22 @@ export function createCommonFeedbacks(
 				GetDropdown('On/Off', 'on', [getIdLabelPair('1', 'On'), getIdLabelPair('0', 'Off')]),
 			],
 			defaultStyle: { bgcolor: combineRgb(255, 0, 0), color: combineRgb(0, 0, 0) },
-			paths: (event) => {
+			resolve: (event): Resolved<{ pre?: string; post?: string }> => {
 				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				return [resolveSel(sel, 'preInsertOn'), resolveSel(sel, 'postInsertOn')].filter((p) => p !== undefined)
+				const pre = resolveSel(sel, 'preInsertOn')
+				const post = resolveSel(sel, 'postInsertOn')
+				const paths = [pre, post].filter((p) => p !== undefined)
+				return paths.length > 0 ? { paths, target: { pre, post } } : { warning: `Insert On: "${sel}" has no insert` }
 			},
-			callback: (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
+			callback: (event, { pre, post }) => {
 				const insert = ActionUtil.getStringWithVariables(event, 'insert')
 				const on = ActionUtil.getNumberWithVariables(event, 'on')
 				// Auxes have no post-insert, so a missing path reads as off
 				const isOn = (cmd: string | undefined): boolean =>
 					(cmd === undefined ? 0 : (StateUtil.getNumberFromState(cmd, state) ?? 0)) == on
 
-				const preOn = isOn(resolveSel(sel, 'preInsertOn'))
-				const postOn = isOn(resolveSel(sel, 'postInsertOn'))
+				const preOn = isOn(pre)
+				const postOn = isOn(post)
 
 				if (insert === 'pre') return preOn
 				if (insert === 'post') return postOn
@@ -411,25 +425,11 @@ export function createCommonFeedbacks(
 				GetDropdown('Main', 'main', state.namedChoices.mains),
 			],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: (event) => {
-				const cmd = mainAssignSelPath(
-					ActionUtil.getStringWithVariables(event, 'sel'),
-					ActionUtil.getStringWithVariables(event, 'main'),
-				)
-				return cmd ? [cmd] : []
+			resolve: (event) => {
+				const resolved = resolveMainAssign('Main Assign', event)
+				return 'warning' in resolved ? resolved : atPath(resolved.assign)
 			},
-			callback: (event, [cmd]) => {
-				if (cmd === undefined) {
-					const sel = ActionUtil.getStringWithVariables(event, 'sel')
-					const main = ActionUtil.getStringWithVariables(event, 'main')
-					const warning = `Main Assign ${sel} → ${main} skipped: only channels, auxes and buses can be assigned to mains 1 to 4`
-					if (loggedMainAssignWarnings.get(event.id) !== warning) self.logger?.warn(warning)
-					loggedMainAssignWarnings.set(event.id, warning)
-					return false
-				}
-				loggedMainAssignWarnings.delete(event.id)
-				return StateUtil.getNumberFromState(cmd, state) === 1
-			},
+			callback: (_event, cmd) => StateUtil.getNumberFromState(cmd, state) === 1,
 		}),
 		[FeedbackId.StripAudible]: createFeedback(ctx, {
 			type: 'boolean',
@@ -447,24 +447,17 @@ export function createCommonFeedbacks(
 				),
 			],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: (event) => {
-				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const assign = mainAssignSelPath(sel, ActionUtil.getStringWithVariables(event, 'main'))
+			resolve: (event): Resolved<{ mute: string; fader: string; assign: string }> => {
+				const resolved = resolveMainAssign('Strip Audible', event)
+				if ('warning' in resolved) return resolved
+				const { sel, assign } = resolved
 				// $mute and $fdr already include DCA and mute group effects, so membership needs no tracking here
 				const mute = resolveSel(sel, 'effectiveMute')
 				const fader = resolveSel(sel, 'effectiveFader')
-				return assign && mute && fader ? [mute, fader, assign] : []
+				if (!mute || !fader) return { warning: `Strip Audible: "${sel}" has no mute or fader` }
+				return { paths: [mute, fader, assign], target: { mute, fader, assign } }
 			},
-			callback: (event, [mute, fader, assign]) => {
-				if (assign === undefined) {
-					const sel = ActionUtil.getStringWithVariables(event, 'sel')
-					const main = ActionUtil.getStringWithVariables(event, 'main')
-					const warning = `Strip Audible ${sel} → ${main} skipped: only channels, auxes and buses can be assigned to mains 1 to 4`
-					if (loggedMainAssignWarnings.get(event.id) !== warning) self.logger?.warn(warning)
-					loggedMainAssignWarnings.set(event.id, warning)
-					return false
-				}
-				loggedMainAssignWarnings.delete(event.id)
+			callback: (event, { mute, fader, assign }) => {
 				const muted = StateUtil.getNumberFromState(mute, state)
 				const level = StateUtil.getNumberFromState(fader, state)
 				const assigned = StateUtil.getNumberFromState(assign, state)
@@ -487,20 +480,8 @@ export function createCommonFeedbacks(
 				),
 			],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: (event) => {
-				const resolved = getProcessCommand(event)
-				return 'cmd' in resolved ? [resolved.cmd] : []
-			},
-			callback: (event) => {
-				const resolved = getProcessCommand(event)
-				if ('warning' in resolved) {
-					if (loggedProcessWarnings.get(event.id) !== resolved.warning) self.logger?.warn(resolved.warning)
-					loggedProcessWarnings.set(event.id, resolved.warning)
-					return false
-				}
-				loggedProcessWarnings.delete(event.id)
-				return (StateUtil.getNumberFromState(resolved.cmd, state) ?? 0) > 0
-			},
+			resolve: resolveProcess,
+			callback: (_event, cmd) => (StateUtil.getNumberFromState(cmd, state) ?? 0) > 0,
 		}),
 	}
 }

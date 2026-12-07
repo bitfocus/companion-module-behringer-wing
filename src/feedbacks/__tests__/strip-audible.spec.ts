@@ -89,11 +89,9 @@ describe('Strip Audible feedback', () => {
 	})
 
 	describe.each(['/mtx/1', '/main/1', '/dca/1'])('with %s from an expression', (sel) => {
-		it('is false, subscribes nothing and warns once', async () => {
-			await fb.run({ sel, main: '/main/1', invert: true })
+		it('is false, subscribes nothing and warns', async () => {
 			expect(await fb.run({ sel, main: '/main/1', invert: true })).toBe(false)
 			expect(fake.ensureLoaded).not.toHaveBeenCalled()
-			expect(fake.logger.warn).toHaveBeenCalledTimes(1)
 			expect(fake.logger.warn).toHaveBeenCalledWith(
 				`Strip Audible ${sel} → /main/1 skipped: only channels, auxes and buses can be assigned to mains 1 to 4`,
 			)

@@ -8,7 +8,7 @@ import { getGpios } from '../choices/control.js'
 import { ControlCommands, Desk, Library } from '../commands/control.js'
 import * as ActionUtil from '../actions/utils.js'
 import { StateUtil } from '../state/index.js'
-import { createFeedback, FeedbackId, getFeedbackContext, stateMatchesNumberOption } from './utils.js'
+import { atPath, createFeedback, FeedbackId, getFeedbackContext, stateMatchesNumberOption } from './utils.js'
 
 export type ControlFeedbackSchemas = {
 	[FeedbackId.GpioState]: FeedbackSchema<'boolean', { sel: string; state: string }>
@@ -41,8 +41,8 @@ export function createControlFeedbacks(
 				GetDropdown('State', 'state', [getIdLabelPair('1', 'On'), getIdLabelPair('0', 'Off')]),
 			],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: (event) => [ControlCommands.GpioReadState(ActionUtil.getNumberWithVariables(event, 'sel'))],
-			callback: (event, [cmd]) => stateMatchesNumberOption(state, event, cmd, 'state'),
+			resolve: (event) => atPath(ControlCommands.GpioReadState(ActionUtil.getNumberWithVariables(event, 'sel'))),
+			callback: (event, cmd) => stateMatchesNumberOption(state, event, cmd, 'state'),
 		}),
 		[FeedbackId.ActiveScene]: createFeedback(ctx, {
 			type: 'boolean',
@@ -50,8 +50,8 @@ export function createControlFeedbacks(
 			description: 'React to the currently active scene',
 			options: [GetDropdown('Scene', 'scene', state.namedChoices.scenes)],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: () => [Library.activeSceneIndex],
-			callback: (event, [cmd]) => {
+			resolve: () => atPath(Library.activeSceneIndex),
+			callback: (event, cmd) => {
 				const sceneName = ActionUtil.getStringWithVariables(event, 'scene')
 				const sceneNumber = state.sceneNameToIdMap.get(sceneName) ?? 0
 				const currentSceneNumber = StateUtil.getNumberFromState(cmd, state)
@@ -78,8 +78,8 @@ export function createControlFeedbacks(
 				),
 			],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: () => [Desk.sendsOnFader],
-			callback: (event, [cmd]) => {
+			resolve: () => atPath(Desk.sendsOnFader),
+			callback: (event, cmd) => {
 				const channel = ActionUtil.getStringWithVariables(event, 'channel')
 				const channelIndex = ActionUtil.getStripIndexFromString(model, channel)
 				const currentSelectedIndex = StateUtil.getNumberFromState(cmd, state)
@@ -92,8 +92,8 @@ export function createControlFeedbacks(
 			description: 'React to the channel strip selected on the console',
 			options: [GetDropdown('Channel', 'channel', selectableStrips)],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: () => [Desk.selectedIndex],
-			callback: (event, [cmd]) => {
+			resolve: () => atPath(Desk.selectedIndex),
+			callback: (event, cmd) => {
 				const selected = state.get(cmd)?.[0]
 				if (!selected) return false
 				const channel = ActionUtil.getStringWithVariables(event, 'channel')

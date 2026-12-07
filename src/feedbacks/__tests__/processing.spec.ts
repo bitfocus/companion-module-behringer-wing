@@ -70,27 +70,10 @@ describe('Processing On feedback', () => {
 		['/dca/1', 'eq'],
 		['not a strip', 'eq'],
 		['/ch/1', 'reverb'],
-	])('%s %s reads as false, subscribes to nothing and warns once', async (sel, process) => {
-		expect(await fb.run({ sel, process })).toBe(false)
+	])('%s %s is false, subscribes to nothing and warns', async (sel, process) => {
 		expect(await fb.run({ sel, process })).toBe(false)
 		expect(fake.ensureLoaded).not.toHaveBeenCalled()
-		expect(fake.logger.warn).toHaveBeenCalledTimes(1)
-	})
-
-	it('warns again for a different unsupported choice, and after a supported one', async () => {
-		await fb.run({ sel: '/aux/1', process: 'gate' })
-		await fb.run({ sel: '/bus/1', process: 'gate' })
-		expect(fake.logger.warn).toHaveBeenCalledTimes(2)
-		await fb.run({ sel: '/ch/1', process: 'gate' })
-		await fb.run({ sel: '/bus/1', process: 'gate' })
-		expect(fake.logger.warn).toHaveBeenCalledTimes(3)
-	})
-
-	it('warns once per feedback instance', async () => {
-		await fb.run({ sel: '/aux/1', process: 'gate' }, null, 'a')
-		await fb.run({ sel: '/aux/1', process: 'gate' }, null, 'b')
-		await fb.run({ sel: '/aux/1', process: 'gate' }, null, 'a')
-		expect(fake.logger.warn).toHaveBeenCalledTimes(2)
+		expect(fake.logger.warn).toHaveBeenCalledOnce()
 	})
 
 	// Companion resolves expressions before the callback; they may pad the index

@@ -83,11 +83,7 @@ export function getFeedbackContext(self: InstanceBaseExt<WingConfig>): FeedbackC
 
 export type Resolved<T> = { paths: string[]; target: T } | { warning: string }
 
-type PathsCallback<O extends CompanionOptionValues, R> = {
-	/** The desk paths the feedback depends on, for the given options */
-	paths: (event: CompanionFeedbackInfo<O>) => string[]
-	callback: (event: CompanionFeedbackInfo<O>, paths: string[]) => R
-}
+export const atPath = (path: string): Resolved<string> => ({ paths: [path], target: path })
 
 type ResolverCallback<O extends CompanionOptionValues, T, R> = {
 	/** A warning is logged once per feedback instance until it changes or the target resolves */
@@ -101,26 +97,10 @@ type BooleanBase<O extends CompanionOptionValues> = Omit<
 >
 type ValueBase<O extends CompanionOptionValues> = Omit<CompanionValueFeedbackDefinition<O>, 'callback' | 'unsubscribe'>
 
-export type WingFeedbackDefinition<O extends CompanionOptionValues> = BooleanBase<O> & PathsCallback<O, boolean>
-export type WingResolvedFeedbackDefinition<O extends CompanionOptionValues, T> = BooleanBase<O> &
+export type WingFeedbackDefinition<O extends CompanionOptionValues, T> = BooleanBase<O> &
 	ResolverCallback<O, T, boolean>
-export type WingValueFeedbackDefinition<O extends CompanionOptionValues> = ValueBase<O> & PathsCallback<O, JsonValue>
-export type WingResolvedValueFeedbackDefinition<O extends CompanionOptionValues, T> = ValueBase<O> &
+export type WingValueFeedbackDefinition<O extends CompanionOptionValues, T> = ValueBase<O> &
 	ResolverCallback<O, T, JsonValue>
-
-function toResolver<O extends CompanionOptionValues, T, R>(
-	definition: PathsCallback<O, R> | ResolverCallback<O, T, R>,
-): ResolverCallback<O, T | string[], R> {
-	if ('resolve' in definition) return definition as ResolverCallback<O, T | string[], R>
-	const { paths, callback } = definition
-	return {
-		resolve: (event) => {
-			const current = paths(event)
-			return { paths: current, target: current }
-		},
-		callback: callback as (event: CompanionFeedbackInfo<O>, target: T | string[]) => R,
-	}
-}
 
 const resolvedPaths = <T>(resolved: Resolved<T>): string[] => ('paths' in resolved ? resolved.paths : [])
 
@@ -167,45 +147,17 @@ function withSubscriptions<O extends CompanionOptionValues, T, R>(
 /** Create a boolean feedback that keeps its path subscriptions in sync with its options. */
 export function createFeedback<O extends CompanionOptionValues, T>(
 	ctx: FeedbackContext,
-	definition: WingResolvedFeedbackDefinition<NoInfer<O>, T>,
-): CompanionBooleanFeedbackDefinition<O>
-export function createFeedback<O extends CompanionOptionValues>(
-	ctx: FeedbackContext,
-	definition: WingFeedbackDefinition<NoInfer<O>>,
-): CompanionBooleanFeedbackDefinition<O>
-export function createFeedback<O extends CompanionOptionValues, T>(
-	ctx: FeedbackContext,
-	definition: WingFeedbackDefinition<O> | WingResolvedFeedbackDefinition<O, T>,
+	{ resolve, callback, ...rest }: WingFeedbackDefinition<NoInfer<O>, T>,
 ): CompanionBooleanFeedbackDefinition<O> {
-	const {
-		paths: _paths,
-		resolve: _resolve,
-		callback: _callback,
-		...rest
-	} = definition as WingFeedbackDefinition<O> & WingResolvedFeedbackDefinition<O, T>
-	return { ...rest, ...withSubscriptions(ctx, toResolver<O, T, boolean>(definition), false) }
+	return { ...rest, ...withSubscriptions(ctx, { resolve, callback }, false) }
 }
 
 /** Create a value feedback that keeps its path subscriptions in sync with its options. */
 export function createValueFeedback<O extends CompanionOptionValues, T>(
 	ctx: FeedbackContext,
-	definition: WingResolvedValueFeedbackDefinition<NoInfer<O>, T>,
-): CompanionValueFeedbackDefinition<O>
-export function createValueFeedback<O extends CompanionOptionValues>(
-	ctx: FeedbackContext,
-	definition: WingValueFeedbackDefinition<NoInfer<O>>,
-): CompanionValueFeedbackDefinition<O>
-export function createValueFeedback<O extends CompanionOptionValues, T>(
-	ctx: FeedbackContext,
-	definition: WingValueFeedbackDefinition<O> | WingResolvedValueFeedbackDefinition<O, T>,
+	{ resolve, callback, ...rest }: WingValueFeedbackDefinition<NoInfer<O>, T>,
 ): CompanionValueFeedbackDefinition<O> {
-	const {
-		paths: _paths,
-		resolve: _resolve,
-		callback: _callback,
-		...rest
-	} = definition as WingValueFeedbackDefinition<O> & WingResolvedValueFeedbackDefinition<O, T>
-	return { ...rest, ...withSubscriptions(ctx, toResolver<O, T, JsonValue>(definition), null) }
+	return { ...rest, ...withSubscriptions(ctx, { resolve, callback }, null) }
 }
 
 /**
