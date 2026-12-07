@@ -361,7 +361,9 @@ describe('MeterHandler', () => {
 		it('retryNow skips the backoff wait', async () => {
 			testConsole.refuse = true
 			startHandler()
-			await until(() => testConsole.connections.length === 4, 20_000)
+			// The console counts a connection when it accepts it; the handler only waits once it has seen the close
+			await until(() => testConsole.connections.length === 4 && testConsole.connections[3].closed, 20_000)
+			await advance(100)
 			testConsole.refuse = false
 			const before = Date.now()
 			handler.retryNow()
@@ -372,7 +374,8 @@ describe('MeterHandler', () => {
 		it('retryNow starts the backoff over at 1 s', async () => {
 			testConsole.refuse = true
 			startHandler()
-			await until(() => testConsole.connections.length === 5, 20_000)
+			await until(() => testConsole.connections.length === 5 && testConsole.connections[4].closed, 20_000)
+			await advance(100)
 			handler.retryNow()
 			await until(() => testConsole.connections.length === 6)
 			const forcedAt = testConsole.connections[5].openedAt
