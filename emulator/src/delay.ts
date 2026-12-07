@@ -1,3 +1,4 @@
+import { snapToStep } from './steps.ts'
 import type { Definition, FloatDefinition, Value } from './tree.ts'
 
 // Meters keeps the definitions' own range, which libwing read off a console.
@@ -32,4 +33,10 @@ export function definitionInMode(
 	if (!modePath || definition.type !== 'float') return definition
 	const mode = valueOf(modePath)
 	return (typeof mode === 'string' && Object.hasOwn(MODE_RANGES, mode) && MODE_RANGES[mode]) || definition
+}
+
+/** The console keeps a delay's place in its range across a mode change, not its time: 100 m becomes 333.5 ft. */
+export function delayInMode(value: number, from: FloatDefinition, to: FloatDefinition): number {
+	const position = (value - from.min) / (from.max - from.min)
+	return snapToStep(to, to.min + position * (to.max - to.min))
 }
