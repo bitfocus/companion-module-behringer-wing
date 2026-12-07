@@ -220,8 +220,6 @@ describe('off-by-one ints', () => {
 	})
 
 	test.each([
-		['a colour shows one more than its int', '/ch/1/col', 0, '1'],
-		['the top colour', '/ch/1/col', 11, '12'],
 		['sends on fader shows one less than its int', '/$ctl/$stat/sof', 0, '-1'],
 		['sends on fader for the first strip', '/$ctl/$stat/sof', 1, '0'],
 	] as const)('%s', async (_name, path, int, ascii) => {
@@ -233,10 +231,23 @@ describe('off-by-one ints', () => {
 		expect(reply.args[2]).toEqual({ type: 'i', value: int })
 	})
 
+	test.each([
+		['/ch/1/col', 9],
+		['/ch/1/col', 1],
+		['/io/in/LCL/5/col', 12],
+	] as const)('a Set of %s to colour %i reads back as that colour with an int one lower', async (path, colour) => {
+		client.send(path, { type: 'i', value: colour })
+		client.send(path)
+
+		const reply = await client.next()
+		expect(reply.args[0]).toEqual({ type: 's', value: String(colour) })
+		expect(reply.args[2]).toEqual({ type: 'i', value: colour - 1 })
+	})
+
 	test('an edit takes the shown value', () => {
 		emulator.edit('/ch/1/col', '5')
 
-		expect(emulator.get('/ch/1/col')).toMatchObject({ ascii: '5', value: 4 })
+		expect(emulator.get('/ch/1/col')).toMatchObject({ ascii: '5', value: 5 })
 	})
 })
 

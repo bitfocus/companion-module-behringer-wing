@@ -70,8 +70,7 @@ export function createSourceSettingsActions(
 			description: 'Set the colour of an input source.',
 			options: [...target, GetDropdown('Colour', 'colour', getSourceColourChoices(), '1')],
 			path: sourcePath('Set Source Colour', 'col'),
-			// The console's colour int counts from 0 while its text and the choices count from 1.
-			value: (event) => getNumberWithVariables(event, 'colour') - 1,
+			value: num('colour'),
 		}),
 		[SourceSettingsActionId.SetSourceIcon]: setter(osc, {
 			name: 'Set Source Icon',

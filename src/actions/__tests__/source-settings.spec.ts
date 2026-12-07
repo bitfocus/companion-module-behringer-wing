@@ -8,7 +8,7 @@ const logs = captureLogs()
 describe('Set Source Name, Colour, Icon and Tags', () => {
 	it.each([
 		['set-source-name', { group: 'A', source: 7, name: 'Kick' }, '/io/in/A/7/name', 'Kick'],
-		['set-source-colour', { group: 'CRD', source: 64, colour: '9' }, '/io/in/CRD/64/col', 8],
+		['set-source-colour', { group: 'CRD', source: 64, colour: '9' }, '/io/in/CRD/64/col', 9],
 		['set-source-icon', { group: 'LCL', source: 1, icon: '12' }, '/io/in/LCL/1/icon', 12],
 		['set-source-tags', { group: 'USR', source: 48, tags: '#drums' }, '/io/in/USR/48/tags', '#drums'],
 	])('%s sends the value to the source', async (actionId, options, path, value) => {
