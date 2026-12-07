@@ -264,69 +264,69 @@ The guided console run updates the feedback rows itself: `WING_HOST=<console add
 
 ### Common
 
-| Feedback             | Variant                                  | Status       | Tested consoles | Latest firmware |
-| -------------------- | ---------------------------------------- | ------------ | --------------- | --------------- |
-| Mute                 | Channel, own mute changed on the console | Verified     | Compact         | 3.1.1           |
-| Mute                 | Include DCA and mute group mutes         | Partly       | Compact         | 3.1.1           |
-| Mute                 | Bus, matrix, DCA                         | Partly       | Compact         | 3.1.1           |
-| Mute                 | Aux, main, mute group                    | Not verified |                 |                 |
-| Mute                 | Change made by another OSC client        | Not verified |                 |                 |
-| Send Mute            |                                          | Known issue  | Compact         | 3.1             |
-| Fader Level          | Strip                                    | Partly       | Compact         | 3.1.1           |
-| Fader Level          | Matrix direct input                      | Partly       | Compact         | 3.1.1           |
-| Fader Level          | Monitor                                  | Not verified |                 |                 |
-| Fader Level          | At unity, at -oo                         | Partly       | Compact         | 3.1.1           |
-| Send Level           |                                          | Partly       | Compact         | 3.1.1           |
-| Solo                 |                                          | Partly       | Compact         | 3.1.1           |
-| Insert On            | Pre insert                               | Partly       | Compact         | 3.1.1           |
-| Insert On            | Post insert                              | Partly       | Compact         | 3.1.1           |
-| Send Tap             |                                          | Partly       | Compact         | 3.1.1           |
-| Send Pan Link        |                                          | Partly       | Compact         | 3.1.1           |
-| Send Pre Always On   |                                          | Partly       | Compact         | 3.1.1           |
-| Fade Running         | Fader, send                              | Verified     | Compact         | 3.1.1           |
-| Changed Since Stored | Fader                                    | Partly       | Compact         | 3.1.1           |
-| Changed Since Stored | Gain, OSC                                | Not verified |                 |                 |
+| Feedback             | Variant                                  | Status       | Tested consoles | Latest firmware           |
+| -------------------- | ---------------------------------------- | ------------ | --------------- | ------------------------- |
+| Mute                 | Channel, own mute changed on the console | Verified     | Compact         | 3.1.1                     |
+| Mute                 | Include DCA and mute group mutes         | Partly       | Compact         | 3.1.1                     |
+| Mute                 | Bus, matrix, DCA                         | Verified     | Compact         | 3.1.1                     |
+| Mute                 | Aux, main, mute group                    | Not verified |                 |                           |
+| Mute                 | Change made by another OSC client        | Verified     | Compact         | 3.1.1-0-g054c7f4b:release |
+| Send Mute            |                                          | Known issue  | Compact         | 3.1                       |
+| Fader Level          | Strip                                    | Verified     | Compact         | 3.1.1                     |
+| Fader Level          | Matrix direct input                      | Verified     | Compact         | 3.1.1                     |
+| Fader Level          | Monitor                                  | Not verified |                 |                           |
+| Fader Level          | At unity, at -oo                         | Partly       | Compact         | 3.1.1                     |
+| Send Level           |                                          | Verified     | Compact         | 3.1.1                     |
+| Solo                 |                                          | Verified     | Compact         | 3.1.1                     |
+| Insert On            | Pre insert                               | Partly       | Compact         | 3.1.1                     |
+| Insert On            | Post insert                              | Partly       | Compact         | 3.1.1                     |
+| Send Tap             |                                          | Verified     | Compact         | 3.1.1                     |
+| Send Pan Link        |                                          | Verified     | Compact         | 3.1.1                     |
+| Send Pre Always On   |                                          | Verified     | Compact         | 3.1.1                     |
+| Fade Running         | Fader, send                              | Verified     | Compact         | 3.1.1                     |
+| Changed Since Stored | Fader                                    | Verified     | Compact         | 3.1.1                     |
+| Changed Since Stored | Gain, OSC                                | Not verified |                 |                           |
 
 ### Configuration
 
 | Feedback        | Variant      | Status       | Tested consoles | Latest firmware |
 | --------------- | ------------ | ------------ | --------------- | --------------- |
-| Solo Dim        |              | Partly       | Compact         | 3.1.1           |
-| Solo Mono       |              | Partly       | Compact         | 3.1.1           |
-| Solo LR Swap    |              | Partly       | Compact         | 3.1.1           |
-| Talkback        |              | Partly       | Compact         | 3.1.1           |
-| Talkback Assign | Bus          | Partly       | Compact         | 3.1.1           |
+| Solo Dim        |              | Verified     | Compact         | 3.1.1           |
+| Solo Mono       |              | Verified     | Compact         | 3.1.1           |
+| Solo LR Swap    |              | Verified     | Compact         | 3.1.1           |
+| Talkback        |              | Verified     | Compact         | 3.1.1           |
+| Talkback Assign | Bus          | Verified     | Compact         | 3.1.1           |
 | Talkback Assign | Matrix, main | Not verified |                 |                 |
 
 ### Control
 
-| Feedback       | Variant | Status       | Tested consoles | Latest firmware |
-| -------------- | ------- | ------------ | --------------- | --------------- |
-| GPIO State     |         | Partly       | Compact         | 3.1.1           |
-| Active Scene   |         | Not verified |                 |                 |
-| SOF Active     |         | Partly       | Compact         | 3.1.1           |
-| Strip Selected |         | Partly       | Compact         | 3.1.1           |
+| Feedback       | Variant | Status      | Tested consoles | Latest firmware           |
+| -------------- | ------- | ----------- | --------------- | ------------------------- |
+| GPIO State     |         | Partly      | Compact         | 3.1.1                     |
+| Active Scene   |         | Known issue | Compact         | 3.1.1-0-g054c7f4b:release |
+| SOF Active     |         | Partly      | Compact         | 3.1.1                     |
+| Strip Selected |         | Verified    | Compact         | 3.1.1                     |
 
 ### FX
 
-| Feedback | Variant | Status       | Tested consoles | Latest firmware |
-| -------- | ------- | ------------ | --------------- | --------------- |
-| FX Tempo |         | Not verified |                 |                 |
+| Feedback | Variant | Status   | Tested consoles | Latest firmware           |
+| -------- | ------- | -------- | --------------- | ------------------------- |
+| FX Tempo |         | Verified | Compact         | 3.1.1-0-g054c7f4b:release |
 
 ### IO
 
-| Feedback        | Variant | Status | Tested consoles | Latest firmware |
-| --------------- | ------- | ------ | --------------- | --------------- |
-| Global Main/Alt |         | Partly | Compact         | 3.1.1           |
-| AES Status      |         | Partly | Full/Compact    | unknown         |
+| Feedback        | Variant | Status   | Tested consoles | Latest firmware |
+| --------------- | ------- | -------- | --------------- | --------------- |
+| Global Main/Alt |         | Verified | Compact         | 3.1.1           |
+| AES Status      |         | Partly   | Full/Compact    | unknown         |
 
 ### OSC
 
 | Feedback          | Variant       | Status       | Tested consoles | Latest firmware |
 | ----------------- | ------------- | ------------ | --------------- | --------------- |
-| OSC Value Matches | Number        | Partly       | Compact         | 3.1.1           |
+| OSC Value Matches | Number        | Verified     | Compact         | 3.1.1           |
 | OSC Value Matches | Text          | Not verified |                 |                 |
-| OSC Value         |               | Partly       | Compact         | 3.1.1           |
+| OSC Value         |               | Verified     | Compact         | 3.1.1           |
 | OSC Value Matches | `/#hash` path | Not verified |                 |                 |
 
 ### USB Player
