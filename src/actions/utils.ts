@@ -5,6 +5,9 @@ import type { FadeOptions } from '../choices/fades.js'
 import type { ModelSpec } from '../models/types.js'
 import * as StateUtils from '../state/utils.js'
 import { ConfigurationCommands } from '../commands/config.js'
+import { describeSendNode } from '../sends/send.js'
+
+export { describeSendNode }
 
 export interface WithOptions<O extends CompanionOptionValues> {
 	readonly options: O
@@ -89,23 +92,9 @@ export function GetSendSourceDestinationFieldsWithVariables(event: WithOptions<P
 	return { src: getStringWithVariables(event, 'src'), dest: getStringWithVariables(event, 'dest') }
 }
 
-const SendNodeNames: Record<string, string> = {
-	ch: 'Channel',
-	aux: 'Aux',
-	bus: 'Bus',
-	main: 'Main',
-	mtx: 'Matrix',
-}
-
 export type SendOptions = { src: string; dest: string }
 // An expression can give several sources as one comma-separated text.
 export type SendSourcesOptions = { src: string | string[]; dest: string }
-
-export function describeSendNode(id: string): string {
-	const [, type, num] = id.split('/')
-	const name = SendNodeNames[type]
-	return name && num ? `${name} ${num}` : id
-}
 
 /**
  * @returns A warning if the desk cannot send from `src` to `dest`, otherwise undefined.
