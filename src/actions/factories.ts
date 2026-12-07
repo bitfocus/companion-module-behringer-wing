@@ -15,6 +15,7 @@ import { FadeDurationChoice, type FadeOptions } from '../choices/fades.js'
 import * as ActionUtil from './utils.js'
 import type { WithOptions } from './utils.js'
 import { resolveSel, type StripParam } from '../paths/index.js'
+import { FeedbackId } from '../feedbacks/utils.js'
 
 const logger = createModuleLogger('Actions')
 
@@ -162,17 +163,14 @@ export interface NumericFamily<
  * Store keeps the current value for a later Restore; Adjust remembers the change it made for Undo.
  * Set, Restore, Adjust and Undo fade with the event's fade options and update state immediately.
  * Restore with nothing stored logs a warning and sends nothing.
+ * Store and Restore recheck the Changed Since Stored feedback.
  * The caller places the returned definitions under its own action ids.
  */
 export function numericFamily<
 	Target extends CompanionOptionValues,
 	Value extends CompanionOptionValues,
 	Amount extends CompanionOptionValues,
->(
-	desk: DeskContext,
-	f: NumericFamily<Target, Value, Amount>,
-	onStoredChange?: () => void,
-): NumericFamilyActions<Target, Value, Amount> {
+>(desk: DeskContext, f: NumericFamily<Target, Value, Amount>): NumericFamilyActions<Target, Value, Amount> {
 	const run = (cmd: string, event: WithOptions<Partial<FadeOptions>>, value: number): void => {
 		const state = desk.state
 		ActionUtil.fadeTo(
@@ -208,7 +206,7 @@ export function numericFamily<
 			const stored = StateUtil.getValueFromKey(cmd, desk.state)
 			if (stored === undefined) return logger.warn(`${f.text.restore.name} skipped: nothing stored for ${cmd}`)
 			run(cmd, event, stored)
-			onStoredChange?.()
+			desk.recheck(FeedbackId.ChangedSinceStored)
 		}),
 	}
 
@@ -245,7 +243,7 @@ export function numericFamily<
 			options: [...f.targetOptions],
 			callback: withPath((cmd) => {
 				StateUtil.storeValueForCommand(cmd, desk.state)
-				onStoredChange?.()
+				desk.recheck(FeedbackId.ChangedSinceStored)
 			}),
 			...subscription,
 		},

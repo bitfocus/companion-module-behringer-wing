@@ -4,6 +4,7 @@ import { getFeedback, type FeedbackRunner } from './helpers.js'
 import { instant, setupActions, type ActionHarness } from '../../actions/__tests__/helpers.js'
 import { CommonActions } from '../../actions/common.js'
 import { OscActionId } from '../../actions/osc.js'
+import { MatrixActions } from '../../actions/matrix.js'
 
 describe('Changed Since Stored feedback', () => {
 	let h: ActionHarness
@@ -82,6 +83,17 @@ describe('Changed Since Stored feedback', () => {
 
 			await h.run(CommonActions.RestoreGain, { sel: '/ch/7', ...instant })
 			expect(await feedback.run(options)).toBe(false)
+		})
+	})
+
+	describe('matrix direct input level', () => {
+		it('rechecks when Store or Recall runs', async () => {
+			h.fake.setDesk('/mtx/1/dir/lvl', -10)
+			await h.run(MatrixActions.MatrixDirectInStoreFader, { sel: '/mtx/1' })
+			expect(checked()).toEqual([[FeedbackId.ChangedSinceStored]])
+			checked().length = 0
+			await h.run(MatrixActions.MatrixDirectInRecallFader, { sel: '/mtx/1', ...instant })
+			expect(checked()).toEqual([[FeedbackId.ChangedSinceStored]])
 		})
 	})
 

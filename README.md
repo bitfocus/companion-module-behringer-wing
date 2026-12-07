@@ -114,6 +114,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - An empty or invalid host keeps the status at "Bad Config" and sends nothing (#389)
 - Saving the connection settings no longer flashes "OSC connection closed" (#391)
 - Feedbacks and actions show values changed while the console was unreachable (#391)
+- "Store Direct Input Level" and "Recall Direct Input Level" update the Changed Since Stored feedback (#391)
 
 ### Known issues
 
