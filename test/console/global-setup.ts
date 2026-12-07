@@ -5,6 +5,7 @@ import type { TestProject } from 'vitest/node'
 import { readResults, writeReport } from './report.ts'
 import {
 	clearUnrestored,
+	loadSnapshot,
 	markUnrestored,
 	readIdentity,
 	restoreSnapshot,
@@ -71,7 +72,8 @@ export default async function setup(project: TestProject): Promise<() => Promise
 	return async () => {
 		process.off('SIGINT', onSignal)
 		process.off('SIGTERM', onSignal)
-		const outcome = await restoreSnapshot(client, snapshot, true)
+		// The cases add the leaves they change outside the Sandbox nodes to the file.
+		const outcome = await restoreSnapshot(client, loadSnapshot(snapshotFile), true)
 		await client.close()
 		writeReport(join(dir, `run-${stamp}`), snapshot, readResults(resultsFile), outcome)
 		if (outcome.ok) {
