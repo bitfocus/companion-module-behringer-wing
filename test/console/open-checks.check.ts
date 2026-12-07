@@ -324,6 +324,35 @@ const cases: ConsoleCase[] = [
 		},
 	},
 	{
+		name: 'Set Send Pre Always On on a PRE, POST and GRP send',
+		tier: 'safe',
+		group: 'open-check',
+		run: async (ctx) => {
+			const m = await ctx.startModule()
+			for (const tap of ['PRE', 'POST', 'GRP']) {
+				ctx.client.set(`${CH}/send/16/mode`, s(tap))
+				await pause(250)
+				for (const pon of ['1', '0']) {
+					await m.press('set-send-pre-always-on', { src: CH, dest: '/bus/16', pon })
+					await pause(300)
+					expectValue(
+						ctx,
+						`${CH}/send/16/pon`,
+						`Set Send Pre Always On ${pon} on a ${tap} send`,
+						await ctx.client.get(`${CH}/send/16/pon`),
+						pon,
+					)
+				}
+			}
+			const problems = m.problems()
+			ctx.record({
+				path: 'module log',
+				actual: problems.join(' / ') || 'clean',
+				outcome: problems.length === 0 ? 'pass' : 'fail',
+			})
+		},
+	},
+	{
 		name: 'Node data sets',
 		tier: 'safe',
 		group: 'open-check',

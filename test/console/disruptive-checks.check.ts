@@ -1,6 +1,7 @@
 import type { CompanionOptionValues } from '@companion-module/base'
+import { DELAY_TIME_RANGES } from '../../src/handlers/tap-tempo.ts'
 import { describeReply, pause, readBack, registerCases, type CaseContext, type ConsoleCase } from './harness.ts'
-import { text, type OscArg } from './wing-client.ts'
+import { numeric, text, type OscArg } from './wing-client.ts'
 
 // Local inputs 5 to 7 feed no strip on the test console, and Card input 7 none either.
 const SOURCE = '/io/in/LCL/5'
@@ -38,7 +39,44 @@ function logRow(ctx: CaseContext, problems: string[], expectWarning = false): vo
 	})
 }
 
+const TAP_FX = 4
+
+function tapTempoCase(model: string): ConsoleCase {
+	const time = `/fx/${TAP_FX}/time`
+	return {
+		name: `FX Tap Tempo: ${model}`,
+		tier: 'disruptive',
+		group: 'open-check',
+		run: async (ctx) => {
+			ctx.client.set(`/fx/${TAP_FX}/mdl`, { type: 's', value: model })
+			await pause(500)
+			const m = await ctx.startModule()
+			const taps: number[] = []
+			for (let n = 0; n < 4; n++) {
+				await m.press('fx-tap-tempo', { fx: String(TAP_FX) })
+				taps.push(Date.now())
+				await pause(200)
+			}
+			await pause(300)
+			const range = DELAY_TIME_RANGES.get(model) ?? { min: 0, max: 0 }
+			const average = (taps[taps.length - 1] - taps[0]) / (taps.length - 1)
+			const want = Math.min(range.max, Math.max(range.min, average))
+			const reply = await ctx.client.get(time).catch(() => undefined)
+			const got = numeric(reply) ?? Number.parseFloat(text(reply) ?? '')
+			ctx.record({
+				path: time,
+				expected: `${Math.round(want)} ms, the tap interval`,
+				actual: describeReply(reply),
+				outcome: Math.abs(got - want) <= 30 ? 'pass' : 'fail',
+				note: `model ${text(await ctx.client.get(`/fx/${TAP_FX}/mdl`).catch(() => undefined)) ?? '(no answer)'}`,
+			})
+			logRow(ctx, m.problems())
+		},
+	}
+}
+
 const cases: ConsoleCase[] = [
+	...['ST-DL', 'DEL/REV', 'TAP-DL', 'TAPE-DL'].map(tapTempoCase),
 	{
 		name: 'Source colour: raw sets',
 		tier: 'disruptive',

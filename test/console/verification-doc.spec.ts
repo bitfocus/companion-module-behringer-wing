@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
-import { guidedCases } from './guided-cases.ts'
+import { feedbackCases } from './feedback-cases.ts'
 import type { CaseResult } from './report.ts'
 import { updateVerificationDoc } from './verification-doc.ts'
 
@@ -67,7 +67,7 @@ it('changes nothing when no result names a row', () => {
 })
 
 it('names only rows that docs/console-verification.md has', () => {
-	const rows = [...new Set(guidedCases().flatMap((c) => [...c.rows, ...c.steps.flatMap((s) => s.rows ?? [])]))]
+	const rows = [...new Set(feedbackCases().flatMap((c) => [...c.rows, ...c.steps.flatMap((s) => s.rows ?? [])]))]
 	const doc = readFileSync(new URL('../../docs/console-verification.md', import.meta.url), 'utf8')
 
 	const { changes } = updateVerificationDoc(

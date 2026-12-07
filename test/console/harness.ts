@@ -6,7 +6,8 @@ import { isSet, narrowSandbox, widenSandbox } from './sandbox.ts'
 import { extendSnapshot, loadSnapshot, restoreSnapshot, type Snapshot } from './snapshot.ts'
 import { numeric, text, WingClient, type OscArg, type Reply } from './wing-client.ts'
 
-export type Tier = 'safe' | 'disruptive' | 'never' | 'guided'
+/** `scene` recalls scenes, which ends unsaved changes anywhere on the console, so only a run that names it runs it. */
+export type Tier = 'safe' | 'disruptive' | 'scene' | 'never' | 'guided'
 
 export interface CaseContext {
 	readonly host: string
@@ -15,6 +16,8 @@ export interface CaseContext {
 	baseline(path: string): OscArg[] | undefined
 	/** A fresh module instance; the harness stops it before it restores the Sandbox. */
 	startModule(config?: Partial<WingConfig>): Promise<ConsoleModule>
+	/** Adds leaves the case learns at run time to the snapshot and opens the Sandbox guard for them. */
+	widen(paths: readonly string[]): Promise<void>
 	record(result: Omit<CaseResult, 'case' | 'group' | 'tier'> & { case?: string }): void
 }
 
@@ -26,6 +29,8 @@ export interface ConsoleCase {
 	skip?: string
 	/** Leaves outside the Sandbox nodes that the case changes; they are snapshotted before it runs. */
 	sandbox?: readonly string[]
+	/** Leaves without a value to snapshot, such as transport commands, that the runner's client may set during the case. */
+	commands?: readonly string[]
 	/** When given, the only addresses its module instances may set; a guided case lets the module set nothing. */
 	moduleSets?: readonly string[]
 	/** Rows of docs/console-verification.md a failure of the case itself (a throw, a blocked set) counts against. */
@@ -134,6 +139,10 @@ export function registerCases(cases: readonly ConsoleCase[]): void {
 						modules.push(m)
 						return m
 					},
+					widen: async (paths) => {
+						await extendSnapshot(client, snapshot, inject('snapshotFile'), paths)
+						widenSandbox(paths)
+					},
 					record: (r) => {
 						rows.push({ case: c.name, group: c.group, tier: c.tier, ...r })
 						console.log(
@@ -147,6 +156,7 @@ export function registerCases(cases: readonly ConsoleCase[]): void {
 						await extendSnapshot(client, snapshot, inject('snapshotFile'), c.sandbox)
 						widenSandbox(c.sandbox)
 					}
+					if (c.commands) widenSandbox(c.commands)
 					await c.run(ctx)
 				} catch (e) {
 					error = e instanceof Error ? e : new Error('The case threw a non-Error', { cause: e })
