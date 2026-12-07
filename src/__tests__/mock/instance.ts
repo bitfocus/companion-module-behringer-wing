@@ -9,6 +9,7 @@ import { getDeskModel } from '../../models/index.js'
 import type { ModelSpec, WingModel } from '../../models/types.js'
 import type { DeskContext, DeskOsc } from '../../desk-context.js'
 import { MeterWatchers } from '../../meters/watchers.js'
+import { ClipHolds } from '../../meters/clip-holds.js'
 import type { MeterStrip } from '../../meters/plan.js'
 
 /**
@@ -99,6 +100,7 @@ export function createFakeInstance(modelId?: WingModel): FakeInstance {
 		tapTempo,
 		connectionStatus,
 		meters,
+		clipHolds: new ClipHolds((id) => recheck.recheckById(id)),
 		...recheck,
 	}
 

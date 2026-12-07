@@ -7,6 +7,7 @@ import type { TapTempo } from './handlers/tap-tempo.js'
 import type { ConnectionStatus } from './handlers/connection-status.js'
 import type { FeedbackId } from './feedbacks/utils.js'
 import type { DeskMeters } from './meters/watchers.js'
+import type { ClipHolds } from './meters/clip-holds.js'
 
 export interface DeskContext {
 	readonly model: ModelSpec
@@ -18,6 +19,7 @@ export interface DeskContext {
 	readonly tapTempo: TapTempo
 	readonly connectionStatus: ConnectionStatus
 	readonly meters: DeskMeters
+	readonly clipHolds: Pick<ClipHolds, 'update' | 'clear'>
 	readonly recheck: (...feedbackTypes: FeedbackId[]) => void
 	/** Takes the ids of feedback instances, not feedback types. */
 	readonly recheckById: (...feedbackIds: string[]) => void
@@ -44,6 +46,7 @@ interface DeskSource extends ConnectionSource {
 	readonly tapTempo: TapTempo
 	readonly connectionStatus: ConnectionStatus
 	readonly meterWatchers: DeskMeters
+	readonly clipHolds: Pick<ClipHolds, 'update' | 'clear'>
 	checkFeedbacks(feedbackType: FeedbackId, ...feedbackTypes: FeedbackId[]): void
 	checkFeedbacksById(...feedbackIds: string[]): void
 }
@@ -89,6 +92,9 @@ export function createDeskContext(source: DeskSource): DeskContext {
 		},
 		get meters() {
 			return source.meterWatchers
+		},
+		get clipHolds() {
+			return source.clipHolds
 		},
 		osc: createDeskOsc(source),
 		// Companion rechecks every feedback when called without ids

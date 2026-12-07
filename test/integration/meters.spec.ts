@@ -236,6 +236,19 @@ it('keeps the request of a Signal Present feedback across a config change, and t
 	await fake.until(() => feedback.value === false)
 })
 
+it('keeps Clip on for the hold time after a peak', async () => {
+	const [emu, fake] = await start({ disableMeterVariables: true, prefetchVariablesOnStartup: false })
+	const feedback = fake.placeFeedback('clip', { sel: '/ch/2', meter: 'in', threshold: -0.5, hold: 1_000 })
+	await fake.until(() => reportSizes(emu) === '1')
+	emu.setMeter('ch', 2, 0)
+	await fake.until(() => feedback.value === true)
+	emu.setMeter('ch', 2, -30)
+	const droppedAt = Date.now()
+	await fake.until(() => feedback.value === false)
+	expect(Date.now() - droppedAt).toBeGreaterThanOrEqual(900)
+	expect(Date.now() - droppedAt).toBeLessThanOrEqual(1_600)
+})
+
 it('turns Signal Present off when the meter packets stop', async () => {
 	const [emu, fake] = await start({ disableMeterVariables: true, prefetchVariablesOnStartup: false })
 	const feedback = fake.placeFeedback('signal-present', { sel: '/ch/5', meter: 'out', threshold: -40 })

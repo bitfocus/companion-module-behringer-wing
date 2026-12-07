@@ -391,6 +391,20 @@ describe('MeterHandler', () => {
 			expect(emits.at(-1)?.ch1_meter_in_l).toBe(-11)
 		})
 
+		it('emits the loudest level of each meter since the last update, so a peak between two updates shows', async () => {
+			await streaming()
+			const count = emits.length
+			await testConsole.send([-3, ...levels(-40).slice(1)])
+			await letTrafficThrough()
+			await testConsole.send([-30, -6, ...levels(-40).slice(2)])
+			await letTrafficThrough()
+			await until(() => emits.length > count)
+			expect(latest()).toMatchObject({ ch1_meter_in_l: -3, ch1_meter_in_r: -6, ch1_meter_out_l: -40 })
+			await advance(200)
+			await testConsole.send(levels(-30))
+			await until(() => latest().ch1_meter_in_l === -30)
+		})
+
 		it('emits nothing when no value changed', async () => {
 			await streaming()
 			const count = emits.length

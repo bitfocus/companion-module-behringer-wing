@@ -37,6 +37,7 @@ describe('desk context', () => {
 				return connectionStatus
 			},
 			meterWatchers: { watch: () => {}, level: () => undefined },
+			clipHolds: { update: () => false, clear: () => {} },
 			checkFeedbacks: vi.fn<(...ids: FeedbackId[]) => void>(),
 			checkFeedbacksById: vi.fn<(...ids: string[]) => void>(),
 		}

@@ -92,7 +92,7 @@ Each feedback gets its path from the console once, when it is added or its path 
 
 ## Meters
 
-The module creates meter variables for every strip of the types selected under **Meter Groups** (all of them by default): the input and output level of the left and right side, in dB. The input level is after the trim, before the fader. The output level is after the fader, the DCAs and the mute, before the pan. The console's own meter point settings don't change them. Channels, auxes, buses, mains and matrices have meters. Values are rounded to 0.5 dB, and anything at or below -90 dB shows as -90. The variables stay empty until the first meter values arrive or the first attempt to get them fails.
+The module creates meter variables for every strip of the types selected under **Meter Groups** (all of them by default): the input and output level of the left and right side, in dB. The input level is after the trim, before the fader. The output level is after the fader, the DCAs and the mute, before the pan. The console's own meter point settings don't change them. Channels, auxes, buses, mains and matrices have meters. Values are rounded to 0.5 dB, and anything at or below -90 dB shows as -90. Each update shows the loudest level since the one before. The variables stay empty until the first meter values arrive or the first attempt to get them fails.
 
 Meters use **one extra network connection** to the console, besides the OSC connection: a TCP connection that asks for the meters, and UDP packets that carry them. The console allows a limited number of these connections, shared with WING Edit and other apps. If the meters cannot start or stop later, the module sets them to -90 and keeps trying on its own. Meter problems never change the connection status, since OSC control keeps working without meters. The module opens this connection only while meter variables or meter feedbacks are in use. If you don't use meters, turn on **Turn off meter variables** or select no **Meter Groups** (both in the advanced options), so the module leaves the connection free.
 
@@ -275,6 +275,7 @@ All feedbacks except "OSC Value" are boolean feedbacks: they change the button s
 | FX            | FX Tempo             | Blink in the tempo of the delay time of an FX slot.                                               |
 | IO            | Global Main/Alt      | React to the console-wide switch between the main and alt inputs.                                 |
 | IO            | AES Status           | Status of an AES connection.                                                                      |
+| Meters        | Clip                 | React to a clip on the meter of a channel, aux, bus, matrix or main.                              |
 | Meters        | Signal Present       | React to a signal on the meter of a channel, aux, bus, matrix or main.                            |
 | OSC           | OSC Value Matches    | React to the value at any console path compared to a number or text.                              |
 | OSC           | OSC Value            | The value at any console path: a number in its units, or text.                                    |
