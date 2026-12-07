@@ -96,7 +96,7 @@ describe('variable definitions', () => {
 		['gpio4', 'GPIO 4 state (true = pressed/connected)', '/$ctl/gpio/4/$state'],
 		['wlive_2_sdstate', 'Wing Live Card 2 SD State', '/cards/wlive/2/$stat/sdstate'],
 	])('%s is named "%s" and requested from %s', (id, name, path) => {
-		expect(ids.get(id)).toEqual({ variableId: id, name, path })
+		expect(ids.get(id)).toMatchObject({ variableId: id, name, path })
 	})
 
 	// The console reports no DCA-affected level for DCAs themselves or for sends

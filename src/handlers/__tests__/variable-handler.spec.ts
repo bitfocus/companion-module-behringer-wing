@@ -418,6 +418,17 @@ describe('VariableHandler', () => {
 		expect(Object.keys(values).filter((id) => !defined.has(id))).toEqual([])
 	})
 
+	it('sets every strip variable from the path its definition names', async () => {
+		const strips = getAllVariables(getDeskModel()).filter(
+			(v) => v.path !== undefined && /^(ch|aux|bus|mtx|main|dca|mgrp)\d+_/.test(v.variableId),
+		)
+		expect(strips.filter((v) => v.format === undefined).map((v) => v.variableId)).toEqual([])
+
+		const values = await valuesFor(...strips.map((v) => oscMsg(v.path!, v.variableId.endsWith('_name') ? 'Vox' : 1)))
+
+		expect(strips.filter((v) => !(v.variableId in values)).map((v) => v.variableId)).toEqual([])
+	})
+
 	it('defines a variable for every variable the model provides', () => {
 		let definitions: CompanionVariableDefinitions = {}
 		handler.on('create-variables', (defs: CompanionVariableDefinitions) => (definitions = defs))

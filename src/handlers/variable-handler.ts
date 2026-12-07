@@ -6,9 +6,9 @@ import type { CompanionVariableDefinitions, CompanionVariableValues, OSCMetaArgu
 import * as ActionUtil from '../actions/utils.js'
 import debounceFn, { type DebouncedFunction } from 'debounce-fn'
 import type { ModuleLogger } from '@companion-module/base'
-import { AllVariableGroups, getAllVariables } from '../variables/index.js'
+import { AllVariableGroups, getAllVariables, variablesByPath, type TabledVariable } from '../variables/index.js'
 import { IO } from '../commands/io.js'
-import { match, resolve, type PathMatch, type Strip } from '../paths/index.js'
+import { match, resolve } from '../paths/index.js'
 import { IDENTITY_ADDRESSES } from './connection-handler.js'
 
 const RE_USB = /^\/(rec|play)\/(\$?\w+)$/
@@ -16,22 +16,9 @@ const RE_SD = /^\/cards\/wlive\/(\d)\/(\$?\w+)\/(\$?\w+)$/
 const RE_TALKBACK = /^\/cfg\/talk\/(A|B)\/(B|MX|M)(\d+)$/
 const RE_GPIO = /^\/\$ctl\/gpio\/(\d+)\/\$state$/
 const RE_CONTROL = /^\/\$ctl\/(lib|\$stat)\/(\$?\w+)/
-/** Variable id prefix of a strip, such as `ch1` */
-function stripVariablePrefix(strip: Strip): string {
-	return `${strip.kind}${strip.index}`
-}
-
-/**
- * Buses have $name and $col on the console, outside the table since they are unchecked there. Their values count as
- * the bus name and colour.
- */
-function matchBusShownValue(path: string): PathMatch | undefined {
-	if (!path.startsWith('/bus/')) return undefined
-	const shown = path.lastIndexOf('/$')
-	if (shown < 0) return undefined
-	const hit = match(`${path.slice(0, shown)}/${path.slice(shown + 2)}`)
-	return hit?.type === 'strip' && (hit.param === 'name' || hit.param === 'color') ? hit : undefined
-}
+// Buses have $name and $col on the console, outside the paths table since they are unchecked there. Their values
+// count as the bus name and colour.
+const RE_BUS_SHOWN = /^(\/bus\/\d+\/)\$(name|col)$/
 
 export type VariableUpdate = { name: string; value: string | number }
 export class VariableHandler extends EventEmitter {
@@ -41,6 +28,7 @@ export class VariableHandler extends EventEmitter {
 	private logger: ModuleLogger | undefined
 
 	private variables: CompanionVariableDefinitions = {}
+	private readonly byPath: Map<string, TabledVariable[]>
 	/** Variables of the groups left out, whose values are never set */
 	private leftOut = new Set<string>()
 
@@ -48,6 +36,7 @@ export class VariableHandler extends EventEmitter {
 		super()
 		this.model = model
 		this.logger = logger
+		this.byPath = variablesByPath(getAllVariables(model))
 
 		const rate = updateRate ?? 1000
 		this.debounceUpdateVariables = debounceFn(
@@ -98,7 +87,7 @@ export class VariableHandler extends EventEmitter {
 			const value = native?.value
 
 			const result =
-				this.updateStripVariables(path, value as number | string) ??
+				this.updateTabledVariables(path, value as number | string) ??
 				this.updateUsbVariables(path, native) ??
 				this.updateSdVariables(path, native) ??
 				this.updateTalkbackVariables(path, native) ??
@@ -123,69 +112,24 @@ export class VariableHandler extends EventEmitter {
 		this.emit('update-variables', variables)
 	}
 
-	private updateStripVariables(path: string, value: number | string): VariableUpdate[] | undefined {
-		const hit = match(path) ?? matchBusShownValue(path)
-		if (hit?.type === 'send') {
-			const src = stripVariablePrefix(hit.src)
-			const dest = stripVariablePrefix(hit.dest)
-			// The console lists a send from each bus to itself, which does nothing
-			if (src === dest) return []
-			const name = `${src}_${dest}`
-			if (hit.leaf === 'on') return [{ name: `${name}_mute`, value: Number(!(value == 1)) }]
-			if (hit.leaf === 'lvl') return [{ name: `${name}_level`, value: this.formatLevel(value as number) }]
-			if (hit.leaf === 'pan') return [{ name: `${name}_pan`, value: Math.round(this.round(value as number, 0)) }]
-			if (hit.leaf === 'plink') return [{ name: `${name}_pan_link`, value: Number(value) }]
-			if (hit.leaf === 'pon') return [{ name: `${name}_pre_always_on`, value: Number(value) }]
-			return []
-		}
-		if (hit?.type !== 'strip') return
-
-		const { strip } = hit
-		const id = stripVariablePrefix(strip)
-		switch (hit.param) {
-			case 'name':
-			case 'color': {
-				// Only $name and $col hold the values of a strip linked to its source. Re-get them, because the console's
-				// event for them after an OSC Set is unreliable.
-				const shown = resolve(strip, hit.param === 'name' ? 'shownName' : 'shownColor')
-				if (shown !== undefined) {
-					this.emit('send', shown)
-					return []
-				}
-				return hit.param === 'name' ? this.nameUpdate(id, value) : this.colorUpdate(id, value)
-			}
-			case 'shownName':
-				return this.nameUpdate(id, value)
-			case 'shownColor':
-				return this.colorUpdate(id, value)
-			case 'gain':
-				return [{ name: `${id}_gain`, value: this.round(value as number, 1) }]
-			case 'phantom':
-				return [{ name: `${id}_phantom`, value }]
-			case 'mute':
-				return [{ name: `${id}_mute`, value }]
-			case 'fader':
-				return [{ name: `${id}_level`, value: this.formatLevel(value as number) }]
-			case 'effectiveFader':
-				return [{ name: `${id}_effective_level`, value: this.formatLevel(value as number) }]
-			case 'pan':
-				return [{ name: `${id}_pan`, value: Math.round(this.round(value as number, 0)) }]
-		}
-		return
+	private updateTabledVariables(path: string, value: number | string): VariableUpdate[] | undefined {
+		if (this.regetShownValue(path)) return []
+		const tabled = this.byPath.get(path) ?? this.byPath.get(path.replace(RE_BUS_SHOWN, '$1$2'))
+		return tabled?.map(({ variableId, format }) => ({ name: variableId, value: format(value) }))
 	}
 
-	private nameUpdate(id: string, value: number | string): VariableUpdate[] {
-		return [{ name: `${id}_name`, value }]
-	}
-
-	private colorUpdate(id: string, value: number | string): VariableUpdate[] {
-		// The console's int counts from 0, its display and the colour choices of the actions from 1
-		return [{ name: `${id}_color`, value: (value as number) + 1 }]
-	}
-
-	private formatLevel(value: number): number | string {
-		const rounded = this.round(value, 1)
-		return rounded > -140 ? rounded : '-oo'
+	/**
+	 * Only $name and $col hold the values of a strip linked to its source. Re-get them, because the console's event for
+	 * them after an OSC Set is unreliable.
+	 * @returns whether `path` is a name or colour that has a shown value; emits 'send' with the shown value's path
+	 */
+	private regetShownValue(path: string): boolean {
+		const hit = match(path)
+		if (hit?.type !== 'strip' || (hit.param !== 'name' && hit.param !== 'color')) return false
+		const shown = resolve(hit.strip, hit.param === 'name' ? 'shownName' : 'shownColor')
+		if (shown === undefined) return false
+		this.emit('send', shown)
+		return true
 	}
 
 	private updateUsbVariables(path: string, args: OSCMetaArgument): VariableUpdate[] | undefined {
@@ -570,9 +514,5 @@ export class VariableHandler extends EventEmitter {
 	destroy(): void {
 		this.debounceUpdateVariables.cancel()
 		this.messages.clear()
-	}
-
-	round(num: number, precision: number): number {
-		return Math.round(num * Math.pow(10, precision)) / Math.pow(10, precision)
 	}
 }
