@@ -225,7 +225,7 @@ If you continue to experience issues, you can open an issue on the [GitHub repos
 | Matrix        | Invert Direct Input                | Invert the polarity of a direct input on a matrix                                                |
 | Matrix        | Recall Direct Input Level          | Recall the level of a direct input on a matrix                                                   |
 | Matrix        | Set Direct Input Level             | Set the level of a direct input on a matrix                                                      |
-| Matrix        | Set Direct Input Mute              | Set the on-state of the direct input on a matrix                                                 |
+| Matrix        | Set Direct Input Mute              | Set the mute state of the direct input on a matrix                                               |
 | Matrix        | Set Direct Input Source            | Set the source of a direct input on a matrix                                                     |
 | Matrix        | Store Direct Input Level           | Store the fader level of a direct input on a matrix                                              |
 | Matrix        | Undo Direct Input Level Adjustment | Undo the previous level adjustment of a direct input on a matrix                                 |

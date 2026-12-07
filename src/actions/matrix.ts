@@ -70,10 +70,13 @@ export function createMatrixActions(desk: DeskContext): CompanionActionDefinitio
 	const actions: CompanionActionDefinitions<MatrixActionSchemas> = {
 		[MatrixActions.MatrixDirectInOn]: setter(osc, {
 			name: 'Set Direct Input Mute',
-			description: 'Set the on-state of the direct input on a matrix',
+			description: 'Set the mute state of the direct input on a matrix',
 			options: [selection, GetMuteDropdown('mute', 'Mute', true)],
 			path: stripParam('directInputOn', 'sel'),
-			value: num('mute'),
+			value: (event) => {
+				const mute = num('mute')(event)
+				return mute === -1 ? -1 : Number(!mute)
+			},
 		}),
 		[MatrixActions.MatrixDirectInInput]: setter(osc, {
 			name: 'Set Direct Input Source',
