@@ -47,6 +47,8 @@ export interface PlacedFeedback {
 	readonly value: JsonValue | undefined
 	/** The error of the latest run, if it threw. */
 	readonly error: unknown
+	/** Takes the feedback off its button, running its unsubscribe hook, as Companion does. */
+	remove(): void
 }
 
 export interface FakeHost {
@@ -294,6 +296,12 @@ export async function startFakeHost(options: FakeHostOptions): Promise<FakeHost>
 			},
 			get error() {
 				return record.error
+			},
+			remove: () => {
+				placedFeedbacks.splice(placedFeedbacks.indexOf(record), 1)
+				const definition = feedbackDefinition(feedbackId)
+				const info = { ...record.placed, type: definition.type, controlId: CONTROL_ID, previousOptions: null }
+				void definition.unsubscribe?.(info, { type: 'feedback' })
 			},
 		}
 	}

@@ -3,7 +3,7 @@ import net from 'node:net'
 import { networkInterfaces } from 'node:os'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CompanionVariableValues } from '@companion-module/base'
-import { MeterHandler } from '../meter-handler.js'
+import { MeterHandler, REPLAN_DELAY_MS } from '../meter-handler.js'
 import { buildMeterPlan } from '../../meters/plan.js'
 import { METER_REPORT_ID } from '../../meters/protocol.js'
 import { getDeskModel } from '../../models/index.js'
@@ -142,8 +142,9 @@ describe('MeterHandler', () => {
 			port: testConsole.port,
 			updateRate: options.updateRate ?? 100,
 		})
-		handler.on('update-variables', (values: CompanionVariableValues) => emits.push(values))
+		handler.on('levels', (values: CompanionVariableValues) => emits.push(values))
 		handler.request('variables', plan.strips)
+		vi.advanceTimersByTime(REPLAN_DELAY_MS)
 	}
 
 	const declared = (): boolean => {
@@ -213,7 +214,8 @@ describe('MeterHandler', () => {
 
 	describe('requests', () => {
 		it('opens no connection while nothing is requested', async () => {
-			startHandler()
+			handler = new MeterHandler({ host: '127.0.0.1', port: testConsole.port, updateRate: 100 })
+			handler.request('variables', plan.strips)
 			handler.request('variables', [])
 			await advance(5_000)
 			expect(testConsole.connections).toEqual([])
@@ -227,9 +229,44 @@ describe('MeterHandler', () => {
 				{ kind: 'bus', index: 3 },
 				{ kind: 'ch', index: 2 },
 			])
+			vi.advanceTimersByTime(REPLAN_DELAY_MS)
 			await settle(() => testConsole.connections.length === 2 && declared())
 			expect(testConsole.connections[0].closed).toBe(true)
 			expect(testConsole.connections[1].bytes.toString('hex')).toContain('dfd3d457494e47dcab00ab01ad02dedfd1')
+		})
+
+		it('gathers requests made close together into one new connection', async () => {
+			await streaming()
+			handler.request('feedbacks', [{ kind: 'bus', index: 3 }])
+			await advance(30)
+			handler.request('feedbacks', [
+				{ kind: 'bus', index: 3 },
+				{ kind: 'bus', index: 4 },
+			])
+			await advance(30)
+			handler.request('other', [{ kind: 'mtx', index: 1 }])
+			await until(() => testConsole.connections.length === 2 && declared())
+			await advance(500)
+			expect(testConsole.connections).toHaveLength(2)
+			expect(testConsole.connections[1].bytes.toString('hex')).toContain('dcab00ab01ad02ad03af00de')
+		})
+
+		it('keeps the connection when requests made close together cancel out', async () => {
+			await streaming()
+			handler.request('feedbacks', [{ kind: 'bus', index: 3 }])
+			handler.request('feedbacks', [])
+			await advance(500)
+			expect(testConsole.connections).toHaveLength(1)
+		})
+
+		it('floors the meters 3 s after the last packet when a new connection for a changed request stays silent', async () => {
+			await streaming()
+			const lastPacketAt = Date.now()
+			await advance(2_000)
+			handler.request('feedbacks', [{ kind: 'bus', index: 3 }])
+			await until(() => latest().ch1_meter_in_l === -90)
+			expect(Date.now() - lastPacketAt).toBeGreaterThanOrEqual(2_900)
+			expect(Date.now() - lastPacketAt).toBeLessThan(3_200)
 		})
 
 		it('keeps the connection when a request adds no strip', async () => {
@@ -253,12 +290,24 @@ describe('MeterHandler', () => {
 		it('emits the levels again after a request is withdrawn and made again', async () => {
 			await streaming()
 			handler.request('variables', [])
+			await until(() => testConsole.connections[0].closed)
 			handler.request('variables', plan.strips)
+			vi.advanceTimersByTime(REPLAN_DELAY_MS)
 			await settle(() => testConsole.connections.length === 2 && declared())
 			const count = emits.length
 			await testConsole.send(levels(-20))
 			await until(() => emits.length > count)
 			expect(emits.at(-1)?.ch1_meter_in_l).toBe(-20)
+		})
+
+		it('tells the level of a requested meter, and nothing once its strip is withdrawn', async () => {
+			await streaming()
+			expect(handler.level('ch2_meter_out_r')).toBe(-20)
+			expect(handler.level('bus1_meter_in_l')).toBeUndefined()
+			handler.request('variables', [{ kind: 'ch', index: 1 }])
+			vi.advanceTimersByTime(REPLAN_DELAY_MS)
+			expect(handler.level('ch1_meter_in_l')).toBe(-20)
+			expect(handler.level('ch2_meter_out_r')).toBeUndefined()
 		})
 
 		it('stops retrying when the last request is withdrawn while waiting', async () => {
@@ -267,6 +316,7 @@ describe('MeterHandler', () => {
 			await until(() => testConsole.connections.length === 2 && testConsole.connections[1].closed, 5_000)
 			await advance(100)
 			handler.request('variables', [])
+			vi.advanceTimersByTime(REPLAN_DELAY_MS)
 			expect(vi.getTimerCount()).toBe(0)
 			await advance(10_000)
 			expect(testConsole.connections).toHaveLength(2)

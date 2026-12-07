@@ -20,6 +20,8 @@ const CONNECT_TIMEOUT_MS = 3_000
 const WATCHDOG_MS = 3_000
 const FIRST_BACKOFF_MS = 1_000
 const MAX_BACKOFF_MS = 30_000
+/** Feedbacks subscribe in several batches, so requests wait for a quiet moment before the stream starts over. */
+export const REPLAN_DELAY_MS = 100
 
 const logger = createModuleLogger('Meters')
 
@@ -28,7 +30,7 @@ export interface MeterHandlerOptions {
 	host: string
 	/** The console's native TCP port. */
 	port: number
-	/** The shortest time between two `update-variables` events, in ms. */
+	/** The shortest time between two `levels` events, in ms. */
 	updateRate: number
 }
 
@@ -38,8 +40,9 @@ type State = 'idle' | 'connecting' | 'streaming' | 'waiting' | 'destroyed'
  * Keeps a Meter Stream to the console while any requester asks for meters: a TCP connection that asks for the union
  * of the requested strips and a UDP socket that receives them. Reconnects with backoff when the stream is lost.
  *
- * Emits `update-variables` with the meter variables of the requested strips that changed, at most once per update
- * interval. When the stream is lost or a connection attempt fails, every requested meter is set to the floor at once.
+ * Emits `levels` with the levels of the requested strips that changed, keyed by meter variable id, at most once per
+ * update interval. When the stream is lost or a connection attempt fails, every requested meter is set to the floor at
+ * once.
  */
 export class MeterHandler extends EventEmitter {
 	private readonly options: MeterHandlerOptions
@@ -54,6 +57,7 @@ export class MeterHandler extends EventEmitter {
 	/** When the current connection opened or last delivered a packet; the watchdog measures silence from here. */
 	private lastPacketAt = 0
 	private retryTimer: ReturnType<typeof setTimeout> | undefined
+	private replanTimer: ReturnType<typeof setTimeout> | undefined
 	private throttle: ReturnType<typeof setTimeout> | undefined
 	private backoff = FIRST_BACKOFF_MS
 	/** True from a loss until the next packet, so an outage logs one warning. */
@@ -75,18 +79,22 @@ export class MeterHandler extends EventEmitter {
 	/**
 	 * Sets the strips one requester needs, replacing its earlier request; an empty list withdraws it. The stream opens
 	 * while the union of all requests has a strip, closes when it has none, and starts over on a new connection when
-	 * the union changes.
+	 * the union changes. Takes effect once no request came for `REPLAN_DELAY_MS`.
 	 */
 	request(requester: string, strips: readonly MeterStrip[]): void {
 		if (strips.length > 0) this.requests.set(requester, strips)
 		else this.requests.delete(requester)
-		const plan = meterPlanOf(mergeMeterStrips(this.requests.values()))
-		if (this.state === 'destroyed' || plan.requestBody.join() === this.plan.requestBody.join()) return
-		this.plan = plan
-		for (const id of this.emitted.keys()) if (!plan.variableIds.includes(id)) this.emitted.delete(id)
-		if (this.state === 'waiting' && plan.strips.length > 0) return
-		this.stop()
-		if (plan.strips.length > 0) this.connect()
+		if (this.state === 'destroyed') return
+		clearTimeout(this.replanTimer)
+		this.replanTimer = setTimeout(() => {
+			this.replanTimer = undefined
+			this.replan()
+		}, REPLAN_DELAY_MS)
+	}
+
+	/** @returns the last level emitted for a requested meter, or undefined before its first packet */
+	level(variableId: string): number | undefined {
+		return this.emitted.get(variableId)
 	}
 
 	/** Reconnects at once if the handler is waiting to retry; otherwise does nothing. */
@@ -100,8 +108,21 @@ export class MeterHandler extends EventEmitter {
 
 	/** Closes both sockets and clears every timer, without emitting. Safe to call more than once. */
 	destroy(): void {
+		clearTimeout(this.replanTimer)
+		this.replanTimer = undefined
 		this.stop()
 		this.state = 'destroyed'
+	}
+
+	private replan(): void {
+		const plan = meterPlanOf(mergeMeterStrips(this.requests.values()))
+		if (plan.requestBody.join() === this.plan.requestBody.join()) return
+		this.plan = plan
+		for (const id of this.emitted.keys()) if (!plan.variableIds.includes(id)) this.emitted.delete(id)
+		if (this.state === 'waiting' && plan.strips.length > 0) return
+		const live = this.state === 'streaming'
+		this.stop()
+		if (plan.strips.length > 0) this.connect(live)
 	}
 
 	private stop(): void {
@@ -114,10 +135,15 @@ export class MeterHandler extends EventEmitter {
 		this.state = 'idle'
 	}
 
-	private connect(): void {
+	/**
+	 * @param resume the new connection replaces a live one: its strips keep their levels, so the watchdog keeps
+	 *   measuring silence from the last packet instead of giving the new connection a fresh connect timeout
+	 */
+	private connect(resume = false): void {
 		const { host, port } = this.options
 		this.state = 'connecting'
 		this.droppedLogged = false
+		if (resume) this.watch(Math.max(0, WATCHDOG_MS - (Date.now() - this.lastPacketAt)))
 
 		const udp = dgram.createSocket('udp4')
 		this.udp = udp
@@ -127,14 +153,17 @@ export class MeterHandler extends EventEmitter {
 			if (this.udp !== udp) return
 			const tcp = net.createConnection({ host, port })
 			this.tcp = tcp
-			this.watchdog = setTimeout(
-				() => this.lose(`no connection to ${host}:${port} within ${CONNECT_TIMEOUT_MS / 1000} s`),
-				CONNECT_TIMEOUT_MS,
-			)
+			if (!resume) {
+				this.watchdog = setTimeout(
+					() => this.lose(`no connection to ${host}:${port} within ${CONNECT_TIMEOUT_MS / 1000} s`),
+					CONNECT_TIMEOUT_MS,
+				)
+			}
 			tcp.on('connect', () => {
 				tcp.write(encodePortDeclaration(udp.address().port))
 				tcp.write(encodeMeterRequest(METER_REPORT_ID, this.plan))
 				this.renewTimer = setInterval(() => tcp.write(encodeRenewal(METER_REPORT_ID)), RENEW_INTERVAL_MS)
+				if (resume) return
 				clearTimeout(this.watchdog)
 				this.lastPacketAt = Date.now()
 				this.watch(WATCHDOG_MS)
@@ -215,7 +244,7 @@ export class MeterHandler extends EventEmitter {
 			changed[id] = values[i]
 			any = true
 		})
-		if (any) this.emit('update-variables', changed)
+		if (any) this.emit('levels', changed)
 	}
 
 	private lose(reason: string): void {
