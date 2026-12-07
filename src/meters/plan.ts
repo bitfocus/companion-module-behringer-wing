@@ -45,9 +45,15 @@ export function meterStripCount(kind: MeterKind, model: ModelSpec): number {
 	}
 }
 
+export type MeterWord = (typeof METER_WORDS)[number]
+
+export function meterVariableId(strip: MeterStrip, word: MeterWord): string {
+	return `${strip.kind}${strip.index}_${word}`
+}
+
 /** The variable ids of one strip's meters, in `METER_WORDS` order. */
 export function meterVariableIds(strip: MeterStrip): string[] {
-	return METER_WORDS.map((word) => `${strip.kind}${strip.index}_${word}`)
+	return METER_WORDS.map((word) => meterVariableId(strip, word))
 }
 
 /**

@@ -29,6 +29,7 @@ import { OscForwarder } from './handlers/osc-forwarder.js'
 import { MeterHandler } from './handlers/meter-handler.js'
 import { buildMeterPlan } from './meters/plan.js'
 import { meterFloorValues } from './meters/protocol.js'
+import { MeterWatchers } from './meters/watchers.js'
 import { UpgradeScripts } from './upgrades.js'
 
 export { UpgradeScripts }
@@ -48,6 +49,11 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 	connectionStatus: ConnectionStatus
 	oscForwarder: OscForwarder | undefined
 	meterHandler: MeterHandler | undefined
+	readonly meterWatchers = new MeterWatchers({
+		request: (strips) => this.meterHandler?.request('feedbacks', strips),
+		recheck: (...ids) => this.checkFeedbacksById(...ids),
+		level: (id) => this.meterHandler?.level(id),
+	})
 	readonly desk: DeskContext = createDeskContext(this)
 	private readonly wire = createConsoleWire(this)
 	private readonly onNoDeviceDetected = (): void => {
@@ -237,6 +243,7 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 	/** The Meter Stream runs apart from OSC, which works without it, and connects only while meters are requested. */
 	private setupMeterHandler(): void {
 		const plan = buildMeterPlan(meterKinds(this.config), this.model)
+		this.meterWatchers.recheckAll()
 		if (!isValidHost(this.config.host)) {
 			// Levels from an earlier config would otherwise stay frozen on the gauges.
 			this.setVariableValues(meterFloorValues(plan))
@@ -247,10 +254,14 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 			port: meterPort(this.config),
 			updateRate: this.config.meterUpdateRate ?? meterUpdateRateDefault,
 		})
-		this.meterHandler.on('update-variables', (updates: CompanionVariableValues) => {
-			this.setVariableValues(updates)
+		const variableIds = new Set(plan.variableIds)
+		this.meterHandler.on('levels', (levels: CompanionVariableValues) => {
+			const variables = Object.entries(levels).filter(([id]) => variableIds.has(id))
+			if (variables.length > 0) this.setVariableValues(Object.fromEntries(variables))
+			this.meterWatchers.levelsChanged(Object.keys(levels))
 		})
 		this.meterHandler.request('variables', plan.strips)
+		this.meterHandler.request('feedbacks', this.meterWatchers.strips())
 	}
 
 	private setupOscForwarder(): void {

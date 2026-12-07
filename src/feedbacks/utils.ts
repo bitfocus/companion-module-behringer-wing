@@ -47,6 +47,7 @@ export enum FeedbackId {
 	OscValue = 'osc-value',
 	ChangedSinceStored = 'changed-since-stored',
 	ConnectionState = 'connection-state',
+	SignalPresent = 'signal-present',
 }
 
 const logger = createModuleLogger('Feedbacks')
@@ -101,6 +102,17 @@ export type WingFeedbackDefinition<O extends CompanionOptionValues, T> = Boolean
 export type WingValueFeedbackDefinition<O extends CompanionOptionValues, T> = ValueBase<O> &
 	ResolverCallback<O, T, JsonValue>
 
+/** Logs `warning` unless it is the one last logged for this feedback instance. */
+export function warnOnce(ctx: FeedbackContext, feedbackId: string, warning: string): void {
+	if (ctx.loggedWarnings.get(feedbackId) !== warning) ctx.warn(warning)
+	ctx.loggedWarnings.set(feedbackId, warning)
+}
+
+/** Forgets the feedback instance's last warning, so the same warning logs again if it comes back. */
+export function clearWarning(ctx: FeedbackContext, feedbackId: string): void {
+	ctx.loggedWarnings.delete(feedbackId)
+}
+
 const resolvedPaths = <T>(resolved: Resolved<T>): string[] => ('paths' in resolved ? resolved.paths : [])
 
 /**
@@ -127,15 +139,14 @@ function withFeedbackPaths<O extends CompanionOptionValues, T, R>(
 				if (ctx.feedbackPaths.add(path, event.id, event.feedbackId as FeedbackId)) ctx.read(path)
 			}
 			if ('warning' in resolved) {
-				if (ctx.loggedWarnings.get(event.id) !== resolved.warning) ctx.warn(resolved.warning)
-				ctx.loggedWarnings.set(event.id, resolved.warning)
+				warnOnce(ctx, event.id, resolved.warning)
 				return unresolved
 			}
-			ctx.loggedWarnings.delete(event.id)
+			clearWarning(ctx, event.id)
 			return callback(event, resolved.target)
 		},
 		unsubscribe: (event) => {
-			ctx.loggedWarnings.delete(event.id)
+			clearWarning(ctx, event.id)
 			for (const path of resolvedPaths(resolve(event))) {
 				ctx.feedbackPaths.remove(path, event.id)
 			}

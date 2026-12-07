@@ -8,6 +8,8 @@ import { ConnectionStatus } from '../../handlers/connection-status.js'
 import { getDeskModel } from '../../models/index.js'
 import type { ModelSpec, WingModel } from '../../models/types.js'
 import type { DeskContext, DeskOsc } from '../../desk-context.js'
+import { MeterWatchers } from '../../meters/watchers.js'
+import type { MeterStrip } from '../../meters/plan.js'
 
 /**
  * A stand-in for the module instance with only the parts actions, feedbacks and presets use.
@@ -44,6 +46,10 @@ export interface FakeInstance {
 	/** Seed a desk value, as if the console had reported it */
 	setDesk: (path: string, value: number | string) => void
 	clearState: () => void
+	/** Seed a meter level in dB, as if the Meter Stream had reported it */
+	setMeter: (variableId: string, db: number) => void
+	/** Every union of strips the meter feedbacks asked for, in order */
+	meterRequests: MeterStrip[][]
 }
 
 export function createFakeInstance(modelId?: WingModel): FakeInstance {
@@ -75,6 +81,13 @@ export function createFakeInstance(modelId?: WingModel): FakeInstance {
 	const tapTempo = new TapTempo(recheck)
 	const connectionStatus = new ConnectionStatus(recheck)
 	connectionStatus.reset(model.id)
+	const meterLevels = new Map<string, number>()
+	const meterRequests: MeterStrip[][] = []
+	const meters = new MeterWatchers({
+		request: (strips) => meterRequests.push(strips),
+		recheck: recheck.recheckById,
+		level: (id) => meterLevels.get(id),
+	})
 	const desk: DeskContext = {
 		model,
 		get state() {
@@ -85,6 +98,7 @@ export function createFakeInstance(modelId?: WingModel): FakeInstance {
 		osc,
 		tapTempo,
 		connectionStatus,
+		meters,
 		...recheck,
 	}
 
@@ -109,6 +123,8 @@ export function createFakeInstance(modelId?: WingModel): FakeInstance {
 		clearState: () => {
 			state = new WingState(model)
 		},
+		setMeter: (id, db) => meterLevels.set(id, db),
+		meterRequests,
 	}
 }
 

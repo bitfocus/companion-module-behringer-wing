@@ -174,3 +174,73 @@ it('streams aux, bus, main and matrix meters into their variables from one reque
 	expect(fake.variableDefinitions.mtx8_meter_in_r).toEqual({ name: 'Matrix 8 Meter Input Right' })
 	expect(logged('meters:request')).toBe(1)
 })
+
+const reportSizes = (emu: Emulator): string =>
+	emu
+		.status()
+		.meters.map((report) => report.meters)
+		.join()
+
+it('streams the strip a Signal Present feedback watches while meter variables are off, and stops when it goes', async () => {
+	const [emu, fake] = await start({ disableMeterVariables: true, prefetchVariablesOnStartup: false })
+	const feedback = fake.placeFeedback('signal-present', { sel: '/bus/2', meter: 'out', threshold: -40 })
+	await fake.until(() => reportSizes(emu) === '1')
+	expect(feedback.value).toBe(false)
+
+	emu.setMeter('bus', 2, -20)
+	await fake.until(() => feedback.value === true)
+	expect(Object.keys(fake.variables).filter((id) => id.includes('_meter_'))).toEqual([])
+
+	emu.setMeter('bus', 2, -50)
+	await fake.until(() => feedback.value === false)
+
+	feedback.remove()
+	await fake.until(() => logged('meters:close') === 1)
+	await fake.advance(5_000)
+	expect(logged('meters:connect')).toBe(1)
+	expect(emu.status().meters).toEqual([])
+})
+
+it('shares one stream between the meter groups and a feedback, and keeps the groups when the feedback goes', async () => {
+	const [emu, fake] = await start({
+		disableMeterVariables: false,
+		meterGroups: ['meters-ch'],
+		prefetchVariablesOnStartup: false,
+	})
+	await fake.until(() => reportSizes(emu) === '40')
+	const feedback = fake.placeFeedback('signal-present', { sel: '/main/1', meter: 'in', threshold: -40 })
+	await fake.until(() => reportSizes(emu) === '41')
+
+	emu.setMeter('ch', 1, -10)
+	emu.setMeter('main', 1, -10)
+	await fake.until(() => feedback.value === true && fake.variables.ch1_meter_out_l === -10)
+	expect(fake.variables.main1_meter_in_l).toBeUndefined()
+
+	feedback.remove()
+	await fake.until(() => reportSizes(emu) === '40')
+	emu.setMeter('ch', 1, -20)
+	await fake.until(() => fake.variables.ch1_meter_out_l === -20)
+})
+
+it('keeps the request of a Signal Present feedback across a config change, and turns it off without a host', async () => {
+	const [emu, fake] = await start({ disableMeterVariables: true, prefetchVariablesOnStartup: false })
+	const feedback = fake.placeFeedback('signal-present', { sel: '/ch/5', meter: 'out', threshold: -40 })
+	emu.setMeter('ch', 5, -10)
+	await fake.until(() => feedback.value === true)
+
+	await fake.instance.configUpdated({ ...fake.instance.config })
+	await fake.until(() => logged('meters:connect') === 2 && reportSizes(emu) === '1')
+	await fake.until(() => feedback.value === true)
+
+	await fake.instance.configUpdated({ ...fake.instance.config, host: '' })
+	await fake.until(() => feedback.value === false)
+})
+
+it('turns Signal Present off when the meter packets stop', async () => {
+	const [emu, fake] = await start({ disableMeterVariables: true, prefetchVariablesOnStartup: false })
+	const feedback = fake.placeFeedback('signal-present', { sel: '/ch/5', meter: 'out', threshold: -40 })
+	emu.setMeter('ch', 5, -10)
+	await fake.until(() => feedback.value === true)
+	await emu.meterFault('mute')
+	await fake.until(() => feedback.value === false)
+})

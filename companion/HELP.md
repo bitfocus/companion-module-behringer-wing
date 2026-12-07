@@ -40,7 +40,7 @@ These fields are shown when **Show advanced options** is enabled. There is no gu
 - **Panic on lost request**: If enabled, a lost request sets the connection status to Connection Failure.
 - **Variable Request Chunk** and **Variable Request Wait Time (ms)**: When the module fetches all variables on startup, it requests them in chunks of this size and waits this long between chunks.
 - **Variable groups to skip**: The groups of variables the module does not create, fetch or update: choose from channel, aux, bus and main sends, talkback assigns, USB player and recorder, WING Live cards, show control and GPIO. No group is skipped by default. Skip groups you do not use to make the variable list faster and to reduce traffic with the console. Variables for names, levels, mutes, pan, gain, colors and other basic strip settings, and the status variables, are always created. Changes apply without a restart.
-- **Turn off meter variables**: Creates no meter variables, so the module opens no meter connection to the console. Off by default. See [Meters](#meters).
+- **Turn off meter variables**: Creates no meter variables, so the module opens no meter connection to the console unless a meter feedback is in use. Off by default. See [Meters](#meters).
 - **Meter Groups**: The strip types to create meter variables for. All of them by default. Hidden while **Turn off meter variables** is on.
 - **Subscription Interval (ms)**: How often the module renews its subscription. The console drops a subscription that is not renewed within 10 seconds.
 - **Console Port**: The UDP port the module sends to. A WING always uses 2223, so only change this to connect to the WING Emulator. Console discovery always uses 2223.
@@ -94,7 +94,7 @@ Each feedback gets its path from the console once, when it is added or its path 
 
 The module creates meter variables for every strip of the types selected under **Meter Groups** (all of them by default): the input and output level of the left and right side, in dB. The input level is after the trim, before the fader. The output level is after the fader, the DCAs and the mute, before the pan. The console's own meter point settings don't change them. Channels, auxes, buses, mains and matrices have meters. Values are rounded to 0.5 dB, and anything at or below -90 dB shows as -90. The variables stay empty until the first meter values arrive or the first attempt to get them fails.
 
-Meters use **one extra network connection** to the console, besides the OSC connection: a TCP connection that asks for the meters, and UDP packets that carry them. The console allows a limited number of these connections, shared with WING Edit and other apps. If the meters cannot start or stop later, the module sets them to -90 and keeps trying on its own. Meter problems never change the connection status, since OSC control keeps working without meters. The module opens this connection only while meters are in use. If you don't use meters, turn on **Turn off meter variables** or select no **Meter Groups** (both in the advanced options), so the module leaves the connection free.
+Meters use **one extra network connection** to the console, besides the OSC connection: a TCP connection that asks for the meters, and UDP packets that carry them. The console allows a limited number of these connections, shared with WING Edit and other apps. If the meters cannot start or stop later, the module sets them to -90 and keeps trying on its own. Meter problems never change the connection status, since OSC control keeps working without meters. The module opens this connection only while meter variables or meter feedbacks are in use. If you don't use meters, turn on **Turn off meter variables** or select no **Meter Groups** (both in the advanced options), so the module leaves the connection free.
 
 Every meter variable that changes costs Companion some CPU time, whether a button shows it or not. Select only the strip types you use under **Meter Groups**. A lower **Meter Update Rate** makes meters smoother and costs more CPU time.
 
@@ -275,6 +275,7 @@ All feedbacks except "OSC Value" are boolean feedbacks: they change the button s
 | FX            | FX Tempo             | Blink in the tempo of the delay time of an FX slot.                                               |
 | IO            | Global Main/Alt      | React to the console-wide switch between the main and alt inputs.                                 |
 | IO            | AES Status           | Status of an AES connection.                                                                      |
+| Meters        | Signal Present       | React to a signal on the meter of a channel, aux, bus, matrix or main.                            |
 | OSC           | OSC Value Matches    | React to the value at any console path compared to a number or text.                              |
 | OSC           | OSC Value            | The value at any console path: a number in its units, or text.                                    |
 | USB Player    | USB Recorder State   | React to the current state of the USB Recorder.                                                   |

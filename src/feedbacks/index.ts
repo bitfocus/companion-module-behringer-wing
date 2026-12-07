@@ -10,6 +10,7 @@ import { createFxFeedbacks, type FxFeedbackSchemas } from './fx.js'
 import { createOscFeedbacks, type OscFeedbackSchemas } from './osc.js'
 import { createStoredFeedbacks, type StoredFeedbackSchemas } from './stored.js'
 import { createConnectionFeedbacks, type ConnectionFeedbackSchemas } from './connection.js'
+import { createMeterFeedbacks, type MeterFeedbackSchemas } from './meters.js'
 import { FeedbackId } from './utils.js'
 
 export { FeedbackId }
@@ -23,7 +24,8 @@ export type WingFeedbackSchemas = IoFeedbackSchemas &
 	FxFeedbackSchemas &
 	OscFeedbackSchemas &
 	StoredFeedbackSchemas &
-	ConnectionFeedbackSchemas
+	ConnectionFeedbackSchemas &
+	MeterFeedbackSchemas
 
 export function createFeedbacks(desk: DeskContext): CompanionFeedbackDefinitions<WingFeedbackSchemas> {
 	const feedbacks: CompanionFeedbackDefinitions<WingFeedbackSchemas> = {
@@ -37,6 +39,7 @@ export function createFeedbacks(desk: DeskContext): CompanionFeedbackDefinitions
 		...createOscFeedbacks(desk),
 		...createStoredFeedbacks(desk),
 		...createConnectionFeedbacks(desk),
+		...createMeterFeedbacks(desk),
 	}
 
 	return feedbacks
