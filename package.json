@@ -16,6 +16,7 @@
 		"lint": "run lint:raw .",
 		"test": "run typecheck && vitest run",
 		"test:watch": "vitest",
+		"test:console:prefetch-grid": "run build && node test/console/prefetch-grid.ts",
 		"typecheck": "tsc --noEmit -p tsconfig.json && tsc -p emulator/tsconfig.json && tsc -p schema/tsconfig.json && tsc -p test/tsconfig.json"
 	},
 	"engines": {
