@@ -8,6 +8,8 @@ import { ConnectionStatus } from '../../handlers/connection-status.js'
 import { getDeskModel } from '../../models/index.js'
 import type { ModelSpec, WingModel } from '../../models/types.js'
 import type { InstanceBaseExt } from '../../types.js'
+import type { DeskContext } from '../../desk-context.js'
+import type { FakeLogger } from '../../handlers/__tests__/helpers.js'
 import type { WingConfig } from '../../config.js'
 
 /**
@@ -22,6 +24,7 @@ export interface SentCommand {
 
 export interface FakeInstance {
 	self: InstanceBaseExt<WingConfig>
+	desk: DeskContext
 	model: ModelSpec
 	state: WingState
 	subscriptions: WingSubscriptions
@@ -33,7 +36,9 @@ export interface FakeInstance {
 	ensureLoaded: Mock<(path: string) => void>
 	/** Resolves true, as if the console answered without changing the state; tests seed the reply themselves */
 	getAndWait: Mock<(path: string) => Promise<boolean>>
-	logger: Record<'debug' | 'info' | 'warn' | 'error', Mock>
+	/** Resolves undefined, as if the console did not answer */
+	get: Mock<(path: string) => Promise<string | undefined>>
+	logger: FakeLogger
 	/** Seed a desk value, as if the console had reported it */
 	setDesk: (path: string, value: number | string) => void
 }
@@ -49,12 +54,12 @@ export function createFakeInstance(modelId?: WingModel): FakeInstance {
 	})
 	const ensureLoaded = vi.fn<(path: string) => void>()
 	const getAndWait = vi.fn<(path: string) => Promise<boolean>>(async () => true)
-	const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }
+	const get = vi.fn<(path: string) => Promise<string | undefined>>(async () => undefined)
+	const logger: FakeLogger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 
 	const self = {
 		model,
 		logger,
-		// Fades only reach the desk while a host is configured
 		config: { host: '192.168.1.10' } as WingConfig,
 		connection: { sendCommand },
 		stateHandler: { state, ensureLoaded, getAndWait },
@@ -64,7 +69,22 @@ export function createFakeInstance(modelId?: WingModel): FakeInstance {
 		setVariableValues: vi.fn(),
 		log: vi.fn(),
 	} as unknown as InstanceBaseExt<WingConfig>
-	self.transitions = new WingTransitions(self, () => self.checkFeedbacks(FeedbackId.FadeRunning))
+	const transitions = new WingTransitions({ send: sendCommand, logger }, () =>
+		self.checkFeedbacks(FeedbackId.FadeRunning),
+	)
+	const desk: DeskContext = {
+		model,
+		logger,
+		state,
+		subscriptions,
+		transitions,
+		send: sendCommand,
+		get,
+		getAndWait,
+		ensureLoaded,
+	}
+	self.desk = desk
+	self.transitions = transitions
 	self.tapTempo = new TapTempo((ids) => self.checkFeedbacksById(...ids))
 	self.connectionStatus = new ConnectionStatus(() => self.checkFeedbacks(FeedbackId.ConnectionState))
 	self.connectionStatus.reset(model.id)
@@ -75,6 +95,7 @@ export function createFakeInstance(modelId?: WingModel): FakeInstance {
 
 	return {
 		self,
+		desk,
 		model,
 		state,
 		subscriptions,
@@ -83,6 +104,7 @@ export function createFakeInstance(modelId?: WingModel): FakeInstance {
 		sendCommand,
 		ensureLoaded,
 		getAndWait,
+		get,
 		logger,
 		setDesk,
 	}

@@ -1,7 +1,6 @@
 import type { ModuleLogger } from '@companion-module/base'
-import type { WingConfig } from '../config.js'
 import { Easing } from '../easings.js'
-import type { InstanceBaseExt } from '../types.js'
+import type { DeskContext } from '../desk-context.js'
 
 export interface TransitionInfo {
 	steps: number[]
@@ -12,22 +11,18 @@ export interface TransitionInfo {
  */
 export class WingTransitions {
 	private readonly transitions: Map<string, TransitionInfo>
-	private readonly instance: InstanceBaseExt<WingConfig>
 	private fadeUpdateRate: number
 
 	private tickInterval: NodeJS.Timeout | undefined
 
 	/**
-	 * Create a new WingTransitions manager.
-	 * @param instance Module instance for OSC communication.
 	 * @param onChange Called after a fade starts, ends, is replaced or is cancelled.
 	 */
 	constructor(
-		instance: InstanceBaseExt<WingConfig>,
+		private readonly desk: Pick<DeskContext, 'send' | 'logger'>,
 		private readonly onChange: () => void,
 	) {
 		this.transitions = new Map()
-		this.instance = instance
 		this.fadeUpdateRate = 50
 	}
 
@@ -45,9 +40,7 @@ export class WingTransitions {
 	 * @param arg Optional argument.
 	 */
 	private sendOsc(cmd: string, arg?: string | number): void {
-		if (this.instance.config.host) {
-			this.instance.connection!.sendCommand(cmd, arg, true).catch(() => {})
-		}
+		this.desk.send(cmd, arg, true).catch(() => {})
 	}
 
 	/** @param path The faded path, or undefined for any path. */
@@ -123,8 +116,8 @@ export class WingTransitions {
 		} else {
 			// Map the transition in dB to a linear scale (=linear fader movement)
 			if (mapLinearToDb != false) {
-				from = dbToFloat(from, this.instance.logger)
-				to = dbToFloat(to, this.instance.logger)
+				from = dbToFloat(from, this.desk.logger)
+				to = dbToFloat(to, this.desk.logger)
 			}
 			const diff = to - from
 			const steps: number[] = []
@@ -135,7 +128,7 @@ export class WingTransitions {
 				if (mapLinearToDb == false) {
 					steps.push(from + diff * fraction)
 				} else {
-					steps.push(floatToDb(from + diff * fraction, this.instance.logger)) // map back to dB
+					steps.push(floatToDb(from + diff * fraction, this.desk.logger)) // map back to dB
 				}
 			}
 
