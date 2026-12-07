@@ -34,6 +34,6 @@ describe('Connection State feedback', () => {
 
 	it('subscribes to no desk path', async () => {
 		await getFeedback(fake, FeedbackId.ConnectionState).run({ state: 'connected' })
-		expect(fake.ensureLoaded).not.toHaveBeenCalled()
+		expect(fake.osc.read).not.toHaveBeenCalled()
 	})
 })

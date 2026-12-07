@@ -177,8 +177,7 @@ export function createCommonActions(
 	desk: DeskContext,
 	hooks: Pick<ActionHooks, 'onStoredChange'>,
 ): CompanionActionDefinitions<CommonActionSchemas> {
-	const send = desk.send
-	const ensureLoaded = desk.ensureLoaded
+	const osc = desk.osc
 	const namedChoices = desk.state.namedChoices
 
 	const allChannels = [
@@ -194,11 +193,21 @@ export function createCommonActions(
 	const strip = <O extends CompanionOptionValues>(param: StripParam, optionId: NoInfer<StringKeys<O>>) =>
 		stripParam<O>(param, optionId)
 
-	const pickedSends = (
+	function pickedSends(
+		event: WithOptions<Partial<SendSourcesOptions>>,
+		part: SendLeaf,
+		log: boolean,
+	): { path: string }[]
+	function pickedSends(
+		event: WithOptions<Partial<SendSourcesOptions>>,
+		part: SendTapPart,
+		log: boolean,
+	): { path: string; value: string | number }[]
+	function pickedSends(
 		event: WithOptions<Partial<SendSourcesOptions>>,
 		part: SendLeaf | SendTapPart,
 		log: boolean,
-	): { path: string; value?: string | number }[] => {
+	): { path: string; value?: string | number }[] {
 		const sources = parseSendSources(event.options.src)
 		const dest = ActionUtil.getStringWithVariables(event, 'dest')
 		const { sends, warning } = resolveSends(sources, dest, part)
@@ -227,7 +236,7 @@ export function createCommonActions(
 		leaf: 'plink' | 'pon',
 		value: number,
 	): Promise<void> => {
-		for (const path of pickedSendPaths(leaf)(event, true)) await send(path, value)
+		for (const path of pickedSendPaths(leaf)(event, true)) osc.set(path, value)
 	}
 
 	const eqBandTarget = (
@@ -250,7 +259,7 @@ export function createCommonActions(
 		const { min, max } = EqBandRanges[target.parameter]
 		const clamped = Math.min(Math.max(value, min), max)
 		desk.state.set(target.cmd, [{ type: 'f', value: clamped }])
-		await send(target.cmd, clamped)
+		osc.set(target.cmd, clamped)
 	}
 
 	const strips = [...allChannels, ...namedChoices.dcas]
@@ -460,8 +469,8 @@ export function createCommonActions(
 					logger.warn(`Nothing sent: ${sel || 'no selection'} has no input connection`)
 					return
 				}
-				await send(groupCmd, group)
-				await send(indexCmd, index)
+				osc.set(groupCmd, group)
+				osc.set(indexCmd, index)
 			},
 		},
 		[CommonActions.SetAltConnection]: {
@@ -482,11 +491,11 @@ export function createCommonActions(
 					logger.warn(`Nothing sent: ${sel || 'no selection'} has no input connection`)
 					return
 				}
-				await send(groupCmd, group)
-				await send(indexCmd, index)
+				osc.set(groupCmd, group)
+				osc.set(indexCmd, index)
 			},
 		},
-		[CommonActions.SetAutoSourceSwitch]: setter(send, {
+		[CommonActions.SetAutoSourceSwitch]: setter(osc, {
 			name: 'Set Auto Source Switch',
 			description: 'Set whether a channel or aux follows the global switching between main and alt inputs',
 			options: [
@@ -500,7 +509,7 @@ export function createCommonActions(
 			path: strip('autoSourceSwitch', 'channel'),
 			value: num('auto_source'),
 		}),
-		[CommonActions.SetMainAlt]: setter(send, {
+		[CommonActions.SetMainAlt]: setter(osc, {
 			name: 'Set Channel/Aux Main/Alt',
 			description: 'Set which input a channel or aux is using',
 			options: [
@@ -514,28 +523,28 @@ export function createCommonActions(
 			path: strip('altSource', 'channel'),
 			value: num('main_alt'),
 		}),
-		[CommonActions.SetScribbleLight]: setter(send, {
+		[CommonActions.SetScribbleLight]: setter(osc, {
 			name: 'Set Scribble Light',
 			description: 'Set the scribble light state of a channel, aux, bus, dca, matrix, or main.',
 			options: [GetDropdown('Selection', 'sel', strips), GetOnOffToggleDropdown('led', 'Scribble Light', true)],
 			path: strip('scribbleLight', 'sel'),
 			value: num('led'),
 		}),
-		[CommonActions.SetScribbleLightColor]: setter(send, {
+		[CommonActions.SetScribbleLightColor]: setter(osc, {
 			name: 'Set Scribble Light Color',
 			description: 'Set the scribble light color of a channel, aux, bus, dca, matrix, or main.',
 			options: [GetDropdown('Selection', 'sel', strips), GetColorDropdown('color', 'Color')],
 			path: strip('color', 'sel'),
 			value: (event) => ActionUtil.getNumber(event, 'color'),
 		}),
-		[CommonActions.SetName]: setter(send, {
+		[CommonActions.SetName]: setter(osc, {
 			name: 'Set Name',
 			description: 'Set the name of a channel, aux, bus, dca, matrix, main, or a mutegroup.',
 			options: [GetDropdown('Selection', 'sel', [...strips, ...namedChoices.mutegroups]), getTextField('Name', 'name')],
 			path: strip('name', 'sel'),
 			value: str('name'),
 		}),
-		[CommonActions.SetIcon]: setter(send, {
+		[CommonActions.SetIcon]: setter(osc, {
 			name: 'Set Channel Icon',
 			description: 'Set the icon displayed for a channel.',
 			options: [GetDropdown('Selection', 'sel', strips), GetDropdown('Icon', 'icon', getIconChoices())],
@@ -553,7 +562,7 @@ export function createCommonActions(
 		////////////////////////////////////////////////////////////////
 		// NORMAL
 		////////////////////////////////////////////////////////////////
-		[CommonActions.SetMute]: setter(send, {
+		[CommonActions.SetMute]: setter(osc, {
 			name: 'Set Mute',
 			description: 'Set the mute state of a channel, aux, bus, dca, matrix or main.',
 			options: [
@@ -583,7 +592,7 @@ export function createCommonActions(
 		////////////////////////////////////////////////////////////////
 		// Solo
 		////////////////////////////////////////////////////////////////
-		[CommonActions.SetSolo]: setter(send, {
+		[CommonActions.SetSolo]: setter(osc, {
 			name: 'Set Solo',
 			description: 'Set the solo state for a channel, aux, bux, matrix or main',
 			options: [GetDropdown('Selection', 'sel', strips), GetOnOffToggleDropdown('solo', 'Solo', true)],
@@ -597,14 +606,14 @@ export function createCommonActions(
 			callback: async (_) => {
 				for (const channel of allChannels) {
 					const cmd = resolveSel(channel.id as string, 'solo')
-					if (cmd !== undefined) await send(cmd, 0)
+					if (cmd !== undefined) osc.set(cmd, 0)
 				}
 			},
 		},
 		////////////////////////////////////////////////////////////////
 		// Delay
 		////////////////////////////////////////////////////////////////
-		[CommonActions.SetDelay]: setter(send, {
+		[CommonActions.SetDelay]: setter(osc, {
 			name: 'Set Delay',
 			description: 'Set the on-state of the delay of a channel, bus, matrix or main.',
 			options: [
@@ -657,19 +666,19 @@ export function createCommonActions(
 					logger.warn(`Nothing sent: ${sel || 'no selection'} has no delay`)
 					return
 				}
-				await send(modeCmd, mode)
+				osc.set(modeCmd, mode)
 				switch (mode) {
 					case 'M':
-						await send(amountCmd, ActionUtil.getNumber(event, 'amount_m'), true)
+						osc.set(amountCmd, ActionUtil.getNumber(event, 'amount_m'), { float: true })
 						break
 					case 'FT':
-						await send(amountCmd, ActionUtil.getNumber(event, 'amount_ft'), true)
+						osc.set(amountCmd, ActionUtil.getNumber(event, 'amount_ft'), { float: true })
 						break
 					case 'MS':
-						await send(amountCmd, ActionUtil.getNumber(event, 'amount_ms'), true)
+						osc.set(amountCmd, ActionUtil.getNumber(event, 'amount_ms'), { float: true })
 						break
 					case 'SMP':
-						await send(amountCmd, ActionUtil.getNumber(event, 'amount_samples'), true)
+						osc.set(amountCmd, ActionUtil.getNumber(event, 'amount_samples'), { float: true })
 						break
 				}
 			},
@@ -677,7 +686,7 @@ export function createCommonActions(
 		////////////////////////////////////////////////////////////////
 		// Gate
 		////////////////////////////////////////////////////////////////
-		[CommonActions.SetGateOn]: setter(send, {
+		[CommonActions.SetGateOn]: setter(osc, {
 			name: 'Set Gate On',
 			description: 'Set the on-state of a gate on a channel',
 			options: [
@@ -690,7 +699,7 @@ export function createCommonActions(
 		////////////////////////////////////////////////////////////////
 		// EQ
 		////////////////////////////////////////////////////////////////
-		[CommonActions.SetEqOn]: setter(send, {
+		[CommonActions.SetEqOn]: setter(osc, {
 			name: 'Set EQ On',
 			description: 'Set the on-state of an EQ on a channel, bus, aux, matrix or main.',
 			options: [GetDropdown('Selection', 'sel', allChannels), GetOnOffToggleDropdown('enable', 'Enable', true)],
@@ -714,7 +723,7 @@ export function createCommonActions(
 			},
 			subscribe: (event) => {
 				const target = eqBandTarget(event)
-				if (target) ensureLoaded(target.cmd)
+				if (target) void osc.read(target.cmd)
 			},
 			optionsToMonitorForSubscribe: ['sel', 'band', 'parameter'],
 			learn: async (event) => {
@@ -743,14 +752,14 @@ export function createCommonActions(
 			},
 			subscribe: (event) => {
 				const target = eqBandTarget(event)
-				if (target) ensureLoaded(target.cmd)
+				if (target) void osc.read(target.cmd)
 			},
 			optionsToMonitorForSubscribe: ['sel', 'band', 'parameter'],
 		},
 		////////////////////////////////////////////////////////////////
 		// Dynamics
 		////////////////////////////////////////////////////////////////
-		[CommonActions.SetDynamicsOn]: setter(send, {
+		[CommonActions.SetDynamicsOn]: setter(osc, {
 			name: 'Set Dynamics On',
 			description: 'Set the on-state of dynamics on a channel, bus, aux, matrix or main.',
 			options: [GetDropdown('Selection', 'sel', allChannels), GetOnOffToggleDropdown('enable', 'Enable', true)],
@@ -775,7 +784,7 @@ export function createCommonActions(
 				if (val != -1) {
 					val = val == 0 ? 1 : 0
 				}
-				for (const cmd of pickedSendPaths('on')(event, true)) await send(cmd, val)
+				for (const cmd of pickedSendPaths('on')(event, true)) osc.set(cmd, val)
 			},
 		},
 		[CommonActions.SetSendTap]: {
@@ -784,7 +793,7 @@ export function createCommonActions(
 			options: [...sendFields.multi, GetSendTapDropdown()],
 			callback: async (event) => {
 				const tap = ActionUtil.getStringWithVariables(event, 'tap')
-				for (const { path, value } of pickedSends(event, { tap }, true)) await send(path, value)
+				for (const { path, value } of pickedSends(event, { tap }, true)) osc.set(path, value)
 			},
 		},
 		////////////////////////////////////////////////////////////////
@@ -832,9 +841,9 @@ export function createCommonActions(
 					if (cmd === undefined) return
 					const currentVal = StateUtil.getBooleanFromState(cmd, desk.state)
 					if (val < 2) {
-						await send(cmd, val)
+						osc.set(cmd, val)
 					} else {
-						await send(cmd, Number(!currentVal))
+						osc.set(cmd, Number(!currentVal))
 					}
 				}
 				if (insert.includes('post')) {
@@ -842,9 +851,9 @@ export function createCommonActions(
 					if (cmd === undefined) return
 					const currentVal = StateUtil.getBooleanFromState(cmd, desk.state)
 					if (val < 2) {
-						await send(cmd, val)
+						osc.set(cmd, val)
 					} else {
-						await send(cmd, Number(!currentVal))
+						osc.set(cmd, Number(!currentVal))
 					}
 				}
 			},
@@ -853,11 +862,11 @@ export function createCommonActions(
 				const sel = ActionUtil.getStringWithVariables(event, 'sel')
 				if (insert.includes('pre')) {
 					const cmd = resolveSel(sel, 'preInsertOn')
-					if (cmd !== undefined) ensureLoaded(cmd)
+					if (cmd !== undefined) void osc.read(cmd)
 				}
 				if (insert.includes('post')) {
 					const cmd = resolveSel(sel, 'postInsertOn')
-					if (cmd !== undefined) ensureLoaded(cmd)
+					if (cmd !== undefined) void osc.read(cmd)
 				}
 			},
 			optionsToMonitorForSubscribe: ['insert', 'sel'],

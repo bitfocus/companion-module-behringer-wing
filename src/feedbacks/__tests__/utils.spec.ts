@@ -52,7 +52,7 @@ describe('createFeedback with a resolver', () => {
 		expect(await run(build(), { sel: '/ch/1' })).toBe(true)
 		expect(await run(build(), { sel: '/ch/2' }, null, 'feedback-2')).toBe(false)
 		expect(fake.feedbackPaths.getFeedbacks('/ch/1/mute')).toEqual([FeedbackId.Mute])
-		expect(fake.ensureLoaded).toHaveBeenCalledWith('/ch/1/mute')
+		expect(fake.osc.read).toHaveBeenCalledWith('/ch/1/mute')
 	})
 
 	describe('when the resolver warns', () => {
@@ -60,7 +60,7 @@ describe('createFeedback with a resolver', () => {
 
 		it('is false, subscribes nothing and warns', async () => {
 			expect(await run(build(), invalid)).toBe(false)
-			expect(fake.ensureLoaded).not.toHaveBeenCalled()
+			expect(fake.osc.read).not.toHaveBeenCalled()
 			expect(logs.warn).toHaveBeenCalledWith('No strip /bus/1')
 		})
 

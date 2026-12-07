@@ -54,19 +54,19 @@ describe('Send OSC', () => {
 		await h.run(OscActionId.SendOsc, { path: '/ch/1/mute', type: 'int', value: '-1' })
 		await h.run(OscActionId.SendOsc, { path: '/ch/1/name', type: 'auto', value: 'Vox' })
 		await h.run(OscActionId.SendOsc, { path: '/ch/1/name', type: 'string', value: '12' })
-		expect(h.fake.sendCommand.mock.calls).toEqual([
-			['/ch/1/fdr', undefined, false],
-			['/ch/1/fdr', -3.5, true],
-			['/ch/1/fdr', -3.5, true],
-			['/ch/1/mute', -1, false],
-			['/ch/1/name', 'Vox', false],
-			['/ch/1/name', '12', false],
+		expect(h.fake.osc.read.mock.calls).toEqual([['/ch/1/fdr']])
+		expect(h.fake.osc.set.mock.calls).toEqual([
+			['/ch/1/fdr', -3.5, { float: true }],
+			['/ch/1/fdr', -3.5, { float: true }],
+			['/ch/1/mute', -1],
+			['/ch/1/name', 'Vox'],
+			['/ch/1/name', '12'],
 		])
 	})
 
 	it('accepts the hash form of a path', async () => {
 		await h.run(OscActionId.SendOsc, { path: '/#f50f69f8', type: 'none' })
-		expect(h.fake.sent).toEqual([{ path: '/#f50f69f8', value: undefined }])
+		expect(h.fake.osc.read.mock.calls).toEqual([['/#f50f69f8']])
 	})
 
 	it.each(['', '   ', 'ch/1/fdr'])('warns and sends nothing for the path %j', async (path) => {
@@ -102,7 +102,7 @@ describe('Read OSC Value', () => {
 	})
 
 	it('gets the path and returns the reply', async () => {
-		h.fake.getAndWait.mockImplementation(async (path) => {
+		h.fake.osc.read.mockImplementation(async (path) => {
 			h.fake.state.set(path, [
 				{ type: 's', value: '-3.0' },
 				{ type: 'f', value: 0.68 },
@@ -112,7 +112,7 @@ describe('Read OSC Value', () => {
 		})
 
 		await expect(h.run(OscActionId.ReadOscValue, { path: '/ch/1/fdr' })).resolves.toBe(-3)
-		expect(h.fake.getAndWait.mock.calls).toEqual([['/ch/1/fdr']])
+		expect(h.fake.osc.read.mock.calls).toEqual([['/ch/1/fdr']])
 	})
 
 	it('returns text when the value has no number', async () => {
@@ -122,20 +122,20 @@ describe('Read OSC Value', () => {
 
 	it('returns the stored value with a warning when the console does not answer', async () => {
 		h.fake.setDesk('/ch/1/fdr', -10)
-		h.fake.getAndWait.mockResolvedValue(false)
+		h.fake.osc.read.mockResolvedValue(false)
 
 		await expect(h.run(OscActionId.ReadOscValue, { path: '/ch/1/fdr' })).resolves.toBe(-10)
 		expect(logs.warn).toHaveBeenCalledOnce()
 	})
 
 	it('returns null when the console does not answer and nothing is stored', async () => {
-		h.fake.getAndWait.mockResolvedValue(false)
+		h.fake.osc.read.mockResolvedValue(false)
 		await expect(h.run(OscActionId.ReadOscValue, { path: '/ch/1/fdr' })).resolves.toBeNull()
 	})
 
 	it.each(['', 'ch/1/fdr'])('sends nothing and warns for the invalid path %j', async (path) => {
 		await expect(h.run(OscActionId.ReadOscValue, { path })).resolves.toBeNull()
-		expect(h.fake.getAndWait).not.toHaveBeenCalled()
+		expect(h.fake.osc.read).not.toHaveBeenCalled()
 		expect(logs.warn).toHaveBeenCalledOnce()
 	})
 })
@@ -152,7 +152,7 @@ describe('Set OSC Value family', () => {
 
 	it('Set sends the number as a float without clamping and remembers it', async () => {
 		await h.run(OscActionId.SetOscValue, { path: '/ch/1/fdr', value: 25, ...instant })
-		expect(h.fake.sendCommand.mock.calls).toEqual([['/ch/1/fdr', 25, true]])
+		expect(h.fake.osc.set.mock.calls).toEqual([['/ch/1/fdr', 25, { float: true }]])
 		expect(h.fake.state.get('/ch/1/fdr')).toEqual([{ type: 'f', value: 25 }])
 	})
 
@@ -201,28 +201,28 @@ describe('Set OSC Value family', () => {
 		h.fake.setDesk('/ch/1/in/set/trim', 2)
 		await h.run(OscActionId.AdjustOscValue, { path: '/ch/1/in/set/trim', delta: 1.5 })
 		await h.run(OscActionId.UndoOscAdjust, { path: '/ch/1/in/set/trim', ...instant })
-		expect(h.fake.sendCommand.mock.calls).toEqual([
-			['/ch/1/in/set/trim', 3.5, true],
-			['/ch/1/in/set/trim', 2, true],
+		expect(h.fake.osc.set.mock.calls).toEqual([
+			['/ch/1/in/set/trim', 3.5, { float: true }],
+			['/ch/1/in/set/trim', 2, { float: true }],
 		])
-		expect(h.fake.getAndWait.mock.calls).toEqual([['/ch/1/in/set/trim']])
+		expect(h.fake.osc.read.mock.calls).toEqual([['/ch/1/in/set/trim']])
 	})
 
 	it('Adjust with nothing stored gets the value first, then what the console kept', async () => {
-		h.fake.getAndWait.mockImplementation(async (path) => {
+		h.fake.osc.read.mockImplementation(async (path) => {
 			h.fake.setDesk(path, -10)
 			return true
 		})
 		await h.run(OscActionId.AdjustOscValue, { path: '/ch/1/fdr', delta: -2 })
-		expect(h.fake.getAndWait.mock.calls).toEqual([['/ch/1/fdr'], ['/ch/1/fdr']])
-		expect(h.fake.sendCommand.mock.calls).toEqual([['/ch/1/fdr', -12, true]])
+		expect(h.fake.osc.read.mock.calls).toEqual([['/ch/1/fdr'], ['/ch/1/fdr']])
+		expect(h.fake.osc.set.mock.calls).toEqual([['/ch/1/fdr', -12, { float: true }]])
 	})
 
 	it('Undo with nothing stored gets the value first', async () => {
 		h.fake.setDesk('/ch/1/fdr', -10)
 		await h.run(OscActionId.AdjustOscValue, { path: '/ch/1/fdr', delta: 4 })
 		h.fake.setDesk('/ch/1/fdr', 'unknown')
-		h.fake.getAndWait.mockImplementation(async (path) => {
+		h.fake.osc.read.mockImplementation(async (path) => {
 			h.fake.setDesk(path, -6)
 			return true
 		})
@@ -283,7 +283,7 @@ describe('Set OSC Value family', () => {
 		expect(h.actions[id]).toMatchObject({ optionsToMonitorForSubscribe: ['path'] })
 		await h.subscribe(id, { path: ' /ch/1/fdr ' })
 		await h.subscribe(id, { path: 'ch/1/fdr' })
-		expect(h.fake.ensureLoaded.mock.calls).toEqual([['/ch/1/fdr']])
+		expect(h.fake.osc.read.mock.calls).toEqual([['/ch/1/fdr']])
 		expect(logs.warn).not.toHaveBeenCalled()
 	})
 })

@@ -1,11 +1,11 @@
 import type { OscMessage } from 'osc'
 import osc from 'osc'
 import debounceFn, { type DebouncedFunction } from 'debounce-fn'
-import type { OSCSomeArguments } from '@companion-module/base'
 import { createModuleLogger } from '@companion-module/base'
 import type { FeedbackId } from '../feedbacks/utils.js'
 import type { ModelSpec } from '../models/types.js'
 import type { WingConfig } from '../config.js'
+import type { DeskOsc } from '../desk-context.js'
 import { FeedbackPaths } from '../state/index.js'
 import { Liveness } from './liveness.js'
 import { StartupRequests, type PrefetchConfig } from './startup-requests.js'
@@ -35,7 +35,6 @@ export interface SessionHooks {
 	/** Incoming messages, batched; feedbacks are checked after this returns. */
 	messages(batch: ReadonlySet<OscMessage>): void
 	checkFeedbacks(ids: FeedbackId[]): void
-	request(path: string): void
 	/** Runs after the session requested its paths on every ready and recovery. */
 	refetch(): void
 }
@@ -46,8 +45,18 @@ export interface SessionOptions {
 	model: ModelSpec
 	config: SessionConfig
 	hooks: SessionHooks
+	osc: Pick<DeskOsc, 'read'>
 	openPort?: (remoteAddress: string, remotePort: number) => SessionPort
 }
+
+export interface GetOptions {
+	/** `?` lists a node's children, `*` asks for its data */
+	node?: '?' | '*'
+	quiet?: boolean
+}
+
+/** Plain gets that bypass the request queue. */
+export type ConsoleWire = Pick<ConsoleSession, 'get'>
 
 export function openUdpPort(remoteAddress: string, remotePort: number): SessionPort {
 	const port = new osc.UDPPort({
@@ -83,14 +92,16 @@ export class ConsoleSession {
 	private readonly model: ModelSpec
 	private readonly config: SessionConfig
 	private readonly hooks: SessionHooks
+	private readonly osc: SessionOptions['osc']
 	private readonly openPort: NonNullable<SessionOptions['openPort']>
 
 	constructor(options: SessionOptions) {
 		this.model = options.model
 		this.config = options.config
 		this.hooks = options.hooks
+		this.osc = options.osc
 		this.openPort = options.openPort ?? openUdpPort
-		this.startupRequests = new StartupRequests(async (...args) => this.send(...args))
+		this.startupRequests = new StartupRequests(this)
 		this.debounceBatch = debounceFn(() => this.handOnBatch(), { wait: 20, maxWait: 100, before: false, after: true })
 		this.debounceFeedbackCheck = debounceFn(
 			() => {
@@ -149,20 +160,34 @@ export class ConsoleSession {
 	}
 
 	/** Sends nothing before `open()` or after `close()`. */
-	async send(cmd: string, argument?: number | string, preferFloat?: boolean, preventLog = false): Promise<void> {
-		const port = this.openedPort
-		if (!port || this.closed) return
-		let args: OSCSomeArguments = []
-		if (typeof argument === 'number') {
-			const type = preferFloat || !Number.isInteger(argument) ? 'f' : 'i'
-			args = { type, value: argument }
-		} else if (typeof argument === 'string') {
-			args = { type: 's', value: argument }
-		}
-		if (!preventLog) logger.debug(`Sending OSC command: ${cmd}${argument === undefined ? '' : ` ${argument}`}`)
-		port.send({ address: cmd, args: args })
+	set(path: string, value: number | string, opts?: { float?: boolean }): void {
+		const args: OscMessage['args'] =
+			typeof value === 'string'
+				? { type: 's', value }
+				: { type: opts?.float || !Number.isInteger(value) ? 'f' : 'i', value }
+		if (!this.transmit({ address: path, args }, `${path} ${value}`)) return
 		// the console reports a client's own set on the `$` twin at most, never on the set path, so ask for the value it took
-		if (argument !== undefined) port.send({ address: cmd, args: [] })
+		this.transmit({ address: path, args: [] })
+	}
+
+	/** Sends nothing before `open()` or after `close()`. */
+	get(path: string, opts?: GetOptions): void {
+		const args: OscMessage['args'] = opts?.node ? { type: 's', value: opts.node } : []
+		this.transmit({ address: path, args }, opts?.quiet ? undefined : `${path}${opts?.node ? ` ${opts.node}` : ''}`)
+	}
+
+	/** @returns false when the port is missing, closed or failed to send */
+	private transmit(msg: OscMessage, logText?: string): boolean {
+		const port = this.openedPort
+		if (!port || this.closed) return false
+		if (logText !== undefined) logger.debug(`Sending OSC command: ${logText}`)
+		try {
+			port.send(msg)
+			return true
+		} catch (e: unknown) {
+			logger.warn(`Sending ${msg.address} failed: ${e instanceof Error ? e.message : String(e)}`)
+			return false
+		}
 	}
 
 	private alive(recovered: boolean): void {
@@ -174,7 +199,7 @@ export class ConsoleSession {
 	}
 
 	private refetch(): void {
-		for (const path of this.feedbackPaths.getNeededPaths()) this.hooks.request(path)
+		for (const path of this.feedbackPaths.getNeededPaths()) void this.osc.read(path)
 		this.startupRequests.requestNames(this.model)
 		if (this.config.prefetchVariablesOnStartup) this.startupRequests.prefetchVariables(this.model, this.config)
 		this.hooks.refetch()
@@ -199,7 +224,7 @@ export class ConsoleSession {
 	}
 
 	private renew(): void {
-		this.send('/*S', undefined, undefined, true).catch(() => {})
+		this.transmit({ address: '/*S', args: [] })
 	}
 
 	private sendProbe(): void {

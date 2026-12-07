@@ -15,10 +15,10 @@ export type IoActionSchemas = {
 }
 
 export function createIoActions(desk: DeskContext): CompanionActionDefinitions<IoActionSchemas> {
-	const send = desk.send
+	const osc = desk.osc
 
 	const actions: CompanionActionDefinitions<IoActionSchemas> = {
-		[IoActionId.MainAltSwitch]: setter(send, {
+		[IoActionId.MainAltSwitch]: setter(osc, {
 			name: 'Set Global Main/Alt',
 			description: 'Set the console-wide switch between the main and alt inputs.',
 			options: [

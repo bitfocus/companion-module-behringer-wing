@@ -7,7 +7,7 @@ import { TapTempo } from '../../handlers/tap-tempo.js'
 import { ConnectionStatus } from '../../handlers/connection-status.js'
 import { getDeskModel } from '../../models/index.js'
 import type { ModelSpec, WingModel } from '../../models/types.js'
-import type { DeskContext } from '../../desk-context.js'
+import type { DeskContext, DeskOsc } from '../../desk-context.js'
 import type { ActionHooks } from '../../actions/index.js'
 import type { FeedbackHooks } from '../../feedbacks/index.js'
 
@@ -18,7 +18,16 @@ import type { FeedbackHooks } from '../../feedbacks/index.js'
  */
 export interface SentCommand {
 	path: string
-	value: number | string | undefined
+	value: number | string
+}
+
+export interface FakeOsc {
+	set: Mock<DeskOsc['set']>
+	/** Resolves true, as if the console answered without changing the state; tests seed the reply themselves */
+	read: Mock<DeskOsc['read']>
+	/** Resolves undefined, as if the console did not answer */
+	readNode: Mock<DeskOsc['readNode']>
+	list: Mock<DeskOsc['list']>
 }
 
 export interface FakeInstance {
@@ -33,14 +42,9 @@ export interface FakeInstance {
 	feedbackPaths: FeedbackPaths
 	/** Starts as for a fresh connection to a console of the fake's model */
 	connectionStatus: ConnectionStatus
-	/** Every command sent to the desk, in order; `sendCommand.mock.calls` also has the prefer-float flag */
+	/** Every value set on the desk, in order; `osc.set.mock.calls` also has the float option */
 	sent: SentCommand[]
-	sendCommand: Mock<(path: string, value?: number | string, preferFloat?: boolean) => Promise<void>>
-	ensureLoaded: Mock<(path: string, arg?: string | number) => void>
-	/** Resolves true, as if the console answered without changing the state; tests seed the reply themselves */
-	getAndWait: Mock<(path: string) => Promise<boolean>>
-	/** Resolves undefined, as if the console did not answer */
-	get: Mock<(path: string) => Promise<string | undefined>>
+	osc: FakeOsc
 	/** Seed a desk value, as if the console had reported it */
 	setDesk: (path: string, value: number | string) => void
 	clearState: () => void
@@ -52,16 +56,18 @@ export function createFakeInstance(modelId?: WingModel): FakeInstance {
 	const feedbackPaths = new FeedbackPaths()
 	const sent: SentCommand[] = []
 
-	const sendCommand = vi.fn(async (path: string, value?: number | string, _preferFloat?: boolean): Promise<void> => {
-		sent.push({ path, value })
-	})
-	const ensureLoaded = vi.fn<(path: string, arg?: string | number) => void>()
-	const getAndWait = vi.fn<(path: string) => Promise<boolean>>(async () => true)
-	const get = vi.fn<(path: string) => Promise<string | undefined>>(async () => undefined)
+	const osc: FakeOsc = {
+		set: vi.fn<DeskOsc['set']>((path, value) => {
+			sent.push({ path, value })
+		}),
+		read: vi.fn<DeskOsc['read']>(async () => true),
+		readNode: vi.fn<DeskOsc['readNode']>(async () => undefined),
+		list: vi.fn<DeskOsc['list']>(),
+	}
 
 	const checkFeedbacks = vi.fn<(...ids: string[]) => void>()
 	const checkFeedbacksById = vi.fn<(...ids: string[]) => void>()
-	const transitions = new WingTransitions({ send: sendCommand }, () => checkFeedbacks(FeedbackId.FadeRunning))
+	const transitions = new WingTransitions({ osc }, () => checkFeedbacks(FeedbackId.FadeRunning))
 	const desk: DeskContext = {
 		model,
 		get state() {
@@ -69,10 +75,7 @@ export function createFakeInstance(modelId?: WingModel): FakeInstance {
 		},
 		feedbackPaths,
 		transitions,
-		send: sendCommand,
-		get,
-		getAndWait,
-		ensureLoaded,
+		osc,
 	}
 	const tapTempo = new TapTempo((ids) => checkFeedbacksById(...ids))
 	const connectionStatus = new ConnectionStatus(() => checkFeedbacks(FeedbackId.ConnectionState))
@@ -101,10 +104,7 @@ export function createFakeInstance(modelId?: WingModel): FakeInstance {
 		feedbackPaths,
 		connectionStatus,
 		sent,
-		sendCommand,
-		ensureLoaded,
-		getAndWait,
-		get,
+		osc,
 		setDesk,
 		clearState: () => {
 			state = new WingState(model)

@@ -52,7 +52,7 @@ export type EncodedOscArgument = { argument: number | string | undefined; prefer
 /**
  * @param type the argument type, variables already resolved, so it can be any text
  * @param value the value text, variables already resolved
- * @returns the argument and float flag for `sendCommand`, or a warning if the type is unknown or the value does not fit it
+ * @returns the argument and float flag for `desk.osc.set`, or a warning if the type is unknown or the value does not fit it
  */
 export function encodeOscArgument(type: string, value: string): EncodedOscArgument {
 	if (!isOscArgumentType(type)) return { warning: `unknown argument type '${type}'` }
@@ -96,14 +96,14 @@ export function createOscActions(
 	desk: DeskContext,
 	hooks: Pick<ActionHooks, 'onStoredChange'>,
 ): CompanionActionDefinitions<OscActionSchemas> {
-	const send = desk.send
+	const osc = desk.osc
 	const transitions = desk.transitions
 
 	const pathField = getTextField('Path', 'path', '', 'A numeric console path, e.g. /ch/1/fdr. It must start with /.')
 	const subscription = {
 		subscribe: (event: WithOptions<Partial<OscPath>>) => {
 			const { path, warning } = getOscPath(event)
-			if (!warning) desk.ensureLoaded(path)
+			if (!warning) void desk.osc.read(path)
 		},
 		optionsToMonitorForSubscribe: ['path' as const],
 	}
@@ -124,7 +124,7 @@ export function createOscActions(
 	const numberAt = async (path: string): Promise<number | undefined> => {
 		const stored = StateUtil.getOscValue(path, desk.state).number
 		if (stored !== undefined) return stored
-		await desk.getAndWait(path)
+		await desk.osc.read(path)
 		return StateUtil.getOscValue(path, desk.state).number
 	}
 	// A slower answer to an earlier Adjust must not replace the change a later one recorded.
@@ -169,7 +169,10 @@ export function createOscActions(
 					logger.warn(`Send OSC to ${path} skipped: ${encoded.warning}`)
 					return
 				}
-				await send(path, encoded.argument, encoded.preferFloat)
+				const { argument, preferFloat } = encoded
+				if (argument === undefined) void osc.read(path)
+				else if (preferFloat) osc.set(path, argument, { float: true })
+				else osc.set(path, argument)
 			},
 		},
 		[OscActionId.ReadOscValue]: {
@@ -183,7 +186,7 @@ export function createOscActions(
 					logger.warn(warning)
 					return null
 				}
-				if (!(await desk.getAndWait(path))) {
+				if (!(await desk.osc.read(path))) {
 					logger.warn(`Read OSC Value: no answer for ${path}, returning the stored value`)
 				}
 				const value = StateUtil.getOscValue(path, desk.state)
@@ -225,7 +228,7 @@ export function createOscActions(
 				transitions.run(path, current, target, 0)
 				state.set(path, [{ type: 'f', value: target }])
 				// The console clamps to a range the module does not know for an arbitrary path.
-				await desk.getAndWait(path)
+				await desk.osc.read(path)
 				if (latestAdjust.get(path) !== adjust) return
 				latestAdjust.delete(path)
 				state.storeDelta(path, (StateUtil.getOscValue(path, state).number ?? target) - current)

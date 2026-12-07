@@ -22,7 +22,7 @@ describe.each([
 	])('subscribes %s -> %s to %s', async (src, dest, path) => {
 		await getFeedback(fake, id).run({ src, dest, [option]: '1' })
 		expect(fake.feedbackPaths.getFeedbacks(path)).toEqual([id])
-		expect(fake.ensureLoaded).toHaveBeenCalledWith(path)
+		expect(fake.osc.read).toHaveBeenCalledWith(path)
 	})
 
 	it('matches the value of the send', async () => {
@@ -39,7 +39,7 @@ describe.each([
 	it('is false and warns for a send without it', async () => {
 		const invalid = { src: '/bus/1', dest: '/main/2', [option]: '0' }
 		expect(await getFeedback(fake, id).run(invalid)).toBe(false)
-		expect(fake.ensureLoaded).not.toHaveBeenCalled()
+		expect(fake.osc.read).not.toHaveBeenCalled()
 		expect(logs.warn).toHaveBeenCalledWith(`Send Bus 1 → Main 2 skipped: it has no ${name}`)
 	})
 })

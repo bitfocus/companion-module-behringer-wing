@@ -54,7 +54,7 @@ const logger = createModuleLogger('Feedbacks')
 export interface FeedbackContext {
 	readonly state: WingState
 	feedbackPaths: FeedbackPaths
-	ensureLoaded: (path: string) => void
+	read: (path: string) => void
 	warn: (message: string) => void
 	loggedWarnings: Map<string, string>
 }
@@ -74,7 +74,7 @@ export function getFeedbackContext(desk: DeskContext): FeedbackContext {
 			return desk.state
 		},
 		feedbackPaths,
-		ensureLoaded: (path) => desk.ensureLoaded(path),
+		read: (path) => void desk.osc.read(path),
 		warn: (message) => logger.warn(message),
 		loggedWarnings,
 	}
@@ -124,7 +124,7 @@ function withFeedbackPaths<O extends CompanionOptionValues, T, R>(
 				}
 			}
 			for (const path of current) {
-				if (ctx.feedbackPaths.add(path, event.id, event.feedbackId as FeedbackId)) ctx.ensureLoaded(path)
+				if (ctx.feedbackPaths.add(path, event.id, event.feedbackId as FeedbackId)) ctx.read(path)
 			}
 			if ('warning' in resolved) {
 				if (ctx.loggedWarnings.get(event.id) !== resolved.warning) ctx.warn(resolved.warning)

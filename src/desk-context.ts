@@ -1,7 +1,7 @@
 import type { ModelSpec } from './models/types.js'
 import type { WingState, FeedbackPaths } from './state/index.js'
 import type { WingTransitions } from './handlers/transitions.js'
-import type { ConsoleSession } from './handlers/console-session.js'
+import type { ConsoleSession, ConsoleWire } from './handlers/console-session.js'
 import type { StateHandler } from './handlers/state-handler.js'
 
 export interface DeskContext {
@@ -10,19 +10,41 @@ export interface DeskContext {
 	readonly state: WingState
 	readonly feedbackPaths: FeedbackPaths
 	readonly transitions: WingTransitions
-	readonly send: (path: string, value?: number | string, preferFloat?: boolean) => Promise<void>
-	/** @returns the node data, or undefined when the console did not answer in time */
-	readonly get: (path: string) => Promise<string | undefined>
-	/** @returns false when the console did not answer in time or the state was cleared meanwhile */
-	readonly getAndWait: (path: string) => Promise<boolean>
-	readonly ensureLoaded: (path: string, arg?: string | number) => void
+	readonly osc: DeskOsc
 }
 
-interface DeskSource {
-	readonly model: ModelSpec
-	readonly transitions: WingTransitions
+export interface DeskOsc {
+	/** Followed by a get, so the state learns the value the console took. */
+	set(path: string, value: number | string, opts?: { float?: boolean }): void
+	/** @returns false when the console did not answer in time or the state was cleared meanwhile; never rejects */
+	read(path: string): Promise<boolean>
+	/** @returns the node data, or undefined when the console did not answer in time */
+	readNode(path: string): Promise<string | undefined>
+	list(path: string): void
+}
+
+interface ConnectionSource {
 	readonly session?: ConsoleSession | undefined
 	readonly stateHandler?: StateHandler | undefined
+}
+
+interface DeskSource extends ConnectionSource {
+	readonly model: ModelSpec
+	readonly transitions: WingTransitions
+}
+
+/** Looks up the session and state handler on every call, so neither holds the other and a reconnect leaves no stale one. */
+export function createDeskOsc(source: ConnectionSource): DeskOsc {
+	return {
+		set: (path, value, opts) => source.session?.set(path, value, opts),
+		read: async (path) => (await source.stateHandler?.read(path)) ?? false,
+		readNode: async (path) => source.stateHandler?.readNode(path),
+		list: (path) => source.stateHandler?.list(path),
+	}
+}
+
+export function createConsoleWire(source: Pick<ConnectionSource, 'session'>): ConsoleWire {
+	return { get: (path, opts) => source.session?.get(path, opts) }
 }
 
 /** Throws on `state` or `feedbackPaths` before the instance has started its handlers. */
@@ -44,9 +66,6 @@ export function createDeskContext(source: DeskSource): DeskContext {
 		get transitions() {
 			return source.transitions
 		},
-		send: async (path, value, preferFloat) => source.session?.send(path, value, preferFloat),
-		get: async (path) => source.stateHandler?.getNodeData(path),
-		getAndWait: async (path) => (await source.stateHandler?.getAndWait(path)) ?? false,
-		ensureLoaded: (path, arg) => source.stateHandler?.ensureLoaded(path, arg),
+		osc: createDeskOsc(source),
 	}
 }

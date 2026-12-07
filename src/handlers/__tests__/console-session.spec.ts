@@ -3,8 +3,11 @@ import { ConsoleSession, openUdpPort, type SessionConfig, type SessionStatus } f
 import { FeedbackId } from '../../feedbacks/utils.js'
 import { getDeskModel } from '../../models/index.js'
 import { FakeUDPPort, oscMsg } from './helpers.js'
+import { captureLogs } from '../../__tests__/log-capture.js'
 
 vi.mock('osc', async () => (await import('./helpers.js')).oscModuleMock)
+
+const logs = captureLogs()
 
 describe('ConsoleSession', () => {
 	let port: FakeUDPPort
@@ -27,8 +30,13 @@ describe('ConsoleSession', () => {
 				status: (status) => statuses.push(status),
 				messages: (batch) => batches.push([...batch].map((m) => m.address)),
 				checkFeedbacks: (ids) => checks.push(ids),
-				request: (path) => requested.push(path),
 				refetch: () => refetches++,
+			},
+			osc: {
+				read: async (path) => {
+					requested.push(path)
+					return true
+				},
 			},
 		})
 		session.feedbackPaths.add('/ch/1/mute', 'fb-a', FeedbackId.Mute)
@@ -157,7 +165,8 @@ describe('ConsoleSession', () => {
 		})
 
 		it('closes the port and sends nothing more', async () => {
-			await session.send('/ch/1/mute', 1)
+			session.set('/ch/1/mute', 1)
+			session.get('/ch/1/mute')
 			await vi.advanceTimersByTimeAsync(30000)
 			expect(port.close).toHaveBeenCalled()
 			expect(port.sent).toEqual([])
@@ -183,38 +192,63 @@ describe('ConsoleSession', () => {
 				status: () => {},
 				messages: () => {},
 				checkFeedbacks: () => {},
-				request: () => {},
 				refetch: () => {},
 			},
+			osc: { read: async () => true },
 		})
-		await session.send('/ch/1/mute', 1)
+		session.set('/ch/1/mute', 1)
+		session.get('/ch/1/mute')
 		expect(FakeUDPPort.instances).toEqual([])
 	})
 
-	describe('send', () => {
+	describe('set and get', () => {
 		beforeEach(() => start())
 
 		it.each([
 			['an integer as int', 3, undefined, { type: 'i', value: 3 }],
 			['a fraction as float', -3.5, undefined, { type: 'f', value: -3.5 }],
-			['an integer as float when floats are preferred', 3, true, { type: 'f', value: 3 }],
+			['an integer as float when floats are preferred', 3, { float: true }, { type: 'f', value: 3 }],
 			['a string as string', 'Kick', undefined, { type: 's', value: 'Kick' }],
-		])('sends %s', async (_name, value, preferFloat, expected) => {
-			await session.send('/ch/1/fdr', value, preferFloat)
+		])('sends %s', (_name, value, opts, expected) => {
+			session.set('/ch/1/fdr', value, opts)
 			expect(port.sent[0]).toEqual({ address: '/ch/1/fdr', args: expected })
 		})
 
-		it('sends a query once', async () => {
-			await session.send('/ch/1/mute')
+		it('sends a query once', () => {
+			session.get('/ch/1/mute')
 			expect(port.sent).toEqual([{ address: '/ch/1/mute', args: [] }])
 		})
 
-		it('follows a set with a query, so the console reports the new value', async () => {
-			await session.send('/ch/1/mute', 1)
+		it('follows a set with a query, so the console reports the new value', () => {
+			session.set('/ch/1/mute', 1)
 			expect(port.sent).toEqual([
 				{ address: '/ch/1/mute', args: { type: 'i', value: 1 } },
 				{ address: '/ch/1/mute', args: [] },
 			])
+		})
+
+		it.each(['?', '*'] as const)('sends a node request with %s once, with no query after it', (node) => {
+			session.get('/$ctl/lib', { node })
+			expect(port.sent).toEqual([{ address: '/$ctl/lib', args: { type: 's', value: node } }])
+		})
+
+		it('logs a set and a get, but not a quiet get', () => {
+			session.set('/ch/1/mute', 1)
+			session.get('/ch/1/fdr')
+			session.get('/ch/2/fdr', { quiet: true })
+			expect(logs.debug.mock.calls.map(([message]) => message)).toEqual([
+				'Sending OSC command: /ch/1/mute 1',
+				'Sending OSC command: /ch/1/fdr',
+			])
+		})
+
+		it('logs a send that fails instead of throwing', () => {
+			port.send.mockImplementationOnce(() => {
+				throw new Error('Not running')
+			})
+			expect(() => session.set('/ch/1/mute', 1)).not.toThrow()
+			expect(port.sent).toEqual([])
+			expect(logs.warn).toHaveBeenCalledWith('Sending /ch/1/mute failed: Not running')
 		})
 	})
 

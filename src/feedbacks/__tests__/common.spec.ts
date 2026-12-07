@@ -31,7 +31,7 @@ describe('Solo feedback', () => {
 
 	it('"any" subscribes to every channel, aux, bus, matrix, main and DCA', async () => {
 		await fb.run({ sel: 'any', solo: 1 })
-		expect(fake.ensureLoaded).toHaveBeenCalledTimes(40 + 8 + 16 + 8 + 4 + 16)
+		expect(fake.osc.read).toHaveBeenCalledTimes(40 + 8 + 16 + 8 + 4 + 16)
 		expect(fake.feedbackPaths.getFeedbacks('/ch/40/$solo')).toEqual([FeedbackId.Solo])
 		expect(fake.feedbackPaths.getFeedbacks('/dca/16/$solo')).toEqual([FeedbackId.Solo])
 	})
@@ -111,8 +111,8 @@ describe('Insert On feedback', () => {
 	// Auxes have no post-insert, so there is no second path to watch
 	it('does not subscribe or request an empty path for an aux', async () => {
 		await fb.run({ insert: 'pre', sel: '/aux/1', on: 1 })
-		expect(fake.ensureLoaded).toHaveBeenCalledWith('/aux/1/preins/on')
-		expect(fake.ensureLoaded).not.toHaveBeenCalledWith('')
+		expect(fake.osc.read).toHaveBeenCalledWith('/aux/1/preins/on')
+		expect(fake.osc.read).not.toHaveBeenCalledWith('')
 		expect(fake.feedbackPaths.getFeedbacks('')).toEqual([])
 	})
 

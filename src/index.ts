@@ -6,7 +6,7 @@ import { GetConfigFields, consolePort, loadedVariableGroups } from './config.js'
 import { createActions } from './actions/index.js'
 import { FeedbackId, createFeedbacks } from './feedbacks/index.js'
 import { WingTransitions } from './handlers/transitions.js'
-import { createDeskContext, type DeskContext } from './desk-context.js'
+import { createConsoleWire, createDeskContext, type DeskContext } from './desk-context.js'
 import { TapTempo } from './handlers/tap-tempo.js'
 import { ConnectionStatus } from './handlers/connection-status.js'
 import type { WingDeviceDetectorInterface } from './handlers/device-detector.js'
@@ -38,6 +38,7 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 	connectionStatus: ConnectionStatus
 	oscForwarder: OscForwarder | undefined
 	readonly desk: DeskContext = createDeskContext(this)
+	private readonly wire = createConsoleWire(this)
 	private readonly onNoDeviceDetected = (): void => {
 		logger.warn(
 			'The device detector was not able to detect a console on the network. This behavior is normal when multiple network interfaces are active. The module is still functional.',
@@ -143,12 +144,12 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 				checkFeedbacks: (ids) => {
 					if (ids.length > 0) this.checkFeedbacks(...(ids as [FeedbackId, ...FeedbackId[]]))
 				},
-				request: (path) => this.stateHandler?.ensureLoaded(path),
 				refetch: () => {
 					this.subscribeActions()
 					this.stateHandler?.requestUpdate()
 				},
 			},
+			osc: this.desk.osc,
 		})
 		this.session = session
 		this.connectionStatus.reset(this.model.id)
@@ -190,12 +191,8 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 	}
 
 	private setupStateHandler(): void {
-		this.stateHandler = new StateHandler(this.model)
+		this.stateHandler = new StateHandler(this.model, this.wire)
 		this.stateHandler.setTimeout(this.config.requestTimeout ?? 200)
-
-		this.stateHandler.on('request', (path: string, arg?: string | number) => {
-			this.session?.send(path, arg).catch(() => {})
-		})
 
 		this.stateHandler.on('request-failed', (path: string) => {
 			if (this.config.panicOnLostRequest) {
@@ -213,7 +210,7 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 	}
 
 	private setupVariableHandler(): void {
-		this.variableHandler = new VariableHandler(this.model, this.config.variableUpdateRate)
+		this.variableHandler = new VariableHandler(this.model, this.wire, this.config.variableUpdateRate)
 
 		this.variableHandler.on('create-variables', (variables) => {
 			this.setVariableDefinitions(variables)
@@ -221,10 +218,6 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 
 		this.variableHandler.on('update-variables', (updates: CompanionVariableValues) => {
 			this.setVariableValues(updates)
-		})
-
-		this.variableHandler.on('send', (cmd: string, arg?: number | string) => {
-			this.session?.send(cmd, arg).catch(() => {})
 		})
 
 		this.variableHandler?.setupVariables(loadedVariableGroups(this.config))

@@ -39,7 +39,7 @@ describe('EQ band actions', () => {
 
 		it('loads the band parameter it sets', async () => {
 			await h.subscribe(CommonActions.SetEqBand, { sel: '/mtx/2', band: 'h', parameter: 'frequency' })
-			expect(h.fake.ensureLoaded).toHaveBeenCalledWith('/mtx/2/eq/hf')
+			expect(h.fake.osc.read).toHaveBeenCalledWith('/mtx/2/eq/hf')
 		})
 	})
 
@@ -73,7 +73,7 @@ describe('EQ band actions', () => {
 
 		it('loads the band parameter it adjusts', async () => {
 			await h.subscribe(CommonActions.DeltaEqBand, { sel: '/main/2', band: 'l', parameter: 'frequency' })
-			expect(h.fake.ensureLoaded).toHaveBeenCalledWith('/main/2/eq/lf')
+			expect(h.fake.osc.read).toHaveBeenCalledWith('/main/2/eq/lf')
 		})
 	})
 })

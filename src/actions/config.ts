@@ -65,7 +65,7 @@ export type ConfigActionSchemas = {
 }
 
 export function createConfigurationActions(desk: DeskContext): CompanionActionDefinitions<ConfigActionSchemas> {
-	const send = desk.send
+	const osc = desk.osc
 	const namedChoices = desk.state.namedChoices
 	const transitions = desk.transitions
 	const model = desk.model
@@ -74,28 +74,28 @@ export function createConfigurationActions(desk: DeskContext): CompanionActionDe
 		////////////////////////////////////////////////////////////////
 		// Solo
 		////////////////////////////////////////////////////////////////
-		[ConfigActions.SetSoloMute]: setter(send, {
+		[ConfigActions.SetSoloMute]: setter(osc, {
 			name: 'Set Solo Mute',
 			description: 'Set the mute state of the solo output.',
 			options: [GetMuteDropdown('mute', 'Mute', true)],
 			path: () => Solo.mute,
 			value: num('mute'),
 		}),
-		[ConfigActions.SetSoloDim]: setter(send, {
+		[ConfigActions.SetSoloDim]: setter(osc, {
 			name: 'Set Solo Dim',
 			description: 'Set the dim state of the solo output.',
 			options: [GetOnOffToggleDropdown('dim', 'Dim', true)],
 			path: () => Solo.dim,
 			value: num('dim'),
 		}),
-		[ConfigActions.SetSoloMono]: setter(send, {
+		[ConfigActions.SetSoloMono]: setter(osc, {
 			name: 'Set Solo Mono',
 			description: 'Set the mono state of the solo output.',
 			options: [GetOnOffToggleDropdown('mono', 'Mono', true)],
 			path: () => Solo.mono,
 			value: num('mono'),
 		}),
-		[ConfigActions.SetSoloLRSwap]: setter(send, {
+		[ConfigActions.SetSoloLRSwap]: setter(osc, {
 			name: 'Set Solo LR Swap',
 			description: 'Set the left-right channel swap of the solo channel.',
 			options: [
@@ -134,7 +134,7 @@ export function createConfigurationActions(desk: DeskContext): CompanionActionDe
 				ActionUtil.runTransition(cmd, 'level', event, desk.state, transitions, level)
 			},
 		},
-		[ConfigActions.SetMonitorPflDim]: setter(send, {
+		[ConfigActions.SetMonitorPflDim]: setter(osc, {
 			name: 'Set Monitor PFL Dim',
 			description: 'Set the PFL dim amount of a monitor channel.',
 			options: [
@@ -143,20 +143,20 @@ export function createConfigurationActions(desk: DeskContext): CompanionActionDe
 			],
 			path: (event) => ConfigurationCommands.MonitorPflDim(ActionUtil.getNumberWithVariables(event, 'mon')),
 			value: num('dim'),
-			preferFloat: true,
+			float: true,
 		}),
 
 		////////////////////////////////////////////////////////////////
 		// Talkback
 		////////////////////////////////////////////////////////////////
-		[ConfigActions.TalkbackOn]: setter(send, {
+		[ConfigActions.TalkbackOn]: setter(osc, {
 			name: 'Talkback On',
 			description: 'Set the on state of a talkback.',
 			options: [GetDropdown('Talkback', 'tb', getTalkbackOptions()), GetOnOffToggleDropdown('solo', 'Solo', true)],
 			path: (event) => ConfigurationCommands.TalkbackOn(ActionUtil.getStringWithVariables(event, 'tb')),
 			value: num('solo'),
 		}),
-		[ConfigActions.TalkbackMode]: setter(send, {
+		[ConfigActions.TalkbackMode]: setter(osc, {
 			name: 'Talkback Mode',
 			description: 'Set the mode of a talkback channel.',
 			options: [
@@ -166,23 +166,23 @@ export function createConfigurationActions(desk: DeskContext): CompanionActionDe
 			path: (event) => ConfigurationCommands.TalkbackMode(ActionUtil.getStringWithVariables(event, 'tb')),
 			value: str('mode'),
 		}),
-		[ConfigActions.TalkbackMonitorDim]: setter(send, {
+		[ConfigActions.TalkbackMonitorDim]: setter(osc, {
 			name: 'Talkback Monitor Dim',
 			description: 'Set the the monitor dim amount of a talkback channel.',
 			options: [GetDropdown('Talkback', 'tb', getTalkbackOptions()), GetNumberField('Dim [dB]', 'dim', 0, 40, 1, 10)],
 			path: (event) => ConfigurationCommands.TalkbackMonitorDim(ActionUtil.getStringWithVariables(event, 'tb')),
 			value: num('dim'),
-			preferFloat: true,
+			float: true,
 		}),
-		[ConfigActions.TalkbackBusDim]: setter(send, {
+		[ConfigActions.TalkbackBusDim]: setter(osc, {
 			name: 'Talkback Bus Dim',
 			description: 'Set the the bus dim amount of a talkback channel.',
 			options: [GetDropdown('Talkback', 'tb', getTalkbackOptions()), GetNumberField('Dim [dB]', 'dim', 0, 40, 1, 10)],
 			path: (event) => ConfigurationCommands.TalkbackBusDim(ActionUtil.getStringWithVariables(event, 'tb')),
 			value: num('dim'),
-			preferFloat: true,
+			float: true,
 		}),
-		[ConfigActions.TalkbackAssign]: setter(send, {
+		[ConfigActions.TalkbackAssign]: setter(osc, {
 			name: 'Talkback Assign',
 			description: 'Set the assignment of a talkback to a bus, matrix or main.',
 			options: [
@@ -202,7 +202,7 @@ export function createConfigurationActions(desk: DeskContext): CompanionActionDe
 			},
 			value: num('assign'),
 		}),
-		[ConfigActions.TalkbackIndividualLevels]: setter(send, {
+		[ConfigActions.TalkbackIndividualLevels]: setter(osc, {
 			name: 'Talkback Individual Levels',
 			description: 'Set whether a talkback uses individual bus and main levels.',
 			options: [

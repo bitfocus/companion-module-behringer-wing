@@ -37,7 +37,7 @@ export type MatrixActionSchemas = {
 }
 
 export function createMatrixActions(desk: DeskContext): CompanionActionDefinitions<MatrixActionSchemas> {
-	const send = desk.send
+	const osc = desk.osc
 	const namedChoices = desk.state.namedChoices
 
 	const selection = GetDropdown('Selection', 'sel', namedChoices.matrices)
@@ -68,21 +68,21 @@ export function createMatrixActions(desk: DeskContext): CompanionActionDefinitio
 	})
 
 	const actions: CompanionActionDefinitions<MatrixActionSchemas> = {
-		[MatrixActions.MatrixDirectInOn]: setter(send, {
+		[MatrixActions.MatrixDirectInOn]: setter(osc, {
 			name: 'Set Direct Input Mute',
 			description: 'Set the on-state of the direct input on a matrix',
 			options: [selection, GetMuteDropdown('mute', 'Mute', true)],
 			path: stripParam('directInputOn', 'sel'),
 			value: num('mute'),
 		}),
-		[MatrixActions.MatrixDirectInInput]: setter(send, {
+		[MatrixActions.MatrixDirectInInput]: setter(osc, {
 			name: 'Set Direct Input Source',
 			description: 'Set the source of a direct input on a matrix',
 			options: [selection, GetDropdown('Source', 'source', getMatrixDirectInInputs())],
 			path: stripParam('directInputSource', 'sel'),
 			value: str('source'),
 		}),
-		[MatrixActions.MatrixDirectInInvert]: setter(send, {
+		[MatrixActions.MatrixDirectInInvert]: setter(osc, {
 			name: 'Invert Direct Input',
 			description: 'Invert the polarity of a direct input on a matrix',
 			options: [selection, GetOnOffToggleDropdown('invert', 'Invert', true)],

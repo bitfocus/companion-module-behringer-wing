@@ -158,7 +158,7 @@ describe('Strip actions', () => {
 
 		it('loads the post insert state when subscribing to it', async () => {
 			await h.subscribe(CommonActions.SetInsertOn, { insert: 'post', sel: '/ch/1' })
-			expect(h.fake.ensureLoaded).toHaveBeenCalledWith('/ch/1/postins/on')
+			expect(h.fake.osc.read).toHaveBeenCalledWith('/ch/1/postins/on')
 		})
 	})
 })

@@ -1,20 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { StartupRequests } from '../startup-requests.js'
+import type { ConsoleWire } from '../console-session.js'
 import { getDeskModel } from '../../models/index.js'
 import { getAllVariables, type VariableGroup } from '../../variables/index.js'
 
 const model = getDeskModel()
 
 describe('startup requests', () => {
-	let send: Mock<(path: string, value?: number | string) => Promise<void>>
+	let get: Mock<ConsoleWire['get']>
 	let requests: StartupRequests
 
-	const sentPaths = () => send.mock.calls.map(([path]) => path)
+	const sentPaths = () => get.mock.calls.map(([path]) => path)
 
 	beforeEach(() => {
 		vi.useFakeTimers()
-		send = vi.fn(async () => {})
-		requests = new StartupRequests(send)
+		get = vi.fn<ConsoleWire['get']>()
+		requests = new StartupRequests({ get })
 	})
 
 	afterEach(() => {
@@ -97,19 +98,19 @@ describe('startup requests', () => {
 			it('sends nothing more once cancelled', async () => {
 				requests.prefetchVariables(model, chunked)
 				await vi.advanceTimersByTimeAsync(0)
-				const sentBeforeCancel = send.mock.calls.length
+				const sentBeforeCancel = get.mock.calls.length
 
 				requests.cancel()
 				await vi.advanceTimersByTimeAsync(CHUNK_WAIT * 1000)
 
-				expect(send).toHaveBeenCalledTimes(sentBeforeCancel)
+				expect(get).toHaveBeenCalledTimes(sentBeforeCancel)
 			})
 
 			it('requests each variable once when a second prefetch starts before the first is done', async () => {
 				requests.prefetchVariables(model, chunked)
 				await vi.advanceTimersByTimeAsync(CHUNK_WAIT * 1000)
 				const lastChunkPath = sentPaths().at(-1)
-				send.mockClear()
+				get.mockClear()
 
 				requests.prefetchVariables(model, chunked)
 				await vi.advanceTimersByTimeAsync(CHUNK_WAIT)
@@ -121,21 +122,10 @@ describe('startup requests', () => {
 		})
 	})
 
-	it('leave no rejected request unhandled once the connection is closed', async () => {
-		const unhandled: unknown[] = []
-		const collect = (reason: unknown) => unhandled.push(reason)
-		process.on('unhandledRejection', collect)
-		try {
-			// A spy handles the rejections it records, so the requests get a plain function
-			const closed = new StartupRequests(async () => Promise.reject(new Error('Not running')))
-			closed.requestNames(model)
-			closed.prefetchVariables(model, {})
-			await vi.runAllTimersAsync()
-			vi.useRealTimers()
-			await new Promise<void>((resolve) => setTimeout(resolve, 10))
-			expect(unhandled).toEqual([])
-		} finally {
-			process.off('unhandledRejection', collect)
-		}
+	it('keeps the prefetch out of the log and lists the library', async () => {
+		requests.prefetchVariables(model, {})
+		await vi.runAllTimersAsync()
+		expect(get).toHaveBeenCalledWith('/ch/1/fdr', { quiet: true })
+		expect(get).toHaveBeenCalledWith('/$ctl/lib', { node: '?' })
 	})
 })

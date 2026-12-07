@@ -95,8 +95,8 @@ describe('FX Tempo feedback (#244)', () => {
 
 	it('loads the model and delay time of the slot', async () => {
 		await fb.run({ fx: '7' })
-		expect(h.fake.ensureLoaded).toHaveBeenCalledWith('/fx/7/mdl')
-		expect(h.fake.ensureLoaded).toHaveBeenCalledWith('/fx/7/time')
+		expect(h.fake.osc.read).toHaveBeenCalledWith('/fx/7/mdl')
+		expect(h.fake.osc.read).toHaveBeenCalledWith('/fx/7/time')
 	})
 
 	it('stays off without a timer while the delay time is unknown', async () => {

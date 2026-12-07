@@ -89,7 +89,7 @@ export function destinationGroupsDropdown(choices: DropdownChoice[]): CompanionI
 export function createCopySourceNamesActions(
 	desk: DeskContext,
 ): CompanionActionDefinitions<CopySourceNamesActionSchemas> {
-	const send = desk.send
+	const osc = desk.osc
 	const sizes = sourceGroupSizes(desk.model)
 	const groupChoices = getSourceGroupChoices().filter((choice) => String(choice.id) in sizes)
 	const maxSize = Math.max(...Object.values(sizes))
@@ -154,7 +154,7 @@ export function createCopySourceNamesActions(
 				const sourcePaths = Array.from({ length: sourceLength }, (_, offset) =>
 					params.map(({ param }) => sourcePath(offset, param)),
 				).flat()
-				const answered = await Promise.all(sourcePaths.map(async (path) => desk.getAndWait(path)))
+				const answered = await Promise.all(sourcePaths.map(async (path) => desk.osc.read(path)))
 				const state = desk.state
 				const valueAt = (path: string, kind: 'text' | 'number') => StateUtil.getOscValue(path, state)[kind]
 				const missing = sourcePaths.filter(
@@ -171,7 +171,7 @@ export function createCopySourceNamesActions(
 							const value = valueAt(sourcePath(offset, param), kind)!
 							const path = IO.sourceParam(group, toStart + offset, param)
 							if (valueAt(path, kind) === value) continue
-							await send(path, value)
+							osc.set(path, value)
 							state.set(path, [typeof value === 'string' ? { type: 's', value } : { type: 'i', value }])
 						}
 					}

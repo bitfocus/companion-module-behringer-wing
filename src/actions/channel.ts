@@ -19,11 +19,11 @@ export type ChannelActionSchemas = {
 }
 
 export function createChannelActions(desk: DeskContext): CompanionActionDefinitions<ChannelActionSchemas> {
-	const send = desk.send
+	const osc = desk.osc
 	const namedChoices = desk.state.namedChoices
 
 	const actions: CompanionActionDefinitions<ChannelActionSchemas> = {
-		[ChannelActions.SetChannelFilterModel]: setter(send, {
+		[ChannelActions.SetChannelFilterModel]: setter(osc, {
 			name: 'Set Channel Filter Model',
 			description: 'Set the filter model for a channel.',
 			options: [
@@ -33,7 +33,7 @@ export function createChannelActions(desk: DeskContext): CompanionActionDefiniti
 			path: stripParam('filterModel', 'channel'),
 			value: str('filter'),
 		}),
-		[ChannelActions.SetChannelEqType]: setter(send, {
+		[ChannelActions.SetChannelEqType]: setter(osc, {
 			name: 'Set Channel EQ Model',
 			description: 'Set the EQ model for a channel.',
 			options: [
@@ -43,7 +43,7 @@ export function createChannelActions(desk: DeskContext): CompanionActionDefiniti
 			path: stripParam('eqModel', 'channel'),
 			value: str('model'),
 		}),
-		[ChannelActions.SetChannelProcessOrder]: setter(send, {
+		[ChannelActions.SetChannelProcessOrder]: setter(osc, {
 			name: 'Set Channel Process Order',
 			description: 'Set the process order of EQ, gate, dynamics and insert of a channel.',
 			options: [

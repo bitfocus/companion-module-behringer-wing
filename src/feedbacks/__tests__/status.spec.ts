@@ -55,7 +55,7 @@ describe('status feedbacks', () => {
 		fake.setDesk(path, active)
 		expect(await fb.run({ state: active })).toBe(true)
 		expect(await fb.run({ state: other })).toBe(false)
-		expect(fake.ensureLoaded).toHaveBeenCalledWith(path)
+		expect(fake.osc.read).toHaveBeenCalledWith(path)
 	})
 
 	describe('WLive', () => {

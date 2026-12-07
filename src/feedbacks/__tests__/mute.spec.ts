@@ -40,8 +40,8 @@ describe('Mute feedback', () => {
 		await run({ sel: '/ch/1', mute: 1 })
 
 		expect(fake.feedbackPaths.getFeedbacks('/ch/1/mute')).toEqual([FeedbackId.Mute])
-		expect(fake.ensureLoaded).toHaveBeenCalledTimes(1)
-		expect(fake.ensureLoaded).toHaveBeenCalledWith('/ch/1/mute')
+		expect(fake.osc.read).toHaveBeenCalledTimes(1)
+		expect(fake.osc.read).toHaveBeenCalledWith('/ch/1/mute')
 	})
 
 	it('moves the subscription when the selected channel changes', async () => {
@@ -84,13 +84,13 @@ describe('Mute feedback', () => {
 
 			expect(fake.feedbackPaths.getFeedbacks('/bus/3/$mute')).toEqual([FeedbackId.Mute])
 			expect(fake.feedbackPaths.getFeedbacks('/bus/3/mute')).toEqual([])
-			expect(fake.ensureLoaded).toHaveBeenCalledWith('/bus/3/$mute')
+			expect(fake.osc.read).toHaveBeenCalledWith('/bus/3/$mute')
 
 			await run({ sel: '/bus/3', mute: 1 }, { sel: '/bus/3', mute: 1, include_dca_mgrp: true })
 
 			expect(fake.feedbackPaths.getFeedbacks('/bus/3/$mute')).toEqual([])
 			expect(fake.feedbackPaths.getFeedbacks('/bus/3/mute')).toEqual([FeedbackId.Mute])
-			expect(fake.ensureLoaded).toHaveBeenLastCalledWith('/bus/3/mute')
+			expect(fake.osc.read).toHaveBeenLastCalledWith('/bus/3/mute')
 		})
 
 		it('ignores the switch for DCAs and mute groups', async () => {

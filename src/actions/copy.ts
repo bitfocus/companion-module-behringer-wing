@@ -21,7 +21,7 @@ export type CopyActionSchemas = {
 }
 
 export function createCopyActions(desk: DeskContext): CompanionActionDefinitions<CopyActionSchemas> {
-	const send = desk.send
+	const osc = desk.osc
 	const namedChoices = desk.state.namedChoices
 
 	const strips = [
@@ -72,7 +72,7 @@ export function createCopyActions(desk: DeskContext): CompanionActionDefinitions
 				const dumps = await Promise.all(
 					sections
 						.filter((section) => !lacking.includes(section))
-						.map(async (section) => ({ section, data: await desk.get(sectionPath(src, section)!) })),
+						.map(async (section) => ({ section, data: await desk.osc.readNode(sectionPath(src, section)!) })),
 				)
 				const missing = dumps.filter(({ data }) => data === undefined)
 				if (missing.length > 0) {
@@ -92,11 +92,11 @@ export function createCopyActions(desk: DeskContext): CompanionActionDefinitions
 						// The protocol document only shows node Sets without a trailing comma, which a dump has
 						const settings = data!.replace(/,+$/, '')
 						const destNode = sectionPath(dest, section)!
-						await send(destNode, settings)
+						osc.set(destNode, settings)
 						// A client's Set reaches the module only through `$` twins, which these leaves lack
 						for (const leaf of settings.split(',').map((entry) => entry.slice(0, entry.indexOf('=')))) {
 							const path = `${destNode}/${leaf}`
-							if (desk.state.get(path) !== undefined) desk.ensureLoaded(path)
+							if (desk.state.get(path) !== undefined) void desk.osc.read(path)
 						}
 					}
 				}

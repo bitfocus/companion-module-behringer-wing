@@ -49,7 +49,7 @@ describe('Strip Audible feedback', () => {
 			await fb.run(options)
 			for (const path of [`${sel}/$mute`, `${sel}/$fdr`, `${sel}/main/2/on`]) {
 				expect(fake.feedbackPaths.getFeedbacks(path)).toEqual([FeedbackId.StripAudible])
-				expect(fake.ensureLoaded).toHaveBeenCalledWith(path)
+				expect(fake.osc.read).toHaveBeenCalledWith(path)
 			}
 		})
 	})
@@ -94,7 +94,7 @@ describe('Strip Audible feedback', () => {
 	describe.each(['/mtx/1', '/main/1', '/dca/1'])('with %s from an expression', (sel) => {
 		it('is false, subscribes nothing and warns', async () => {
 			expect(await fb.run({ sel, main: '/main/1', invert: true })).toBe(false)
-			expect(fake.ensureLoaded).not.toHaveBeenCalled()
+			expect(fake.osc.read).not.toHaveBeenCalled()
 			expect(logs.warn).toHaveBeenCalledWith(
 				`Strip Audible ${sel} → /main/1 skipped: only channels, auxes and buses can be assigned to mains 1 to 4`,
 			)

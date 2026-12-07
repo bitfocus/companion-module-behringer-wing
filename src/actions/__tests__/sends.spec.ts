@@ -40,7 +40,7 @@ describe('Send actions', () => {
 
 		it('does not request an invalid send from the desk when subscribed', async () => {
 			await h.subscribe(CommonActions.SetSendFader, { src: '/main/1', dest: '/bus/1' })
-			expect(h.fake.ensureLoaded).not.toHaveBeenCalled()
+			expect(h.fake.osc.read).not.toHaveBeenCalled()
 		})
 	})
 
@@ -182,7 +182,7 @@ describe('Send actions', () => {
 
 		it('loads every picked send from the desk when subscribed', async () => {
 			await h.subscribe(CommonActions.SetSendFader, { src: ['/ch/3', '/main/1', '/aux/1'], dest: '/mtx/2' })
-			expect(h.fake.ensureLoaded.mock.calls.map(([path]) => path)).toEqual([
+			expect(h.fake.osc.read.mock.calls.map(([path]) => path)).toEqual([
 				'/ch/3/send/MX2/lvl',
 				'/main/1/send/MX2/lvl',
 				'/aux/1/send/MX2/lvl',

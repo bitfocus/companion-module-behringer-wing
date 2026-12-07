@@ -79,7 +79,7 @@ describe('FX actions', () => {
 
 		it('sends the time as a float', async () => {
 			await tapAt(500)
-			expect(h.fake.sendCommand).toHaveBeenCalledWith('/fx/3/time', 500, true)
+			expect(h.fake.osc.set).toHaveBeenCalledWith('/fx/3/time', 500, { float: true })
 		})
 
 		it('warns and sends nothing when the loaded model has no delay time', async () => {
@@ -95,12 +95,12 @@ describe('FX actions', () => {
 			vi.advanceTimersByTime(500)
 			await h.run(FxActionId.TapTempo, { fx: '7' })
 			expect(h.fake.sent).toEqual([])
-			expect(h.fake.ensureLoaded).toHaveBeenCalledWith('/fx/7/mdl')
+			expect(h.fake.osc.read).toHaveBeenCalledWith('/fx/7/mdl')
 		})
 
 		it('loads the model of the chosen slot when the action is added', async () => {
 			await h.subscribe(FxActionId.TapTempo, { fx: '9' })
-			expect(h.fake.ensureLoaded).toHaveBeenCalledWith('/fx/9/mdl')
+			expect(h.fake.osc.read).toHaveBeenCalledWith('/fx/9/mdl')
 		})
 
 		it('follows a model change on the desk', async () => {

@@ -36,7 +36,7 @@ export type SourceSettingsActionSchemas = {
 export function createSourceSettingsActions(
 	desk: DeskContext,
 ): CompanionActionDefinitions<SourceSettingsActionSchemas> {
-	const send = desk.send
+	const osc = desk.osc
 	const sizes = sourceGroupSizes(desk.model)
 	const groupChoices = getSourceGroupChoices().filter((choice) => String(choice.id) in sizes)
 	const maxSize = Math.max(...Object.values(sizes))
@@ -58,14 +58,14 @@ export function createSourceSettingsActions(
 	}
 
 	const actions: CompanionActionDefinitions<SourceSettingsActionSchemas> = {
-		[SourceSettingsActionId.SetSourceName]: setter(send, {
+		[SourceSettingsActionId.SetSourceName]: setter(osc, {
 			name: 'Set Source Name',
 			description: 'Set the name of an input source.',
 			options: [...target, getTextField('Name', 'name')],
 			path: sourcePath('Set Source Name', 'name'),
 			value: str('name'),
 		}),
-		[SourceSettingsActionId.SetSourceColour]: setter(send, {
+		[SourceSettingsActionId.SetSourceColour]: setter(osc, {
 			name: 'Set Source Colour',
 			description: 'Set the colour of an input source.',
 			options: [...target, GetDropdown('Colour', 'colour', getSourceColourChoices(), '1')],
@@ -73,14 +73,14 @@ export function createSourceSettingsActions(
 			// The console's colour int counts from 0 while its text and the choices count from 1.
 			value: (event) => getNumberWithVariables(event, 'colour') - 1,
 		}),
-		[SourceSettingsActionId.SetSourceIcon]: setter(send, {
+		[SourceSettingsActionId.SetSourceIcon]: setter(osc, {
 			name: 'Set Source Icon',
 			description: 'Set the icon of an input source.',
 			options: [...target, GetDropdown('Icon', 'icon', getIconChoices(), '0')],
 			path: sourcePath('Set Source Icon', 'icon'),
 			value: num('icon'),
 		}),
-		[SourceSettingsActionId.SetSourceTags]: setter(send, {
+		[SourceSettingsActionId.SetSourceTags]: setter(osc, {
 			name: 'Set Source Tags',
 			description: 'Set the tags of an input source.',
 			options: [...target, getTextField('Tags', 'tags')],

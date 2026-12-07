@@ -11,7 +11,7 @@ describe('GPIO State feedback', () => {
 		fake.state.set('/$ctl/gpio/3/$state', [{ type: 'i', value: 1 }])
 		expect(await fb.run({ sel: 3, state: 1 })).toBe(true)
 		expect(await fb.run({ sel: 3, state: 0 })).toBe(false)
-		expect(fake.ensureLoaded).toHaveBeenCalledWith('/$ctl/gpio/3/$state')
+		expect(fake.osc.read).toHaveBeenCalledWith('/$ctl/gpio/3/$state')
 	})
 
 	// The Compact has 2 GPIOs, but the feedback always offers 4
@@ -72,7 +72,7 @@ describe('SOF Active feedback', () => {
 	it('is false while the desk value is unknown, even for "off"', async () => {
 		const fake = createFakeInstance()
 		expect(await getFeedback(fake, FeedbackId.SofActive).run({ channel: 'off' })).toBe(false)
-		expect(fake.ensureLoaded).toHaveBeenCalledWith('/$ctl/$stat/sof')
+		expect(fake.osc.read).toHaveBeenCalledWith('/$ctl/$stat/sof')
 	})
 })
 
@@ -112,7 +112,7 @@ describe('Strip Selected feedback', () => {
 	it('is false while the selection is unknown, and asks the desk for it', async () => {
 		const fake = createFakeInstance()
 		expect(await getFeedback(fake, FeedbackId.StripSelected).run({ channel: '/ch/1' })).toBe(false)
-		expect(fake.ensureLoaded).toHaveBeenCalledWith('/$ctl/$stat/selidx')
+		expect(fake.osc.read).toHaveBeenCalledWith('/$ctl/$stat/selidx')
 	})
 
 	it('re-checks every Strip Selected button when the selection changes', async () => {
