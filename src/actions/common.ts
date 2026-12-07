@@ -12,20 +12,23 @@ import {
 	GetFaderInputField,
 	GetFaderDeltaInputField,
 	GetPanoramaDeltaSlider,
-	GetSendSourceDestinationFields,
-	GetSendSourcesDestinationFields,
-	GetSendSourcesDropdown,
 	GetSendTapDropdown,
 	GetSendPanLinkDropdown,
 } from '../choices/common.js'
 import { faderLevel, num, numericFamily, setter, str, stripParam, withinRange } from './factories.js'
 import { eqBandPath, parseStrip, resolveSel, type SendLeaf, type StripParam } from '../paths/index.js'
-import { resolveSend } from '../sends/send.js'
-import { eachPickedSend } from './send-sources.js'
+import {
+	parseSendSources,
+	resolveSend,
+	resolveSends,
+	type SendOptions,
+	type SendSourcesOptions,
+} from '../sends/send.js'
+import { getSendFields } from '../sends/fields.js'
 import type { ActionSchema, InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import * as ActionUtil from './utils.js'
-import type { SendOptions, SendSourcesOptions, WithOptions } from './utils.js'
+import type { WithOptions } from './utils.js'
 import { StateUtil } from '../state/index.js'
 import { FeedbackId } from '../feedbacks/utils.js'
 import { FadeDurationChoice, type FadeOptions } from '../choices/fades.js'
@@ -187,30 +190,30 @@ export function createCommonActions(
 		...state.namedChoices.mains,
 	]
 
-	const allSendSources = [
-		...state.namedChoices.channels,
-		...state.namedChoices.auxes,
-		...state.namedChoices.busses,
-		...state.namedChoices.mains,
-	]
-
-	const sendDestinations = [...state.namedChoices.busses, ...state.namedChoices.mains, ...state.namedChoices.matrices]
+	const sendFields = getSendFields(state.namedChoices)
 
 	const strip = <O extends CompanionOptionValues>(param: StripParam, optionId: NoInfer<StringKeys<O>>) =>
 		stripParam<O>(param, logger, optionId)
 
+	const pickedSends = (event: WithOptions<Partial<SendSourcesOptions>>) => ({
+		sources: parseSendSources(event.options.src),
+		dest: ActionUtil.getStringWithVariables(event, 'dest'),
+	})
+
 	const pickedSendPaths =
 		(leaf: SendLeaf) =>
 		(event: WithOptions<Partial<SendSourcesOptions>>, log: boolean): string[] => {
-			const { commands, warning } = eachPickedSend(event, (src, dest) => resolveSend(src, dest, leaf))
+			const { sources, dest } = pickedSends(event)
+			const { sends, warning } = resolveSends(sources, dest, leaf)
 			if (log && warning) logger?.warn(warning)
-			return commands.map(({ path }) => path)
+			return sends.map(({ path }) => path)
 		}
 
 	const sendTarget =
 		(leaf: SendLeaf) =>
 		(event: WithOptions<Partial<SendSourcesOptions>>, log = true): string | undefined => {
-			const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
+			const src = ActionUtil.getStringWithVariables(event, 'src')
+			const dest = ActionUtil.getStringWithVariables(event, 'dest')
 			const send = resolveSend(src, dest, leaf)
 			if ('path' in send) return send.path
 			if (log) logger?.warn(send.warning)
@@ -222,9 +225,7 @@ export function createCommonActions(
 		leaf: 'plink' | 'pon',
 		value: number,
 	): Promise<void> => {
-		const { commands, warning } = eachPickedSend(event, (src, dest) => resolveSend(src, dest, leaf))
-		if (warning) logger?.warn(warning)
-		for (const { path } of commands) await send(path, value)
+		for (const path of pickedSendPaths(leaf)(event, true)) await send(path, value)
 	}
 
 	const eqBandTarget = (
@@ -366,8 +367,8 @@ export function createCommonActions(
 				description: 'Undo the previous send level adjustment from a destination channel strip to a source',
 			},
 		},
-		targetOptions: GetSendSourceDestinationFields(allSendSources, sendDestinations),
-		setTargetOptions: GetSendSourcesDestinationFields(allSendSources, sendDestinations),
+		targetOptions: sendFields.single,
+		setTargetOptions: sendFields.multi,
 		optionsToMonitorForSubscribe: ['src', 'dest'],
 		path: sendTarget('lvl'),
 		setPaths: pickedSendPaths('lvl'),
@@ -382,8 +383,6 @@ export function createCommonActions(
 		restoreSubscribes: false,
 	})
 
-	const sendPanDestination = GetDropdown('To', 'dest', [...state.namedChoices.busses, ...state.namedChoices.matrices])
-	const sendPanSetTargets = [GetSendSourcesDropdown(inputs), sendPanDestination]
 	const sendPan = numericFamily<SendSourcesOptions, { pan: number }, { delta: number }>(family, {
 		text: {
 			set: {
@@ -407,8 +406,8 @@ export function createCommonActions(
 				description: 'Undo the panorama adjustment of a send from a channel or aux to a bus or matrix.',
 			},
 		},
-		targetOptions: [GetDropdown('From', 'src', inputs), sendPanDestination],
-		setTargetOptions: [GetSendSourcesDropdown(inputs), sendPanDestination],
+		targetOptions: sendFields.panSingle,
+		setTargetOptions: sendFields.panMulti,
 		optionsToMonitorForSubscribe: ['src', 'dest'],
 		path: sendTarget('pan'),
 		setPaths: pickedSendPaths('pan'),
@@ -754,10 +753,7 @@ export function createCommonActions(
 		[CommonActions.SetSendMute]: {
 			name: 'Set Send Mute',
 			description: 'Set the mute state of the sends from one or more sources to a destination.',
-			options: [
-				...GetSendSourcesDestinationFields(allSendSources, sendDestinations),
-				GetMuteDropdown('mute', 'Mute', true),
-			],
+			options: [...sendFields.multi, GetMuteDropdown('mute', 'Mute', true)],
 			callback: async (event) => {
 				let val = ActionUtil.getNumberWithVariables(event, 'mute')
 				// Mute states are inverted for sends
@@ -770,12 +766,13 @@ export function createCommonActions(
 		[CommonActions.SetSendTap]: {
 			name: 'Set Send Tap',
 			description: 'Set where the sends from one or more sources tap their signal.',
-			options: [...GetSendSourcesDestinationFields(allSendSources, sendDestinations), GetSendTapDropdown()],
+			options: [...sendFields.multi, GetSendTapDropdown()],
 			callback: async (event) => {
+				const { sources, dest } = pickedSends(event)
 				const tap = ActionUtil.getStringWithVariables(event, 'tap')
-				const { commands, warning } = eachPickedSend(event, (src, dest) => resolveSend(src, dest, { tap }))
+				const { sends, warning } = resolveSends(sources, dest, { tap })
 				if (warning) logger?.warn(warning)
-				for (const { path, value } of commands) await send(path, value)
+				for (const { path, value } of sends) await send(path, value)
 			},
 		},
 		////////////////////////////////////////////////////////////////
@@ -789,7 +786,7 @@ export function createCommonActions(
 		[CommonActions.SetSendPanLink]: {
 			name: 'Set Send Pan Link',
 			description: 'Set the pan link of the sends from one or more channels or auxes to a bus or matrix.',
-			options: [...sendPanSetTargets, GetSendPanLinkDropdown('link')],
+			options: [...sendFields.panMulti, GetSendPanLinkDropdown('link')],
 			callback: async (event) => {
 				await setSendSwitch(event, 'plink', ActionUtil.getNumberWithVariables(event, 'link'))
 			},
@@ -797,7 +794,7 @@ export function createCommonActions(
 		[CommonActions.SetSendPreAlwaysOn]: {
 			name: 'Set Send Pre Always On',
 			description: 'Set the pre always on switch of the sends from one or more channels or auxes to a bus or matrix.',
-			options: [...sendPanSetTargets, GetOnOffToggleDropdown('pon', 'Pre Always On', true)],
+			options: [...sendFields.panMulti, GetOnOffToggleDropdown('pon', 'Pre Always On', true)],
 			callback: async (event) => {
 				await setSendSwitch(event, 'pon', ActionUtil.getNumberWithVariables(event, 'pon'))
 			},

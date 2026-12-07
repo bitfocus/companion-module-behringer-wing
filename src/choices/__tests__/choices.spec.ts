@@ -19,11 +19,11 @@ import {
 	GetOnOffToggleDropdown,
 	GetPanoramaDeltaSlider,
 	GetPanoramaSlider,
-	GetSendSourceDestinationFields,
 	getSourceGroupChoices,
 	getTimeFormatChoices,
 	NumberComparator,
 } from '../common.js'
+import { getSendFields } from '../../sends/fields.js'
 import {
 	getCardsActionChoices,
 	getCardsAutoInChoices,
@@ -93,7 +93,13 @@ const fields: SomeCompanionActionInputField[] = [
 	...GetPanoramaDeltaSlider('pan'),
 	...GetFaderInputField('fdr'),
 	...GetFaderDeltaInputField('fdr'),
-	...GetSendSourceDestinationFields(getSourceGroupChoices(), getSourceGroupChoices()),
+	...getSendFields({
+		channels: getSourceGroupChoices(),
+		auxes: [],
+		busses: [],
+		mains: [],
+		matrices: getSourceGroupChoices(),
+	}).single,
 	...FadeDurationChoice(),
 	...FaderBankChoice,
 ]
