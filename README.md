@@ -71,6 +71,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - "Set Channel/Aux Auto Source Switch" is renamed to "Set Auto Source Switch". Existing buttons keep working (#383)
 - "Set Main/Alt Switch" and the "Main/Alt Input Source" feedback are renamed to "Set Global Main/Alt" and "Global Main/Alt". Existing buttons are upgraded and keep their meaning (#384)
 - "Send OSC" with type "None (get)" now counts as a request: with "Panic on lost request" on, a get the console never answers raises the panic status (#391)
+- Startup variable requests use measured defaults of 200 per chunk and 50 ms between chunks, in ranges that lose no replies (#368)
 
 ### Fixed
 

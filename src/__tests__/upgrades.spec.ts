@@ -19,6 +19,7 @@ const [
 	sendOscScript,
 	sendSourcesScript,
 	globalMainAltScript,
+	requestLimitsScript,
 ] = UpgradeScripts
 
 const context = { currentConfig: {} as WingConfig }
@@ -43,7 +44,7 @@ function props(
 
 describe('upgrade scripts', () => {
 	it('keeps every script in place, since Companion tracks them by index', () => {
-		expect(UpgradeScripts).toHaveLength(10)
+		expect(UpgradeScripts).toHaveLength(11)
 	})
 
 	describe('v2.2.0 recorder state', () => {
@@ -510,6 +511,46 @@ describe('upgrade scripts', () => {
 			)
 			expect(result.updatedActions).toEqual([])
 			expect(result.updatedFeedbacks).toEqual([])
+		})
+	})
+
+	describe('startup variable request limits', () => {
+		it('clamps saved values into the measured ranges', () => {
+			const result = requestLimitsScript(
+				context,
+				props({
+					config: { host: '10.0.0.5', startupVariableRequestChunkSize: 500, startupVariableRequestChunkWait: 10 },
+				}),
+			)
+			expect(result.updatedConfig).toEqual({
+				host: '10.0.0.5',
+				startupVariableRequestChunkSize: 200,
+				startupVariableRequestChunkWait: 20,
+			})
+		})
+
+		it('raises the chunk size the v2.2.0 script filled in', () => {
+			const result = requestLimitsScript(
+				context,
+				props({ config: { startupVariableRequestChunkSize: 10, startupVariableRequestChunkWait: 1000 } }),
+			)
+			expect(result.updatedConfig).toEqual({
+				startupVariableRequestChunkSize: 100,
+				startupVariableRequestChunkWait: 100,
+			})
+		})
+
+		it('leaves values in range alone', () => {
+			const result = requestLimitsScript(
+				context,
+				props({ config: { startupVariableRequestChunkSize: 150, startupVariableRequestChunkWait: 50 } }),
+			)
+			expect(result.updatedConfig).toBeNull()
+		})
+
+		it('leaves unset values and a missing config alone', () => {
+			expect(requestLimitsScript(context, props({ config: { host: '10.0.0.5' } })).updatedConfig).toBeNull()
+			expect(requestLimitsScript(context, props({})).updatedConfig).toBeNull()
 		})
 	})
 })
