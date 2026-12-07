@@ -1,6 +1,7 @@
 import type { CompanionActionDefinitions, CompanionInputFieldDropdown } from '@companion-module/base'
-import type { ActionSchema, InstanceBaseExt } from '../types.js'
-import type { WingConfig } from '../config.js'
+import type { ActionSchema } from '../types.js'
+import type { DeskContext } from '../desk-context.js'
+import type { ActionHooks } from './index.js'
 import { FxCommands } from '../commands/fx.js'
 import { GetDropdown } from '../choices/common.js'
 import { getIdLabelPair } from '../choices/utils.js'
@@ -28,20 +29,13 @@ export function fxSlotDropdown(): CompanionInputFieldDropdown<'fx'> {
 	)
 }
 
-/**
- * Build the FX actions.
- *
- * @param self Module instance; its connection sends commands, its state handler supplies the loaded FX models and its tap tempo keeps the tap times.
- * @returns The action definitions, keyed by {@link FxActionId}.
- * @throws If the instance has no state yet.
- *
- * Tap times live on the instance, so rebuilding the actions keeps a measurement going.
- */
-export function createFxActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions<FxActionSchemas> {
-	const send = self.connection!.sendCommand.bind(self.connection)
-	const state = self.stateHandler?.state
-	if (!state) throw new Error('State handler or state is not available')
-	const ensureLoaded = self.stateHandler!.ensureLoaded.bind(self.stateHandler)
+/** Tap times live in `hooks.tapTempo`, outside the definitions, so rebuilding the actions keeps a measurement going. */
+export function createFxActions(
+	desk: DeskContext,
+	hooks: Pick<ActionHooks, 'tapTempo'>,
+): CompanionActionDefinitions<FxActionSchemas> {
+	const send = desk.send
+	const ensureLoaded = desk.ensureLoaded
 
 	const actions: CompanionActionDefinitions<FxActionSchemas> = {
 		[FxActionId.TapTempo]: {
@@ -50,18 +44,18 @@ export function createFxActions(self: InstanceBaseExt<WingConfig>): CompanionAct
 			options: [fxSlotDropdown()],
 			callback: async (event) => {
 				const fx = ActionUtil.getNumberWithVariables(event, 'fx')
-				const average = self.tapTempo.tap(fx)
+				const average = hooks.tapTempo.tap(fx)
 				if (average === undefined) return
 
-				const model = StateUtil.getStringFromState(FxCommands.Model(fx), state)
+				const model = StateUtil.getStringFromState(FxCommands.Model(fx), desk.state)
 				if (model === undefined) {
 					ensureLoaded(FxCommands.Model(fx))
-					self.logger?.debug(`Tap tempo: model of FX ${fx} not known yet`)
+					desk.logger?.debug(`Tap tempo: model of FX ${fx} not known yet`)
 					return
 				}
 				const range = DELAY_TIME_RANGES.get(model)
 				if (!range) {
-					self.logger?.warn(`Tap tempo: FX ${fx} holds ${model}, which has no delay time`)
+					desk.logger?.warn(`Tap tempo: FX ${fx} holds ${model}, which has no delay time`)
 					return
 				}
 				const time = Math.min(range.max, Math.max(range.min, Math.round(average)))

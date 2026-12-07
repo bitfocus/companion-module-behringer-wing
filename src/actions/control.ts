@@ -1,7 +1,7 @@
 import type { CompanionActionDefinitions } from '@companion-module/base'
 import { Regex } from '@companion-module/base'
-import type { ActionSchema, InstanceBaseExt } from '../types.js'
-import type { WingConfig } from '../config.js'
+import type { ActionSchema } from '../types.js'
+import type { DeskContext } from '../desk-context.js'
 import { ControlCommands, Desk, Library, Lights } from '../commands/control.js'
 import { StateUtil } from '../state/index.js'
 import { getIdLabelPair } from '../choices/utils.js'
@@ -41,37 +41,32 @@ export type ControlActionSchemas = {
 	[OtherActionId.SetLightIntensities]: ActionSchema<LightIntensities & FadeOptions>
 }
 
-export function createControlActions(
-	self: InstanceBaseExt<WingConfig>,
-): CompanionActionDefinitions<ControlActionSchemas> {
-	const send = self.connection!.sendCommand.bind(self.connection)
-	const state = self.stateHandler?.state
-	if (!state) throw new Error('State handler or state is not available')
-	const ensureLoaded = self.stateHandler!.ensureLoaded.bind(self.stateHandler)
-	const subscriptions = self.feedbackHandler?.subscriptions
-	if (!subscriptions) throw new Error('Feedback handler or subscriptions are not available')
-	const model = self.model
+export function createControlActions(desk: DeskContext): CompanionActionDefinitions<ControlActionSchemas> {
+	const send = desk.send
+	const namedChoices = desk.state.namedChoices
+	const ensureLoaded = desk.ensureLoaded
+	const model = desk.model
 
 	const actions: CompanionActionDefinitions<ControlActionSchemas> = {
 		[OtherActionId.RecallSceneByName]: {
 			name: 'Recall Scene by Name',
 			description:
 				'ATTENTION: if you have the same scene name twice in your show, you will not be able to recall it by name! In this case, use the "Recall Scene by Number" action instead.',
-			options: [GetDropdown('Scene Name', 'sceneName', state.namedChoices.scenes)],
+			options: [GetDropdown('Scene Name', 'sceneName', namedChoices.scenes)],
 			callback: async (event) => {
 				const sceneName = ActionUtil.getStringWithVariables(event, 'sceneName')
-				const sceneId = state.sceneNameToIdMap.get(sceneName) ?? 0
+				const sceneId = desk.state.sceneNameToIdMap.get(sceneName) ?? 0
 				await send(Library.sceneSelectionIndex, sceneId)
 				await send(Library.action, 'GO')
 			},
 			subscribe: () => {
-				subscriptions.subscribePoll(Library.scenes)
+				desk.subscriptions.subscribePoll(Library.scenes)
 				ensureLoaded(Library.activeSceneIndex)
 				ensureLoaded(Library.node, '?')
 			},
 			optionsToMonitorForSubscribe: [],
 			unsubscribe: () => {
-				subscriptions.unsubscribePoll(Library.scenes)
+				desk.subscriptions.unsubscribePoll(Library.scenes)
 			},
 		},
 		[OtherActionId.RecallSceneByNumber]: {
@@ -90,7 +85,7 @@ export function createControlActions(
 			optionsToMonitorForSubscribe: [],
 			learn: () => {
 				const cmd = Library.activeSceneIndex
-				const sceneId = StateUtil.getNumberFromState(cmd, state)
+				const sceneId = StateUtil.getNumberFromState(cmd, desk.state)
 				return { sceneId: sceneId }
 			},
 		},
@@ -167,11 +162,11 @@ export function createControlActions(
 					[
 						{ id: 'current', label: 'Currently Selected Channel' },
 						{ id: 'off', label: 'Off' },
-						...state.namedChoices.channels,
-						...state.namedChoices.auxes,
-						...state.namedChoices.busses,
-						...state.namedChoices.mains,
-						...state.namedChoices.matrices,
+						...namedChoices.channels,
+						...namedChoices.auxes,
+						...namedChoices.busses,
+						...namedChoices.mains,
+						...namedChoices.matrices,
 					],
 					'current',
 				),
@@ -181,7 +176,7 @@ export function createControlActions(
 				const toggle = event.options.toggle
 				const channel = ActionUtil.getStringWithVariables(event, 'channel')
 				const channelIndex = ActionUtil.getStripIndexFromString(model, channel)
-				const currentSelectedIndex = StateUtil.getNumberFromState(cmd, state) ?? 0
+				const currentSelectedIndex = StateUtil.getNumberFromState(cmd, desk.state) ?? 0
 
 				/* explicitely use a string as argument. OSC Documentation:
 				 * -1: sof active
@@ -205,18 +200,18 @@ export function createControlActions(
 			description: 'Set Selected Channel Strip',
 			options: [
 				GetDropdown('Channel', 'channel', [
-					...state.namedChoices.channels,
-					...state.namedChoices.auxes,
-					...state.namedChoices.busses,
-					...state.namedChoices.mains,
-					...state.namedChoices.matrices,
+					...namedChoices.channels,
+					...namedChoices.auxes,
+					...namedChoices.busses,
+					...namedChoices.mains,
+					...namedChoices.matrices,
 				]),
 			],
 			callback: async (event) => {
 				const channel = ActionUtil.getStringWithVariables(event, 'channel')
 				const channelIndex = ActionUtil.getStripIndexFromString(model, channel)
 				if (channelIndex <= 0) {
-					self.logger?.warn(`Set Selected skipped: ${channel || 'no selection'} is not a strip`)
+					desk.logger?.warn(`Set Selected skipped: ${channel || 'no selection'} is not a strip`)
 					return
 				}
 				await send(Desk.selectedIndex, channelIndex)
@@ -351,7 +346,7 @@ export function createControlActions(
 						const intensity = parseFloat(value)
 						if (!isNaN(intensity)) {
 							const cmd = control.cmd
-							ActionUtil.runTransition(cmd, control.id, event, state, self.transitions, intensity, false)
+							ActionUtil.runTransition(cmd, control.id, event, desk.state, desk.transitions, intensity, false)
 						}
 					}
 				}

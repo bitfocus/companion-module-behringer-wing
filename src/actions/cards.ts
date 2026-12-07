@@ -1,7 +1,7 @@
 import type { CompanionActionDefinitions } from '@companion-module/base'
 import { CardsCommands as Commands, WLive } from '../commands/cards.js'
-import type { ActionSchema, InstanceBaseExt } from '../types.js'
-import type { WingConfig } from '../config.js'
+import type { ActionSchema } from '../types.js'
+import type { DeskContext } from '../desk-context.js'
 import {
 	getCardsLinkChoices,
 	getCardsAutoInChoices,
@@ -51,8 +51,8 @@ export type CardsActionSchemas = {
 	[CardsActionId.FormatCard]: ActionSchema<Card>
 }
 
-export function createCardsActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions<CardsActionSchemas> {
-	const send = self.connection!.sendCommand.bind(self.connection)
+export function createCardsActions(desk: DeskContext): CompanionActionDefinitions<CardsActionSchemas> {
+	const send = desk.send
 	const card = num<Partial<Card>>('card')
 	const cardField = () => GetDropdown('Card', 'card', getCardsChoices())
 

@@ -12,12 +12,12 @@ export interface DeskContext {
 	readonly state: WingState
 	readonly subscriptions: WingSubscriptions
 	readonly transitions: WingTransitions
-	send(path: string, value?: number | string, preferFloat?: boolean): Promise<void>
+	readonly send: (path: string, value?: number | string, preferFloat?: boolean) => Promise<void>
 	/** @returns the node data, or undefined when the console did not answer in time */
-	get(path: string): Promise<string | undefined>
+	readonly get: (path: string) => Promise<string | undefined>
 	/** @returns false when the console did not answer in time or the state was cleared meanwhile */
-	getAndWait(path: string): Promise<boolean>
-	ensureLoaded(path: string): void
+	readonly getAndWait: (path: string) => Promise<boolean>
+	readonly ensureLoaded: (path: string, arg?: string | number) => void
 }
 
 type DeskSource = Pick<
@@ -50,6 +50,6 @@ export function createDeskContext(source: DeskSource): DeskContext {
 		send: async (path, value, preferFloat) => source.connection?.sendCommand(path, value, preferFloat),
 		get: async (path) => source.stateHandler?.getNodeData(path),
 		getAndWait: async (path) => (await source.stateHandler?.getAndWait(path)) ?? false,
-		ensureLoaded: (path) => source.stateHandler?.ensureLoaded(path),
+		ensureLoaded: (path, arg) => source.stateHandler?.ensureLoaded(path, arg),
 	}
 }

@@ -3,8 +3,8 @@ import { createChannelActions, type ChannelActionSchemas } from '../actions/chan
 import { createConfigurationActions, type ConfigActionSchemas } from '../actions/config.js'
 import { createOscActions, type OscActionSchemas } from './osc.js'
 import { createBusActions, type BusActionSchemas } from './bus.js'
-import type { InstanceBaseExt } from '../types.js'
-import type { WingConfig } from '../config.js'
+import type { DeskContext } from '../desk-context.js'
+import type { TapTempo } from '../handlers/tap-tempo.js'
 import { createAuxActions, type AuxActionSchemas } from './auxes.js'
 import { createMainActions, type MainActionSchemas } from './main.js'
 import { createMatrixActions, type MatrixActionSchemas } from './matrix.js'
@@ -37,25 +37,30 @@ export type WingActionSchemas = CommonActionSchemas &
 	CopyActionSchemas &
 	RouteOutputsActionSchemas
 
-export function createActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions<WingActionSchemas> {
+export interface ActionHooks {
+	tapTempo: TapTempo
+	onStoredChange: () => void
+}
+
+export function createActions(desk: DeskContext, hooks: ActionHooks): CompanionActionDefinitions<WingActionSchemas> {
 	const actions: CompanionActionDefinitions<WingActionSchemas> = {
-		...createCommonActions(self),
-		...createOscActions(self),
-		...createChannelActions(self),
-		...createBusActions(self),
-		...createAuxActions(self),
-		...createMainActions(self),
-		...createMatrixActions(self),
-		...createUsbPlayerActions(self),
-		...createCardsActions(self),
-		...createConfigurationActions(self),
-		...createControlActions(self),
-		...createIoActions(self),
-		...createFxActions(self),
-		...createCopySourceNamesActions(self),
-		...createSourceSettingsActions(self),
-		...createCopyActions(self),
-		...createRouteOutputsActions(self),
+		...createCommonActions(desk, hooks),
+		...createOscActions(desk, hooks),
+		...createChannelActions(desk),
+		...createBusActions(desk),
+		...createAuxActions(desk),
+		...createMainActions(desk),
+		...createMatrixActions(desk),
+		...createUsbPlayerActions(desk),
+		...createCardsActions(desk),
+		...createConfigurationActions(desk),
+		...createControlActions(desk),
+		...createIoActions(desk),
+		...createFxActions(desk, hooks),
+		...createCopySourceNamesActions(desk),
+		...createSourceSettingsActions(desk),
+		...createCopyActions(desk),
+		...createRouteOutputsActions(desk),
 	}
 
 	return actions

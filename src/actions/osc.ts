@@ -4,13 +4,13 @@ import type {
 	CompanionInputFieldNumber,
 	JsonValue,
 } from '@companion-module/base'
-import type { ActionSchema, ActionSchemaWithResult, InstanceBaseExt } from '../types.js'
-import type { WingConfig } from '../config.js'
+import type { ActionSchema, ActionSchemaWithResult } from '../types.js'
+import type { DeskContext } from '../desk-context.js'
+import type { ActionHooks } from './index.js'
 import { fadeTo, getNumberWithVariables, getOscPath, getStringWithVariables, type WithOptions } from './utils.js'
 import { getTextField } from '../choices/common.js'
 import { FadeDurationChoice, type FadeOptions } from '../choices/fades.js'
 import { StateUtil } from '../state/index.js'
-import { FeedbackId } from '../feedbacks/utils.js'
 
 export enum OscActionId {
 	SendOsc = 'send-osc',
@@ -89,17 +89,19 @@ export type OscActionSchemas = {
 	[OscActionId.RestoreOscValue]: ActionSchema<OscPath & FadeOptions>
 }
 
-export function createOscActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions<OscActionSchemas> {
-	const send = self.connection!.sendCommand.bind(self.connection)
-	const stateHandler = self.stateHandler!
-	const transitions = self.transitions
-	const logger = self.logger
+export function createOscActions(
+	desk: DeskContext,
+	hooks: Pick<ActionHooks, 'onStoredChange'>,
+): CompanionActionDefinitions<OscActionSchemas> {
+	const send = desk.send
+	const transitions = desk.transitions
+	const logger = desk.logger
 
 	const pathField = getTextField('Path', 'path', '', 'A numeric console path, e.g. /ch/1/fdr. It must start with /.')
 	const subscription = {
 		subscribe: (event: WithOptions<Partial<OscPath>>) => {
 			const { path, warning } = getOscPath(event)
-			if (!warning) stateHandler.ensureLoaded(path)
+			if (!warning) desk.ensureLoaded(path)
 		},
 		optionsToMonitorForSubscribe: ['path' as const],
 	}
@@ -118,10 +120,10 @@ export function createOscActions(self: InstanceBaseExt<WingConfig>): CompanionAc
 
 	/** The number at `path`, asking the console first when none is stored. Never parses text. */
 	const numberAt = async (path: string): Promise<number | undefined> => {
-		const stored = StateUtil.getOscValue(path, stateHandler.state!).number
+		const stored = StateUtil.getOscValue(path, desk.state).number
 		if (stored !== undefined) return stored
-		await stateHandler.getAndWait(path)
-		return StateUtil.getOscValue(path, stateHandler.state!).number
+		await desk.getAndWait(path)
+		return StateUtil.getOscValue(path, desk.state).number
 	}
 	// A slower answer to an earlier Adjust must not replace the change a later one recorded.
 	const latestAdjust = new Map<string, symbol>()
@@ -179,10 +181,10 @@ export function createOscActions(self: InstanceBaseExt<WingConfig>): CompanionAc
 					logger?.warn(warning)
 					return null
 				}
-				if (!(await stateHandler.getAndWait(path))) {
+				if (!(await desk.getAndWait(path))) {
 					logger?.warn(`Read OSC Value: no answer for ${path}, returning the stored value`)
 				}
-				const value = StateUtil.getOscValue(path, stateHandler.state!)
+				const value = StateUtil.getOscValue(path, desk.state)
 				return value.number ?? value.text ?? null
 			},
 		},
@@ -195,7 +197,7 @@ export function createOscActions(self: InstanceBaseExt<WingConfig>): CompanionAc
 				...FadeDurationChoice(),
 			],
 			callback: withPath(async (path, event) => {
-				const state = stateHandler.state!
+				const state = desk.state
 				const from = StateUtil.getOscValue(path, state).number
 				fadeTo(path, event, state, transitions, from, getNumberWithVariables(event, 'value'), false)
 			}),
@@ -203,7 +205,7 @@ export function createOscActions(self: InstanceBaseExt<WingConfig>): CompanionAc
 			learn: async (event) => {
 				const { path, warning } = getOscPath(event)
 				if (warning) return undefined
-				const value = StateUtil.getOscValue(path, stateHandler.state!).number
+				const value = StateUtil.getOscValue(path, desk.state).number
 				return value === undefined ? undefined : { value }
 			},
 		},
@@ -215,13 +217,13 @@ export function createOscActions(self: InstanceBaseExt<WingConfig>): CompanionAc
 				const current = await numberAt(path)
 				if (current === undefined) return noNumber('Adjust OSC Value', path)
 				const target = current + getNumberWithVariables(event, 'delta')
-				const state = stateHandler.state!
+				const state = desk.state
 				const adjust = Symbol()
 				latestAdjust.set(path, adjust)
 				transitions.run(path, current, target, 0)
 				state.set(path, [{ type: 'f', value: target }])
 				// The console clamps to a range the module does not know for an arbitrary path.
-				await stateHandler.getAndWait(path)
+				await desk.getAndWait(path)
 				if (latestAdjust.get(path) !== adjust) return
 				latestAdjust.delete(path)
 				state.storeDelta(path, (StateUtil.getOscValue(path, state).number ?? target) - current)
@@ -235,7 +237,7 @@ export function createOscActions(self: InstanceBaseExt<WingConfig>): CompanionAc
 			callback: withPath(async (path, event) => {
 				const current = await numberAt(path)
 				if (current === undefined) return noNumber('Undo OSC Adjust', path)
-				const state = stateHandler.state!
+				const state = desk.state
 				const delta = state.restoreDelta(path)
 				if (delta !== 0) fadeTo(path, event, state, transitions, current, current - delta, false)
 			}),
@@ -248,8 +250,8 @@ export function createOscActions(self: InstanceBaseExt<WingConfig>): CompanionAc
 			callback: withPath(async (path) => {
 				const current = await numberAt(path)
 				if (current === undefined) return noNumber('Store OSC Value', path)
-				StateUtil.storeValueWithKey(path, stateHandler.state!, current)
-				self.checkFeedbacks(FeedbackId.ChangedSinceStored)
+				StateUtil.storeValueWithKey(path, desk.state, current)
+				hooks.onStoredChange()
 			}),
 			...subscription,
 		},
@@ -258,11 +260,11 @@ export function createOscActions(self: InstanceBaseExt<WingConfig>): CompanionAc
 			description: 'Restore the stored number at any console path, with an optional fade.',
 			options: [pathField, ...FadeDurationChoice()],
 			callback: withPath(async (path, event) => {
-				const state = stateHandler.state!
+				const state = desk.state
 				const stored = StateUtil.getValueFromKey(path, state)
 				if (stored === undefined) return logger?.warn(`Restore OSC Value skipped: nothing stored for ${path}`)
 				fadeTo(path, event, state, transitions, StateUtil.getOscValue(path, state).number, stored, false)
-				self.checkFeedbacks(FeedbackId.ChangedSinceStored)
+				hooks.onStoredChange()
 			}),
 			...subscription,
 		},

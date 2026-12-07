@@ -9,8 +9,7 @@ import type {
 	SomeCompanionActionInputField,
 	StringKeys,
 } from '@companion-module/base'
-import type { WingState } from '../state/index.js'
-import type { WingTransitions } from '../handlers/transitions.js'
+import type { DeskContext } from '../desk-context.js'
 import { StateUtil } from '../state/index.js'
 import { FadeDurationChoice, type FadeOptions } from '../choices/fades.js'
 import * as ActionUtil from './utils.js'
@@ -97,14 +96,6 @@ export function setter<O extends CompanionOptionValues>(send: SendCommand, s: Se
 	}
 }
 
-export interface FamilyContext {
-	state: WingState
-	transitions: WingTransitions
-	ensureLoaded: (path: string) => void
-	logger: ModuleLogger | undefined
-	onStoredChange?: () => void
-}
-
 /** Keeps a value within `min`..`max`, as the console does. */
 export const withinRange =
 	(min: number, max: number) =>
@@ -174,17 +165,30 @@ export interface NumericFamily<
  * Builds the Set / Store / Restore / Adjust / Undo actions for one numeric parameter.
  * Store keeps the current value for a later Restore; Adjust remembers the change it made for Undo.
  * Set, Restore, Adjust and Undo fade with the event's fade options and update state immediately.
- * Restore with nothing stored warns on `ctx.logger` and sends nothing.
+ * Restore with nothing stored warns on `desk.logger` and sends nothing.
  * The caller places the returned definitions under its own action ids.
  */
 export function numericFamily<
 	Target extends CompanionOptionValues,
 	Value extends CompanionOptionValues,
 	Amount extends CompanionOptionValues,
->(ctx: FamilyContext, f: NumericFamily<Target, Value, Amount>): NumericFamilyActions<Target, Value, Amount> {
-	const { state, transitions } = ctx
-	const run = (cmd: string, event: WithOptions<Partial<FadeOptions>>, value: number): void =>
-		ActionUtil.fadeTo(cmd, event, state, transitions, StateUtil.getNumberFromState(cmd, state), value, f.mapLinearToDb)
+>(
+	desk: DeskContext,
+	f: NumericFamily<Target, Value, Amount>,
+	onStoredChange?: () => void,
+): NumericFamilyActions<Target, Value, Amount> {
+	const run = (cmd: string, event: WithOptions<Partial<FadeOptions>>, value: number): void => {
+		const state = desk.state
+		ActionUtil.fadeTo(
+			cmd,
+			event,
+			state,
+			desk.transitions,
+			StateUtil.getNumberFromState(cmd, state),
+			value,
+			f.mapLinearToDb,
+		)
+	}
 
 	const withPath =
 		<O extends Partial<Target>>(fn: (cmd: string, event: CompanionActionInfo<O>) => void) =>
@@ -196,7 +200,7 @@ export function numericFamily<
 	const subscription = {
 		subscribe: (event: CompanionActionInfo<Partial<Target>>) => {
 			const cmd = f.path(event, false)
-			if (cmd !== undefined) ctx.ensureLoaded(cmd)
+			if (cmd !== undefined) desk.ensureLoaded(cmd)
 		},
 		optionsToMonitorForSubscribe: f.optionsToMonitorForSubscribe,
 	}
@@ -205,10 +209,10 @@ export function numericFamily<
 		...f.text.restore,
 		options: [...f.targetOptions, ...FadeDurationChoice()],
 		callback: withPath((cmd, event) => {
-			const stored = StateUtil.getValueFromKey(cmd, state)
-			if (stored === undefined) return ctx.logger?.warn(`${f.text.restore.name} skipped: nothing stored for ${cmd}`)
+			const stored = StateUtil.getValueFromKey(cmd, desk.state)
+			if (stored === undefined) return desk.logger?.warn(`${f.text.restore.name} skipped: nothing stored for ${cmd}`)
 			run(cmd, event, stored)
-			ctx.onStoredChange?.()
+			onStoredChange?.()
 		}),
 	}
 
@@ -228,7 +232,7 @@ export function numericFamily<
 				for (const cmd of setPaths(event, true)) run(cmd, event, value)
 			},
 			subscribe: (event) => {
-				for (const cmd of setPaths(event, false)) ctx.ensureLoaded(cmd)
+				for (const cmd of setPaths(event, false)) desk.ensureLoaded(cmd)
 			},
 			optionsToMonitorForSubscribe: f.optionsToMonitorForSubscribe,
 			...(f.learn && {
@@ -236,7 +240,7 @@ export function numericFamily<
 					const [cmd] = setPaths(event, false)
 					if (cmd === undefined) return undefined
 					// TypeScript gives an object with a computed key a string index, so it cannot see the value option.
-					return { [f.valueId]: StateUtil.getNumberFromState(cmd, state) } as Partial<SetOptions<Target, Value>>
+					return { [f.valueId]: StateUtil.getNumberFromState(cmd, desk.state) } as Partial<SetOptions<Target, Value>>
 				},
 			}),
 		},
@@ -244,8 +248,8 @@ export function numericFamily<
 			...f.text.store,
 			options: [...f.targetOptions],
 			callback: withPath((cmd) => {
-				StateUtil.storeValueForCommand(cmd, state)
-				ctx.onStoredChange?.()
+				StateUtil.storeValueForCommand(cmd, desk.state)
+				onStoredChange?.()
 			}),
 			...subscription,
 		},
@@ -254,6 +258,7 @@ export function numericFamily<
 			...f.text.delta,
 			options: [...f.targetOptions, ...f.deltaFields],
 			callback: withPath((cmd, event) => {
+				const state = desk.state
 				const current = StateUtil.getNumberFromState(cmd, state)
 				const delta = ActionUtil.getNumberWithVariables(event, f.deltaOptionId)
 				if (current === undefined) {
@@ -271,6 +276,7 @@ export function numericFamily<
 			...f.text.undo,
 			options: [...f.targetOptions, ...FadeDurationChoice()],
 			callback: withPath((cmd, event) => {
+				const state = desk.state
 				const current = StateUtil.getNumberFromState(cmd, state)
 				const delta = state.restoreDelta(cmd)
 				if (current !== undefined) run(cmd, event, f.clamp(current - delta))

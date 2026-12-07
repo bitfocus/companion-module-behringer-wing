@@ -1,6 +1,6 @@
 import type { CompanionActionDefinitions, DropdownChoice } from '@companion-module/base'
-import type { ActionSchema, InstanceBaseExt } from '../types.js'
-import type { WingConfig } from '../config.js'
+import type { ActionSchema } from '../types.js'
+import type { DeskContext } from '../desk-context.js'
 import { GetDropdown } from '../choices/common.js'
 import { getStringWithVariables } from './utils.js'
 import { parseStrip, sectionPath, type StripSection } from '../paths/index.js'
@@ -17,18 +17,17 @@ export type CopyActionSchemas = {
 	[CopyActions.CopyStripSettings]: ActionSchema<{ sections: string[]; src: string; dest: string[] }>
 }
 
-export function createCopyActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions<CopyActionSchemas> {
-	const send = self.connection!.sendCommand.bind(self.connection)
-	const stateHandler = self.stateHandler!
-	const state = stateHandler.state!
-	const logger = self.logger
+export function createCopyActions(desk: DeskContext): CompanionActionDefinitions<CopyActionSchemas> {
+	const send = desk.send
+	const logger = desk.logger
+	const namedChoices = desk.state.namedChoices
 
 	const strips = [
-		...state.namedChoices.channels,
-		...state.namedChoices.auxes,
-		...state.namedChoices.busses,
-		...state.namedChoices.matrices,
-		...state.namedChoices.mains,
+		...namedChoices.channels,
+		...namedChoices.auxes,
+		...namedChoices.busses,
+		...namedChoices.matrices,
+		...namedChoices.mains,
 	]
 
 	const actions: CompanionActionDefinitions<CopyActionSchemas> = {
@@ -71,7 +70,7 @@ export function createCopyActions(self: InstanceBaseExt<WingConfig>): CompanionA
 				const dumps = await Promise.all(
 					sections
 						.filter((section) => !lacking.includes(section))
-						.map(async (section) => ({ section, data: await stateHandler.getNodeData(sectionPath(src, section)!) })),
+						.map(async (section) => ({ section, data: await desk.get(sectionPath(src, section)!) })),
 				)
 				const missing = dumps.filter(({ data }) => data === undefined)
 				if (missing.length > 0) {
@@ -95,7 +94,7 @@ export function createCopyActions(self: InstanceBaseExt<WingConfig>): CompanionA
 						// A client's Set reaches the module only through `$` twins, which these leaves lack
 						for (const leaf of settings.split(',').map((entry) => entry.slice(0, entry.indexOf('=')))) {
 							const path = `${destNode}/${leaf}`
-							if (stateHandler.state?.get(path) !== undefined) stateHandler.ensureLoaded(path)
+							if (desk.state.get(path) !== undefined) desk.ensureLoaded(path)
 						}
 					}
 				}
