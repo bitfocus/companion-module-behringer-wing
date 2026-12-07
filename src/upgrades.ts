@@ -8,6 +8,7 @@ import {
 	type JsonValue,
 } from '@companion-module/base'
 import { consolePortDefault, type WingConfig } from './config.js'
+import { foldLegacyMainDest } from './sends/legacy.js'
 
 type OptionValue = ExpressionOrValue<JsonValue | undefined> | undefined
 
@@ -113,22 +114,6 @@ function upgradeLegacyVariableOptions(options: CompanionMigrationOptionValues, n
 }
 
 /**
- * Fold the legacy `mainDest` option into `dest`. Only plain Main sources used `mainDest`.
- * @returns true if the options changed
- */
-function foldLegacyMainDestOption(options: CompanionMigrationOptionValues): boolean {
-	if (!('mainDest' in options)) return false
-	const src = options.src
-	const isPlainMainSource =
-		src?.isExpression === false && typeof src.value === 'string' && src.value.startsWith('/main')
-	if (isPlainMainSource && options.mainDest !== undefined) {
-		options.dest = options.mainDest
-	}
-	delete options.mainDest
-	return true
-}
-
-/**
  * Turn a Set Channel EQ Parameter action into Set Channel EQ Model, which is all the old action ever sent.
  * @param options the old options; replaced in place by the channel and model, with Set Channel EQ Model's defaults
  * for values it cannot take
@@ -222,8 +207,8 @@ export const UpgradeScripts: CompanionStaticUpgradeScript<WingConfig>[] = [
 	((_context, props): CompanionStaticUpgradeResult<WingConfig, undefined> => {
 		return {
 			updatedConfig: null,
-			updatedActions: props.actions.filter((action) => foldLegacyMainDestOption(action.options)),
-			updatedFeedbacks: props.feedbacks.filter((feedback) => foldLegacyMainDestOption(feedback.options)),
+			updatedActions: props.actions.filter((action) => foldLegacyMainDest(action.options)),
+			updatedFeedbacks: props.feedbacks.filter((feedback) => foldLegacyMainDest(feedback.options)),
 		}
 	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
 	// Configurable console port (v3.0.0)

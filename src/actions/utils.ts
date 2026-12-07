@@ -5,19 +5,10 @@ import type { FadeOptions } from '../choices/fades.js'
 import type { ModelSpec } from '../models/types.js'
 import * as StateUtils from '../state/utils.js'
 import { ConfigurationCommands } from '../commands/config.js'
+import { optionToString } from '../options.js'
 
 export interface WithOptions<O extends CompanionOptionValues> {
 	readonly options: O
-}
-
-/**
- * Converts an option value to a string
- */
-export function optionToString(val: unknown): string {
-	if (typeof val === 'string') return val
-	if (typeof val === 'number' || typeof val === 'boolean') return val.toString()
-	if (val === undefined || val === null) return ''
-	return JSON.stringify(val)
 }
 
 export function getNumber<O extends CompanionOptionValues>(
@@ -81,17 +72,6 @@ export function getNumberWithVariables<O extends CompanionOptionValues>(
 	}
 	return res
 }
-
-export function GetSendSourceDestinationFieldsWithVariables(event: WithOptions<Partial<SendSourcesOptions>>): {
-	src: string
-	dest: string
-} {
-	return { src: getStringWithVariables(event, 'src'), dest: getStringWithVariables(event, 'dest') }
-}
-
-export type SendOptions = { src: string; dest: string }
-// An expression can give several sources as one comma-separated text.
-export type SendSourcesOptions = { src: string | string[]; dest: string }
 
 /**
  * Read a user-entered console path, with variables already resolved by Companion.

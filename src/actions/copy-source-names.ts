@@ -15,7 +15,8 @@ import {
 	GetNumberField,
 	getSourceGroupChoices,
 } from '../choices/common.js'
-import { getNumberWithVariables, getStringWithVariables, optionToString, type WithOptions } from './utils.js'
+import { getNumberWithVariables, getStringWithVariables, type WithOptions } from './utils.js'
+import { optionToString } from '../options.js'
 
 export enum CopySourceNamesActionId {
 	CopySourceNames = 'copy-source-names',

@@ -8,15 +8,15 @@ import {
 	GetMuteDropdown,
 	GetNumberField,
 	GetSendPanLinkDropdown,
-	GetSendSourceDestinationFields,
 	GetSendTapDropdown,
 } from '../choices/common.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import { getMonitorOptions } from '../choices/config.js'
 import * as ActionUtil from '../actions/utils.js'
-import type { SendOptions, WithOptions } from '../actions/utils.js'
+import type { WithOptions } from '../actions/utils.js'
 import { mainAssignSelPath, resolveSel, type SendLeaf, type StripParam } from '../paths/index.js'
-import { resolveSend, type SendTapPart } from '../sends/send.js'
+import { resolveSend, type SendOptions, type SendTapPart } from '../sends/send.js'
+import { getSendFields } from '../sends/fields.js'
 import { ConfigurationCommands } from '../commands/config.js'
 import { StateUtil } from '../state/index.js'
 import { createFeedback, FeedbackId, getFeedbackContext, stateMatchesNumberOption, type Resolved } from './utils.js'
@@ -148,14 +148,7 @@ export function createCommonFeedbacks(
 
 	const allChannelsAndDcas = [...allChannels, ...state.namedChoices.dcas]
 
-	const allSendSources = [
-		...state.namedChoices.channels,
-		...state.namedChoices.auxes,
-		...state.namedChoices.busses,
-		...state.namedChoices.mains,
-	]
-
-	const sendDestinations = [...state.namedChoices.busses, ...state.namedChoices.mains, ...state.namedChoices.matrices]
+	const sendFields = getSendFields(state.namedChoices)
 
 	// Warn once per feedback, not on every check
 	const loggedProcessWarnings = new Map<string, string>()
@@ -176,11 +169,6 @@ export function createCommonFeedbacks(
 	})
 
 	const mainAssignSources = [...state.namedChoices.channels, ...state.namedChoices.auxes, ...state.namedChoices.busses]
-
-	const sendPanTargets = [
-		GetDropdown('From', 'src', [...state.namedChoices.channels, ...state.namedChoices.auxes]),
-		GetDropdown('To', 'dest', [...state.namedChoices.busses, ...state.namedChoices.matrices]),
-	]
 
 	const faderLevelChoices = [
 		...allChannelsAndDcas,
@@ -234,10 +222,7 @@ export function createCommonFeedbacks(
 			type: 'boolean',
 			name: 'Send Mute',
 			description: "React to a change in a channel's send mute state",
-			options: [
-				...GetSendSourceDestinationFields(allSendSources, sendDestinations),
-				GetMuteDropdown('mute', 'Mute', false),
-			],
+			options: [...sendFields.single, GetMuteDropdown('mute', 'Mute', false)],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			...sendFeedback(
 				() => 'on',
@@ -268,7 +253,7 @@ export function createCommonFeedbacks(
 			type: 'boolean',
 			name: 'Send Level',
 			description: "React to a send's level compared to a level",
-			options: [...GetSendSourceDestinationFields(allSendSources, sendDestinations), ...levelComparisonOptions],
+			options: [...sendFields.single, ...levelComparisonOptions],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			...sendFeedback(
 				() => 'lvl',
@@ -290,7 +275,7 @@ export function createCommonFeedbacks(
 					disableAutoExpression: true,
 				},
 				{ ...GetDropdown('Selection', 'sel', faderLevelChoices), isVisibleExpression: `$(options:target) == 'fader'` },
-				...GetSendSourceDestinationFields(allSendSources, sendDestinations).map((field) => ({
+				...sendFields.single.map((field) => ({
 					...field,
 					isVisibleExpression: `$(options:target) == 'send'`,
 				})),
@@ -313,7 +298,7 @@ export function createCommonFeedbacks(
 			type: 'boolean',
 			name: 'Send Tap',
 			description: 'React to the point a send taps its signal from',
-			options: [...GetSendSourceDestinationFields(allSendSources, sendDestinations), GetSendTapDropdown()],
+			options: [...sendFields.single, GetSendTapDropdown()],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			...sendFeedback(
 				(event) => ({ tap: ActionUtil.getStringWithVariables(event, 'tap') }),
@@ -327,7 +312,7 @@ export function createCommonFeedbacks(
 			type: 'boolean',
 			name: 'Send Pan Link',
 			description: "React to a send's pan link",
-			options: [...sendPanTargets, GetSendPanLinkDropdown('link')],
+			options: [...sendFields.panSingle, GetSendPanLinkDropdown('link')],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
 			...sendFeedback<Partial<SendOptions & { link: string }>>(
 				() => 'plink',
@@ -339,7 +324,7 @@ export function createCommonFeedbacks(
 			name: 'Send Pre Always On',
 			description: "React to a send's pre always on switch",
 			options: [
-				...sendPanTargets,
+				...sendFields.panSingle,
 				GetDropdown('Pre Always On', 'pon', [getIdLabelPair('1', 'On'), getIdLabelPair('0', 'Off')]),
 			],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
