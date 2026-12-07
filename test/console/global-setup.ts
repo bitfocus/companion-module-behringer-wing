@@ -16,6 +16,8 @@ import {
 	unrestoredSnapshot,
 	type Snapshot,
 } from './snapshot.ts'
+import { drawsGuidedScreen } from './guided-mode.ts'
+import { openGuidedScreen } from './guided-screen.ts'
 import { updateVerificationDoc } from './verification-doc.ts'
 import { WingClient } from './wing-client.ts'
 
@@ -24,6 +26,8 @@ declare module 'vitest' {
 		wingHost: string
 		snapshotFile: string
 		resultsFile: string
+		/** The guided screen's port; 0 without the screen. */
+		guidedScreen: number
 	}
 }
 
@@ -62,6 +66,12 @@ export default async function setup(project: TestProject): Promise<() => Promise
 	project.provide('wingHost', host)
 	project.provide('snapshotFile', snapshotFile)
 	project.provide('resultsFile', resultsFile)
+	const screen = drawsGuidedScreen()
+		? await openGuidedScreen(
+				`Guided console checks on ${identity.name} (${identity.model}, ${identity.firmware}). Disable the WING connection in Companion.`,
+			)
+		: undefined
+	project.provide('guidedScreen', screen?.port ?? 0)
 
 	// Vitest exits on Ctrl-C before an async restore here could finish, so a separate process does it; the
 	// workers die with the signal, which leaves no module instance holding stale values.
@@ -80,6 +90,7 @@ export default async function setup(project: TestProject): Promise<() => Promise
 	return async () => {
 		process.off('SIGINT', onSignal)
 		process.off('SIGTERM', onSignal)
+		await screen?.stop()
 		// The cases add the leaves they change outside the Sandbox nodes to the file.
 		const outcome = await restoreSnapshot(client, loadSnapshot(snapshotFile), true)
 		await client.close()
