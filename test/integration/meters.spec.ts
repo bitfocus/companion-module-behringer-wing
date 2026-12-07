@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { InstanceStatus } from '@companion-module/base'
 import { startEmulator, type Emulator, type LogEntry } from '../../emulator/src/index.ts'
+import { METER_INTERVAL_MS } from '../../emulator/src/native-server.ts'
 import { startFakeHost, useIntegrationTimers, type FakeHost } from './fake-host.ts'
 import type { WingConfig } from '../../src/config.ts'
 
@@ -108,7 +109,8 @@ it('notices packets that stop on a live connection and asks again on a new one',
 	const mutedAt = Date.now()
 	await emu.meterFault('mute')
 	await fake.until(() => logged('meters:close', mutedAt) === 1)
-	expect(Date.now() - mutedAt).toBeGreaterThanOrEqual(3_000)
+	// The watchdog counts from the last packet, which can come up to one interval before the mute
+	expect(Date.now() - mutedAt).toBeGreaterThanOrEqual(3_000 - METER_INTERVAL_MS)
 	expect(fake.variables.ch1_meter_out_l).toBe(-90)
 	await fake.until(() => logged('meters:request', mutedAt) === 1)
 

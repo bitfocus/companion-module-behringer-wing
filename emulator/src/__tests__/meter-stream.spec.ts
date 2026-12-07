@@ -78,7 +78,7 @@ describe('meter stream', () => {
 		emulator.setMeter('ch', 3, { outputLeft: -6, gateLed: 1 })
 		const client = await subscribe(0x57494e47, [1, 3])
 
-		vi.advanceTimersByTime(20)
+		vi.advanceTimersByTime(50)
 		await client.received(1)
 
 		const packet = client.packets[0]
@@ -89,12 +89,12 @@ describe('meter stream', () => {
 		expect(packet.readInt16BE(4 + (11 + 6) * 2)).toBe(1)
 	})
 
-	test('sends 50 packets a second, with level changes in the next one', async () => {
+	test('sends 20 packets a second, with level changes in the next one', async () => {
 		const client = await subscribe(1, [1])
 
-		expect(await packetsIn(client, 1000)).toBe(50)
+		expect(await packetsIn(client, 1000)).toBe(20)
 		emulator.setMeter('ch', 1, -20)
-		await packetsIn(client, 20)
+		await packetsIn(client, 50)
 		expect(levels(client.packets[0])[0]).toBe(-20)
 	})
 
@@ -124,9 +124,9 @@ describe('meter stream', () => {
 		vi.advanceTimersByTime(4_000)
 		await renew(client, 1)
 
-		expect(await packetsIn(client, 4_900)).toBe(245)
+		expect(await packetsIn(client, 4_900)).toBe(98)
 		const expired = emulator.waitFor({ address: 'meters:expire' }, { newOnly: true })
-		expect(await packetsIn(client, 200)).toBeLessThan(10)
+		expect(await packetsIn(client, 200)).toBeLessThan(4)
 		await expired
 		expect(await packetsIn(client, 1_000)).toBe(0)
 		expect(emulator.status().meters).toEqual([])
@@ -139,7 +139,7 @@ describe('meter stream', () => {
 
 		expect(await packetsIn(client, 100)).toBe(0)
 		await sendLogged(client, meterBytes(0xd4, ...idBytes(1), 0xdc, 0xab, 0x00, 0xde), 'meters:request')
-		expect(await packetsIn(client, 100)).toBe(5)
+		expect(await packetsIn(client, 250)).toBe(5)
 	})
 
 	test('parses a request written one byte at a time', async () => {
@@ -156,7 +156,7 @@ describe('meter stream', () => {
 		}
 		await requested
 
-		await packetsIn(client, 20)
+		await packetsIn(client, 50)
 		expect(client.packets[0].readUInt32BE(0)).toBe(0xdf0000df)
 		expect(emulator.log.at(-1)?.args).toEqual([
 			{ type: 'i', value: 0xdf0000df },
@@ -168,7 +168,7 @@ describe('meter stream', () => {
 		const first = await subscribe(1, [1])
 		const second = await subscribe(2, [2, 3])
 
-		await packetsIn(first, 20)
+		await packetsIn(first, 50)
 		await second.received(1)
 		expect(second.packets[0].length).toBe(4 + 2 * 22)
 		expect(emulator.status().meters.map(({ id, meters }) => [id, meters])).toEqual([
@@ -180,7 +180,7 @@ describe('meter stream', () => {
 		await first.close()
 		clients.splice(clients.indexOf(first), 1)
 		await closed
-		expect(await packetsIn(second, 100)).toBe(5)
+		expect(await packetsIn(second, 250)).toBe(5)
 		expect(emulator.status().meters).toHaveLength(1)
 	})
 
@@ -204,7 +204,7 @@ describe('faults', () => {
 
 		expect(await packetsIn(client, 100)).toBe(0)
 		emulator.silence(false)
-		expect(await packetsIn(client, 100)).toBe(5)
+		expect(await packetsIn(client, 250)).toBe(5)
 	})
 
 	test('mute keeps the connection and stops the packets', async () => {
@@ -214,7 +214,7 @@ describe('faults', () => {
 		expect(await packetsIn(client, 100)).toBe(0)
 		await renew(client, 1)
 		await emulator.meterFault('none')
-		expect(await packetsIn(client, 100)).toBe(5)
+		expect(await packetsIn(client, 250)).toBe(5)
 	})
 
 	test('refuse closes connections and refuses new ones until lifted', async () => {
@@ -225,7 +225,7 @@ describe('faults', () => {
 		await expect(connectMeterClient(emulator.nativePort)).rejects.toThrow(/ECONNREFUSED/)
 		await emulator.meterFault('none')
 		const again = await subscribe(2, [1])
-		expect(await packetsIn(again, 100)).toBe(5)
+		expect(await packetsIn(again, 250)).toBe(5)
 	})
 
 	test('a restart closes connections and drops new ones until it ends', async () => {
@@ -239,6 +239,6 @@ describe('faults', () => {
 
 		vi.advanceTimersByTime(1_000)
 		const after = await subscribe(2, [1])
-		expect(await packetsIn(after, 100)).toBe(5)
+		expect(await packetsIn(after, 250)).toBe(5)
 	})
 })
