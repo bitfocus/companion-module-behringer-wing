@@ -97,6 +97,10 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 	private stop(): void {
 		this.debounceHandleMessages.cancel()
 		this.messages.clear()
+		// Node delivers the old socket's close after the new connection is set up
+		for (const handler of [this.connection, this.stateHandler, this.feedbackHandler, this.variableHandler]) {
+			handler?.removeAllListeners()
+		}
 		this.connection?.close()
 		this.stateHandler?.destroy()
 		this.feedbackHandler?.destroy()
