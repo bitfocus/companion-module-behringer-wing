@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, inject, it } from 'vitest'
 import type { WingConfig } from '../../src/config.ts'
 import { startConsoleModule, type ConsoleModule } from './console-module.ts'
+import { guidedScreen, joinGuidedScreen } from './guided-screen.ts'
 import { appendResult, type CaseResult, type Outcome } from './report.ts'
 import { isSet, narrowSandbox, widenSandbox } from './sandbox.ts'
 import { extendSnapshot, loadSnapshot, restoreSnapshot, type Snapshot } from './snapshot.ts'
@@ -90,6 +91,27 @@ const pause = async (ms: number): Promise<void> => new Promise((r) => setTimeout
 
 export { pause }
 
+const REASON_LENGTH = 90
+
+/** One line for the guided screen; the run report has the rest. */
+function summary(rows: readonly CaseResult[], restored: boolean): { outcome: Outcome; reason?: string } {
+	const failed = rows.find((r) => r.outcome === 'fail')
+	if (failed || !restored) {
+		const reason = failed
+			? [failed.path, failed.expected !== undefined && `want ${failed.expected}, got ${failed.actual}`, failed.note]
+					.filter(Boolean)
+					.join(': ')
+			: 'the Sandbox was not restored'
+		return {
+			outcome: 'fail',
+			reason: reason.length > REASON_LENGTH ? `${reason.slice(0, REASON_LENGTH - 1)}…` : reason,
+		}
+	}
+	const skipped = rows.find((r) => r.outcome === 'skip')
+	if (skipped && !rows.some((r) => r.outcome === 'pass')) return { outcome: 'skip', reason: skipped.note }
+	return { outcome: 'pass' }
+}
+
 /** A case whose restore leaves a path changed stops the rest of the run. */
 export function registerCases(cases: readonly ConsoleCase[]): void {
 	const tiers = selectedTiers()
@@ -99,7 +121,13 @@ export function registerCases(cases: readonly ConsoleCase[]): void {
 	let host: string
 	let stopRun: string | undefined
 
+	// With the guided screen up, the terminal shows only the screen; the run report keeps every line.
+	const say = (line: string): void => {
+		if (!guidedScreen()) console.log(line)
+	}
+
 	beforeAll(async () => {
+		await joinGuidedScreen(inject('guidedScreen'))
 		host = inject('wingHost')
 		snapshot = loadSnapshot(inject('snapshotFile'))
 		client = await WingClient.open(host)
@@ -126,7 +154,8 @@ export function registerCases(cases: readonly ConsoleCase[]): void {
 			c.name,
 			async () => {
 				if (stopRun) throw new Error(`Not run: ${stopRun}`)
-				console.log(`\n> ${c.name}`)
+				say(`\n> ${c.name}`)
+				guidedScreen()?.send({ kind: 'case', name: c.name })
 				const modules: ConsoleModule[] = []
 				const rows: CaseResult[] = []
 				const ctx: CaseContext = {
@@ -145,7 +174,7 @@ export function registerCases(cases: readonly ConsoleCase[]): void {
 					},
 					record: (r) => {
 						rows.push({ case: c.name, group: c.group, tier: c.tier, ...r })
-						console.log(
+						say(
 							`    ${r.outcome.toUpperCase().padEnd(4)} ${[r.path, r.expected && `want ${r.expected}`, r.actual && `got ${r.actual}`, r.note].filter(Boolean).join(' | ')}`,
 						)
 					},
@@ -191,7 +220,7 @@ export function registerCases(cases: readonly ConsoleCase[]): void {
 					}
 					narrowSandbox()
 					const restore = await restoreSnapshot(client, snapshot, false)
-					console.log(
+					say(
 						restore.ok
 							? `    restored (${restore.setsSent} sets)`
 							: `    NOT RESTORED: ${restore.unrestored.map((u) => u.path).join(', ')}`,
@@ -202,6 +231,7 @@ export function registerCases(cases: readonly ConsoleCase[]): void {
 						if (last) last.unrestored = restore.unrestored.map((u) => `${u.path} (want ${u.expected}, got ${u.actual})`)
 					}
 					for (const r of rows) appendResult(resultsFile(), r)
+					guidedScreen()?.send({ kind: 'done', name: c.name, ...summary(rows, restore.ok) })
 				}
 				if (error) throw error
 				if (stopRun) throw new Error(stopRun)
