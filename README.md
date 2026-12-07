@@ -46,6 +46,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - "Copy Source Names" action copies the names, colours, icons and tags of a range of input sources to other source groups
 - "Connection State" feedback shows whether the module is connected, and to a console of the configured model
 - "Copy Strip Settings" action copies the EQ, dynamics, gate and filter of a strip to strips of the same type
+- "Copy Selected Strip Settings" and "Paste Strip Settings to Selected" actions copy processing between strips picked on the console (#392)
 - The Emulator answers node data (`,s *` and `name=value` strings)
 - "Set Send Level", "Set Send Panorama", "Set Send Mute" and "Set Send Tap" take one or more sources. Existing buttons are upgraded (#372)
 - "Set Source Name", "Set Source Colour", "Set Source Icon" and "Set Source Tags" actions set one input source (#379)
