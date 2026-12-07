@@ -26,6 +26,15 @@ describe('EQ band actions', () => {
 			expect(h.fake.sent).toEqual([{ path, value }])
 		})
 
+		it.each([
+			['frequency', '/ch/40/eq/1f', 8030],
+			['gain', '/bus/16/eq/2g', 3],
+		])('sends a whole-number %s as a float', async (parameter, path, value) => {
+			const sel = path.slice(0, path.indexOf('/eq'))
+			await h.run(CommonActions.SetEqBand, { sel, band: path.at(-2), parameter, ...values, [parameter]: value })
+			expect(h.fake.osc.set).toHaveBeenCalledWith(path, value, { float: true })
+		})
+
 		it('skips bands 5 and 6 on a channel, which has only four, and warns', async () => {
 			await h.run(CommonActions.SetEqBand, { sel: '/ch/1', band: '5', parameter: 'gain', ...values })
 			expect(h.fake.sent).toEqual([])
@@ -48,6 +57,12 @@ describe('EQ band actions', () => {
 			h.fake.setDesk('/bus/1/eq/2g', -3)
 			await h.run(CommonActions.DeltaEqBand, { sel: '/bus/1', band: '2', parameter: 'gain', gain: 1.5 })
 			expect(h.fake.sent).toEqual([{ path: '/bus/1/eq/2g', value: -1.5 }])
+		})
+
+		it('sends a whole-number result as a float', async () => {
+			h.fake.setDesk('/bus/1/eq/2g', 0)
+			await h.run(CommonActions.DeltaEqBand, { sel: '/bus/1', band: '2', parameter: 'gain', gain: 3 })
+			expect(h.fake.osc.set).toHaveBeenCalledWith('/bus/1/eq/2g', 3, { float: true })
 		})
 
 		it('moves the frequency by octaves from the value the console reported', async () => {
