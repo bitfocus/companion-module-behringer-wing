@@ -2,8 +2,8 @@ import { afterAll, beforeAll, expect, inject, it } from 'vitest'
 import type { WingConfig } from '../../src/config.ts'
 import { startConsoleModule, type ConsoleModule } from './console-module.ts'
 import { appendResult, type CaseResult, type Outcome } from './report.ts'
-import { isSet } from './sandbox.ts'
-import { loadSnapshot, restoreSnapshot, type Snapshot } from './snapshot.ts'
+import { isSet, narrowSandbox, widenSandbox } from './sandbox.ts'
+import { extendSnapshot, loadSnapshot, restoreSnapshot, type Snapshot } from './snapshot.ts'
 import { numeric, text, WingClient, type OscArg, type Reply } from './wing-client.ts'
 
 export type Tier = 'safe' | 'disruptive' | 'never'
@@ -24,6 +24,8 @@ export interface ConsoleCase {
 	tier: Tier
 	group: CaseResult['group']
 	skip?: string
+	/** Leaves outside the Sandbox nodes that the case changes; they are snapshotted before it runs. */
+	sandbox?: readonly string[]
 	run(ctx: CaseContext): Promise<void>
 }
 
@@ -133,6 +135,10 @@ export function registerCases(cases: readonly ConsoleCase[]): void {
 			}
 			let error: Error | undefined
 			try {
+				if (c.sandbox) {
+					await extendSnapshot(client, snapshot, inject('snapshotFile'), c.sandbox)
+					widenSandbox(c.sandbox)
+				}
 				await c.run(ctx)
 			} catch (e) {
 				error = e instanceof Error ? e : new Error('The case threw a non-Error', { cause: e })
@@ -157,6 +163,7 @@ export function registerCases(cases: readonly ConsoleCase[]): void {
 					}
 					await m.stop().catch(() => undefined)
 				}
+				narrowSandbox()
 				const restore = await restoreSnapshot(client, snapshot, false)
 				console.log(
 					restore.ok

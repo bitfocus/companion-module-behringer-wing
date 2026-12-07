@@ -1,6 +1,7 @@
 import type { CompanionOptionValues, JsonValue } from '@companion-module/base'
 import inventory from './inventory.json' with { type: 'json' }
 import { pause, readBack, type CaseContext, type ConsoleCase, type Expectation, type Tier } from './harness.ts'
+import { DISRUPTIVE_PLANS, NEVER_SKIP } from './disruptive-plans.ts'
 import type { OscArg } from './wing-client.ts'
 
 interface InventoryAction {
@@ -37,6 +38,8 @@ export interface ActionPlan {
 	result?: (b: Baseline) => JsonValue
 	/** A returned text skips the case with that reason. */
 	precondition?: (ctx: CaseContext, b: Baseline) => Promise<string | undefined>
+	sandbox?: readonly string[]
+	tier?: Tier
 }
 
 const CH = '/ch/40'
@@ -613,8 +616,7 @@ export const ACTION_PLANS: Record<string, ActionPlan | ActionPlan[]> = {
 		{ action: 'matrix_direct_in_undo_delta_fader', options: { sel: MTX, ...fade } },
 		[{ action: 'matrix_direct_in_set_fader', options: { sel: MTX, level: -20, ...fade } }],
 	),
-	'set-repeat': { skip: 'sets /play/repeat, a USB player setting outside the Sandbox strips' },
-	'talkback-destination': { skip: 'sets /cfg/talk/A/B16, talkback configuration outside the Sandbox strips' },
+	...DISRUPTIVE_PLANS,
 }
 
 function GAIN_SKIP(): string {
@@ -651,7 +653,8 @@ function caseFromPlan(id: string, tier: Tier, plan: ActionPlan): ConsoleCase {
 		name,
 		tier,
 		group: 'action',
-		skip: plan.skip,
+		skip: tier === 'never' ? NEVER_SKIP : plan.skip,
+		sandbox: plan.sandbox,
 		run: async (ctx) => {
 			const b = baselineOf(ctx)
 			const reason = await plan.precondition?.(ctx, b)
@@ -710,7 +713,7 @@ export function actionCases(): ConsoleCase[] {
 	for (const [id, entry] of Object.entries(actions)) {
 		const tier = (entry.tier.replace('?', '') || 'never') as Tier
 		const plans = ACTION_PLANS[id] ?? inventoryPlan(entry, id)
-		for (const plan of Array.isArray(plans) ? plans : [plans]) cases.push(caseFromPlan(id, tier, plan))
+		for (const plan of Array.isArray(plans) ? plans : [plans]) cases.push(caseFromPlan(id, plan.tier ?? tier, plan))
 	}
 	return cases
 }

@@ -6,8 +6,19 @@ export const SANDBOX_EXTRA_LEAVES = ['/$ctl/$stat/selidx'] as const
 
 const NODE_REQUESTS = new Set(['*', '?', '#'])
 
+// A disruptive case names the leaves it changes beyond the Sandbox; they are open to sets only while it runs.
+const caseLeaves = new Set<string>()
+
+export function widenSandbox(leaves: readonly string[]): void {
+	for (const leaf of leaves) caseLeaves.add(leaf)
+}
+
+export function narrowSandbox(): void {
+	caseLeaves.clear()
+}
+
 export function isSandboxed(address: string): boolean {
-	if ((SANDBOX_EXTRA_LEAVES as readonly string[]).includes(address)) return true
+	if ((SANDBOX_EXTRA_LEAVES as readonly string[]).includes(address) || caseLeaves.has(address)) return true
 	return SANDBOX_NODES.some((node) => address === node || address.startsWith(`${node}/`))
 }
 
