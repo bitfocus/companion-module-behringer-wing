@@ -51,6 +51,8 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - "Set Source Name", "Set Source Colour", "Set Source Icon" and "Set Source Tags" actions set one input source (#379)
 - "Source Setup" presets name a whole input source group in one press, e.g. A1–A48 or Dante 1–Dante 64 (#379)
 - "Route Outputs" action patches a range of sources to one or more output groups, e.g. AES50 A 1–48 to USB 1–48 (#381)
+- Live meter variables hold the input and output levels of every channel, aux, bus, main and matrix, for Companion's gauge element (#186). They use one extra network connection to the console and can be turned off in the advanced options
+- "Meters" presets: a button per metered strip with its name and gauges for the left and right output level, for each strip type selected under "Meter Groups"
 
 ### Changed
 

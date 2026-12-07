@@ -23,7 +23,7 @@ yarn emulator [--model full|rack|compact] [--state <file>] [--host <ip>] [--port
 | `get <path>`                   | The value as the console's ascii text, plus the raw value                                                     |
 | `set <path> <value>`           | A change at the console surface, typed as ascii text (`-6.0`, `-oo`, `1`, an enum name)                       |
 | `ls [node]`                    | The children of a node, or the top level                                                                      |
-| `reset`                        | Every value back to the startup state                                                                         |
+| `reset`                        | Every value back to the startup state, meters silent and meter noise off                                      |
 | `save <file>`                  | The values that differ from the baseline, as a state file for `--state`                                       |
 | `log <glob>` / `log all`       | Live-print only matching addresses / everything, including `/?`, `/*S` and meter renewals                     |
 | `log show [n]`                 | Reprint the last n matching log entries (default 50)                                                          |

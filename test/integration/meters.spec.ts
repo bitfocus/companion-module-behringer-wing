@@ -1,0 +1,176 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { InstanceStatus } from '@companion-module/base'
+import { startEmulator, type Emulator, type LogEntry } from '../../emulator/src/index.ts'
+import { METER_INTERVAL_MS } from '../../emulator/src/native-server.ts'
+import { startFakeHost, useIntegrationTimers, type FakeHost } from './fake-host.ts'
+import type { WingConfig } from '../../src/config.ts'
+
+let emulator: Emulator | undefined
+let host: FakeHost | undefined
+/** The Emulator's meter log entries; its own log is a ring that the module's OSC startup burst overflows. */
+let meterLog: LogEntry[] = []
+
+async function start(
+	config: Partial<WingConfig> = { disableMeterVariables: false, meterGroups: ['meters-ch'] },
+): Promise<[Emulator, FakeHost]> {
+	useIntegrationTimers()
+	const emu = await startEmulator()
+	emulator = emu
+	meterLog = []
+	emu.onLog((entry) => {
+		if (entry.address.startsWith('meters:')) meterLog.push(entry)
+	})
+	const fake = await startFakeHost({ consolePort: emu.port, config: { meterPort: emu.nativePort, ...config } })
+	host = fake
+	await fake.until(() => fake.status.status === InstanceStatus.Ok)
+	return [emu, fake]
+}
+
+afterEach(async () => {
+	await host?.stop()
+	await emulator?.stop()
+	host = undefined
+	emulator = undefined
+	vi.useRealTimers()
+})
+
+const logged = (address: string, since = 0): number =>
+	meterLog.filter((entry) => entry.address === address && entry.time >= since).length
+
+/** OSC never left OK since the module first reached it. */
+const oscStayedOk = (fake: FakeHost): boolean => {
+	const first = fake.statusHistory.findIndex((s) => s.status === InstanceStatus.Ok)
+	return fake.statusHistory.slice(first).every((s) => s.status === InstanceStatus.Ok)
+}
+
+it('opens no meter connection and defines no meter variables while meter variables are off', async () => {
+	const [, fake] = await start({ disableMeterVariables: true })
+	await fake.advance(2_000)
+	expect(logged('meters:connect')).toBe(0)
+	expect(Object.keys(fake.variableDefinitions).filter((id) => id.includes('_meter_'))).toEqual([])
+})
+
+it('opens no meter connection with no meter group selected', async () => {
+	const [, fake] = await start({ disableMeterVariables: false, meterGroups: [] })
+	await fake.advance(2_000)
+	expect(logged('meters:connect')).toBe(0)
+	expect(Object.keys(fake.variableDefinitions).filter((id) => id.includes('_meter_'))).toEqual([])
+})
+
+it('meters every strip type with the default config', async () => {
+	const [emu, fake] = await start({ disableMeterVariables: undefined, meterGroups: undefined })
+	expect(fake.variableDefinitions.ch40_meter_out_l).toBeDefined()
+	expect(fake.variableDefinitions.mtx8_meter_out_r).toBeDefined()
+	emu.setMeter('mtx', 8, { outputRight: -6 })
+	await fake.until(() => fake.variables.mtx8_meter_out_r === -6)
+})
+
+it('shows a level set on the console in the channel meter variable, rounded', async () => {
+	const [emu, fake] = await start()
+	expect(fake.variableDefinitions.ch1_meter_out_l).toEqual({ name: 'Channel 1 Meter Output Left' })
+	emu.setMeter('ch', 1, { outputLeft: -12.3 })
+	await fake.until(() => fake.variables.ch1_meter_out_l === -12.5)
+	expect(fake.variables.ch1_meter_in_l).toBe(-90)
+})
+
+it('keeps the stream alive with a renewal about every 3 s', async () => {
+	const [emu, fake] = await start()
+	await fake.until(() => fake.variables.ch1_meter_out_l === -90)
+	const since = Date.now()
+	await fake.advance(30_000)
+	emu.setMeter('ch', 2, -6)
+	await fake.until(() => fake.variables.ch2_meter_out_r === -6)
+	expect(logged('meters:renew', since)).toBeGreaterThanOrEqual(9)
+	expect(logged('meters:renew', since)).toBeLessThanOrEqual(11)
+	expect(logged('meters:expire')).toBe(0)
+	expect(logged('meters:connect')).toBe(1)
+})
+
+it('floors the meters when the connection drops, reconnects and streams again while OSC stays OK', async () => {
+	const [emu, fake] = await start()
+	emu.setMeter('ch', 1, -10)
+	await fake.until(() => fake.variables.ch1_meter_out_l === -10)
+
+	const droppedAt = Date.now()
+	await emu.meterFault('refuse')
+	await emu.meterFault('none')
+	await fake.until(() => fake.variables.ch1_meter_out_l === -90)
+	await fake.until(() => logged('meters:connect', droppedAt) === 1)
+	expect(Date.now() - droppedAt).toBeLessThanOrEqual(1_200)
+	await fake.until(() => fake.variables.ch1_meter_out_l === -10)
+	expect(oscStayedOk(fake)).toBe(true)
+})
+
+it('notices packets that stop on a live connection and asks again on a new one', async () => {
+	const [emu, fake] = await start()
+	emu.setMeter('ch', 1, -10)
+	await fake.until(() => fake.variables.ch1_meter_out_l === -10)
+
+	const mutedAt = Date.now()
+	await emu.meterFault('mute')
+	await fake.until(() => logged('meters:close', mutedAt) === 1)
+	// The watchdog counts from the last packet, which can come up to one interval before the mute
+	expect(Date.now() - mutedAt).toBeGreaterThanOrEqual(3_000 - METER_INTERVAL_MS)
+	expect(fake.variables.ch1_meter_out_l).toBe(-90)
+	await fake.until(() => logged('meters:request', mutedAt) === 1)
+
+	await emu.meterFault('none')
+	await fake.until(() => fake.variables.ch1_meter_out_l === -10)
+	expect(oscStayedOk(fake)).toBe(true)
+})
+
+it('waits longer between retries while the console refuses meter connections, and OSC stays OK', async () => {
+	const [emu, fake] = await start()
+	emu.setMeter('ch', 1, -10)
+	await fake.until(() => fake.variables.ch1_meter_out_l === -10)
+
+	const refusedAt = Date.now()
+	await emu.meterFault('refuse')
+	// Retries at about 1, 3, 7 and 15 s; the next one waits 16 s
+	await fake.advance(20_000)
+	await emu.meterFault('none')
+	await fake.until(() => logged('meters:connect', refusedAt) === 1, { timeout: 15_000 })
+	const reconnectedAfter = Date.now() - refusedAt
+	expect(reconnectedAfter).toBeGreaterThan(25_000)
+	expect(reconnectedAfter).toBeLessThanOrEqual(32_000)
+	await fake.until(() => fake.variables.ch1_meter_out_l === -10)
+	expect(oscStayedOk(fake)).toBe(true)
+	expect(fake.logs.filter((l) => l.level === 'warn' && l.message.includes('Meters'))).toHaveLength(1)
+})
+
+it('closes the meter connection when the module stops and asks for nothing afterwards', async () => {
+	const [emu, fake] = await start()
+	await fake.until(() => fake.variables.ch1_meter_out_l === -90)
+	await fake.stop()
+	host = undefined
+	await vi.waitFor(() => expect(logged('meters:close')).toBe(1))
+	const stoppedAt = Date.now()
+	await vi.advanceTimersByTimeAsync(10_000)
+	expect(logged('meters:renew', stoppedAt) + logged('meters:request', stoppedAt)).toBe(0)
+	expect(logged('meters:connect')).toBe(1)
+	expect(emu.status().meters).toEqual([])
+})
+
+it('streams aux, bus, main and matrix meters into their variables from one request', async () => {
+	const [emu, fake] = await start({
+		disableMeterVariables: false,
+		meterGroups: ['meters-ch', 'meters-aux', 'meters-bus', 'meters-main', 'meters-mtx'],
+	})
+	emu.setMeter('aux', 8, { outputRight: -3 })
+	emu.setMeter('bus', 16, { inputLeft: -6 })
+	emu.setMeter('main', 4, { outputLeft: -9.2 })
+	emu.setMeter('mtx', 8, { inputRight: -12 })
+	await fake.until(
+		() =>
+			fake.variables.aux8_meter_out_r === -3 &&
+			fake.variables.bus16_meter_in_l === -6 &&
+			fake.variables.main4_meter_out_l === -9 &&
+			fake.variables.mtx8_meter_in_r === -12,
+	)
+	expect(fake.variables.aux8_meter_out_l).toBe(-90)
+	expect(fake.variables.bus15_meter_in_l).toBe(-90)
+	expect(fake.variables.main3_meter_out_l).toBe(-90)
+	expect(fake.variables.mtx7_meter_in_r).toBe(-90)
+	expect(fake.variableDefinitions.mtx8_meter_in_r).toEqual({ name: 'Matrix 8 Meter Input Right' })
+	expect(logged('meters:request')).toBe(1)
+})

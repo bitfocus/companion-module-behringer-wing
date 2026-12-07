@@ -5,7 +5,7 @@ import type osc from 'osc'
 import type { CompanionVariableDefinitions, CompanionVariableValues } from '@companion-module/base'
 import debounceFn, { type DebouncedFunction } from 'debounce-fn'
 import { createModuleLogger } from '@companion-module/base'
-import { AllVariableGroups, getAllVariables, variablesByPath, type TabledVariable } from '../variables/index.js'
+import { DefaultVariableGroups, getAllVariables, variablesByPath, type TabledVariable } from '../variables/index.js'
 import { match, resolve } from '../paths/index.js'
 import { IDENTITY_ADDRESSES, type ConsoleWire } from './console-session.js'
 
@@ -53,9 +53,9 @@ export class VariableHandler extends EventEmitter {
 	/**
 	 * Define the variables of the given groups, replacing all earlier definitions.
 	 * Emits 'create-variables' with the definitions. Later updates skip the variables of the groups left out.
-	 * @param groups variable groups to define, all by default
+	 * @param groups variable groups to define, by default those that are not opt-in
 	 */
-	setupVariables(groups: readonly string[] = AllVariableGroups): void {
+	setupVariables(groups: readonly string[] = DefaultVariableGroups): void {
 		logger.info('Setting up variables')
 		const vars = getAllVariables(this.model, groups)
 		this.variables = Object.fromEntries(vars.map((v) => [v.variableId, { name: v.name }]))

@@ -22,12 +22,12 @@ import {
 import { createNativeDecoder, encodeNative, METER_CHANNEL } from './native.ts'
 import { peerLabel, type Peer } from './transport.ts'
 
-/** The console stops a report this long after its last request or renewal. */
+/** WRP's value; a WING Compact on FW 3.1.1 kept sending for about 7 s. */
 export const METER_LIFETIME_MS = 5_000
-/** The console closes a connection that sends nothing for this long. */
+/** WRP's value; a WING Compact on FW 3.1.1 closed an idle connection after about 15 s. */
 export const NATIVE_IDLE_MS = 10_000
-/** About the console's meter rate. */
-export const METER_INTERVAL_MS = 20
+/** A WING Compact on FW 3.1.1 sends a meter packet every 50 ms. */
+export const METER_INTERVAL_MS = 50
 const MAX_CONNECTIONS = 16
 
 export interface MeterReport {

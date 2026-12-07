@@ -2,7 +2,14 @@ import type { SomeCompanionConfigField, CompanionVariableValues } from '@compani
 import { InstanceBase, InstanceStatus, Regex, createModuleLogger } from '@companion-module/base'
 import type { WingTypes } from './types.js'
 import type { WingConfig } from './config.js'
-import { GetConfigFields, consolePort, loadedVariableGroups } from './config.js'
+import {
+	GetConfigFields,
+	consolePort,
+	loadedVariableGroups,
+	meterKinds,
+	meterPort,
+	meterUpdateRateDefault,
+} from './config.js'
 import { createActions } from './actions/index.js'
 import { createFeedbacks } from './feedbacks/index.js'
 import { WingTransitions } from './handlers/transitions.js'
@@ -19,6 +26,9 @@ import { ConsoleSession, IDENTITY_ADDRESSES, type SessionStatus } from './handle
 import { StateHandler } from './handlers/state-handler.js'
 import { VariableHandler } from './handlers/variable-handler.js'
 import { OscForwarder } from './handlers/osc-forwarder.js'
+import { MeterHandler } from './handlers/meter-handler.js'
+import { buildMeterPlan } from './meters/plan.js'
+import { meterFloorValues } from './meters/protocol.js'
 import { UpgradeScripts } from './upgrades.js'
 
 export { UpgradeScripts }
@@ -37,6 +47,7 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 	tapTempo: TapTempo
 	connectionStatus: ConnectionStatus
 	oscForwarder: OscForwarder | undefined
+	meterHandler: MeterHandler | undefined
 	readonly desk: DeskContext = createDeskContext(this)
 	private readonly wire = createConsoleWire(this)
 	private readonly onNoDeviceDetected = (): void => {
@@ -71,6 +82,7 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 		this.setupVariableHandler()
 		this.transitions.setUpdateRate(config.fadeUpdateRate ?? 50)
 		this.setupOscForwarder()
+		this.setupMeterHandler()
 		this.updateActions()
 		this.updateFeedbacks()
 	}
@@ -81,14 +93,19 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 		this.oscForwarder?.close()
 		this.oscForwarder = undefined
 		this.variableHandler?.destroy()
+		this.meterHandler?.destroy()
+		this.meterHandler = undefined
 	}
 
 	async configUpdated(config: WingConfig): Promise<void> {
+		const meterKindsBefore = this.config ? meterKinds(this.config).join() : ''
 		this.config = config
 		this.model = getDeskModel(this.config.model)
 
 		this.stop()
 		this.start(config)
+		// Presets otherwise follow only console updates, so the Meters section would lag behind the config.
+		if (meterKinds(config).join() !== meterKindsBefore) this.updatePresets()
 	}
 
 	getConfigFields(): SomeCompanionConfigField[] {
@@ -101,6 +118,11 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 
 	updateFeedbacks(): void {
 		this.setFeedbackDefinitions(createFeedbacks(this.desk))
+	}
+
+	updatePresets(): void {
+		const [presetSections, presetDefinitions] = createPresets(this.desk, meterKinds(this.config))
+		this.setPresetDefinitions(presetSections, presetDefinitions)
 	}
 
 	private setupDeviceDetector(): void {
@@ -135,6 +157,8 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 					this.variableHandler?.processMessage(batch)
 				},
 				refetch: () => {
+					// An answering console is the earliest sign that a lost Meter Stream can connect again
+					this.meterHandler?.retryNow()
 					this.subscribeActions()
 					this.stateHandler?.requestUpdate()
 				},
@@ -145,15 +169,12 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 		this.session = session
 		this.connectionStatus.reset(this.model.id)
 
-		const ipPattern = Regex.IP.replace(/^\/|\/$/g, '')
-		const ipRegex = new RegExp(ipPattern)
-
-		if (!ipRegex.test(this.config.host ?? '')) {
+		if (!isValidHost(this.config.host)) {
 			this.updateStatus(InstanceStatus.BadConfig, 'No host configured')
 			return
 		}
 
-		session.open(this.config.host!, consolePort(this.config))
+		session.open(this.config.host, consolePort(this.config))
 	}
 
 	private showStatus(status: SessionStatus): void {
@@ -194,8 +215,7 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 		this.stateHandler.on('update', () => {
 			this.updateActions()
 			this.updateFeedbacks()
-			const [presetSections, presetDefinitions] = createPresets(this.desk)
-			this.setPresetDefinitions(presetSections, presetDefinitions)
+			this.updatePresets()
 			this.checkAllFeedbacks()
 		})
 	}
@@ -214,6 +234,25 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 		this.variableHandler?.setupVariables(loadedVariableGroups(this.config))
 	}
 
+	/** The Meter Stream runs apart from OSC, which works without it, and connects only while meters are requested. */
+	private setupMeterHandler(): void {
+		const plan = buildMeterPlan(meterKinds(this.config), this.model)
+		if (!isValidHost(this.config.host)) {
+			// Levels from an earlier config would otherwise stay frozen on the gauges.
+			this.setVariableValues(meterFloorValues(plan))
+			return
+		}
+		this.meterHandler = new MeterHandler({
+			host: this.config.host,
+			port: meterPort(this.config),
+			updateRate: this.config.meterUpdateRate ?? meterUpdateRateDefault,
+		})
+		this.meterHandler.on('update-variables', (updates: CompanionVariableValues) => {
+			this.setVariableValues(updates)
+		})
+		this.meterHandler.request('variables', plan.strips)
+	}
+
 	private setupOscForwarder(): void {
 		if (!this.oscForwarder) {
 			this.oscForwarder = new OscForwarder()
@@ -224,4 +263,10 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 			this.config.oscForwardingPort,
 		)
 	}
+}
+
+const ipRegex = new RegExp(Regex.IP.replace(/^\/|\/$/g, ''))
+
+function isValidHost(host: string | undefined): host is string {
+	return ipRegex.test(host ?? '')
 }
