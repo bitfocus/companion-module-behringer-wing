@@ -19,6 +19,7 @@ interface ConsoleConnection {
 	openedAt: number
 	bytes: Buffer
 	udpPort?: number
+	requested: boolean
 	closed: boolean
 }
 
@@ -62,7 +63,13 @@ async function startTestConsole(): Promise<TestConsole> {
 		},
 	}
 	const server = net.createServer((socket) => {
-		const connection: ConsoleConnection = { socket, openedAt: Date.now(), bytes: Buffer.alloc(0), closed: false }
+		const connection: ConsoleConnection = {
+			socket,
+			openedAt: Date.now(),
+			bytes: Buffer.alloc(0),
+			requested: false,
+			closed: false,
+		}
 		connections.push(connection)
 		socket.on('close', () => {
 			connection.closed = true
@@ -77,6 +84,8 @@ async function startTestConsole(): Promise<TestConsole> {
 			const unescaped = Buffer.from(connection.bytes.toString('hex').replaceAll('dfde', 'df'), 'hex')
 			const at = unescaped.indexOf(Buffer.from([0xdf, 0xd3, 0xd3]))
 			if (at >= 0 && unescaped.length >= at + 5) connection.udpPort = unescaped.readUInt16BE(at + 3)
+			const request = unescaped.indexOf(Buffer.from([0xdf, 0xd3, 0xd4]))
+			connection.requested = request >= 0 && unescaped.indexOf(Buffer.from([0xde, 0xdf, 0xd1]), request) >= 0
 		})
 	})
 	await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()))
@@ -97,12 +106,24 @@ async function advance(ms: number): Promise<void> {
 	await letTrafficThrough()
 }
 
-async function until(predicate: () => boolean, timeout = 5_000): Promise<void> {
-	for (let elapsed = 0; ; elapsed += STEP_MS) {
+async function until(predicate: () => boolean, timeout = 5_000, step = STEP_MS): Promise<void> {
+	for (let elapsed = 0; ; elapsed += step) {
 		await letTrafficThrough()
 		if (predicate()) return
 		if (elapsed >= timeout) throw new Error(`Condition not met within ${timeout} ms of fake time`)
-		await vi.advanceTimersByTimeAsync(STEP_MS)
+		await vi.advanceTimersByTimeAsync(step)
+	}
+}
+
+/**
+ * Waits in real time with fake time standing still, for socket work that needs no timer. A busy machine can take
+ * long enough to look up a host name or connect that `until` would run into the 3 s connect timeout.
+ */
+async function settle(predicate: () => boolean, timeout = 2_000): Promise<void> {
+	const end = performance.now() + timeout
+	while (!predicate()) {
+		if (performance.now() > end) throw new Error(`Condition not met within ${timeout} ms of real time`)
+		await new Promise<void>((resolve) => setImmediate(resolve))
 	}
 }
 
@@ -125,13 +146,16 @@ describe('MeterHandler', () => {
 		handler.request('variables', plan.strips)
 	}
 
-	const declared = (): boolean => testConsole.connections.at(-1)?.udpPort !== undefined
+	const declared = (): boolean => {
+		const newest = testConsole.connections.at(-1)
+		return newest?.udpPort !== undefined && newest.requested
+	}
 	const open = (): ConsoleConnection[] => testConsole.connections.filter((c) => !c.closed)
 
 	/** Starts the handler and waits for the stream to carry a first packet. */
 	async function streaming(): Promise<void> {
 		startHandler()
-		await until(declared)
+		await settle(declared)
 		await testConsole.send(levels(-20))
 		await until(() => latest().ch1_meter_in_l === -20)
 	}
@@ -150,14 +174,14 @@ describe('MeterHandler', () => {
 
 	it('declares its UDP port and requests the plan meters', async () => {
 		startHandler()
-		await until(declared)
+		await settle(declared)
 		const hex = testConsole.connections[0].bytes.toString('hex')
 		expect(hex).toContain(`dfd3d457494e47dcab00ab01dedfd1`)
 	})
 
 	it('sets the meter variables from a packet, rounded to 0.5 dB and floored at -90 dB', async () => {
 		startHandler()
-		await until(declared)
+		await settle(declared)
 		await testConsole.send([-6.2, -6.3, 0, -128, -1, -2, -3, -95])
 		await until(() => emits.length > 0)
 		expect(emits[0]).toEqual({
@@ -198,11 +222,12 @@ describe('MeterHandler', () => {
 
 		it('asks for the strips of every requester once, in strip order', async () => {
 			startHandler()
+			await settle(declared)
 			handler.request('feedbacks', [
 				{ kind: 'bus', index: 3 },
 				{ kind: 'ch', index: 2 },
 			])
-			await until(() => testConsole.connections.length === 2 && declared())
+			await settle(() => testConsole.connections.length === 2 && declared())
 			expect(testConsole.connections[0].closed).toBe(true)
 			expect(testConsole.connections[1].bytes.toString('hex')).toContain('dfd3d457494e47dcab00ab01ad02dedfd1')
 		})
@@ -229,7 +254,7 @@ describe('MeterHandler', () => {
 			await streaming()
 			handler.request('variables', [])
 			handler.request('variables', plan.strips)
-			await until(() => testConsole.connections.length === 2 && declared())
+			await settle(() => testConsole.connections.length === 2 && declared())
 			const count = emits.length
 			await testConsole.send(levels(-20))
 			await until(() => emits.length > count)
@@ -251,7 +276,7 @@ describe('MeterHandler', () => {
 	describe('drops a packet', () => {
 		it('with another report id', async () => {
 			startHandler()
-			await until(declared)
+			await settle(declared)
 			await testConsole.send(levels(-10), { id: METER_REPORT_ID + 1 })
 			await advance(200)
 			expect(emits).toEqual([])
@@ -259,7 +284,7 @@ describe('MeterHandler', () => {
 
 		it('shorter than the plan', async () => {
 			startHandler()
-			await until(declared)
+			await settle(declared)
 			await testConsole.send(levels(-10), { strips: 1 })
 			await advance(200)
 			expect(emits).toEqual([])
@@ -270,7 +295,7 @@ describe('MeterHandler', () => {
 			const from = await otherLocalAddress()
 			if (!from) return
 			startHandler()
-			await until(declared)
+			await settle(declared)
 			await testConsole.send(levels(-10), { from })
 			await advance(200)
 			await testConsole.send(levels(-10), { from })
@@ -283,7 +308,7 @@ describe('MeterHandler', () => {
 
 	it('accepts packets from the address the host name resolved to', async () => {
 		startHandler({ host: 'localhost' })
-		await until(declared)
+		await settle(declared)
 		await testConsole.send(levels(-10))
 		await until(() => latest().ch1_meter_in_l === -10)
 		expect(logger.warn).not.toHaveBeenCalled()
@@ -304,7 +329,7 @@ describe('MeterHandler', () => {
 	describe('rate cap', () => {
 		it('emits at most once per update interval, ending with the newest frame', async () => {
 			startHandler()
-			await until(declared)
+			await settle(declared)
 			for (let i = 0; i < 50; i++) {
 				await testConsole.send(levels(-60 + i))
 				await letTrafficThrough()
@@ -375,7 +400,8 @@ describe('MeterHandler', () => {
 		it('retries with gaps of 1, 2, 4 s and so on, capped at 30 s', async () => {
 			testConsole.refuse = true
 			startHandler()
-			await until(() => testConsole.connections.length === 8, 120_000)
+			// Coarse steps: 120 s of fake time in 10 ms steps outlasts the test timeout on a busy machine
+			await until(() => testConsole.connections.length === 8, 120_000, 100)
 			const gaps = testConsole.connections
 				.slice(1)
 				.map((c, i) => Math.round((c.openedAt - testConsole.connections[i].openedAt) / 1000))
@@ -397,8 +423,12 @@ describe('MeterHandler', () => {
 		})
 
 		it('gives up on a stream that stops sending after 3 s and asks again on a new connection', async () => {
-			await streaming()
+			startHandler()
+			await settle(declared)
+			// The packet arrives after this, so the watchdog cannot fire sooner than 3 s from here
 			const silentAt = Date.now()
+			await testConsole.send(levels(-20))
+			await until(() => latest().ch1_meter_in_l === -20)
 			await until(() => testConsole.connections[0].closed)
 			expect(Date.now() - silentAt).toBeGreaterThanOrEqual(3_000)
 			expect(Date.now() - silentAt).toBeLessThan(3_200)
@@ -410,7 +440,7 @@ describe('MeterHandler', () => {
 
 		it('times out a request that never gets a packet, sets the meters to the floor and warns it could not start', async () => {
 			startHandler()
-			await until(declared)
+			await settle(declared)
 			await advance(3_100)
 			expect(testConsole.connections[0].closed).toBe(true)
 			expect(latest()).toEqual(Object.fromEntries(plan.variableIds.map((id) => [id, -90])))
