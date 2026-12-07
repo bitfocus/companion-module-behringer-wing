@@ -161,7 +161,8 @@ export class ConsoleSession {
 		}
 		if (!preventLog) logger.debug(`Sending OSC command: ${cmd}${argument === undefined ? '' : ` ${argument}`}`)
 		port.send({ address: cmd, args: args })
-		port.send({ address: cmd, args: [] }) // a bit ugly, but needed to keep the desk state up to date in companion
+		// the console reports a client's own set on the `$` twin at most, never on the set path, so ask for the value it took
+		if (argument !== undefined) port.send({ address: cmd, args: [] })
 	}
 
 	private alive(recovered: boolean): void {

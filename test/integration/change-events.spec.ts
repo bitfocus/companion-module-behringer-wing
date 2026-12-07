@@ -48,7 +48,7 @@ it('change events keep arriving after 30 s because the module renews the Subscri
 
 	await host.until(() => muted.value === true)
 	expect(eventsToModule('/ch/1/mute')).toBe(1)
-	expect(emulator.log.filter((entry) => entry.address === '/*S').length).toBeGreaterThanOrEqual(4)
+	expect(emulator.log.filter((entry) => entry.address === '/*S').length).toBeGreaterThanOrEqual(3)
 })
 
 it('a DCA or mute group mute turns the Mute feedback on only when it includes them', async () => {
