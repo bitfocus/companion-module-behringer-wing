@@ -12,11 +12,27 @@ import { getStatusVariables } from './status.js'
 import { getTalkbackVariables } from './talkback.js'
 import { getUsbVariables } from './usb.js'
 import { getWliveVariables } from './wlive.js'
+import type { VariableFormat } from './format.js'
 
 export interface VariableDefinition {
 	variableId: string
 	name: string
 	path?: string
+	/** Set on the variables whose values the handler takes from `path` by lookup */
+	format?: VariableFormat
+}
+
+export type TabledVariable = { variableId: string; format: VariableFormat }
+
+export function variablesByPath(definitions: readonly VariableDefinition[]): Map<string, TabledVariable[]> {
+	const index = new Map<string, TabledVariable[]>()
+	for (const { variableId, path, format } of definitions) {
+		if (path === undefined || format === undefined) continue
+		const listed = index.get(path)
+		if (listed) listed.push({ variableId, format })
+		else index.set(path, [{ variableId, format }])
+	}
+	return index
 }
 
 type VariableSource = (model: ModelSpec) => VariableDefinition[]
