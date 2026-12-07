@@ -255,7 +255,7 @@ export function createCommonActions(desk: DeskContext): CompanionActionDefinitio
 		const { min, max } = EqBandRanges[target.parameter]
 		const clamped = Math.min(Math.max(value, min), max)
 		desk.state.set(target.cmd, [{ type: 'f', value: clamped }])
-		osc.set(target.cmd, clamped)
+		osc.set(target.cmd, clamped, { float: true })
 	}
 
 	const strips = [...allChannels, ...namedChoices.dcas]
