@@ -1,28 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import {
-	getInvalidSendWarning,
-	getNumberWithVariables,
-	getStringFromStripIndex,
-	getStripIndexFromString,
-} from '../utils.js'
+import { getNumberWithVariables, getStringFromStripIndex, getStripIndexFromString } from '../utils.js'
 import { actionEvent } from '../../__tests__/mock/instance.js'
 import { WingCompact } from '../../models/compact.js'
 import { WingFull } from '../../models/full.js'
 import { WingRack } from '../../models/rack.js'
-
-describe('getInvalidSendWarning', () => {
-	it('allows every send that does not start at a main', () => {
-		expect(getInvalidSendWarning('/ch/1', '/bus/1')).toBeUndefined()
-		expect(getInvalidSendWarning('/bus/1', '/main/1')).toBeUndefined()
-		expect(getInvalidSendWarning('/main/1', '/mtx/1')).toBeUndefined()
-	})
-
-	it('names both ends of a rejected main send', () => {
-		expect(getInvalidSendWarning('/main/2', '/bus/5')).toBe(
-			'Send Main 2 → Bus 5 skipped: Main sources can only send to Matrices',
-		)
-	})
-})
 
 describe('getNumberWithVariables', () => {
 	const read = (value: unknown, fallback?: number) =>

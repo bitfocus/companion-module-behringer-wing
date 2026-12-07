@@ -12,7 +12,6 @@ import {
 	resolveSel,
 	sendPath,
 	sendSelPath,
-	sendTapSelPath,
 	stripId,
 	stripPath,
 	type SendLeaf,
@@ -143,18 +142,6 @@ describe('table paths', () => {
 		['/main/1', '/mtx/1', 'pon'],
 	] as [string, string, SendLeaf][])('has no send %s to %s %s', (src, dest, leaf) => {
 		expect(sendSelPath(src, dest, leaf)).toBeUndefined()
-	})
-
-	it.each([
-		['/ch/1', '/bus/2', { path: '/ch/1/send/2/mode', kind: 'mode' }],
-		['/aux/1', '/mtx/3', { path: '/aux/1/send/MX3/mode', kind: 'mode' }],
-		['/ch/1', '/main/2', { path: '/ch/1/main/2/pre', kind: 'pre' }],
-		['/bus/1', '/bus/2', { path: '/bus/1/send/2/pre', kind: 'pre' }],
-		['/main/1', '/mtx/3', { path: '/main/1/send/MX3/pre', kind: 'pre' }],
-		['/main/1', '/bus/1', undefined],
-		['/dca/1', '/bus/1', undefined],
-	])('taps the send %s to %s at %o', (src, dest, tap) => {
-		expect(sendTapSelPath(src, dest)).toEqual(tap)
 	})
 
 	it('has four parametric EQ bands on channels and auxes and six elsewhere', () => {

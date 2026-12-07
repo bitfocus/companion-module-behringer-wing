@@ -63,6 +63,14 @@ describe('Send Tap feedback', () => {
 		expect(await fb.run({ src: '/bus/1', dest: '/mtx/2', tap: 'POST' })).toBe(false)
 	})
 
+	it('is false and warns for a Group tap on a send with only a pre switch', async () => {
+		fake.state.set('/bus/1/send/MX2/pre', [{ type: 'i', value: 0 }])
+		expect(await fb.run({ src: '/bus/1', dest: '/mtx/2', tap: 'GRP' })).toBe(false)
+		expect(fake.logger.warn).toHaveBeenCalledWith(
+			'Send Bus 1 → Matrix 2 skipped: it has no Group tap, only Pre or Post',
+		)
+	})
+
 	describe('with a Main source and a non-matrix destination', () => {
 		const invalid = { src: '/main/1', dest: '/bus/2', tap: 'PRE' }
 
@@ -75,9 +83,7 @@ describe('Send Tap feedback', () => {
 			await fb.run(invalid)
 			await fb.run(invalid)
 			expect(fake.logger.warn).toHaveBeenCalledTimes(1)
-			expect(fake.logger.warn).toHaveBeenCalledWith(
-				'Send Main 1 → Bus 2 skipped: Main sources can only send to Matrices',
-			)
+			expect(fake.logger.warn).toHaveBeenCalledWith('Send Main 1 → Bus 2 skipped: no such send')
 		})
 	})
 })

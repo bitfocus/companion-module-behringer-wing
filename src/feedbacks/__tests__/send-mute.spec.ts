@@ -76,9 +76,7 @@ describe('Send Mute feedback', () => {
 			await fb.run(invalid)
 			await fb.run(invalid)
 			expect(fake.logger.warn).toHaveBeenCalledTimes(1)
-			expect(fake.logger.warn).toHaveBeenCalledWith(
-				'Send Main 1 → Bus 2 skipped: Main sources can only send to Matrices',
-			)
+			expect(fake.logger.warn).toHaveBeenCalledWith('Send Main 1 → Bus 2 skipped: no such send')
 		})
 
 		it('warns again after the feedback was valid in between', async () => {
@@ -98,9 +96,7 @@ describe('Send Mute feedback', () => {
 			await fb.run(invalid)
 			await fb.run({ ...invalid, dest: '/main/2' }, invalid)
 			expect(fake.logger.warn).toHaveBeenCalledTimes(2)
-			expect(fake.logger.warn).toHaveBeenLastCalledWith(
-				'Send Main 1 → Main 2 skipped: Main sources can only send to Matrices',
-			)
+			expect(fake.logger.warn).toHaveBeenLastCalledWith('Send Main 1 → Main 2 skipped: no such send')
 		})
 
 		it('drops the old subscription when switching from a valid to an invalid destination', async () => {

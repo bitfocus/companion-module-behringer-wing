@@ -4,9 +4,9 @@ import { createFakeInstance, type FakeInstance } from '../../__tests__/mock/inst
 import { getFeedback } from './helpers.js'
 
 describe.each([
-	[FeedbackId.SendPanLink, 'plink', 'link', 'Send Pan Link'],
-	[FeedbackId.SendPreAlwaysOn, 'pon', 'pon', 'Send Pre Always On'],
-])('%s feedback', (id, leaf, option, label) => {
+	[FeedbackId.SendPanLink, 'plink', 'link', 'pan link'],
+	[FeedbackId.SendPreAlwaysOn, 'pon', 'pon', 'pre always on'],
+])('%s feedback', (id, leaf, option, name) => {
 	let fake: FakeInstance
 
 	beforeEach(() => {
@@ -40,7 +40,7 @@ describe.each([
 		await fb.run(invalid)
 		expect(fake.ensureLoaded).not.toHaveBeenCalled()
 		expect(fake.logger.warn).toHaveBeenCalledTimes(1)
-		expect(fake.logger.warn).toHaveBeenCalledWith(`${label} skipped: the send from Bus 1 to Main 2 has none`)
+		expect(fake.logger.warn).toHaveBeenCalledWith(`Send Bus 1 → Main 2 skipped: it has no ${name}`)
 	})
 })
 

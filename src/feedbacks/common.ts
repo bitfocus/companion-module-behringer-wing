@@ -1,4 +1,4 @@
-import type { CompanionFeedbackDefinitions, CompanionFeedbackInfo, StringKeys } from '@companion-module/base'
+import type { CompanionFeedbackDefinitions, CompanionFeedbackInfo } from '@companion-module/base'
 import { combineRgb } from '@companion-module/base'
 import type { FeedbackSchema, InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
@@ -15,7 +15,8 @@ import { getIdLabelPair } from '../choices/utils.js'
 import { getMonitorOptions } from '../choices/config.js'
 import * as ActionUtil from '../actions/utils.js'
 import type { SendOptions, WithOptions } from '../actions/utils.js'
-import { mainAssignSelPath, resolveSel, sendSelPath, sendTapSelPath, type StripParam } from '../paths/index.js'
+import { mainAssignSelPath, resolveSel, type SendLeaf, type StripParam } from '../paths/index.js'
+import { resolveSend, type SendTapPart } from '../sends/send.js'
 import { ConfigurationCommands } from '../commands/config.js'
 import { StateUtil } from '../state/index.js'
 import { createFeedback, FeedbackId, getFeedbackContext, stateMatchesNumberOption } from './utils.js'
@@ -161,18 +162,29 @@ export function createCommonFeedbacks(
 	const loggedProcessWarnings = new Map<string, string>()
 	const loggedMainAssignWarnings = new Map<string, string>()
 
-	// Also logs a missing send's warning, once per change
-	const isValidSend = (event: CompanionFeedbackInfo<Partial<SendOptions>>): boolean => {
-		const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
-		const warning = ActionUtil.getInvalidSendWarning(src, dest)
-		if (!warning) {
+	const resolveEventSend = (event: WithOptions<Partial<SendOptions>>, part: SendLeaf | SendTapPart) =>
+		resolveSend(ActionUtil.getStringWithVariables(event, 'src'), ActionUtil.getStringWithVariables(event, 'dest'), part)
+
+	/** A skipped send reads as false and warns once per change of the feedback's send. */
+	const sendFeedback = <O extends Partial<SendOptions>>(
+		part: (event: CompanionFeedbackInfo<O>) => SendLeaf | SendTapPart,
+		matches: (event: CompanionFeedbackInfo<O>, send: { path: string; value?: string | number }) => boolean,
+	) => ({
+		paths: (event: CompanionFeedbackInfo<O>): string[] => {
+			const send = resolveEventSend(event, part(event))
+			return 'path' in send ? [send.path] : []
+		},
+		callback: (event: CompanionFeedbackInfo<O>): boolean => {
+			const send = resolveEventSend(event, part(event))
+			if ('warning' in send) {
+				if (loggedSendWarnings.get(event.id) !== send.warning) self.logger?.warn(send.warning)
+				loggedSendWarnings.set(event.id, send.warning)
+				return false
+			}
 			loggedSendWarnings.delete(event.id)
-			return true
-		}
-		if (loggedSendWarnings.get(event.id) !== warning) self.logger?.warn(warning)
-		loggedSendWarnings.set(event.id, warning)
-		return false
-	}
+			return matches(event, send)
+		},
+	})
 
 	const mainAssignSources = [...state.namedChoices.channels, ...state.namedChoices.auxes, ...state.namedChoices.busses]
 
@@ -180,30 +192,6 @@ export function createCommonFeedbacks(
 		GetDropdown('From', 'src', [...state.namedChoices.channels, ...state.namedChoices.auxes]),
 		GetDropdown('To', 'dest', [...state.namedChoices.busses, ...state.namedChoices.matrices]),
 	]
-
-	/** A send without `leaf` reads as false and warns once per change of the feedback's send. */
-	const sendSwitchFeedback = <O extends Partial<SendOptions>>(
-		leaf: 'plink' | 'pon',
-		label: string,
-		option: StringKeys<O>,
-	) => ({
-		paths: (event: CompanionFeedbackInfo<O>): string[] => {
-			const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
-			const cmd = sendSelPath(src, dest, leaf)
-			return cmd ? [cmd] : []
-		},
-		callback: (event: CompanionFeedbackInfo<O>, [cmd]: string[]): boolean => {
-			if (cmd === undefined) {
-				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
-				const warning = `${label} skipped: the send from ${ActionUtil.describeSendNode(src)} to ${ActionUtil.describeSendNode(dest)} has none`
-				if (loggedSendWarnings.get(event.id) !== warning) self.logger?.warn(warning)
-				loggedSendWarnings.set(event.id, warning)
-				return false
-			}
-			loggedSendWarnings.delete(event.id)
-			return stateMatchesNumberOption(state, event, cmd, option)
-		},
-	})
 
 	const faderLevelChoices = [
 		...allChannelsAndDcas,
@@ -262,23 +250,18 @@ export function createCommonFeedbacks(
 				GetMuteDropdown('mute', 'Mute', false),
 			],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: (event) => {
-				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
-				if (ActionUtil.getInvalidSendWarning(src, dest)) return []
-				const cmd = sendSelPath(src, dest, 'on')
-				return cmd ? [cmd] : []
-			},
-			callback: (event, [cmd]) => {
-				if (!isValidSend(event)) return false
-				if (cmd === undefined) return false
-				let val = ActionUtil.getNumberWithVariables(event, 'mute')
-				// Mute states are inverted for sends
-				if (val != -1) {
-					val = val == 0 ? 1 : 0
-				}
-				const currentValue = StateUtil.getNumberFromState(cmd, state)
-				return typeof currentValue === 'number' && currentValue == val
-			},
+			...sendFeedback(
+				() => 'on',
+				(event, { path }) => {
+					let val = ActionUtil.getNumberWithVariables(event, 'mute')
+					// Mute states are inverted for sends
+					if (val != -1) {
+						val = val == 0 ? 1 : 0
+					}
+					const currentValue = StateUtil.getNumberFromState(path, state)
+					return typeof currentValue === 'number' && currentValue == val
+				},
+			),
 		}),
 		[FeedbackId.FaderLevel]: createFeedback(ctx, {
 			type: 'boolean',
@@ -298,16 +281,10 @@ export function createCommonFeedbacks(
 			description: "React to a send's level compared to a level",
 			options: [...GetSendSourceDestinationFields(allSendSources, sendDestinations), ...levelComparisonOptions],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: (event) => {
-				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
-				if (ActionUtil.getInvalidSendWarning(src, dest)) return []
-				const cmd = sendSelPath(src, dest, 'lvl')
-				return cmd ? [cmd] : []
-			},
-			callback: (event, [cmd]) => {
-				if (!isValidSend(event)) return false
-				return stateMatchesLevelOptions(event, cmd)
-			},
+			...sendFeedback(
+				() => 'lvl',
+				(event, { path }) => stateMatchesLevelOptions(event, path),
+			),
 		}),
 		[FeedbackId.FadeRunning]: createFeedback(ctx, {
 			type: 'boolean',
@@ -336,9 +313,8 @@ export function createCommonFeedbacks(
 				const target = ActionUtil.getStringWithVariables(event, 'target')
 				if (target === 'any') return self.transitions.isRunning()
 				if (target === 'send') {
-					const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
-					const cmd = sendSelPath(src, dest, 'lvl')
-					return cmd !== undefined && self.transitions.isRunning(cmd)
+					const send = resolveEventSend(event, 'lvl')
+					return 'path' in send && self.transitions.isRunning(send.path)
 				}
 				const cmd = getFaderLevelCommand(ActionUtil.getStringWithVariables(event, 'sel'))
 				return cmd !== undefined && self.transitions.isRunning(cmd)
@@ -350,20 +326,13 @@ export function createCommonFeedbacks(
 			description: 'React to the point a send taps its signal from',
 			options: [...GetSendSourceDestinationFields(allSendSources, sendDestinations), GetSendTapDropdown()],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: (event) => {
-				const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
-				if (ActionUtil.getInvalidSendWarning(src, dest)) return []
-				const tap = sendTapSelPath(src, dest)
-				return tap ? [tap.path] : []
-			},
-			callback: (event, [cmd]) => {
-				if (!isValidSend(event) || cmd === undefined) return false
-				const tap = ActionUtil.getStringWithVariables(event, 'tap')
-				if (cmd.endsWith('/mode')) return StateUtil.getStringFromState(cmd, state) === tap
-				const pre = StateUtil.getNumberFromState(cmd, state)
-				if (pre === undefined) return false
-				return tap === (pre ? 'PRE' : 'POST')
-			},
+			...sendFeedback(
+				(event) => ({ tap: ActionUtil.getStringWithVariables(event, 'tap') }),
+				(_event, { path, value }) =>
+					typeof value === 'string'
+						? StateUtil.getStringFromState(path, state) === value
+						: StateUtil.getNumberFromState(path, state) === value,
+			),
 		}),
 		[FeedbackId.SendPanLink]: createFeedback(ctx, {
 			type: 'boolean',
@@ -371,7 +340,10 @@ export function createCommonFeedbacks(
 			description: "React to a send's pan link",
 			options: [...sendPanTargets, GetSendPanLinkDropdown('link')],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
-			...sendSwitchFeedback<Partial<SendOptions & { link: string }>>('plink', 'Send Pan Link', 'link'),
+			...sendFeedback<Partial<SendOptions & { link: string }>>(
+				() => 'plink',
+				(event, { path }) => stateMatchesNumberOption(state, event, path, 'link'),
+			),
 		}),
 		[FeedbackId.SendPreAlwaysOn]: createFeedback(ctx, {
 			type: 'boolean',
@@ -382,7 +354,10 @@ export function createCommonFeedbacks(
 				GetDropdown('Pre Always On', 'pon', [getIdLabelPair('1', 'On'), getIdLabelPair('0', 'Off')]),
 			],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
-			...sendSwitchFeedback<Partial<SendOptions & { pon: string }>>('pon', 'Send Pre Always On', 'pon'),
+			...sendFeedback<Partial<SendOptions & { pon: string }>>(
+				() => 'pon',
+				(event, { path }) => stateMatchesNumberOption(state, event, path, 'pon'),
+			),
 		}),
 		[FeedbackId.Solo]: createFeedback(ctx, {
 			type: 'boolean',
