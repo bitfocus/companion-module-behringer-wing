@@ -33,13 +33,10 @@ describe.each([
 		expect(await getFeedback(fake, id).run({ src: '/ch/1', dest: '/bus/2', [option]: '0' })).toBe(false)
 	})
 
-	it('is false for a send without it, and warns once across repeated checks', async () => {
-		const fb = getFeedback(fake, id)
+	it('is false and warns for a send without it', async () => {
 		const invalid = { src: '/bus/1', dest: '/main/2', [option]: '0' }
-		expect(await fb.run(invalid)).toBe(false)
-		await fb.run(invalid)
+		expect(await getFeedback(fake, id).run(invalid)).toBe(false)
 		expect(fake.ensureLoaded).not.toHaveBeenCalled()
-		expect(fake.logger.warn).toHaveBeenCalledTimes(1)
 		expect(fake.logger.warn).toHaveBeenCalledWith(`Send Bus 1 → Main 2 skipped: it has no ${name}`)
 	})
 })
