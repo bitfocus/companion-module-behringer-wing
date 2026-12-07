@@ -122,6 +122,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - Feedbacks and actions show values changed while the console was unreachable (#391)
 - "Store Direct Input Level" and "Recall Direct Input Level" update the Changed Since Stored feedback (#391)
 - "Set EQ Band" and "Adjust EQ Band" reach the console with whole-number values, e.g. 8030 Hz (#407)
+- "Set Direct Input Mute" with Mute switches the matrix direct input off instead of on (#407)
 
 ### Known issues
 

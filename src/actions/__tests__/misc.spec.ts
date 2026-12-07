@@ -18,10 +18,12 @@ describe('Matrix direct input actions', () => {
 		expect(h.fake.sent).toEqual([{ path: '/mtx/2/dir/on', value: -1 }])
 	})
 
-	// The switch is an 'on' flag like a send's, but 'Mute' is sent as on=1 without inverting
-	it.fails('switches the direct input off when muting', async () => {
-		await h.run(MatrixActions.MatrixDirectInOn, { sel: '/mtx/2', mute: '1' })
-		expect(h.fake.sent).toEqual([{ path: '/mtx/2/dir/on', value: 0 }])
+	it.each([
+		['1', 0],
+		['0', 1],
+	])('sends mute %s as direct input on %i', async (mute, on) => {
+		await h.run(MatrixActions.MatrixDirectInOn, { sel: '/mtx/2', mute })
+		expect(h.fake.sent).toEqual([{ path: '/mtx/2/dir/on', value: on }])
 	})
 
 	it('sets, adjusts from -oo and restores the direct input level', async () => {
