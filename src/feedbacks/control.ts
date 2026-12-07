@@ -22,6 +22,7 @@ export function createControlFeedbacks(
 ): CompanionFeedbackDefinitions<ControlFeedbackSchemas> {
 	const ctx = getFeedbackContext(self)
 	const { state } = ctx
+	const model = self.model
 	const selectableStrips = [
 		...state.namedChoices.channels,
 		...state.namedChoices.auxes,
@@ -80,7 +81,7 @@ export function createControlFeedbacks(
 			paths: () => [Desk.sendsOnFader],
 			callback: (event, [cmd]) => {
 				const channel = ActionUtil.getStringWithVariables(event, 'channel')
-				const channelIndex = ActionUtil.getStripIndexFromString(channel)
+				const channelIndex = ActionUtil.getStripIndexFromString(model, channel)
 				const currentSelectedIndex = StateUtil.getNumberFromState(cmd, state)
 				return currentSelectedIndex === channelIndex
 			},
@@ -96,7 +97,7 @@ export function createControlFeedbacks(
 				const selected = state.get(cmd)?.[0]
 				if (!selected) return false
 				const channel = ActionUtil.getStringWithVariables(event, 'channel')
-				return ActionUtil.getStripIndexFromSelidx(selected) === ActionUtil.getStripIndexFromString(channel)
+				return ActionUtil.getStripIndexFromSelidx(selected) === ActionUtil.getStripIndexFromString(model, channel)
 			},
 		}),
 	}

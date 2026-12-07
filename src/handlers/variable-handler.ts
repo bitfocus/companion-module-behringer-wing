@@ -417,13 +417,13 @@ export class VariableHandler extends EventEmitter {
 				}
 				return [
 					{ name: 'sof_mode_index', value: index },
-					{ name: 'sof_mode_string', value: ActionUtil.getStringFromStripIndex(index) },
+					{ name: 'sof_mode_string', value: ActionUtil.getStringFromStripIndex(this.model, index) },
 				]
 			} else if (subcommand === 'selidx') {
 				const index = ActionUtil.getStripIndexFromSelidx(args)
 				return [
 					{ name: 'sel_index', value: index },
-					{ name: 'sel_string', value: ActionUtil.getStringFromStripIndex(index) },
+					{ name: 'sel_string', value: ActionUtil.getStringFromStripIndex(this.model, index) },
 				]
 			}
 			return
