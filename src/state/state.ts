@@ -270,8 +270,8 @@ export class WingSubscriptions {
 		}
 	}
 
-	public getPollPaths(): string[] {
-		return Array.from(this.pollData)
+	public getNeededPaths(): string[] {
+		return [...new Set([...this.data.keys(), ...this.pollData])]
 	}
 	public subscribePoll(path: string): void {
 		this.pollData.add(path)

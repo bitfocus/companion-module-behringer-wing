@@ -1,12 +1,12 @@
 import type { ModuleLogger } from '@companion-module/base'
 import type { ModelSpec } from '../models/types.js'
-import type { ConnectionHandler } from './connection-handler.js'
+import type { ConsoleSession } from './console-session.js'
 import { loadedVariableGroups, type WingConfig } from '../config.js'
 import { stripPath } from '../paths/index.js'
 import { getAllVariables, variablePaths } from '../variables/index.js'
 import { Library } from '../commands/control.js'
 
-type SendCommand = ConnectionHandler['sendCommand']
+type SendCommand = ConsoleSession['send']
 
 export type PrefetchConfig = Pick<
 	WingConfig,
