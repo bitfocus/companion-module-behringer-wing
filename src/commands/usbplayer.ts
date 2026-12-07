@@ -4,6 +4,10 @@ export const Player = {
 	activeFile: '/play/$actfile',
 	position: '/play/$pos',
 	totalTime: '/play/$total',
+	song: '/play/$song',
+	album: '/play/$album',
+	activePlaylist: '/play/$actlist',
+	activePlaylistIndex: '/play/$actidx',
 	repeat: '/play/repeat',
 } as const
 

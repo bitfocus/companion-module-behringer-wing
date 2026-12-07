@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createFakeInstance, type FakeInstance } from '../../__tests__/mock/instance.js'
 import type WingInstance from '../../index.js'
-import type { VariableGroup } from '../../variables/index.js'
+import { getAllVariables, type VariableGroup } from '../../variables/index.js'
 
 describe('variable prefetch on startup', () => {
 	let fake: FakeInstance
@@ -67,6 +67,16 @@ describe('variable prefetch on startup', () => {
 		} finally {
 			process.off('unhandledRejection', collect)
 		}
+	})
+
+	it('requests every path the loaded variables are read from, once each', async () => {
+		const paths = await prefetch(['channel-sends', 'aux-sends', 'bus-sends', 'main-sends'])
+		const defined = getAllVariables(fake.self.model, ['usb', 'wlive', 'show-control', 'talkback', 'gpio']).flatMap(
+			(v) => (v.path === undefined ? [] : [v.path].flat()),
+		)
+
+		expect(new Set(paths)).toEqual(new Set([...defined, '/$ctl/lib']))
+		expect(paths).toHaveLength(new Set(paths).size)
 	})
 
 	it('requests the groups not skipped', async () => {

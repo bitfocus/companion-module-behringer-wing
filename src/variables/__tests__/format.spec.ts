@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asIs, colorNumber, gain, level, mutedWhenOff, pan, toNumber } from '../format.js'
+import { asIs, colorNumber, duration, gain, level, mutedWhenOff, pan, toNumber } from '../format.js'
 
 describe('variable formatters', () => {
 	it.each([
@@ -44,5 +44,28 @@ describe('variable formatters', () => {
 	it('keeps names as text even when they look like numbers', () => {
 		expect(asIs('007')).toBe('007')
 		expect(asIs(1)).toBe(1)
+	})
+})
+
+describe('duration', () => {
+	it.each([
+		['ss', '3725'],
+		['mm:ss', '062:05'],
+		['hh:mm:ss', '01:02:05'],
+	] as const)('shows 3725 seconds as %s %s', (style, expected) => {
+		expect(duration('s', style)(3725)).toBe(expected)
+	})
+
+	it.each([
+		['ss', '61'],
+		['mm:ss', '001:01'],
+		['hh:mm:ss', '00:01:01'],
+	] as const)('shows 61500 milliseconds as %s %s, dropping the part second', (style, expected) => {
+		expect(duration('ms', style)(61500)).toBe(expected)
+	})
+
+	it('shows zero with every digit', () => {
+		expect(duration('s', 'mm:ss')(0)).toBe('000:00')
+		expect(duration('s', 'hh:mm:ss')(0)).toBe('00:00:00')
 	})
 })

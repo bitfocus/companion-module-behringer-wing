@@ -1,6 +1,7 @@
 import type { ModelSpec } from '../models/types.js'
 import type { VariableDefinition } from './index.js'
 import * as Commands from '../commands/index.js'
+import { asIs } from './format.js'
 
 export function getTalkbackVariables(model: ModelSpec): VariableDefinition[] {
 	const variables: VariableDefinition[] = []
@@ -15,6 +16,7 @@ export function getTalkbackVariables(model: ModelSpec): VariableDefinition[] {
 				variableId: `talkback_${lower}_bus${bus}_assign`,
 				name: `Talkback ${upper} to Bus ${bus} assign`,
 				path: Commands.Configuration.TalkbackBusAssign(upper, bus),
+				format: asIs,
 			})
 		}
 		for (let mtx = 1; mtx <= model.matrices; mtx++) {
@@ -22,6 +24,7 @@ export function getTalkbackVariables(model: ModelSpec): VariableDefinition[] {
 				variableId: `talkback_${lower}_mtx${mtx}_assign`,
 				name: `Talkback ${upper} to Matrix ${mtx} assign`,
 				path: Commands.Configuration.TalkbackMatrixAssign(upper, mtx),
+				format: asIs,
 			})
 		}
 		for (let main = 1; main <= model.mains; main++) {
@@ -29,6 +32,7 @@ export function getTalkbackVariables(model: ModelSpec): VariableDefinition[] {
 				variableId: `talkback_${lower}_main${main}_assign`,
 				name: `Talkback ${upper} to Main ${main} assign`,
 				path: Commands.Configuration.TalkbackMainAssign(upper, main),
+				format: asIs,
 			})
 		}
 	})
