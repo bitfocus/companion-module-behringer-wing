@@ -78,7 +78,7 @@ describe('ConsoleSession', () => {
 		it('renews the Subscription every 9 seconds by default', async () => {
 			port.sent.length = 0
 			await vi.advanceTimersByTimeAsync(9000)
-			expect(sentPaths().filter((p) => p === '/*S')).toHaveLength(2)
+			expect(sentPaths().filter((p) => p === '/*S')).toHaveLength(1)
 		})
 
 		it('reports no answer after 5 seconds of silence, once', async () => {
@@ -127,7 +127,7 @@ describe('ConsoleSession', () => {
 		port.emit('ready')
 		port.sent.length = 0
 		await vi.advanceTimersByTimeAsync(9000)
-		expect(sentPaths().filter((p) => p === '/*S')).toHaveLength(6)
+		expect(sentPaths().filter((p) => p === '/*S')).toHaveLength(3)
 	})
 
 	it('prefetches the variables on ready when enabled, and stops the prefetch on close', async () => {
@@ -204,7 +204,12 @@ describe('ConsoleSession', () => {
 			expect(port.sent[0]).toEqual({ address: '/ch/1/fdr', args: expected })
 		})
 
-		it('follows every command with a query, so the console reports the new value', async () => {
+		it('sends a query once', async () => {
+			await session.send('/ch/1/mute')
+			expect(port.sent).toEqual([{ address: '/ch/1/mute', args: [] }])
+		})
+
+		it('follows a set with a query, so the console reports the new value', async () => {
 			await session.send('/ch/1/mute', 1)
 			expect(port.sent).toEqual([
 				{ address: '/ch/1/mute', args: { type: 'i', value: 1 } },

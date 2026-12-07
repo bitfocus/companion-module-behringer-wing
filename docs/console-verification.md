@@ -1,6 +1,6 @@
 # Console verification
 
-This file records which actions and feedbacks have been checked on a real WING, and which have not. Last updated: 2026-12-05.
+This file records which actions and feedbacks have been checked on a real WING, and which have not. Last updated: 2026-12-07.
 
 ## What counts as verified
 
