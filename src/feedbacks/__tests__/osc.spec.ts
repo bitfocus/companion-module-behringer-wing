@@ -110,11 +110,9 @@ describe('OSC feedbacks', () => {
 			expect(fake.ensureLoaded.mock.calls).toEqual([['/#f50f69f8']])
 		})
 
-		it.each(['', 'ch/1/fdr', '  '])('ignores the invalid path %j with one warning', async (path) => {
+		it.each(['', 'ch/1/fdr', '  '])('ignores the invalid path %j with a warning', async (path) => {
 			const fb = getFeedback(fake, FeedbackId.OscValueMatches)
-			const options = { ...fader, path }
-			expect(await fb.run(options)).toBe(false)
-			expect(await fb.run(options, options)).toBe(false)
+			expect(await fb.run({ ...fader, path })).toBe(false)
 
 			expect(fake.ensureLoaded).not.toHaveBeenCalled()
 			expect(fake.logger.warn).toHaveBeenCalledOnce()

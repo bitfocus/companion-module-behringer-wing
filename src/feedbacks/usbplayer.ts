@@ -6,7 +6,7 @@ import { GetDropdown } from '../choices/common.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import * as ActionUtil from '../actions/utils.js'
 import { StateUtil } from '../state/index.js'
-import { createFeedback, FeedbackId, getFeedbackContext } from './utils.js'
+import { atPath, createFeedback, FeedbackId, getFeedbackContext } from './utils.js'
 import { Player, Recorder } from '../commands/usbplayer.js'
 
 export type UsbPlayerFeedbackSchemas = {
@@ -33,8 +33,8 @@ export function createUsbPlayerFeedbacks(
 				]),
 			],
 			defaultStyle: { bgcolor: combineRgb(255, 0, 0), color: combineRgb(255, 255, 255) },
-			paths: () => [Recorder.activeState],
-			callback: (event, [cmd]) =>
+			resolve: () => atPath(Recorder.activeState),
+			callback: (event, cmd) =>
 				StateUtil.getStringFromState(cmd, state) === ActionUtil.getStringWithVariables(event, 'state'),
 		}),
 		[FeedbackId.PlayerState]: createFeedback(ctx, {
@@ -49,8 +49,8 @@ export function createUsbPlayerFeedbacks(
 				]),
 			],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: () => [Player.activeState],
-			callback: (event, [cmd]) =>
+			resolve: () => atPath(Player.activeState),
+			callback: (event, cmd) =>
 				StateUtil.getStringFromState(cmd, state) === ActionUtil.getStringWithVariables(event, 'state'),
 		}),
 	}

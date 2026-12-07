@@ -7,7 +7,7 @@ import { getIdLabelPair } from '../choices/utils.js'
 import { StatusCommands } from '../commands/status.js'
 import * as ActionUtil from '../actions/utils.js'
 import { StateUtil } from '../state/index.js'
-import { createFeedback, FeedbackId, getFeedbackContext } from './utils.js'
+import { atPath, createFeedback, FeedbackId, getFeedbackContext } from './utils.js'
 import { IO } from '../commands/io.js'
 
 export type IoFeedbackSchemas = {
@@ -26,8 +26,8 @@ export function createIoFeedbacks(self: InstanceBaseExt<WingConfig>): CompanionF
 			description: 'React to the console-wide switch between the main and alt inputs.',
 			options: [GetDropdown('Selected', 'sel', [getIdLabelPair('0', 'Main'), getIdLabelPair('1', 'Alt')])],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: () => [IO.altSwitch],
-			callback: (event, [cmd]) => {
+			resolve: () => atPath(IO.altSwitch),
+			callback: (event, cmd) => {
 				const sel = ActionUtil.getStringWithVariables(event, 'sel')
 				const currentValue = StateUtil.getNumberFromState(cmd, state)
 				return typeof currentValue === 'number' && `${currentValue}` === sel
@@ -51,8 +51,8 @@ export function createIoFeedbacks(self: InstanceBaseExt<WingConfig>): CompanionF
 				]),
 			],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: (event) => [StatusCommands.AesStatus(ActionUtil.getStringWithVariables(event, 'aes'))],
-			callback: (event, [cmd]) => {
+			resolve: (event) => atPath(StatusCommands.AesStatus(ActionUtil.getStringWithVariables(event, 'aes'))),
+			callback: (event, cmd) => {
 				const status = ActionUtil.getStringWithVariables(event, 'status')
 				return StateUtil.getStringFromState(cmd, state) === status
 			},
