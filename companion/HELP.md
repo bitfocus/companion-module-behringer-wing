@@ -210,7 +210,9 @@ If you continue to experience issues, you can open an issue on the [GitHub repos
 | Control       | Set Light Intensities              | Set the intensities of console lights. (leave empty for no change)                               |
 | Control       | Set Selected                       | Set Selected Channel Strip                                                                       |
 | Control       | Set SOF                            | Set Sends on Fader                                                                               |
+| Copy          | Copy Selected Strip Settings       | Copy processing sections of the strip selected on the console.                                   |
 | Copy          | Copy Strip Settings                | Copy processing sections of a strip to strips of the same type.                                  |
+| Copy          | Paste Strip Settings to Selected   | Paste the copied processing sections to the strip selected on the console.                       |
 | FX            | FX Tap Tempo                       | Set the delay time of a delay FX by tapping the button in tempo                                  |
 | IO            | Copy Source Names                  | Copy the source settings of a range of input sources to other source groups.                     |
 | IO            | Route Outputs                      | Patch a range of sources to a range of outputs in one or more output groups.                     |
