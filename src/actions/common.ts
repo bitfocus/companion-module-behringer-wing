@@ -19,9 +19,9 @@ import {
 	GetSendPanLinkDropdown,
 } from '../choices/common.js'
 import { faderLevel, num, numericFamily, setter, str, stripParam, withinRange } from './factories.js'
-import { eqBandPath, parseStrip, resolveSel, sendSelPath, type SendLeaf, type StripParam } from '../paths/index.js'
-import { sendTapCommand } from './send-tap.js'
-import { eachPickedSend, sendLeafTarget } from './send-sources.js'
+import { eqBandPath, parseStrip, resolveSel, type SendLeaf, type StripParam } from '../paths/index.js'
+import { resolveSend } from '../sends/send.js'
+import { eachPickedSend } from './send-sources.js'
 import type { ActionSchema, InstanceBaseExt } from '../types.js'
 import type { WingConfig } from '../config.js'
 import * as ActionUtil from './utils.js'
@@ -196,19 +196,13 @@ export function createCommonActions(
 
 	const sendDestinations = [...state.namedChoices.busses, ...state.namedChoices.mains, ...state.namedChoices.matrices]
 
-	const skipInvalidSend = (src: string, dest: string): boolean => {
-		const warning = ActionUtil.getInvalidSendWarning(src, dest)
-		if (warning) logger?.warn(warning)
-		return warning !== undefined
-	}
-
 	const strip = <O extends CompanionOptionValues>(param: StripParam, optionId: NoInfer<StringKeys<O>>) =>
 		stripParam<O>(param, logger, optionId)
 
 	const pickedSendPaths =
 		(leaf: SendLeaf) =>
 		(event: WithOptions<Partial<SendSourcesOptions>>, log: boolean): string[] => {
-			const { commands, warning } = eachPickedSend(event, (src, dest) => sendLeafTarget(src, dest, leaf))
+			const { commands, warning } = eachPickedSend(event, (src, dest) => resolveSend(src, dest, leaf))
 			if (log && warning) logger?.warn(warning)
 			return commands.map(({ path }) => path)
 		}
@@ -217,9 +211,10 @@ export function createCommonActions(
 		(leaf: SendLeaf) =>
 		(event: WithOptions<Partial<SendSourcesOptions>>, log = true): string | undefined => {
 			const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
-			const cmd = sendSelPath(src, dest, leaf)
-			if (cmd === undefined && log) logger?.warn(`Nothing sent: no send ${leaf} from ${src} to ${dest}`)
-			return cmd
+			const send = resolveSend(src, dest, leaf)
+			if ('path' in send) return send.path
+			if (log) logger?.warn(send.warning)
+			return undefined
 		}
 
 	const setSendSwitch = async (
@@ -227,7 +222,7 @@ export function createCommonActions(
 		leaf: 'plink' | 'pon',
 		value: number,
 	): Promise<void> => {
-		const { commands, warning } = eachPickedSend(event, (src, dest) => sendLeafTarget(src, dest, leaf))
+		const { commands, warning } = eachPickedSend(event, (src, dest) => resolveSend(src, dest, leaf))
 		if (warning) logger?.warn(warning)
 		for (const { path } of commands) await send(path, value)
 	}
@@ -374,11 +369,7 @@ export function createCommonActions(
 		targetOptions: GetSendSourceDestinationFields(allSendSources, sendDestinations),
 		setTargetOptions: GetSendSourcesDestinationFields(allSendSources, sendDestinations),
 		optionsToMonitorForSubscribe: ['src', 'dest'],
-		path: (event, log) => {
-			const { src, dest } = ActionUtil.GetSendSourceDestinationFieldsWithVariables(event)
-			const invalid = log ? skipInvalidSend(src, dest) : ActionUtil.getInvalidSendWarning(src, dest) !== undefined
-			return invalid ? undefined : sendTarget('lvl')(event, log)
-		},
+		path: sendTarget('lvl'),
 		setPaths: pickedSendPaths('lvl'),
 		valueId: 'level',
 		setFields: GetFaderInputField('level'),
@@ -782,7 +773,7 @@ export function createCommonActions(
 			options: [...GetSendSourcesDestinationFields(allSendSources, sendDestinations), GetSendTapDropdown()],
 			callback: async (event) => {
 				const tap = ActionUtil.getStringWithVariables(event, 'tap')
-				const { commands, warning } = eachPickedSend(event, (src, dest) => sendTapCommand(src, dest, tap))
+				const { commands, warning } = eachPickedSend(event, (src, dest) => resolveSend(src, dest, { tap }))
 				if (warning) logger?.warn(warning)
 				for (const { path, value } of commands) await send(path, value)
 			},

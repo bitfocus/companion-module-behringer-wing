@@ -32,7 +32,7 @@ describe('Send actions', () => {
 			await h.run(CommonActions.SetSendFader, { src, dest, level: -6, ...instant })
 			expect(h.fake.sent).toEqual([])
 			expect(h.fake.logger.warn).toHaveBeenCalledTimes(1)
-			expect(h.fake.logger.warn.mock.calls[0][0]).toContain('Main sources can only send to Matrices')
+			expect(h.fake.logger.warn.mock.calls[0][0]).toContain('skipped: no such send')
 		})
 
 		it('does not request an invalid send from the desk when subscribed', async () => {
@@ -71,9 +71,7 @@ describe('Send actions', () => {
 		it('warns and sends nothing for a main to bus send', async () => {
 			await h.run(CommonActions.SetSendTap, { src: '/main/1', dest: '/bus/2', tap: 'PRE' })
 			expect(h.fake.sent).toEqual([])
-			expect(h.fake.logger.warn).toHaveBeenCalledWith(
-				'Send Main 1 → Bus 2 skipped: Main sources can only send to Matrices',
-			)
+			expect(h.fake.logger.warn).toHaveBeenCalledWith('Send Main 1 → Bus 2 skipped: no such send')
 		})
 	})
 
@@ -136,9 +134,7 @@ describe('Send actions', () => {
 			})
 			expect(h.fake.sent).toEqual([{ path: '/ch/1/send/1/lvl', value: -10 }])
 			expect(h.fake.logger.warn).toHaveBeenCalledTimes(1)
-			expect(h.fake.logger.warn).toHaveBeenCalledWith(
-				'Sends Main 1 → Bus 1, Main 2 → Bus 1 skipped: Main sources can only send to Matrices',
-			)
+			expect(h.fake.logger.warn).toHaveBeenCalledWith('Sends Main 1 → Bus 1, Main 2 → Bus 1 skipped: no such send')
 		})
 
 		it('names each reason for a skip in the one warning', async () => {
@@ -151,7 +147,7 @@ describe('Send actions', () => {
 			expect(h.fake.sent).toEqual([{ path: '/ch/1/send/3/pan', value: 0 }])
 			expect(h.fake.logger.warn).toHaveBeenCalledTimes(1)
 			expect(h.fake.logger.warn).toHaveBeenCalledWith(
-				'Send Bus 2 → Bus 3 skipped: it has no pan; Send Main 1 → Bus 3 skipped: Main sources can only send to Matrices',
+				'Send Bus 2 → Bus 3 skipped: it has no pan; Send Main 1 → Bus 3 skipped: no such send',
 			)
 		})
 
@@ -229,11 +225,22 @@ describe('Send actions', () => {
 				await h.run(id, { src: '/main/1', dest: '/bus/1', delta: 3, ...instant })
 				expect(h.fake.sent).toEqual([])
 				expect(h.fake.logger.warn).toHaveBeenCalledTimes(1)
+				expect(h.fake.logger.warn).toHaveBeenCalledWith('Send Main 1 → Bus 1 skipped: no such send')
 			},
 		)
 	})
 
 	describe('Send panorama', () => {
+		it.each([
+			['/ch/1', '/main/1', 'Send Channel 1 → Main 1 skipped: it has no pan'],
+			['/main/1', '/bus/1', 'Send Main 1 → Bus 1 skipped: no such send'],
+		])('adjusting %s → %s warns and sends nothing', async (src, dest, warning) => {
+			await h.run(CommonActions.DeltaSendPanorama, { src, dest, delta: 5, ...instant })
+			expect(h.fake.sent).toEqual([])
+			expect(h.fake.logger.warn).toHaveBeenCalledTimes(1)
+			expect(h.fake.logger.warn).toHaveBeenCalledWith(warning)
+		})
+
 		it('sets the panorama of a channel to bus send', async () => {
 			await h.run(CommonActions.SetSendPanorama, { src: '/ch/2', dest: '/bus/3', pan: -25, ...instant })
 			expect(h.fake.sent).toEqual([{ path: '/ch/2/send/3/pan', value: -25 }])

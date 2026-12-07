@@ -1,40 +1,12 @@
-import { parseStrip, sendSelPath, type SendLeaf } from '../paths/index.js'
-import {
-	describeSendNode,
-	getInvalidSendWarning,
-	getStringWithVariables,
-	optionToString,
-	type SendSourcesOptions,
-	type WithOptions,
-} from './utils.js'
+import { getStringWithVariables, optionToString, type SendSourcesOptions, type WithOptions } from './utils.js'
 
 export type SendCommand<T> = T | { warning: string }
-
-const LeafNames: Record<SendLeaf, string> = {
-	on: 'mute',
-	lvl: 'level',
-	pan: 'pan',
-	mode: 'mode',
-	pre: 'pre switch',
-	plink: 'pan link',
-	pon: 'pre always on',
-}
 
 /** An expression gives the sources as one comma-separated text. */
 export function getSendSources(event: WithOptions<Partial<SendSourcesOptions>>): string[] {
 	const raw = event.options.src
 	const sources = Array.isArray(raw) ? raw.map(optionToString) : optionToString(raw).split(',')
 	return [...new Set(sources.map((source) => source.trim()).filter((source) => source !== ''))]
-}
-
-export function sendLeafTarget(src: string, dest: string, leaf: SendLeaf): SendCommand<{ path: string }> {
-	const invalid = getInvalidSendWarning(src, dest)
-	if (invalid) return { warning: invalid }
-	const path = sendSelPath(src, dest, leaf)
-	if (path) return { path }
-	const send = `Send ${describeSendNode(src)} → ${describeSendNode(dest)}`
-	const exists = parseStrip(src) && parseStrip(dest) && sendSelPath(src, dest, 'on')
-	return { warning: exists ? `${send} skipped: it has no ${LeafNames[leaf]}` : `${send} skipped: no such send` }
 }
 
 export function combineSendWarnings(warnings: string[]): string | undefined {
