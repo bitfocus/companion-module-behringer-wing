@@ -30,7 +30,6 @@ const LIGHTS = [
 ].map((l) => `/$ctl/cfg/lights/${l}`)
 const WLIVE = '/cards/wlive'
 const SOF = '/$ctl/$stat/sof'
-const TAP_FX = 4
 
 const set = (
 	action: string,
@@ -177,15 +176,5 @@ export const DISRUPTIVE_PLANS: Record<string, ActionPlan | ActionPlan[]> = {
 		options: { sel: '1' },
 		value: true,
 	}),
-	// FX 4 holds ST-DL on the test console. Each press waits 250 ms for its subscribe gets and the case 200 ms after
-	// it, so the taps come 450 to 550 ms apart.
-	'fx-tap-tempo': {
-		steps: () => Array.from({ length: 4 }, () => ({ action: 'fx-tap-tempo', options: { fx: String(TAP_FX) } })),
-		expect: () => [{ path: `/fx/${TAP_FX}/time`, value: 500, tolerance: 60 }],
-		sandbox: [`/fx/${TAP_FX}/time`],
-		precondition: async (ctx) => {
-			const model = text(await ctx.client.get(`/fx/${TAP_FX}/mdl`))
-			return model === 'ST-DL' ? undefined : `FX ${TAP_FX} holds ${model}, not the ST-DL this case expects`
-		},
-	},
+	'fx-tap-tempo': { skip: 'the "FX Tap Tempo: <model>" checks load each delay model into FX 4 and tap it' },
 }

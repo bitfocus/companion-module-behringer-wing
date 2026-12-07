@@ -4,7 +4,7 @@ This file records which actions and feedbacks have been checked on a real WING, 
 
 ## What counts as verified
 
-A row is **Verified** when someone pressed the action through this module on a real console and saw the result: on the console, or read back over OSC. For a feedback, the feedback followed a change made on a real console, at the desk; when only the module's own actions changed the value, the feedback row is **Partly**. Unit tests, integration tests and checks against the WING Emulator do not count.
+A row is **Verified** when someone pressed the action through this module on a real console and saw the result: on the console, or read back over OSC. For a feedback, the feedback followed a change made on a real console by something other than the module: at the desk, by a second OSC client or over the native protocol; when only the module's own actions changed the value, the feedback row is **Partly**. Unit tests, integration tests and checks against the WING Emulator do not count.
 
 - **Verified**: a console check showed the expected result.
 - **Partly**: a console check confirmed part of it, for example the path or the value format with a plain OSC probe, but nobody pressed the action through the module.
@@ -19,7 +19,7 @@ A variant is an option choice that sends a different path or value: the strip ty
 
 After a check on a real console, set the Status, add the model to Tested consoles if it is missing, and raise Latest firmware if the console ran a newer one. Add a row if the variant is missing.
 
-The guided console run updates the feedback rows itself: `WING_HOST=<console address> yarn test:console:guided` prompts one change at a time in the terminal, such as "Mute Bus 16 on the console.", waits without a time limit until the module receives it, checks the feedback, its variable and the log, then prompts the undo and checks again. A row whose checks all passed becomes Verified, a row with a failed check a Known issue. `WING_ONLY=<part of a case name>` picks cases. To skip a case at the desk, create the file `.scratch/console-runs/guided-skip`. The run report in `.scratch/console-runs/` lists every check and the changed rows; review the diff of this file before committing it.
+The feedback console runs update the feedback rows themselves. `WING_HOST=<console address> WING_TIERS=disruptive yarn test:console` makes each change the runner can make itself, checks the feedback, its variable and the log, then undoes the change and checks again. The change comes from a second OSC client where the module hears it, such as a mute of Bus 16, and otherwise over the native protocol, as WING Edit makes it. `WING_TIERS=scene` adds the Active Scene case, which recalls another scene and back and so loses unsaved changes on the console. `WING_HOST=<console address> yarn test:console:guided` prompts a person for the rest, one change at a time, and waits without a time limit until the module receives it; to skip a case, create the file `.scratch/console-runs/guided-skip`. Disable the WING connection in Companion for both runs. A row whose checks all passed becomes Verified, a row with a failed check a Known issue; a run against the Emulator changes no row. `WING_ONLY=<part of a case name>` picks cases. The run report in `.scratch/console-runs/` lists every check and the changed rows; review the diff of this file before committing it.
 
 ## Actions
 

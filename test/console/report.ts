@@ -5,7 +5,7 @@ export type Outcome = 'pass' | 'fail' | 'skip' | 'info'
 
 export interface CaseResult {
 	case: string
-	group: 'action' | 'open-check' | 'guided'
+	group: 'action' | 'open-check' | 'feedback' | 'guided'
 	tier: string
 	action?: string
 	path?: string
