@@ -56,7 +56,7 @@ After a check on a real console, set the Status, add the model to Tested console
 | ------------------------------- | ------------------------------------ | ------------ | --------------- | --------------- |
 | Set Mute                        | Strip type not stated                | Verified     | Rack            | 3.1             |
 | Set Mute                        | Channel, mute/unmute                 | Not verified |                 |                 |
-| Set Mute                        | Channel, toggle                      | Partly       | Compact         | 3.1.1           |
+| Set Mute                        | Channel, toggle                      | Verified     | Compact         | 3.1.1           |
 | Set Mute                        | Aux, bus, matrix, main               | Not verified |                 |                 |
 | Set Mute                        | DCA                                  | Not verified |                 |                 |
 | Set Mute                        | Mute group                           | Known issue  | Compact         | unknown         |
@@ -125,6 +125,7 @@ After a check on a real console, set the Status, add the model to Tested console
 | Set Delay Mode                  | Bus, matrix, main                    | Not verified |                 |                 |
 | Set Gate On                     | On/off, toggle                       | Not verified |                 |                 |
 | Set EQ On                       | On/off, toggle                       | Not verified |                 |                 |
+| Copy Strip Settings             | Channel to channel, EQ and dynamics  | Verified     | Compact         | 3.1.1           |
 | Set Dynamics On                 | On/off, toggle                       | Not verified |                 |                 |
 | Set EQ Band                     | Channel or aux                       | Partly       | Compact         | 3.1.1           |
 | Set EQ Band                     | Bus, matrix, main                    | Partly       | Compact         | 3.1.1           |
