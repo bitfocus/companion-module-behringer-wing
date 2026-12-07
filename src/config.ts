@@ -16,6 +16,8 @@ export const variableUpdateRateDefault = 100
 export const consolePortDefault = 2223
 export const meterUpdateRateDefault = 100
 export const meterPortDefault = 2222
+export const variableRequestChunkSize = { default: 200, min: 100, max: 200 }
+export const variableRequestChunkWait = { default: 50, min: 20, max: 100 }
 
 export const DeskTypes = [
 	{ id: 'wing', label: 'Wing' },
@@ -232,9 +234,7 @@ export function GetConfigFields(config: Partial<WingConfig> | undefined): SomeCo
 			label: `Variable Request Chunk`,
 			tooltip: 'When are requested in chunks on startup, waiting between each chunk',
 			width: 6,
-			min: 200,
-			max: 2000,
-			default: 500,
+			...variableRequestChunkSize,
 			isVisibleExpression: `$(options:show-advanced-options) == true`,
 		},
 		{
@@ -243,9 +243,7 @@ export function GetConfigFields(config: Partial<WingConfig> | undefined): SomeCo
 			label: `Variable Request Wait Time (ms)`,
 			tooltip: 'When are requested in chunks on startup, waiting between each chunk',
 			width: 6,
-			min: 20,
-			max: 1000,
-			default: 100,
+			...variableRequestChunkWait,
 			isVisibleExpression: `$(options:show-advanced-options) == true`,
 		},
 		{

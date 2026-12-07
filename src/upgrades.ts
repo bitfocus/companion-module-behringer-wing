@@ -7,7 +7,7 @@ import {
 	type ExpressionOrValue,
 	type JsonValue,
 } from '@companion-module/base'
-import { consolePortDefault, type WingConfig } from './config.js'
+import { consolePortDefault, variableRequestChunkSize, variableRequestChunkWait, type WingConfig } from './config.js'
 import { foldLegacyMainDest } from './sends/legacy.js'
 
 type OptionValue = ExpressionOrValue<JsonValue | undefined> | undefined
@@ -299,5 +299,23 @@ export const UpgradeScripts: CompanionStaticUpgradeScript<WingConfig>[] = [
 				: { isExpression: false, value: sel?.value === '0' || sel?.value === 0 ? '1' : '0' }
 		}
 		return { updatedConfig: null, updatedActions, updatedFeedbacks }
+	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
+	// Saved startup request limits outside the ranges measured in #368 lost replies on Linux or took longer than 10 s (v3.0.0)
+	((_context, props): CompanionStaticUpgradeResult<WingConfig, undefined> => {
+		const config = props.config
+		const clamp = (value: number | undefined, range: { min: number; max: number }) =>
+			value === undefined ? undefined : Math.min(range.max, Math.max(range.min, value))
+		const chunkSize = clamp(config?.startupVariableRequestChunkSize, variableRequestChunkSize)
+		const chunkWait = clamp(config?.startupVariableRequestChunkWait, variableRequestChunkWait)
+		const changed =
+			config &&
+			(chunkSize !== config.startupVariableRequestChunkSize || chunkWait !== config.startupVariableRequestChunkWait)
+		return {
+			updatedConfig: changed
+				? { ...config, startupVariableRequestChunkSize: chunkSize, startupVariableRequestChunkWait: chunkWait }
+				: null,
+			updatedActions: [],
+			updatedFeedbacks: [],
+		}
 	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
 ]
