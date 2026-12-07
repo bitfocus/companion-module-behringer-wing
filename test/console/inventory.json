@@ -1,0 +1,1319 @@
+{
+	"source": ".scratch/live-run-tool/inventory.md (dry run on the Emulator, 2026-11)",
+	"actions": {
+		"set-main-connection": {
+			"name": "Set Channel/Aux Main Connection",
+			"tier": "safe",
+			"note": "Ch 40 input source; restorable",
+			"options": {
+				"channel": "/ch/40",
+				"group": "LCL",
+				"index": 24
+			},
+			"sets": ["/ch/40/in/conn/grp=LCL", "/ch/40/in/conn/in=24"]
+		},
+		"set-alt-connection": {
+			"name": "Set Channel/Aux Alt Connection",
+			"tier": "safe",
+			"options": {
+				"channel": "/ch/40",
+				"group": "LCL",
+				"index": 24
+			},
+			"sets": ["/ch/40/in/conn/altgrp=LCL", "/ch/40/in/conn/altin=24"]
+		},
+		"set-auto-source-switch": {
+			"name": "Set Channel/Aux Auto Source Switch",
+			"tier": "safe",
+			"options": {
+				"channel": "/ch/40",
+				"auto_source": "1"
+			},
+			"sets": ["/ch/40/in/set/srcauto=1"]
+		},
+		"set-main-alt": {
+			"name": "Set Channel/Aux Main/Alt",
+			"tier": "safe",
+			"options": {
+				"channel": "/ch/40",
+				"main_alt": "1"
+			},
+			"sets": ["/ch/40/in/set/altsrc=1"]
+		},
+		"set-scribble-light": {
+			"name": "Set Scribble Light",
+			"tier": "safe",
+			"options": {
+				"sel": "/ch/40",
+				"led": "0"
+			},
+			"sets": ["/ch/40/led=0"]
+		},
+		"set-scribble-light-color": {
+			"name": "Set Scribble Light Color",
+			"tier": "safe",
+			"options": {
+				"sel": "/ch/40",
+				"color": "2"
+			},
+			"sets": ["/ch/40/col=2"]
+		},
+		"set-name": {
+			"name": "Set Name",
+			"tier": "safe",
+			"options": {
+				"sel": "/ch/40",
+				"name": "LiveRun"
+			},
+			"sets": ["/ch/40/name=LiveRun"]
+		},
+		"set-icon": {
+			"name": "Set Channel Icon",
+			"tier": "safe",
+			"options": {
+				"sel": "/ch/40",
+				"icon": "1"
+			},
+			"sets": ["/ch/40/icon=1"]
+		},
+		"set-gain": {
+			"name": "Set Gain",
+			"tier": "safe",
+			"note": "precondition: `$g` exists only while the strip has a local preamp source (absent for Ch 40 in the schema); gain on a live source can be loud?",
+			"options": {
+				"sel": "/ch/40",
+				"gain": 17,
+				"fadeDuration": 0
+			},
+			"sets": ["/ch/40/in/set/$g=17 [unknown]"]
+		},
+		"store-gain": {
+			"name": "Store Gain",
+			"tier": "safe",
+			"note": "same precondition as Set Gain",
+			"options": {
+				"sel": "/ch/40"
+			},
+			"sets": []
+		},
+		"restore-gain": {
+			"name": "Restore Gain",
+			"tier": "safe",
+			"note": "same precondition",
+			"options": {
+				"sel": "/ch/40",
+				"fadeDuration": 0
+			},
+			"sets": ["/ch/40/in/set/$g=17 [unknown]"]
+		},
+		"delta-gain": {
+			"name": "Adjust Gain",
+			"tier": "safe",
+			"note": "same precondition",
+			"options": {
+				"sel": "/ch/40",
+				"gain": 18,
+				"fadeDuration": 0
+			},
+			"sets": ["/ch/40/in/set/$g=35 [unknown]"]
+		},
+		"undo-delta-gain": {
+			"name": "Undo Gain Adjust",
+			"tier": "safe",
+			"note": "same precondition",
+			"options": {
+				"sel": "/ch/40",
+				"fadeDuration": 0
+			},
+			"sets": ["/ch/40/in/set/$g=17 [unknown]"]
+		},
+		"set-mute": {
+			"name": "Set Mute",
+			"tier": "safe",
+			"options": {
+				"sel": "/ch/40",
+				"mute": "1"
+			},
+			"sets": ["/ch/40/mute=1"]
+		},
+		"set-fader": {
+			"name": "Set Level",
+			"tier": "safe",
+			"options": {
+				"sel": "/ch/40",
+				"level": 3.7,
+				"fadeDuration": 0
+			},
+			"sets": ["/ch/40/fdr=3.700000047683716"]
+		},
+		"store-fader": {
+			"name": "Store Level",
+			"tier": "safe",
+			"options": {
+				"sel": "/ch/40"
+			},
+			"sets": []
+		},
+		"restore-fader": {
+			"name": "Restore Level",
+			"tier": "safe",
+			"options": {
+				"sel": "/ch/40",
+				"fadeDuration": 0
+			},
+			"sets": ["/ch/40/fdr=3.700000047683716"]
+		},
+		"fader-delta": {
+			"name": "Adjust Fader Level",
+			"tier": "safe",
+			"options": {
+				"sel": "/ch/40",
+				"delta": 57,
+				"fadeDuration": 0
+			},
+			"sets": ["/ch/40/fdr=60.70000076293945 [clamped]"]
+		},
+		"undo-fader-delta": {
+			"name": "Undo Level Adjust",
+			"tier": "safe",
+			"options": {
+				"sel": "/ch/40",
+				"fadeDuration": 0
+			},
+			"sets": ["/ch/40/fdr=-47"]
+		},
+		"set-panorama": {
+			"name": "Set Panorama",
+			"tier": "safe",
+			"options": {
+				"sel": "/ch/40",
+				"pan": 37,
+				"fadeDuration": 0
+			},
+			"sets": ["/ch/40/pan=37"]
+		},
+		"store-panorama": {
+			"name": "Store Panorama",
+			"tier": "safe",
+			"options": {
+				"sel": "/ch/40"
+			},
+			"sets": []
+		},
+		"restore-panorama": {
+			"name": "Restore Panorama",
+			"tier": "safe",
+			"options": {
+				"sel": "/ch/40",
+				"fadeDuration": 0
+			},
+			"sets": ["/ch/40/pan=37"]
+		},
+		"panorama-delta": {
+			"name": "Adjust Panorama",
+			"tier": "safe",
+			"options": {
+				"sel": "/ch/40",
+				"pan": 74,
+				"fadeDuration": 0
+			},
+			"sets": ["/ch/40/pan=111 [clamped]"]
+		},
+		"undo-panorama": {
+			"name": "Undo Panorama Adjust",
+			"tier": "safe",
+			"options": {
+				"sel": "/ch/40",
+				"fadeDuration": 0
+			},
+			"sets": ["/ch/40/pan=26"]
+		},
+		"set-solo": {
+			"name": "Set Solo",
+			"tier": "disruptive",
+			"note": "solo is global monitoring: changes what the operator hears",
+			"options": {
+				"sel": "/ch/40",
+				"solo": "0"
+			},
+			"sets": ["/ch/40/$solo=0"]
+		},
+		"clear-solo": {
+			"name": "Clear Solo",
+			"tier": "disruptive",
+			"note": "sets `$solo` on every strip, far outside the Sandbox",
+			"options": {},
+			"sets": [
+				"/ch/1/$solo=0",
+				"/ch/2/$solo=0",
+				"/ch/3/$solo=0",
+				"/ch/4/$solo=0",
+				"/ch/5/$solo=0",
+				"/ch/6/$solo=0",
+				"/ch/7/$solo=0",
+				"/ch/8/$solo=0",
+				"/ch/9/$solo=0",
+				"/ch/10/$solo=0",
+				"/ch/11/$solo=0",
+				"/ch/12/$solo=0",
+				"/ch/13/$solo=0",
+				"/ch/14/$solo=0",
+				"/ch/15/$solo=0",
+				"/ch/16/$solo=0",
+				"/ch/17/$solo=0",
+				"/ch/18/$solo=0",
+				"/ch/19/$solo=0",
+				"/ch/20/$solo=0",
+				"/ch/21/$solo=0",
+				"/ch/22/$solo=0",
+				"/ch/23/$solo=0",
+				"/ch/24/$solo=0",
+				"/ch/25/$solo=0",
+				"/ch/26/$solo=0",
+				"/ch/27/$solo=0",
+				"/ch/28/$solo=0",
+				"/ch/29/$solo=0",
+				"/ch/30/$solo=0",
+				"/ch/31/$solo=0",
+				"/ch/32/$solo=0",
+				"/ch/33/$solo=0",
+				"/ch/34/$solo=0",
+				"/ch/35/$solo=0",
+				"/ch/36/$solo=0",
+				"/ch/37/$solo=0",
+				"/ch/38/$solo=0",
+				"/ch/39/$solo=0",
+				"/ch/40/$solo=0",
+				"/aux/1/$solo=0",
+				"/aux/2/$solo=0",
+				"/aux/3/$solo=0",
+				"/aux/4/$solo=0",
+				"/aux/5/$solo=0",
+				"/aux/6/$solo=0",
+				"/aux/7/$solo=0",
+				"/aux/8/$solo=0",
+				"/bus/1/$solo=0",
+				"/bus/2/$solo=0",
+				"/bus/3/$solo=0",
+				"/bus/4/$solo=0",
+				"/bus/5/$solo=0",
+				"/bus/6/$solo=0",
+				"/bus/7/$solo=0",
+				"/bus/8/$solo=0",
+				"/bus/9/$solo=0",
+				"/bus/10/$solo=0",
+				"/bus/11/$solo=0",
+				"/bus/12/$solo=0",
+				"/bus/13/$solo=0",
+				"/bus/14/$solo=0",
+				"/bus/15/$solo=0",
+				"/bus/16/$solo=0",
+				"/mtx/1/$solo=0",
+				"/mtx/2/$solo=0",
+				"/mtx/3/$solo=0",
+				"/mtx/4/$solo=0",
+				"/mtx/5/$solo=0",
+				"/mtx/6/$solo=0",
+				"/mtx/7/$solo=0",
+				"/mtx/8/$solo=0",
+				"/main/1/$solo=0",
+				"/main/2/$solo=0",
+				"/main/3/$solo=0",
+				"/main/4/$solo=0"
+			]
+		},
+		"set-delay": {
+			"name": "Set Delay",
+			"tier": "safe",
+			"options": {
+				"sel": "/ch/40",
+				"delay": "0"
+			},
+			"sets": ["/ch/40/in/set/dlyon=0"]
+		},
+		"set-delay-amount": {
+			"name": "Set Delay Mode",
+			"tier": "safe",
+			"options": {
+				"sel": "/ch/40",
+				"mode": "FT",
+				"amount_m": 55.5,
+				"amount_ft": 185.5,
+				"amount_ms": 185.3,
+				"amount_samples": 195
+			},
+			"sets": ["/ch/40/in/set/dlymode=FT", "/ch/40/in/set/dly=185.5 [clamped]"]
+		},
+		"set-gate-on": {
+			"name": "Set Gate On",
+			"tier": "safe",
+			"options": {
+				"sel": "/ch/40",
+				"enable": "0"
+			},
+			"sets": ["/ch/40/gate/on=0"]
+		},
+		"set-eq-on": {
+			"name": "Set EQ On",
+			"tier": "safe",
+			"options": {
+				"sel": "/ch/40",
+				"enable": "0"
+			},
+			"sets": ["/ch/40/eq/on=0"]
+		},
+		"set-eq-band": {
+			"name": "Set EQ Band",
+			"tier": "safe",
+			"note": "Emulator gap: EQ band params are not in the schema (dynamic per `eq/mdl`)",
+			"options": {
+				"sel": "/ch/40",
+				"band": "1",
+				"parameter": "frequency",
+				"gain": 5.5,
+				"frequency": 8030,
+				"q": 4.33
+			},
+			"sets": ["/ch/40/eq/1f=8030 [unknown]"]
+		},
+		"delta-eq-band": {
+			"name": "Adjust EQ Band",
+			"tier": "safe",
+			"note": "Emulator gap, as Set EQ Band",
+			"options": {
+				"sel": "/ch/40",
+				"band": "1",
+				"parameter": "frequency",
+				"gain": 11.700000000000001,
+				"frequency": 3.7600000000000002,
+				"q": 3.7600000000000002
+			},
+			"sets": ["/ch/40/eq/1f=20000 [unknown]"]
+		},
+		"set-dynamics-on": {
+			"name": "Set Dynamics On",
+			"tier": "safe",
+			"options": {
+				"sel": "/ch/40",
+				"enable": "0"
+			},
+			"sets": ["/ch/40/dyn/on=0"]
+		},
+		"set-send-fader": {
+			"name": "Set Send Level",
+			"tier": "safe",
+			"options": {
+				"src": "/ch/40",
+				"dest": "/bus/16",
+				"level": 3.7,
+				"fadeDuration": 0
+			},
+			"sets": ["/ch/40/send/16/lvl=3.700000047683716"]
+		},
+		"store-send-fader": {
+			"name": "Store Send Level",
+			"tier": "safe",
+			"options": {
+				"src": "/ch/40",
+				"dest": "/bus/16"
+			},
+			"sets": []
+		},
+		"restore-send-fader": {
+			"name": "Restore Send Level",
+			"tier": "safe",
+			"options": {
+				"src": "/ch/40",
+				"dest": "/bus/16",
+				"fadeDuration": 0
+			},
+			"sets": ["/ch/40/send/16/lvl=3.700000047683716"]
+		},
+		"delta-send-fader": {
+			"name": "Adjust Send Level",
+			"tier": "safe",
+			"options": {
+				"src": "/ch/40",
+				"dest": "/bus/16",
+				"delta": 57,
+				"fadeDuration": 0
+			},
+			"sets": ["/ch/40/send/16/lvl=60.70000076293945 [clamped]"]
+		},
+		"undo-send-fader": {
+			"name": "Undo Send Level Adjust",
+			"tier": "safe",
+			"options": {
+				"src": "/ch/40",
+				"dest": "/bus/16",
+				"fadeDuration": 0
+			},
+			"sets": ["/ch/40/send/16/lvl=-47"]
+		},
+		"set-send-mute": {
+			"name": "Set Send Mute",
+			"tier": "safe",
+			"options": {
+				"src": "/ch/40",
+				"dest": "/bus/16",
+				"mute": "1"
+			},
+			"sets": ["/ch/40/send/16/on=0"]
+		},
+		"set-send-panorama": {
+			"name": "Set Send Panorama",
+			"tier": "safe",
+			"note": "schema marks `/ch/40/send/16/pan` read-only: console check",
+			"options": {
+				"src": "/ch/40",
+				"dest": "/bus/16",
+				"pan": 37,
+				"fadeDuration": 0
+			},
+			"sets": ["/ch/40/send/16/pan=37 [read-only]"]
+		},
+		"store-send-panorama": {
+			"name": "Store Send Panorama",
+			"tier": "safe",
+			"note": "as Set Send Panorama",
+			"options": {
+				"src": "/ch/40",
+				"dest": "/bus/16"
+			},
+			"sets": []
+		},
+		"restore-send-panorama": {
+			"name": "Restore Send Panorama",
+			"tier": "safe",
+			"note": "as Set Send Panorama",
+			"options": {
+				"src": "/ch/40",
+				"dest": "/bus/16",
+				"fadeDuration": 0
+			},
+			"sets": ["/ch/40/send/16/pan=0 [read-only]"]
+		},
+		"delta-send-panorama": {
+			"name": "Adjust Send Panorama",
+			"tier": "safe",
+			"note": "as Set Send Panorama",
+			"options": {
+				"src": "/ch/40",
+				"dest": "/bus/16",
+				"delta": 74,
+				"fadeDuration": 0
+			},
+			"sets": ["/ch/40/send/16/pan=74 [read-only]"]
+		},
+		"undo-send-panorama": {
+			"name": "Undo Send Panorama Adjust",
+			"tier": "safe",
+			"note": "as Set Send Panorama",
+			"options": {
+				"src": "/ch/40",
+				"dest": "/bus/16",
+				"fadeDuration": 0
+			},
+			"sets": ["/ch/40/send/16/pan=-74 [read-only]"]
+		},
+		"set-insert-on": {
+			"name": "Set Insert On",
+			"tier": "safe",
+			"options": {
+				"insert": "pre",
+				"sel": "/ch/40",
+				"enable": "0"
+			},
+			"sets": ["/ch/40/preins/on=0"]
+		},
+		"send-osc": {
+			"name": "Send OSC",
+			"tier": "safe",
+			"note": "override: Sandbox path, type",
+			"options": {
+				"path": "/ch/40/fdr",
+				"type": "f",
+				"value": "-12"
+			},
+			"sets": []
+		},
+		"read-osc-value": {
+			"name": "Read OSC Value",
+			"tier": "safe",
+			"note": "sends no Set; check the variable",
+			"options": {
+				"path": "/ch/40/fdr"
+			},
+			"sets": []
+		},
+		"set-osc-value": {
+			"name": "Set OSC Value",
+			"tier": "safe",
+			"options": {
+				"path": "/ch/40/fdr",
+				"value": -12,
+				"fadeDuration": 0
+			},
+			"sets": ["/ch/40/fdr=-12"]
+		},
+		"adjust-osc-value": {
+			"name": "Adjust OSC Value",
+			"tier": "safe",
+			"options": {
+				"path": "/ch/40/fdr",
+				"delta": -6
+			},
+			"sets": ["/ch/40/fdr=-18"]
+		},
+		"undo-osc-adjust": {
+			"name": "Undo OSC Adjust",
+			"tier": "safe",
+			"options": {
+				"path": "/ch/40/fdr",
+				"fadeDuration": 0
+			},
+			"sets": ["/ch/40/fdr=-12"]
+		},
+		"store-osc-value": {
+			"name": "Store OSC Value",
+			"tier": "safe",
+			"options": {
+				"path": "/ch/40/fdr"
+			},
+			"sets": []
+		},
+		"restore-osc-value": {
+			"name": "Restore OSC Value",
+			"tier": "safe",
+			"options": {
+				"path": "/ch/40/fdr",
+				"fadeDuration": 0
+			},
+			"sets": ["/ch/40/fdr=-12"]
+		},
+		"set-channel-filter-model": {
+			"name": "Set Channel Filter Model",
+			"tier": "safe",
+			"note": "dynamic node?",
+			"options": {
+				"channel": "/ch/40",
+				"filter": "MAX"
+			},
+			"sets": ["/ch/40/flt/mdl=MAX"]
+		},
+		"set-channel-eq-type": {
+			"name": "Set Channel EQ Model",
+			"tier": "safe",
+			"note": "dynamic node: changes the EQ band children; restore must cover them",
+			"options": {
+				"channel": "/ch/40",
+				"model": "SOUL"
+			},
+			"sets": ["/ch/40/eq/mdl=SOUL"]
+		},
+		"set-channel-process-order": {
+			"name": "Set Channel Process Order",
+			"tier": "safe",
+			"options": {
+				"channel": "/ch/40",
+				"order": "GEID"
+			},
+			"sets": ["/ch/40/proc=GEID"]
+		},
+		"matrix_direct_in_level_on": {
+			"name": "Set Direct Input Mute",
+			"tier": "safe",
+			"options": {
+				"sel": "/mtx/8",
+				"mute": "1"
+			},
+			"sets": ["/mtx/8/dir/on=1"]
+		},
+		"matrix_direct_in_input": {
+			"name": "Set Direct Input Source",
+			"tier": "safe",
+			"options": {
+				"sel": "/mtx/8",
+				"source": "AES"
+			},
+			"sets": ["/mtx/8/dir/in=AES"]
+		},
+		"matrix_direct_in_invert": {
+			"name": "Invert Direct Input",
+			"tier": "safe",
+			"options": {
+				"sel": "/mtx/8",
+				"invert": "0"
+			},
+			"sets": ["/mtx/8/dir/inv=0"]
+		},
+		"matrix_direct_in_delta_fader": {
+			"name": "Adjust Direct Input Level",
+			"tier": "safe",
+			"options": {
+				"sel": "/mtx/8",
+				"delta": 57,
+				"fadeDuration": 0
+			},
+			"sets": []
+		},
+		"matrix_direct_in_undo_delta_fader": {
+			"name": "Undo Direct Input Level Adjustment",
+			"tier": "safe",
+			"options": {
+				"sel": "/mtx/8",
+				"fadeDuration": 0
+			},
+			"sets": ["/mtx/8/dir/lvl=-57"]
+		},
+		"matrix_direct_in_recall_fader": {
+			"name": "Recall Direct Input Level",
+			"tier": "safe",
+			"options": {
+				"sel": "/mtx/8",
+				"fadeDuration": 0
+			},
+			"sets": []
+		},
+		"matrix_direct_in_set_fader": {
+			"name": "Set Direct Input Level",
+			"tier": "safe",
+			"options": {
+				"sel": "/mtx/8",
+				"level": 3.7,
+				"fadeDuration": 0
+			},
+			"sets": ["/mtx/8/dir/lvl=3.700000047683716"]
+		},
+		"matrix_direct_in_store_fader": {
+			"name": "Store Direct Input Level",
+			"tier": "safe",
+			"options": {
+				"sel": "/mtx/8"
+			},
+			"sets": []
+		},
+		"playback-action": {
+			"name": "USB: Playback Action",
+			"tier": "disruptive",
+			"note": "plays audio from USB; precondition: stick with a file",
+			"options": {
+				"action": "PLAY"
+			},
+			"sets": ["/play/$action=PLAY"]
+		},
+		"set-repeat": {
+			"name": "USB: Set Repeat",
+			"tier": "safe",
+			"note": "global player setting; restorable",
+			"options": {
+				"repeat": true
+			},
+			"sets": ["/play/repeat=1"]
+		},
+		"record-action": {
+			"name": "USB: Record Action",
+			"tier": "disruptive",
+			"note": "records to USB; precondition: stick; leaves a file",
+			"options": {
+				"action": "REC"
+			},
+			"sets": ["/rec/$action=REC"]
+		},
+		"set-link": {
+			"name": "WLive: Set Link",
+			"tier": "disruptive",
+			"note": "WLive card configuration (global)",
+			"options": {
+				"link": "PAR"
+			},
+			"sets": ["/cards/wlive/sdlink=PAR"]
+		},
+		"set-auto-input": {
+			"name": "WLive: Set Auto Input",
+			"tier": "disruptive",
+			"note": "WLive card configuration",
+			"options": {
+				"selection": "1"
+			},
+			"sets": ["/cards/wlive/autoin=1"]
+		},
+		"set-auto-stop": {
+			"name": "WLive: Set Auto Stop",
+			"tier": "disruptive",
+			"note": "WLive card configuration",
+			"options": {
+				"selection": "MAIN"
+			},
+			"sets": ["/cards/wlive/auto_stop=MAIN"]
+		},
+		"set-auto-play": {
+			"name": "WLive: Set Auto Play",
+			"tier": "disruptive",
+			"note": "WLive card configuration",
+			"options": {
+				"selection": "MAIN"
+			},
+			"sets": ["/cards/wlive/auto_play=MAIN"]
+		},
+		"set-auto-record": {
+			"name": "WLive: Set Auto Record",
+			"tier": "disruptive",
+			"note": "WLive card configuration",
+			"options": {
+				"selection": "MAIN"
+			},
+			"sets": ["/cards/wlive/auto_rec=MAIN"]
+		},
+		"card-action": {
+			"name": "WLive: Card Action",
+			"tier": "disruptive",
+			"note": "starts/stops playback or recording on the card; precondition: SD card",
+			"options": {
+				"card": "1",
+				"action": "PPAUSE"
+			},
+			"sets": ["/cards/wlive/1/$ctl/control=PPAUSE"]
+		},
+		"open-session": {
+			"name": "WLive: Open Session",
+			"tier": "disruptive",
+			"note": "loads a session on the card; precondition: sessions present",
+			"options": {
+				"card": "1",
+				"session": 38
+			},
+			"sets": ["/cards/wlive/1/$ctl/opensession=38"]
+		},
+		"delete-session": {
+			"name": "WLive: Delete Session",
+			"tier": "never",
+			"note": "deletes recorded audio; not restorable",
+			"options": {
+				"card": "1",
+				"session": 38
+			},
+			"sets": ["/cards/wlive/1/$ctl/deletesession=38"]
+		},
+		"name-session": {
+			"name": "WLive: Name Session",
+			"tier": "disruptive",
+			"note": "renames a session: restorable only if the old name is readable?",
+			"options": {
+				"card": "1",
+				"name": "LiveRun"
+			},
+			"sets": ["/cards/wlive/1/$ctl/namesession=LiveRun"]
+		},
+		"set-position": {
+			"name": "WLive: Set Position",
+			"tier": "disruptive",
+			"note": "moves playback position",
+			"options": {
+				"card": "1",
+				"position": 13320000
+			},
+			"sets": ["/cards/wlive/1/$ctl/stime=13320000", "/cards/wlive/1/$ctl/gotomarker=101"]
+		},
+		"add-marker": {
+			"name": "WLive: Add Marker",
+			"tier": "disruptive",
+			"note": "adds a marker to a session; no delete without knowing its index?",
+			"options": {
+				"card": "1"
+			},
+			"sets": ["/cards/wlive/1/$ctl/setmarker=1"]
+		},
+		"edit-marker": {
+			"name": "WLive: Edit Marker",
+			"tier": "disruptive",
+			"note": "changes a marker",
+			"options": {
+				"card": "1",
+				"marker": 38
+			},
+			"sets": ["/cards/wlive/1/$ctl/editmarker=38"]
+		},
+		"goto-marker": {
+			"name": "WLive: Goto Marker",
+			"tier": "disruptive",
+			"note": "moves playback position",
+			"options": {
+				"card": "1",
+				"marker": 38
+			},
+			"sets": ["/cards/wlive/1/$ctl/gotomarker=38"]
+		},
+		"delete-marker": {
+			"name": "WLive: Delete Marker",
+			"tier": "never",
+			"note": "deletes a marker; not restorable",
+			"options": {
+				"card": "1",
+				"marker": 38
+			},
+			"sets": ["/cards/wlive/1/$ctl/deletemarker=38"]
+		},
+		"format-card": {
+			"name": "WLive: Format Card",
+			"tier": "never",
+			"note": "erases the SD card",
+			"options": {
+				"card": "1"
+			},
+			"sets": ["/cards/wlive/1/$ctl/formatsdcard=1"]
+		},
+		"set-solo-mute": {
+			"name": "Set Solo Mute",
+			"tier": "disruptive",
+			"note": "global monitoring",
+			"options": {
+				"mute": "1"
+			},
+			"sets": ["/cfg/solo/mute=1"]
+		},
+		"set-solo-dim": {
+			"name": "Set Solo Dim",
+			"tier": "disruptive",
+			"note": "global monitoring",
+			"options": {
+				"dim": "0"
+			},
+			"sets": ["/cfg/solo/$dim=0"]
+		},
+		"set-solo-mono": {
+			"name": "Set Solo Mono",
+			"tier": "disruptive",
+			"note": "global monitoring",
+			"options": {
+				"mono": "0"
+			},
+			"sets": ["/cfg/solo/$mono=0"]
+		},
+		"set-solo-swap": {
+			"name": "Set Solo LR Swap",
+			"tier": "disruptive",
+			"note": "global monitoring",
+			"options": {
+				"swap": "0"
+			},
+			"sets": ["/cfg/solo/$flip=0"]
+		},
+		"set-monitor-source-level": {
+			"name": "Set Monitor Source Level",
+			"tier": "disruptive",
+			"note": "monitor/phones level: sudden loudness",
+			"options": {
+				"mon": "1",
+				"level": 3.7,
+				"fadeDuration": 0
+			},
+			"sets": ["/cfg/mon/1/srclvl=3.700000047683716"]
+		},
+		"set-monitor-pfl-dim": {
+			"name": "Set Monitor PFL Dim",
+			"tier": "disruptive",
+			"note": "monitoring; Emulator clamped 21 on a 0–40 option (schema range written 40→0)",
+			"options": {
+				"mon": "1",
+				"dim": 21
+			},
+			"sets": ["/cfg/mon/1/pfldim=21 [clamped]"]
+		},
+		"talkback-on": {
+			"name": "Talkback On",
+			"tier": "disruptive",
+			"note": "opens the talkback mic into its buses",
+			"options": {
+				"tb": "A",
+				"solo": "0"
+			},
+			"sets": ["/cfg/talk/A/$on=0"]
+		},
+		"talkback-mode": {
+			"name": "Talkback Mode",
+			"tier": "disruptive?",
+			"note": "talkback configuration; harmless while talkback is off?",
+			"options": {
+				"tb": "A",
+				"mode": "PUSH"
+			},
+			"sets": ["/cfg/talk/A/mode=PUSH"]
+		},
+		"talkback-monitor-dim": {
+			"name": "Talkback Monitor Dim",
+			"tier": "disruptive?",
+			"note": "as Talkback Mode; Emulator clamped 21 (see PFL Dim)",
+			"options": {
+				"tb": "A",
+				"dim": 21
+			},
+			"sets": ["/cfg/talk/A/mondim=21 [clamped]"]
+		},
+		"talkback-bus-dim": {
+			"name": "Talkback Bus Dim",
+			"tier": "disruptive?",
+			"note": "as Talkback Monitor Dim",
+			"options": {
+				"tb": "A",
+				"dim": 21
+			},
+			"sets": ["/cfg/talk/A/busdim=21 [clamped]"]
+		},
+		"talkback-destination": {
+			"name": "Talkback Assign",
+			"tier": "safe?",
+			"note": "assigns talkback A to Bus 16 (Sandbox); audible only with talkback on",
+			"options": {
+				"tb": "A",
+				"dest": "/bus/16",
+				"assign": "0"
+			},
+			"sets": ["/cfg/talk/A/B16=0"]
+		},
+		"talkback-individual-levels": {
+			"name": "Talkback Individual Levels",
+			"tier": "disruptive?",
+			"note": "talkback configuration",
+			"options": {
+				"tb": "A",
+				"mode": "0"
+			},
+			"sets": ["/cfg/talk/A/indiv=0"]
+		},
+		"recall-scene-by-name": {
+			"name": "Recall Scene by Name",
+			"tier": "never",
+			"note": "replaces the whole console state; the snapshot covers only touched paths",
+			"options": {
+				"sceneName": ""
+			},
+			"sets": ["/$ctl/lib=?", "/$ctl/lib/$actionidx=0", "/$ctl/lib/$action=GO"]
+		},
+		"recall-scene-by-number": {
+			"name": "Recall Scene by Number",
+			"tier": "never",
+			"note": "as Recall Scene by Name",
+			"options": {
+				"sceneId": 6062
+			},
+			"sets": ["/$ctl/lib=?", "/$ctl/lib/$actionidx=6062", "/$ctl/lib/$action=GO"]
+		},
+		"send-library-action": {
+			"name": "Send Library Action",
+			"tier": "never",
+			"note": "library GO/prev/next can recall scenes",
+			"options": {
+				"act": "GOPREV"
+			},
+			"sets": ["/$ctl/lib/$action=GOPREV"]
+		},
+		"set-gpio-mode": {
+			"name": "Set GPIO Mode",
+			"tier": "disruptive",
+			"note": "GPIO drives external hardware",
+			"options": {
+				"mode": "INNO",
+				"gpio": "2"
+			},
+			"sets": ["/$ctl/gpio/2/mode=INNO"]
+		},
+		"set-gpio-state": {
+			"name": "Set GPIO State",
+			"tier": "disruptive",
+			"note": "GPIO drives external hardware (relays, lights)",
+			"options": {
+				"sel": "1",
+				"state": "0"
+			},
+			"sets": ["/$ctl/gpio/1/gpstate=0"]
+		},
+		"save-now": {
+			"name": "Save",
+			"tier": "never",
+			"note": "persists the test state to console memory; Emulator does not know `/$ctl/cfg/$savenow`",
+			"options": {},
+			"sets": ["/$ctl/cfg/$savenow=1 [unknown]"]
+		},
+		"set-sof": {
+			"name": "Set SOF",
+			"tier": "disruptive",
+			"note": "changes the surface (sends on fader) the operator sees",
+			"options": {
+				"toggle": true,
+				"channel": "/ch/40"
+			},
+			"sets": ["/$ctl/$stat/sof=41"]
+		},
+		"set-selected": {
+			"name": "Set Selected",
+			"tier": "disruptive",
+			"note": "changes the selected strip on the surface",
+			"options": {
+				"channel": "/ch/40"
+			},
+			"sets": ["/$ctl/$stat/selidx=40"]
+		},
+		"set-light-intensities": {
+			"name": "Set Light Intensities",
+			"tier": "disruptive",
+			"note": "surface brightness; override: numeric values (free text)",
+			"options": {
+				"lamp": "LiveRun",
+				"btns": "LiveRun",
+				"leds": "LiveRun",
+				"meters": "LiveRun",
+				"rgbleds": "LiveRun",
+				"chlcds": "LiveRun",
+				"chlcdctr": "LiveRun",
+				"chedit": "LiveRun",
+				"main": "LiveRun",
+				"glow": "LiveRun",
+				"patch": "LiveRun",
+				"fadeDuration": 0
+			},
+			"sets": []
+		},
+		"main-alt-swtich": {
+			"name": "Set Main/Alt Switch",
+			"tier": "disruptive",
+			"note": "switches every strip with an alt source at once",
+			"options": {
+				"sel": "1"
+			},
+			"sets": ["/io/altsw=1"]
+		},
+		"fx-tap-tempo": {
+			"name": "FX Tap Tempo",
+			"tier": "disruptive",
+			"note": "FX 1 is not Sandbox; precondition: a time-based FX model loaded (the Sandbox needs an FX slot, ticket 05)",
+			"options": {
+				"fx": "1"
+			},
+			"sets": []
+		}
+	},
+	"feedbacks": {
+		"main-alt-switch": {
+			"name": "Main/Alt Input Source",
+			"tier": "disruptive",
+			"note": "main alt switch is global",
+			"options": {
+				"sel": "1"
+			},
+			"reads": ["/io/altsw"]
+		},
+		"aes-status": {
+			"name": "AES Status",
+			"tier": "n/a",
+			"note": "read-only status; the tool cannot change it",
+			"options": {
+				"aes": "B",
+				"status": "ERR"
+			},
+			"reads": ["/$stat/B/stat"]
+		},
+		"mute": {
+			"name": "Mute",
+			"tier": "safe",
+			"options": {
+				"sel": "/ch/40",
+				"mute": "0",
+				"include_dca_mgrp": true
+			},
+			"reads": ["/ch/40/$mute", "/ch/40/mute"]
+		},
+		"send-mute": {
+			"name": "Send Mute",
+			"tier": "safe",
+			"options": {
+				"src": "/ch/40",
+				"dest": "/bus/16",
+				"mute": "0"
+			},
+			"reads": ["/ch/40/send/16/on"]
+		},
+		"fader-level": {
+			"name": "Fader Level",
+			"tier": "safe",
+			"options": {
+				"sel": "/ch/40",
+				"comparison": "eq",
+				"level": 3.7
+			},
+			"reads": ["/ch/40/fdr"]
+		},
+		"send-level": {
+			"name": "Send Level",
+			"tier": "safe",
+			"options": {
+				"src": "/ch/40",
+				"dest": "/bus/16",
+				"comparison": "eq",
+				"level": 3.7
+			},
+			"reads": ["/ch/40/send/16/lvl"]
+		},
+		"solo": {
+			"name": "Solo",
+			"tier": "disruptive",
+			"note": "global monitoring",
+			"options": {
+				"sel": "/ch/40",
+				"solo": "0"
+			},
+			"reads": ["/ch/40/$solo"]
+		},
+		"insert-on": {
+			"name": "Insert On",
+			"tier": "safe",
+			"options": {
+				"insert": "pre",
+				"sel": "/ch/40",
+				"on": "0"
+			},
+			"reads": ["/ch/40/preins/on", "/ch/40/postins/on"]
+		},
+		"recorder-state": {
+			"name": "USB Recorder State",
+			"tier": "disruptive",
+			"note": "needs a USB recording",
+			"options": {
+				"state": "PAUSE"
+			},
+			"reads": ["/rec/$actstate"]
+		},
+		"player-state": {
+			"name": "USB Player State",
+			"tier": "disruptive",
+			"note": "needs USB playback",
+			"options": {
+				"state": "PAUSE"
+			},
+			"reads": ["/play/$actstate"]
+		},
+		"wlive-sd-state": {
+			"name": "WLive SD State",
+			"tier": "n/a",
+			"note": "card status; not settable",
+			"options": {
+				"card": "1",
+				"state": "READY"
+			},
+			"reads": ["/cards/wlive/1/$stat/sdstate"]
+		},
+		"wlive-playback-state": {
+			"name": "WLive Playback State",
+			"tier": "disruptive",
+			"note": "needs card playback",
+			"options": {
+				"card": "1",
+				"state": "PPAUSE"
+			},
+			"reads": ["/cards/wlive/1/$stat/state"]
+		},
+		"gpio-state": {
+			"name": "GPIO State",
+			"tier": "disruptive",
+			"note": "GPIO hardware",
+			"options": {
+				"sel": "1",
+				"state": "0"
+			},
+			"reads": ["/$ctl/gpio/1/$state"]
+		},
+		"active-scene": {
+			"name": "Active Scene",
+			"tier": "never",
+			"note": "needs a scene recall",
+			"options": {
+				"scene": ""
+			},
+			"reads": ["/$ctl/lib/$actidx"]
+		},
+		"sof-active": {
+			"name": "SOF Active",
+			"tier": "disruptive",
+			"note": "surface state",
+			"options": {
+				"channel": "/ch/40"
+			},
+			"reads": ["/$ctl/$stat/sof"]
+		},
+		"solo-dim": {
+			"name": "Solo Dim",
+			"tier": "disruptive",
+			"note": "global monitoring",
+			"options": {
+				"dim": "0"
+			},
+			"reads": ["/cfg/solo/$dim"]
+		},
+		"solo-mono": {
+			"name": "Solo Mono",
+			"tier": "disruptive",
+			"note": "global monitoring",
+			"options": {
+				"mono": "0"
+			},
+			"reads": ["/cfg/solo/$mono"]
+		},
+		"solo-lr-swap": {
+			"name": "Solo LR Swap",
+			"tier": "disruptive",
+			"note": "global monitoring",
+			"options": {
+				"swap": "0"
+			},
+			"reads": ["/cfg/solo/$flip"]
+		},
+		"talkback": {
+			"name": "Talkback",
+			"tier": "disruptive",
+			"note": "talkback mic",
+			"options": {
+				"tb": "A",
+				"on": "0"
+			},
+			"reads": ["/cfg/talk/A/$on"]
+		},
+		"talkback-assign": {
+			"name": "Talkback Assign",
+			"tier": "safe?",
+			"note": "assign to Bus 16 only",
+			"options": {
+				"tb": "A",
+				"dest": "/bus/16",
+				"assign": "0"
+			},
+			"reads": ["/cfg/talk/A/B16"]
+		},
+		"fx-tempo": {
+			"name": "FX Tempo",
+			"tier": "disruptive",
+			"note": "FX slot outside the Sandbox",
+			"options": {
+				"fx": "1"
+			},
+			"reads": ["/fx/1/mdl", "/fx/1/time"]
+		},
+		"osc-value-matches": {
+			"name": "OSC Value Matches",
+			"tier": "safe",
+			"options": {
+				"path": "/ch/40/fdr",
+				"comparison": "eq",
+				"value": "-12"
+			},
+			"reads": ["/ch/40/fdr"]
+		},
+		"osc-value": {
+			"name": "OSC Value",
+			"tier": "safe",
+			"options": {
+				"path": "/ch/40/fdr"
+			},
+			"reads": ["/ch/40/fdr"]
+		}
+	}
+}
