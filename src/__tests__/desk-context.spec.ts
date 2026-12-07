@@ -1,0 +1,72 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createDeskContext } from '../desk-context.js'
+import { ConnectionHandler } from '../handlers/connection-handler.js'
+import { StateHandler } from '../handlers/state-handler.js'
+import { FeedbackHandler } from '../handlers/feedback-handler.js'
+import { WingTransitions } from '../handlers/transitions.js'
+import { getDeskModel } from '../models/index.js'
+import { FakeUDPPort } from '../handlers/__tests__/helpers.js'
+
+vi.mock('osc', async () => (await import('../handlers/__tests__/helpers.js')).oscModuleMock)
+
+describe('desk context', () => {
+	function createDesk() {
+		const model = getDeskModel()
+		const source = {
+			model,
+			logger: undefined,
+			stateHandler: new StateHandler(model),
+			feedbackHandler: new FeedbackHandler(),
+			connection: new ConnectionHandler(),
+			get transitions() {
+				return transitions
+			},
+		}
+		const desk = createDeskContext(source)
+		const transitions = new WingTransitions(desk, () => {})
+		return { source, desk }
+	}
+
+	afterEach(() => {
+		vi.useRealTimers()
+		FakeUDPPort.reset()
+	})
+
+	it('reads the current state after the state is cleared', () => {
+		const { source, desk } = createDesk()
+		desk.state.set('/ch/1/fdr', [{ type: 'f', value: -5 }])
+		source.stateHandler.clearState()
+
+		expect(desk.state).toBe(source.stateHandler.state)
+		expect(desk.state.get('/ch/1/fdr')).toBeUndefined()
+	})
+
+	it('reads the subscriptions of the current feedback handler', () => {
+		const { source, desk } = createDesk()
+		source.feedbackHandler = new FeedbackHandler()
+
+		expect(desk.subscriptions).toBe(source.feedbackHandler.subscriptions)
+	})
+
+	it('sends fades over the connection as floats once it is open', async () => {
+		vi.useFakeTimers()
+		const { source, desk } = createDesk()
+		source.connection.open('0.0.0.0', 0, '192.168.1.20', 2223)
+
+		desk.transitions.run('/ch/1/fdr', -30, -5, 0)
+		await vi.advanceTimersByTimeAsync(0)
+
+		expect(FakeUDPPort.last().sent).toContainEqual({ address: '/ch/1/fdr', args: { type: 'f', value: -5 } })
+	})
+
+	it('sends no fade before the connection is open', async () => {
+		vi.useFakeTimers()
+		const { desk } = createDesk()
+
+		desk.transitions.run('/ch/1/fdr', -30, 0, 0)
+		desk.transitions.run('/ch/2/fdr', -30, 0, 500)
+		await vi.advanceTimersByTimeAsync(1000)
+
+		expect(FakeUDPPort.instances.flatMap((port) => port.sent)).toEqual([])
+	})
+})

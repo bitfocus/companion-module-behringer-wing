@@ -7,6 +7,7 @@ import type { TapTempo } from './handlers/tap-tempo.js'
 import type { ConnectionStatus } from './handlers/connection-status.js'
 import type { ModelSpec } from './models/types.js'
 import type { ModuleLogger } from '@companion-module/base'
+import type { DeskContext } from './desk-context.js'
 
 // Partial: a preset may leave options out and a saved action may predate an option, so any option can be missing.
 export type ActionSchema<O extends CompanionOptionValues> = { options: Partial<O> }
@@ -34,6 +35,7 @@ export interface InstanceBaseExt<TConfig> extends InstanceBase<WingTypes> {
 	// subscriptions: WingSubscriptions
 	model: ModelSpec
 	logger?: ModuleLogger
+	desk: DeskContext
 
 	connection?: import('./handlers/connection-handler.js').ConnectionHandler | undefined
 	stateHandler?: import('./handlers/state-handler.js').StateHandler | undefined

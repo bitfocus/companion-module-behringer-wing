@@ -7,6 +7,7 @@ import { createActions } from './actions/index.js'
 import { FeedbackId, GetFeedbacksList } from './feedbacks/index.js'
 import type { OscMessage } from 'osc'
 import { WingTransitions } from './handlers/transitions.js'
+import { createDeskContext, type DeskContext } from './desk-context.js'
 import { TapTempo } from './handlers/tap-tempo.js'
 import { ConnectionStatus } from './handlers/connection-status.js'
 import type { WingDeviceDetectorInterface } from './handlers/device-detector.js'
@@ -42,6 +43,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 	connectionStatus: ConnectionStatus
 	oscForwarder: OscForwarder | undefined
 	logger: ModuleLogger | undefined
+	readonly desk: DeskContext = createDeskContext(this)
 	private readonly onNoDeviceDetected = (): void => {
 		this.logger?.warn(
 			'The device detector was not able to detect a console on the network. This behavior is normal when multiple network interfaces are active. The module is still functional.',
@@ -51,7 +53,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 	constructor(internal: unknown) {
 		super(internal)
 		this.model = getDeskModel(WingModel.Full) // later populated correctly
-		this.transitions = new WingTransitions(this, () => this.checkFeedbacks(FeedbackId.FadeRunning))
+		this.transitions = new WingTransitions(this.desk, () => this.checkFeedbacks(FeedbackId.FadeRunning))
 		this.tapTempo = new TapTempo((ids) => this.checkFeedbacksById(...ids))
 		this.connectionStatus = new ConnectionStatus(() => this.checkFeedbacks(FeedbackId.ConnectionState))
 		this.debounceHandleMessages = debounceFn(
