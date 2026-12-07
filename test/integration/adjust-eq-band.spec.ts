@@ -37,3 +37,9 @@ it('Set EQ Band sets the low band gain of a main', async () => {
 	await host.until(() => emulator.get('/main/1/eq/lg').value === -4.5)
 	expect(emulator.get('/main/1/eq/lg').value).toBe(-4.5)
 })
+
+it('Set EQ Band sets a whole-number gain', async () => {
+	await host.placeAction('set-eq-band', { sel: '/main/1', band: 'l', parameter: 'gain', gain: 3 }).press()
+
+	await host.until(() => emulator.get('/main/1/eq/lg').value === 3)
+})

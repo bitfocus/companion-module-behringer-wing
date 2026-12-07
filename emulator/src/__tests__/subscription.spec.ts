@@ -106,7 +106,7 @@ describe('change events', () => {
 
 	test('without a holder an edit goes nowhere, and Get and Set still work', async () => {
 		emulator.edit('/ch/1/mute', '1')
-		other.send('/ch/1/fdr', { type: 'i', value: -10 })
+		other.send('/ch/1/fdr', { type: 'f', value: -10 })
 		other.send('/ch/1/fdr')
 
 		expect((await other.next()).args[0]).toEqual({ type: 's', value: '-10.0' })

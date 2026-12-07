@@ -65,6 +65,7 @@ describe('ignored Sets', () => {
 	test.each([
 		['a number on a string', '/ch/1/name', { type: 'i', value: 3 }],
 		['an unknown enum name', '/ch/1/eq/mdl', { type: 's', value: 'NOPE' }],
+		['an int on a float', '/ch/1/fdr', { type: 'i', value: -10 }],
 	] as const)('%s leaves the value alone and is marked ignored', async (_name, path, arg) => {
 		const before = emulator.get(path).value
 		const logged = emulator.waitFor({ address: path, direction: 'in' })
@@ -151,7 +152,7 @@ describe('steps', () => {
 	})
 
 	test('a whole step prints without decimals', async () => {
-		client.send('/$ctl/$globals/mousespd', { type: 'i', value: 1 })
+		client.send('/$ctl/$globals/mousespd', { type: 'f', value: 1 })
 		client.send('/$ctl/$globals/mousespd')
 
 		expect((await client.next()).args[0]).toEqual({ type: 's', value: '1' })

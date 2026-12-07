@@ -99,7 +99,7 @@ describe('get', () => {
 
 describe('set', () => {
 	test('updates the value without replying to the setter', async () => {
-		client.send('/ch/1/fdr', { type: 'i', value: -10 })
+		client.send('/ch/1/fdr', { type: 'f', value: -10 })
 
 		expect(await client.quiet()).toEqual([])
 		expect(emulator.get('/ch/1/fdr')).toMatchObject({ ascii: '-10.0', value: -10 })
@@ -120,6 +120,7 @@ describe('set', () => {
 		['a string', '/ch/1/name', { type: 's', value: 'Vox' }, 'Vox'],
 		['an enum by name in any case', '/ch/1/eq/mdl', { type: 's', value: 'soul' }, 'SOUL'],
 		['an enum by 0-based index', '/ch/1/eq/mdl', { type: 'i', value: 2 }, 'E88'],
+		['an enum by a float index', '/ch/1/eq/mdl', { type: 'f', value: 2 }, 'E88'],
 	] as const)('converts %s', async (_name, path, arg, ascii) => {
 		await sendApplied(emulator, client, path, arg)
 
@@ -127,7 +128,7 @@ describe('set', () => {
 	})
 
 	test('clamps a number into range', async () => {
-		await sendApplied(emulator, client, '/ch/1/fdr', { type: 'i', value: 50 })
+		await sendApplied(emulator, client, '/ch/1/fdr', { type: 'f', value: 50 })
 
 		expect(emulator.get('/ch/1/fdr').value).toBe(10)
 	})
@@ -167,7 +168,7 @@ describe('message log', () => {
 	})
 
 	test('marks a clamped Set', async () => {
-		client.send('/ch/1/fdr', { type: 'i', value: 50 })
+		client.send('/ch/1/fdr', { type: 'f', value: 50 })
 
 		expect(await emulator.waitFor({ address: '/ch/1/fdr' })).toMatchObject({ problem: 'clamped' })
 	})

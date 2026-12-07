@@ -15,6 +15,7 @@ export function applySet(definition: Definition, arg: osc.MetaArgument, current?
 	switch (definition.type) {
 		case 'float':
 		case 'int': {
+			if (definition.type === 'float' && arg.type === 'i') return { problem: 'ignored' }
 			if (current !== undefined && isToggle(definition, arg)) return { value: current === 1 ? 0 : 1 }
 			const parsed = parseNumber(definition, arg)
 			if (parsed === undefined) {
