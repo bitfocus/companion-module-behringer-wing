@@ -6,6 +6,9 @@ import {
 	getStripIndexFromString,
 } from '../utils.js'
 import { actionEvent } from '../../__tests__/mock/instance.js'
+import { WingCompact } from '../../models/compact.js'
+import { WingFull } from '../../models/full.js'
+import { WingRack } from '../../models/rack.js'
 
 describe('getInvalidSendWarning', () => {
 	it('allows every send that does not start at a main', () => {
@@ -59,7 +62,7 @@ describe('Strip index mapping', () => {
 		['/aux/9', 0],
 		['/ch/0', 0],
 	])('maps %s to strip index %i', (sel, index) => {
-		expect(getStripIndexFromString(sel)).toBe(index)
+		expect(getStripIndexFromString(WingFull, sel)).toBe(index)
 	})
 
 	it.each([
@@ -74,11 +77,11 @@ describe('Strip index mapping', () => {
 		[0, 'off'],
 		[-1, 'current'],
 	])('maps strip index %i to %s', (index, sel) => {
-		expect(getStringFromStripIndex(index)).toBe(sel)
+		expect(getStringFromStripIndex(WingFull, index)).toBe(sel)
 	})
 
 	it.each([77, -2])('maps out-of-range strip index %i to an empty string', (index) => {
-		expect(getStringFromStripIndex(index)).toBe('')
+		expect(getStringFromStripIndex(WingFull, index)).toBe('')
 	})
 
 	const strips = [
@@ -89,11 +92,24 @@ describe('Strip index mapping', () => {
 		...Array.from({ length: 8 }, (_, i) => `/mtx/${i + 1}`),
 	]
 
-	it('numbers the 76 strips 1 to 76 in order', () => {
-		expect(strips.map(getStripIndexFromString)).toEqual(Array.from({ length: 76 }, (_, i) => i + 1))
+	it.each([WingFull, WingCompact, WingRack])('numbers the 76 strips of the $label 1 to 76 in order', (model) => {
+		expect(strips.map((sel) => getStripIndexFromString(model, sel))).toEqual(
+			Array.from({ length: 76 }, (_, i) => i + 1),
+		)
 	})
 
-	it.each([...strips, 'off', 'current'])('maps %s back from its index', (sel) => {
-		expect(getStringFromStripIndex(getStripIndexFromString(sel))).toBe(sel)
+	it.each([WingFull, WingCompact, WingRack])('maps every $label strip back from its index', (model) => {
+		for (const sel of [...strips, 'off', 'current']) {
+			expect(getStringFromStripIndex(model, getStripIndexFromString(model, sel))).toBe(sel)
+		}
+	})
+
+	it('sizes each range from the model', () => {
+		const model = { ...WingFull, channels: 16, auxes: 4 }
+		expect(getStripIndexFromString(model, '/ch/17')).toBe(0)
+		expect(getStripIndexFromString(model, '/aux/1')).toBe(17)
+		expect(getStripIndexFromString(model, '/bus/1')).toBe(21)
+		expect(getStringFromStripIndex(model, 48)).toBe('/mtx/8')
+		expect(getStringFromStripIndex(model, 49)).toBe('')
 	})
 })

@@ -180,7 +180,7 @@ export function createControlActions(
 				const cmd = Desk.sendsOnFader
 				const toggle = event.options.toggle
 				const channel = ActionUtil.getStringWithVariables(event, 'channel')
-				const channelIndex = ActionUtil.getStripIndexFromString(channel)
+				const channelIndex = ActionUtil.getStripIndexFromString(model, channel)
 				const currentSelectedIndex = StateUtil.getNumberFromState(cmd, state) ?? 0
 
 				/* explicitely use a string as argument. OSC Documentation:
@@ -214,7 +214,7 @@ export function createControlActions(
 			],
 			callback: async (event) => {
 				const channel = ActionUtil.getStringWithVariables(event, 'channel')
-				const channelIndex = ActionUtil.getStripIndexFromString(channel)
+				const channelIndex = ActionUtil.getStripIndexFromString(model, channel)
 				if (channelIndex <= 0) {
 					self.logger?.warn(`Set Selected skipped: ${channel || 'no selection'} is not a strip`)
 					return

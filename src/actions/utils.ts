@@ -2,6 +2,7 @@ import type { WingTransitions } from '../handlers/transitions.js'
 import type { WingState } from '../state/index.js'
 import type { CompanionOptionValues, OSCMetaArgument, StringKeys } from '@companion-module/base'
 import type { FadeOptions } from '../choices/fades.js'
+import type { ModelSpec } from '../models/types.js'
 import * as StateUtils from '../state/utils.js'
 import { ConfigurationCommands } from '../commands/config.js'
 
@@ -185,35 +186,43 @@ export function getStripIndexFromSelidx(arg: OSCMetaArgument): number {
 	return arg.type === 'i' ? index + 1 : index
 }
 
-/** Each strip type's count and the strip index just before its first strip, in the order the 1..76 numbering runs */
-const STRIP_RANGES = [
-	{ type: 'ch', offset: 0, count: 40 },
-	{ type: 'aux', offset: 40, count: 8 },
-	{ type: 'bus', offset: 48, count: 16 },
-	{ type: 'main', offset: 64, count: 4 },
-	{ type: 'mtx', offset: 68, count: 8 },
-] as const
+/** Each strip type's count and the strip index just before its first strip, in the order the strip numbering runs */
+function stripRanges(model: ModelSpec): { type: string; offset: number; count: number }[] {
+	const counts = [
+		['ch', model.channels],
+		['aux', model.auxes],
+		['bus', model.busses],
+		['main', model.mains],
+		['mtx', model.matrices],
+	] as const
+	let offset = 0
+	return counts.map(([type, count]) => {
+		const range = { type, offset, count }
+		offset += count
+		return range
+	})
+}
 
 /**
  * @param sel A strip path such as `/aux/2`, `off` or `current`
- * @returns The 1..76 strip index, 0 for `off`, -1 for `current`; 0 for anything else
+ * @returns The strip index (1..76 on every current model), 0 for `off`, -1 for `current`; 0 for anything else
  */
-export function getStripIndexFromString(sel: string): number {
+export function getStripIndexFromString(model: ModelSpec, sel: string): number {
 	if (sel === 'current') return -1
 	const match = sel.match(/^\/(ch|aux|bus|main|mtx)\/(\d+)$/)
 	if (!match) return 0
-	const range = STRIP_RANGES.find((r) => r.type === match[1])
+	const range = stripRanges(model).find((r) => r.type === match[1])
 	const n = parseInt(match[2])
 	return range && n >= 1 && n <= range.count ? range.offset + n : 0
 }
 
 /**
- * @param index A 1..76 strip index, 0 or -1
+ * @param index A strip index, 0 or -1
  * @returns The strip path, `off` for 0, `current` for -1; empty for an index outside these
  */
-export function getStringFromStripIndex(index: number): string {
+export function getStringFromStripIndex(model: ModelSpec, index: number): string {
 	if (index === -1) return 'current'
 	if (index === 0) return 'off'
-	const range = STRIP_RANGES.find((r) => index > r.offset && index <= r.offset + r.count)
+	const range = stripRanges(model).find((r) => index > r.offset && index <= r.offset + r.count)
 	return range ? `/${range.type}/${index - range.offset}` : ''
 }
