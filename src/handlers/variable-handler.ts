@@ -7,7 +7,7 @@ import debounceFn, { type DebouncedFunction } from 'debounce-fn'
 import type { ModuleLogger } from '@companion-module/base'
 import { AllVariableGroups, getAllVariables, variablesByPath, type TabledVariable } from '../variables/index.js'
 import { match, resolve } from '../paths/index.js'
-import { IDENTITY_ADDRESSES } from './connection-handler.js'
+import { IDENTITY_ADDRESSES } from './console-session.js'
 
 // Buses have $name and $col on the console, outside the paths table since they are unchecked there. Their values
 // count as the bus name and colour.
@@ -139,7 +139,7 @@ export class VariableHandler extends EventEmitter {
 		]
 	}
 
-	processMessage(msgs: Set<OscMessage>): void {
+	processMessage(msgs: ReadonlySet<OscMessage>): void {
 		msgs.forEach((msg) => this.messages.add(msg))
 		this.debounceUpdateVariables()
 	}

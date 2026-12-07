@@ -2,9 +2,8 @@ import type { ModuleLogger } from '@companion-module/base'
 import type { ModelSpec } from './models/types.js'
 import type { WingState, WingSubscriptions } from './state/index.js'
 import type { WingTransitions } from './handlers/transitions.js'
-import type { ConnectionHandler } from './handlers/connection-handler.js'
+import type { ConsoleSession } from './handlers/console-session.js'
 import type { StateHandler } from './handlers/state-handler.js'
-import type { FeedbackHandler } from './handlers/feedback-handler.js'
 
 export interface DeskContext {
 	readonly model: ModelSpec
@@ -25,9 +24,8 @@ interface DeskSource {
 	readonly model: ModelSpec
 	readonly logger?: ModuleLogger | undefined
 	readonly transitions: WingTransitions
-	readonly connection?: ConnectionHandler | undefined
+	readonly session?: ConsoleSession | undefined
 	readonly stateHandler?: StateHandler | undefined
-	readonly feedbackHandler?: FeedbackHandler | undefined
 }
 
 /** Throws on `state` or `subscriptions` before the instance has started its handlers. */
@@ -45,14 +43,14 @@ export function createDeskContext(source: DeskSource): DeskContext {
 			return state
 		},
 		get subscriptions() {
-			const subscriptions = source.feedbackHandler?.subscriptions
+			const subscriptions = source.session?.subscriptions
 			if (!subscriptions) throw new Error('The feedback subscriptions are not available before the module starts')
 			return subscriptions
 		},
 		get transitions() {
 			return source.transitions
 		},
-		send: async (path, value, preferFloat) => source.connection?.sendCommand(path, value, preferFloat),
+		send: async (path, value, preferFloat) => source.session?.send(path, value, preferFloat),
 		get: async (path) => source.stateHandler?.getNodeData(path),
 		getAndWait: async (path) => (await source.stateHandler?.getAndWait(path)) ?? false,
 		ensureLoaded: (path, arg) => source.stateHandler?.ensureLoaded(path, arg),

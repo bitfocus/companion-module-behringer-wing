@@ -5,7 +5,6 @@ import type { WingConfig } from './config.js'
 import { GetConfigFields, consolePort, loadedVariableGroups } from './config.js'
 import { createActions } from './actions/index.js'
 import { FeedbackId, createFeedbacks } from './feedbacks/index.js'
-import type { OscMessage } from 'osc'
 import { WingTransitions } from './handlers/transitions.js'
 import { createDeskContext, type DeskContext } from './desk-context.js'
 import { TapTempo } from './handlers/tap-tempo.js'
@@ -16,29 +15,21 @@ import type { ModelSpec } from './models/types.js'
 import { WingModel } from './models/types.js'
 import { getDeskModel } from './models/index.js'
 import { createPresets } from './presets/index.js'
-import { ConnectionHandler, IDENTITY_ADDRESSES } from './handlers/connection-handler.js'
-import { StartupRequests } from './handlers/startup-requests.js'
+import { ConsoleSession, IDENTITY_ADDRESSES, type SessionStatus } from './handlers/console-session.js'
 import { StateHandler } from './handlers/state-handler.js'
-import { FeedbackHandler } from './handlers/feedback-handler.js'
 import { VariableHandler } from './handlers/variable-handler.js'
 import { OscForwarder } from './handlers/osc-forwarder.js'
-import debounceFn, { type DebouncedFunction } from 'debounce-fn'
 import { UpgradeScripts } from './upgrades.js'
 
 export { UpgradeScripts }
 
 export default class WingInstance extends InstanceBase<WingTypes> {
-	private readonly debounceHandleMessages: DebouncedFunction<[], void>
-	private readonly messages = new Set<OscMessage>()
-
 	config!: WingConfig
 	model: ModelSpec
 
 	deviceDetector: WingDeviceDetectorInterface | undefined
-	connection: ConnectionHandler | undefined
-	private startupRequests: StartupRequests | undefined
+	session: ConsoleSession | undefined
 	stateHandler: StateHandler | undefined
-	feedbackHandler: FeedbackHandler | undefined
 	variableHandler: VariableHandler | undefined
 	transitions: WingTransitions
 	tapTempo: TapTempo
@@ -58,18 +49,6 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 		this.transitions = new WingTransitions(this.desk, () => this.checkFeedbacks(FeedbackId.FadeRunning))
 		this.tapTempo = new TapTempo((ids) => this.checkFeedbacksById(...ids))
 		this.connectionStatus = new ConnectionStatus(() => this.checkFeedbacks(FeedbackId.ConnectionState))
-		this.debounceHandleMessages = debounceFn(
-			() => {
-				this.handleMessages()
-				this.messages.clear()
-			},
-			{
-				wait: 20,
-				maxWait: 100,
-				before: false,
-				after: true,
-			},
-		)
 	}
 
 	async init(config: WingConfig): Promise<void> {
@@ -86,9 +65,8 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 
 	private start(config: WingConfig): void {
 		this.setupDeviceDetector()
-		this.setupConnectionHandler()
+		this.setupSession()
 		this.setupStateHandler()
-		this.setupFeedbackHandler()
 		this.setupVariableHandler()
 		this.transitions.setUpdateRate(config.fadeUpdateRate ?? 50)
 		this.setupOscForwarder()
@@ -97,16 +75,8 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 	}
 
 	private stop(): void {
-		this.debounceHandleMessages.cancel()
-		this.messages.clear()
-		// Node delivers the old socket's close after the new connection is set up
-		for (const handler of [this.connection, this.stateHandler, this.feedbackHandler, this.variableHandler]) {
-			handler?.removeAllListeners()
-		}
-		this.startupRequests?.cancel()
-		this.connection?.close()
+		this.session?.close()
 		this.stateHandler?.destroy()
-		this.feedbackHandler?.destroy()
 		this.oscForwarder?.close()
 		this.oscForwarder = undefined
 		this.variableHandler?.destroy()
@@ -157,10 +127,35 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 		this.deviceDetector = undefined
 	}
 
-	private setupConnectionHandler(): void {
-		const connection = new ConnectionHandler(this.logger)
-		this.connection = connection
-		this.startupRequests = new StartupRequests(async (...args) => connection.sendCommand(...args), this.logger)
+	private setupSession(): void {
+		const session = new ConsoleSession({
+			model: this.model,
+			config: this.config,
+			logger: this.logger,
+			hooks: {
+				status: (status) => this.showStatus(status),
+				messages: (batch) => {
+					for (const msg of batch) {
+						const identity = (msg.args as { value?: unknown }[] | undefined)?.[0]?.value
+						if (IDENTITY_ADDRESSES.has(msg.address) && typeof identity === 'string') {
+							this.connectionStatus.reportIdentity(identity)
+						}
+						this.oscForwarder?.send(msg)
+					}
+					this.stateHandler?.processMessage(batch)
+					this.variableHandler?.processMessage(batch)
+				},
+				checkFeedbacks: (ids) => {
+					if (ids.length > 0) this.checkFeedbacks(...(ids as [FeedbackId, ...FeedbackId[]]))
+				},
+				request: (path) => this.stateHandler?.ensureLoaded(path),
+				refetch: () => {
+					this.subscribeActions()
+					this.stateHandler?.requestUpdate()
+				},
+			},
+		})
+		this.session = session
 		this.connectionStatus.reset(this.model.id)
 
 		const ipPattern = Regex.IP.replace(/^\/|\/$/g, '')
@@ -171,67 +166,32 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 			return
 		}
 
-		this.connection.open('0.0.0.0', 0, this.config.host!, consolePort(this.config))
-		this.connection.setSubscriptionInterval(this.config.subscriptionInterval ?? 9000)
-
-		this.connection?.on('ready', () => {
-			this.connection?.startSubscription()
-			this.updateStatus(InstanceStatus.Connecting, 'Waiting for answer from console...')
-			this.runStartupSteps()
-		})
-
-		this.connection?.on('alive', (recovered: boolean) => {
-			this.updateStatus(InstanceStatus.Ok)
-			this.connectionStatus.setAnswering(true)
-			this.logger?.info(`Console at ${this.config.host} is answering`)
-			if (recovered) {
-				this.connection?.resubscribe()
-				this.runStartupSteps()
-			}
-		})
-
-		this.connection?.on('timeout', () => {
-			this.updateStatus(InstanceStatus.Disconnected, `No answer from console at ${this.config.host}`)
-			this.connectionStatus.setAnswering(false)
-			this.logger?.warn(`No answer from console at ${this.config.host}`)
-		})
-
-		this.connection?.on('error', (err: Error) => {
-			this.updateStatus(InstanceStatus.ConnectionFailure, err.message)
-			this.connectionStatus.setAnswering(false)
-		})
-
-		this.connection?.on('close', () => {
-			this.updateStatus(InstanceStatus.Disconnected, 'OSC connection closed')
-			this.connectionStatus.setAnswering(false)
-			this.startupRequests?.cancel()
-			this.stateHandler?.clearState()
-		})
-
-		this.connection?.on('message', (msg: OscMessage) => {
-			const identity = (msg.args as { value?: unknown }[] | undefined)?.[0]?.value
-			if (IDENTITY_ADDRESSES.has(msg.address) && typeof identity === 'string') {
-				this.connectionStatus.reportIdentity(identity)
-			}
-			this.messages.add(msg)
-			this.oscForwarder?.send(msg)
-			this.debounceHandleMessages()
-		})
+		session.open(this.config.host!, consolePort(this.config))
 	}
 
-	private runStartupSteps(): void {
-		this.feedbackHandler?.startPolling()
-		this.startupRequests?.requestNames(this.model)
-		if (this.config.prefetchVariablesOnStartup) {
-			this.startupRequests?.prefetchVariables(this.model, this.config)
+	private showStatus(status: SessionStatus): void {
+		const host = this.config.host
+		this.connectionStatus.setAnswering(status.state === 'ok')
+		switch (status.state) {
+			case 'connecting':
+				this.updateStatus(InstanceStatus.Connecting, 'Waiting for answer from console...')
+				break
+			case 'ok':
+				this.updateStatus(InstanceStatus.Ok)
+				this.logger?.info(`Console at ${host} is answering`)
+				break
+			case 'no-answer':
+				this.updateStatus(InstanceStatus.Disconnected, `No answer from console at ${host}`)
+				this.logger?.warn(`No answer from console at ${host}`)
+				break
+			case 'failed':
+				this.updateStatus(InstanceStatus.ConnectionFailure, status.message)
+				break
+			case 'closed':
+				this.updateStatus(InstanceStatus.Disconnected, 'OSC connection closed')
+				this.stateHandler?.clearState()
+				break
 		}
-		this.stateHandler?.requestUpdate()
-	}
-
-	private handleMessages(): void {
-		this.stateHandler?.processMessage(this.messages)
-		this.feedbackHandler?.processMessage(this.messages)
-		this.variableHandler?.processMessage(this.messages)
 	}
 
 	private setupStateHandler(): void {
@@ -239,7 +199,7 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 		this.stateHandler.setTimeout(this.config.requestTimeout ?? 200)
 
 		this.stateHandler.on('request', (path: string, arg?: string | number) => {
-			this.connection?.sendCommand(path, arg).catch(() => {})
+			this.session?.send(path, arg).catch(() => {})
 		})
 
 		this.stateHandler.on('request-failed', (path: string) => {
@@ -257,21 +217,6 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 		})
 	}
 
-	private setupFeedbackHandler(): void {
-		this.feedbackHandler = new FeedbackHandler(this.logger)
-
-		this.feedbackHandler.on('check-feedbacks', (feedbacks: FeedbackId[]) => {
-			if (feedbacks.length > 0) this.checkFeedbacks(...(feedbacks as [FeedbackId, ...FeedbackId[]]))
-		})
-
-		this.feedbackHandler.on('poll-request', (paths: string[]) => {
-			paths.forEach((path) => {
-				this.logger?.debug(path)
-				this.stateHandler?.ensureLoaded(path)
-			})
-		})
-	}
-
 	private setupVariableHandler(): void {
 		this.variableHandler = new VariableHandler(this.model, this.config.variableUpdateRate, this.logger)
 
@@ -284,7 +229,7 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 		})
 
 		this.variableHandler.on('send', (cmd: string, arg?: number | string) => {
-			this.connection?.sendCommand(cmd, arg).catch(() => {})
+			this.session?.send(cmd, arg).catch(() => {})
 		})
 
 		this.variableHandler?.setupVariables(loadedVariableGroups(this.config))

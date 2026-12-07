@@ -1,7 +1,7 @@
 import type { OscMessage } from 'osc'
 import osc from 'osc'
 import type { ModuleLogger } from '@companion-module/base'
-import { IDENTITY_ADDRESSES } from './connection-handler.js'
+import { IDENTITY_ADDRESSES } from './console-session.js'
 
 export class OscForwarder {
 	private port: osc.UDPPort | undefined

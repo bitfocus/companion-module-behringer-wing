@@ -1,13 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createDeskContext } from '../desk-context.js'
-import { ConnectionHandler } from '../handlers/connection-handler.js'
+import { ConsoleSession } from '../handlers/console-session.js'
 import { StateHandler } from '../handlers/state-handler.js'
-import { FeedbackHandler } from '../handlers/feedback-handler.js'
 import { WingTransitions } from '../handlers/transitions.js'
 import { getDeskModel } from '../models/index.js'
 import { FakeUDPPort } from '../handlers/__tests__/helpers.js'
 
 vi.mock('osc', async () => (await import('../handlers/__tests__/helpers.js')).oscModuleMock)
+
+const createSession = () =>
+	new ConsoleSession({
+		model: getDeskModel(),
+		config: {},
+		hooks: { status: () => {}, messages: () => {}, checkFeedbacks: () => {}, request: () => {}, refetch: () => {} },
+	})
 
 describe('desk context', () => {
 	function createDesk() {
@@ -16,8 +22,7 @@ describe('desk context', () => {
 			model,
 			logger: undefined,
 			stateHandler: new StateHandler(model),
-			feedbackHandler: new FeedbackHandler(),
-			connection: new ConnectionHandler(),
+			session: createSession(),
 			get transitions() {
 				return transitions
 			},
@@ -41,11 +46,11 @@ describe('desk context', () => {
 		expect(desk.state.get('/ch/1/fdr')).toBeUndefined()
 	})
 
-	it('reads the subscriptions of the current feedback handler', () => {
+	it('reads the subscriptions of the current session', () => {
 		const { source, desk } = createDesk()
-		source.feedbackHandler = new FeedbackHandler()
+		source.session = createSession()
 
-		expect(desk.subscriptions).toBe(source.feedbackHandler.subscriptions)
+		expect(desk.subscriptions).toBe(source.session.subscriptions)
 	})
 
 	it('passes the request argument on to the state handler', () => {
@@ -60,7 +65,7 @@ describe('desk context', () => {
 	it('sends fades over the connection as floats once it is open', async () => {
 		vi.useFakeTimers()
 		const { source, desk } = createDesk()
-		source.connection.open('0.0.0.0', 0, '192.168.1.20', 2223)
+		source.session.open('192.168.1.20', 2223)
 
 		desk.transitions.run('/ch/1/fdr', -30, -5, 0)
 		await vi.advanceTimersByTimeAsync(0)

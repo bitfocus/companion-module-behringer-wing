@@ -118,7 +118,7 @@ export class StateHandler extends EventEmitter {
 	 * Process an OSC message, update state, and emit events as needed.
 	 * @param msg OSC message to process.
 	 */
-	processMessage(msgs: Set<OscMessage>): void {
+	processMessage(msgs: ReadonlySet<OscMessage>): void {
 		for (const msg of msgs) {
 			const { address, args } = msg
 
@@ -152,7 +152,7 @@ export class StateHandler extends EventEmitter {
 	 * Gets at most once per path and STATE_REGET_INTERVAL, with one trailing Get for events that arrived meanwhile.
 	 * @param msgs One processed batch of messages, in arrival order.
 	 */
-	private regetPlainTwins(msgs: Set<OscMessage>): void {
+	private regetPlainTwins(msgs: ReadonlySet<OscMessage>): void {
 		const addresses = [...msgs].map((msg) => msg.address)
 		const lastIndex = new Map(addresses.map((address, i) => [address, i]))
 		addresses.forEach((address, i) => {

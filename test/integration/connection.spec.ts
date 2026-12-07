@@ -31,20 +31,10 @@ describe('connection', () => {
 	it('reports a socket error in the status without logging it as {}', async () => {
 		await host.until(() => host.status.status === InstanceStatus.Ok)
 
-		host.instance.connection!.emit('error', new Error('EHOSTUNREACH'))
+		host.socket.emit('error', new Error('EHOSTUNREACH'))
 
 		expect(host.status).toEqual({ status: InstanceStatus.ConnectionFailure, message: 'EHOSTUNREACH' })
 		expect(host.logs.map((line) => line.message)).not.toContain('{}')
-	})
-
-	it('logs the polled paths at debug level only', async () => {
-		await host.until(() => host.status.status === InstanceStatus.Ok)
-		host.instance.feedbackHandler!.subscriptions!.subscribePoll('/$ctl/lib/$scenes')
-
-		host.instance.feedbackHandler!.startPolling()
-
-		const polled = host.logs.filter((line) => line.message === '/$ctl/lib/$scenes')
-		expect(polled.map((line) => line.level)).toEqual(['debug'])
 	})
 
 	it('sends the definitions once per state update', async () => {

@@ -5,9 +5,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { InstanceStatus } from '@companion-module/base'
 import { startEmulator } from '../../emulator/src/index.ts'
 import { startFakeHost, useIntegrationTimers } from './fake-host.ts'
-import { ConnectionHandler } from '../../src/handlers/connection-handler.ts'
+import { ConsoleSession } from '../../src/handlers/console-session.ts'
 import { WingDeviceDetector, WingDeviceDetectorInstance } from '../../src/handlers/device-detector.ts'
-import { FeedbackId } from '../../src/feedbacks/utils.ts'
 
 interface Refable {
 	hasRef?: () => boolean
@@ -89,7 +88,7 @@ it('stops the FX Tempo blink timer once the module stops (#244)', async () => {
 
 // The prefetch binds the send function when it starts, so the spy has to be in place before the module starts.
 it('sends nothing once the module stops in the middle of the variable prefetch', async () => {
-	const send = vi.spyOn(ConnectionHandler.prototype, 'sendCommand')
+	const send = vi.spyOn(ConsoleSession.prototype, 'send')
 	useIntegrationTimers()
 	const emulator = await startEmulator()
 	const chunkWait = 1000
@@ -114,7 +113,7 @@ it('processes no message still waiting in the debounce once the module stops', a
 	await host.until(() => host.status.status === InstanceStatus.Ok)
 	const process = vi.spyOn(host.instance.stateHandler!, 'processMessage')
 
-	host.instance.connection!.emit('message', { address: '/ch/1/fdr', args: [{ type: 'f', value: -10 }] })
+	host.socket.emit('message', { address: '/ch/1/fdr', args: [{ type: 'f', value: -10 }] })
 	await host.stop()
 	await emulator.stop()
 	await vi.advanceTimersByTimeAsync(1000)
@@ -144,20 +143,21 @@ it('leaves one device detector listener across config saves and none once the mo
 it('sends no state update or feedback check still waiting in a debounce once the module stops', async () => {
 	useIntegrationTimers()
 	const emulator = await startEmulator()
-	const host = await startFakeHost({ consolePort: emulator.port })
+	const host = await startFakeHost({ consolePort: emulator.port, config: { prefetchVariablesOnStartup: false } })
 	await host.until(() => host.status.status === InstanceStatus.Ok)
-	const stateHandler = host.instance.stateHandler!
-	const feedbackHandler = host.instance.feedbackHandler!
-	feedbackHandler.subscriptions!.subscribe('/ch/1/mute', 'fb', FeedbackId.Mute)
+	const muted = host.placeFeedback('mute', { sel: '/ch/1', mute: '1' })
+	await host.until(() => muted.value === false)
+	const mute = (value: number) => host.socket.emit('message', { address: '/ch/1/mute', args: [{ type: 'i', value }] })
 	const update = vi.fn()
-	const check = vi.fn()
-	stateHandler.on('update', update)
-	feedbackHandler.on('check-feedbacks', check)
+	host.instance.stateHandler!.on('update', update)
+	const check = vi.spyOn(host.instance, 'checkFeedbacks')
 
-	stateHandler.requestUpdate()
-	feedbackHandler.processMessage(new Set([{ address: '/ch/1/mute', args: [{ type: 'i', value: 1 }] }]))
+	host.instance.stateHandler!.requestUpdate()
+	mute(1)
+	await host.advance(30)
 	check.mockClear()
-	feedbackHandler.processMessage(new Set([{ address: '/ch/1/mute', args: [{ type: 'i', value: 0 }] }]))
+	mute(0)
+	await host.advance(30)
 	await host.stop()
 	await emulator.stop()
 	await vi.advanceTimersByTimeAsync(3000)
