@@ -29,7 +29,7 @@ import {
 import { getSendFields } from '../sends/fields.js'
 import type { ActionSchema } from '../types.js'
 import type { DeskContext } from '../desk-context.js'
-import type { ActionHooks } from './index.js'
+import { FeedbackId } from '../feedbacks/utils.js'
 import * as ActionUtil from './utils.js'
 import type { WithOptions } from './utils.js'
 import { StateUtil } from '../state/index.js'
@@ -173,11 +173,9 @@ export type CommonActionSchemas = {
 	[CommonActions.SetInsertOn]: ActionSchema<Sel & { insert: string; enable: string }>
 }
 
-export function createCommonActions(
-	desk: DeskContext,
-	hooks: Pick<ActionHooks, 'onStoredChange'>,
-): CompanionActionDefinitions<CommonActionSchemas> {
+export function createCommonActions(desk: DeskContext): CompanionActionDefinitions<CommonActionSchemas> {
 	const osc = desk.osc
+	const onStoredChange = () => desk.recheck(FeedbackId.ChangedSinceStored)
 	const namedChoices = desk.state.namedChoices
 
 	const allChannels = [
@@ -288,7 +286,7 @@ export function createCommonActions(
 			learn: true,
 			restoreSubscribes: false,
 		},
-		hooks.onStoredChange,
+		onStoredChange,
 	)
 
 	const fader = numericFamily<Sel, { level: number | string }, { delta: number }>(
@@ -329,7 +327,7 @@ export function createCommonActions(
 			learn: true,
 			restoreSubscribes: false,
 		},
-		hooks.onStoredChange,
+		onStoredChange,
 	)
 
 	const pan = numericFamily<Sel, { pan: number }, { pan: number }>(
@@ -360,7 +358,7 @@ export function createCommonActions(
 			learn: true,
 			restoreSubscribes: false,
 		},
-		hooks.onStoredChange,
+		onStoredChange,
 	)
 
 	const sendLevel = numericFamily<SendSourcesOptions, { level: number | string }, { delta: number }>(
@@ -403,7 +401,7 @@ export function createCommonActions(
 			learn: false,
 			restoreSubscribes: false,
 		},
-		hooks.onStoredChange,
+		onStoredChange,
 	)
 
 	const sendPan = numericFamily<SendSourcesOptions, { pan: number }, { delta: number }>(
@@ -445,7 +443,7 @@ export function createCommonActions(
 			learn: true,
 			restoreSubscribes: false,
 		},
-		hooks.onStoredChange,
+		onStoredChange,
 	)
 	const actions: CompanionActionDefinitions<CommonActionSchemas> = {
 		////////////////////////////////////////////////////////////////

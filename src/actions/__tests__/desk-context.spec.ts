@@ -16,7 +16,7 @@ describe('actions after the state is cleared', () => {
 				return state
 			},
 		}
-		const actions = createActions(desk, fake.actionHooks) as unknown as CompanionActionDefinitions
+		const actions = createActions(desk) as unknown as CompanionActionDefinitions
 		const clearState = (): WingState => {
 			state = new WingState(fake.model)
 			return state

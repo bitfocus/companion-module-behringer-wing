@@ -19,10 +19,10 @@ const dumpDir = new URL('../../definitions-dump/', import.meta.url)
 
 describe.each(models)('definitions for the %s desk', (model) => {
 	it('are unchanged', async () => {
-		const { desk, actionHooks, feedbackHooks } = createFakeInstance(model)
+		const { desk } = createFakeInstance(model)
 		const defs: DefinitionSet = {
-			actions: createActions(desk, actionHooks),
-			feedbacks: createFeedbacks(desk, feedbackHooks),
+			actions: createActions(desk),
+			feedbacks: createFeedbacks(desk),
 			variables: getAllVariables(desk.model),
 			presets: createPresets(desk),
 		}

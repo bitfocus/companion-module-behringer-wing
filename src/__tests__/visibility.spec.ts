@@ -15,8 +15,8 @@ interface Field {
  * so every field a visibility rule reads must set `disableAutoExpression`.
  */
 describe.each([WingModel.Full, WingModel.Compact, WingModel.Rack])('visibility rules on the %s desk', (model) => {
-	const { desk, actionHooks, feedbackHooks } = createFakeInstance(model)
-	const definitions = { action: createActions(desk, actionHooks), feedback: createFeedbacks(desk, feedbackHooks) }
+	const { desk } = createFakeInstance(model)
+	const definitions = { action: createActions(desk), feedback: createFeedbacks(desk) }
 	const cases: [string, string, string, boolean | undefined][] = []
 	for (const [kind, defs] of Object.entries(definitions)) {
 		for (const [defId, def] of Object.entries(defs)) {

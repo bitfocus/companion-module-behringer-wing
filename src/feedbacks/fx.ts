@@ -5,7 +5,7 @@ import type { DeskContext } from '../desk-context.js'
 import { FxCommands } from '../commands/fx.js'
 import { fxSlotDropdown } from '../actions/fx.js'
 import * as ActionUtil from '../actions/utils.js'
-import { DELAY_TIME_RANGES, type TapTempo } from '../handlers/tap-tempo.js'
+import { DELAY_TIME_RANGES } from '../handlers/tap-tempo.js'
 import { StateUtil } from '../state/index.js'
 import { createFeedback, FeedbackId, getFeedbackContext } from './utils.js'
 
@@ -19,10 +19,8 @@ export type FxFeedbackSchemas = {
 /**
  * FX Tempo keeps a timer running per FX slot while a feedback shows it; removing the feedback or moving it to another slot releases it.
  */
-export function createFxFeedbacks(
-	desk: DeskContext,
-	tapTempo: TapTempo,
-): CompanionFeedbackDefinitions<FxFeedbackSchemas> {
+export function createFxFeedbacks(desk: DeskContext): CompanionFeedbackDefinitions<FxFeedbackSchemas> {
+	const tapTempo = desk.tapTempo
 	const ctx = getFeedbackContext(desk)
 	const slotOf = (event: ActionUtil.WithOptions<Partial<FxSlot>>) => ActionUtil.getNumberWithVariables(event, 'fx')
 

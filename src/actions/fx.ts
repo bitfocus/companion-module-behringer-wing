@@ -2,7 +2,6 @@ import { createModuleLogger } from '@companion-module/base'
 import type { CompanionActionDefinitions, CompanionInputFieldDropdown } from '@companion-module/base'
 import type { ActionSchema } from '../types.js'
 import type { DeskContext } from '../desk-context.js'
-import type { ActionHooks } from './index.js'
 import { FxCommands } from '../commands/fx.js'
 import { GetDropdown } from '../choices/common.js'
 import { getIdLabelPair } from '../choices/utils.js'
@@ -32,11 +31,8 @@ export function fxSlotDropdown(): CompanionInputFieldDropdown<'fx'> {
 	)
 }
 
-/** Tap times live in `hooks.tapTempo`, outside the definitions, so rebuilding the actions keeps a measurement going. */
-export function createFxActions(
-	desk: DeskContext,
-	hooks: Pick<ActionHooks, 'tapTempo'>,
-): CompanionActionDefinitions<FxActionSchemas> {
+/** Tap times live in `desk.tapTempo`, outside the definitions, so rebuilding the actions keeps a measurement going. */
+export function createFxActions(desk: DeskContext): CompanionActionDefinitions<FxActionSchemas> {
 	const osc = desk.osc
 
 	const actions: CompanionActionDefinitions<FxActionSchemas> = {
@@ -46,7 +42,7 @@ export function createFxActions(
 			options: [fxSlotDropdown()],
 			callback: async (event) => {
 				const fx = ActionUtil.getNumberWithVariables(event, 'fx')
-				const average = hooks.tapTempo.tap(fx)
+				const average = desk.tapTempo.tap(fx)
 				if (average === undefined) return
 
 				const model = StateUtil.getStringFromState(FxCommands.Model(fx), desk.state)

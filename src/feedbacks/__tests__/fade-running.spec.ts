@@ -119,7 +119,7 @@ describe('Fade Running feedback', () => {
 	})
 
 	it('follows a fade started by the Set Level action', async () => {
-		const actions = createActions(fake.desk, fake.actionHooks)
+		const actions = createActions(fake.desk)
 		fake.setDesk('/ch/1/fdr', -30)
 		const setFader = actions['set-fader']
 		if (!setFader) throw new Error('No Set Level action')

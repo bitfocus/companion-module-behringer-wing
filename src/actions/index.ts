@@ -4,7 +4,6 @@ import { createConfigurationActions, type ConfigActionSchemas } from '../actions
 import { createOscActions, type OscActionSchemas } from './osc.js'
 import { createBusActions, type BusActionSchemas } from './bus.js'
 import type { DeskContext } from '../desk-context.js'
-import type { TapTempo } from '../handlers/tap-tempo.js'
 import { createAuxActions, type AuxActionSchemas } from './auxes.js'
 import { createMainActions, type MainActionSchemas } from './main.js'
 import { createMatrixActions, type MatrixActionSchemas } from './matrix.js'
@@ -37,15 +36,10 @@ export type WingActionSchemas = CommonActionSchemas &
 	CopyActionSchemas &
 	RouteOutputsActionSchemas
 
-export interface ActionHooks {
-	tapTempo: TapTempo
-	onStoredChange: () => void
-}
-
-export function createActions(desk: DeskContext, hooks: ActionHooks): CompanionActionDefinitions<WingActionSchemas> {
+export function createActions(desk: DeskContext): CompanionActionDefinitions<WingActionSchemas> {
 	const actions: CompanionActionDefinitions<WingActionSchemas> = {
-		...createCommonActions(desk, hooks),
-		...createOscActions(desk, hooks),
+		...createCommonActions(desk),
+		...createOscActions(desk),
 		...createChannelActions(desk),
 		...createBusActions(desk),
 		...createAuxActions(desk),
@@ -56,7 +50,7 @@ export function createActions(desk: DeskContext, hooks: ActionHooks): CompanionA
 		...createConfigurationActions(desk),
 		...createControlActions(desk),
 		...createIoActions(desk),
-		...createFxActions(desk, hooks),
+		...createFxActions(desk),
 		...createCopySourceNamesActions(desk),
 		...createSourceSettingsActions(desk),
 		...createCopyActions(desk),

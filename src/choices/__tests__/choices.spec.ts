@@ -254,8 +254,8 @@ describe('named strip choices', () => {
 	})
 
 	it('reaches the strip dropdowns of the actions', () => {
-		const { desk, actionHooks } = seeded()
-		const sel = (createActions(desk, actionHooks) as Record<string, { options: SomeCompanionActionInputField[] }>)[
+		const { desk } = seeded()
+		const sel = (createActions(desk) as Record<string, { options: SomeCompanionActionInputField[] }>)[
 			'set-mute'
 		].options.find((o) => o.id === 'sel')
 		expect(sel?.type === 'dropdown' && sel.choices).toContainEqual({ id: '/ch/1', label: 'CH1 - Kick' })

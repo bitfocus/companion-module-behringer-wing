@@ -45,14 +45,8 @@ function load(model: WingModel) {
 	const fake = createFakeInstance(model)
 	const [sections, definitions] = createPresets(fake.desk)
 	const presets = definitions as unknown as Record<string, LoosePreset>
-	const actions = createActions(fake.desk, fake.actionHooks) as Record<
-		string,
-		{ options: SomeCompanionActionInputField[] }
-	>
-	const feedbacks = createFeedbacks(fake.desk, fake.feedbackHooks) as Record<
-		string,
-		{ options: SomeCompanionActionInputField[] }
-	>
+	const actions = createActions(fake.desk) as Record<string, { options: SomeCompanionActionInputField[] }>
+	const feedbacks = createFeedbacks(fake.desk) as Record<string, { options: SomeCompanionActionInputField[] }>
 
 	const refs: PresetRef[] = []
 	for (const [presetId, preset] of Object.entries(presets)) {

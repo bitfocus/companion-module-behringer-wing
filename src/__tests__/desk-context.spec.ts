@@ -3,6 +3,9 @@ import { createDeskContext } from '../desk-context.js'
 import { ConsoleSession } from '../handlers/console-session.js'
 import { StateHandler } from '../handlers/state-handler.js'
 import { WingTransitions } from '../handlers/transitions.js'
+import { TapTempo } from '../handlers/tap-tempo.js'
+import { ConnectionStatus } from '../handlers/connection-status.js'
+import { FeedbackId } from '../feedbacks/utils.js'
 import { getDeskModel } from '../models/index.js'
 import { FakeUDPPort } from '../handlers/__tests__/helpers.js'
 
@@ -12,8 +15,9 @@ const createSession = () =>
 	new ConsoleSession({
 		model: getDeskModel(),
 		config: {},
-		hooks: { status: () => {}, messages: () => {}, checkFeedbacks: () => {}, refetch: () => {} },
+		hooks: { status: () => {}, messages: () => {}, refetch: () => {} },
 		osc: { read: async () => true },
+		recheck: () => {},
 	})
 
 describe('desk context', () => {
@@ -26,9 +30,19 @@ describe('desk context', () => {
 			get transitions() {
 				return transitions
 			},
+			get tapTempo() {
+				return tapTempo
+			},
+			get connectionStatus() {
+				return connectionStatus
+			},
+			checkFeedbacks: vi.fn<(...ids: FeedbackId[]) => void>(),
+			checkFeedbacksById: vi.fn<(...ids: string[]) => void>(),
 		}
 		const desk = createDeskContext(source)
-		const transitions = new WingTransitions(desk, () => {})
+		const transitions = new WingTransitions(desk)
+		const tapTempo = new TapTempo(desk)
+		const connectionStatus = new ConnectionStatus(desk)
 		return { source, desk }
 	}
 
@@ -69,6 +83,18 @@ describe('desk context', () => {
 
 		expect(await desk.osc.read('/ch/1/fdr')).toBe(true)
 		expect(read).toHaveBeenCalledWith('/ch/1/fdr')
+	})
+
+	it('rechecks the given feedbacks, and none when given no ids', () => {
+		const { source, desk } = createDesk()
+
+		desk.recheck()
+		desk.recheckById()
+		desk.recheck(FeedbackId.Mute, FeedbackId.FadeRunning)
+		desk.recheckById('fb-a')
+
+		expect(source.checkFeedbacks.mock.calls).toEqual([[FeedbackId.Mute, FeedbackId.FadeRunning]])
+		expect(source.checkFeedbacksById.mock.calls).toEqual([['fb-a']])
 	})
 
 	it('sends fades over the connection as floats once it is open', async () => {
