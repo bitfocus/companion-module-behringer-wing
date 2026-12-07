@@ -23,6 +23,8 @@ export interface ConsoleModule {
 	problems(): string[]
 	/** Places the action, waits for its subscribe gets, then presses it. A single value for a multidropdown is wrapped in a list. */
 	press(actionId: string, options: CompanionOptionValues): Promise<unknown>
+	/** Sends `/*S` now, to take the Subscription back from another holder such as a running Companion. */
+	renewSubscription(): void
 	stop(): Promise<void>
 }
 
@@ -107,6 +109,9 @@ export async function startConsoleModule(host: string, options: ConsoleModuleOpt
 			// Placing runs the subscribe hook, whose gets fill the cache that Adjust, Undo and Toggle start from.
 			await fake.advance(250)
 			return placed.press()
+		},
+		renewSubscription: () => {
+			;(fake.socket as unknown as { send: (message: OscMessage) => void }).send({ address: '/*S', args: [] })
 		},
 		stop: async () => {
 			stopped ??= fake.stop()

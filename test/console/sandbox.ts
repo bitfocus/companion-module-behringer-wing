@@ -1,5 +1,8 @@
-/** The strips a console run may change. Channel 40 is a member of DCA 16 on the test console. */
-export const SANDBOX_NODES = ['/ch/40', '/dca/16', '/bus/16', '/mtx/8'] as const
+/**
+ * The strips and the FX slot a console run may change. Channel 40 is a member of DCA 16 on the test console, and
+ * FX 4 is in no insert.
+ */
+export const SANDBOX_NODES = ['/ch/40', '/dca/16', '/bus/16', '/mtx/8', '/fx/4'] as const
 
 /** Leaves outside the Sandbox nodes that a run may change; none of them is part of a node dump. */
 export const SANDBOX_EXTRA_LEAVES = ['/$ctl/$stat/selidx'] as const

@@ -2,9 +2,20 @@ import type { MetaArgument } from 'osc'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { startEmulator, type Emulator } from 'behringer-wing-emulator'
 import { connectClient, type TestClient } from 'behringer-wing-emulator/client'
-import { startConsoleModule } from '../console/console-module.ts'
-import { guidedCases } from '../console/guided-cases.ts'
-import { runGuidedCase, type Desk, type Edit } from '../console/guided.ts'
+import { startConsoleModule, type ConsoleModule } from '../console/console-module.ts'
+import { feedbackCases } from '../console/feedback-cases.ts'
+import {
+	nativeSource,
+	oscClientSource,
+	RUNNER_SOURCES,
+	runFeedbackCase,
+	sourceFor,
+	type ChangeSource,
+	type Desk,
+	type Edit,
+	type FeedbackCase,
+} from '../console/feedback-run.ts'
+import { NativeClient } from '../console/native-client.ts'
 import type { CaseResult } from '../console/report.ts'
 import { useIntegrationTimers } from './fake-host.ts'
 
@@ -30,13 +41,29 @@ function apply(edits: readonly Edit[]): void {
 	}
 }
 
-// The Emulator makes each change the prompt asks for, so the whole guided flow runs without a person.
-const emulatorDesk: Desk = {
-	act: (step, phase) => {
+const oscClient = (): ChangeSource => oscClientSource({ set: (path, arg) => other.send(path, arg as MetaArgument) })
+
+async function sourceAt(c: FeedbackCase, m: ConsoleModule): Promise<{ source?: ChangeSource; close: () => void }> {
+	const kind = sourceFor(c, RUNNER_SOURCES)
+	if (kind !== 'native') return { source: kind && oscClient(), close: () => undefined }
+	const native = await NativeClient.open('127.0.0.1', emulator.nativePort)
+	const before = async (): Promise<void> => {
+		m.renewSubscription()
+		await m.host.advance(150)
+	}
+	return { source: nativeSource(native, before), close: () => native.close() }
+}
+
+// The change source's sets reach the Emulator, and the Emulator makes each change a prompt asks a person for.
+const emulatorDesk = (source: ChangeSource | undefined): Desk => ({
+	act: (step, phase, _prompt, changes) => {
 		const edits = step.emulate?.[phase]
-		if (!edits) throw new Error(`The Emulator cannot stand in for "${step.do}" (${phase})`)
-		apply(edits)
+		if (changes.length === 0 && !edits) throw new Error(`The Emulator cannot stand in for "${step.do}" (${phase})`)
+		apply([...changes.map(([path, value]): Edit => [path, String(value)]), ...(edits ?? [])])
 	},
+	source,
+	runner: oscClient(),
+	emulate: apply,
 	read: async (path) => {
 		try {
 			return emulator.get(path).ascii
@@ -44,9 +71,9 @@ const emulatorDesk: Desk = {
 			return undefined
 		}
 	},
-	set: (path, arg) => other.send(path, arg as MetaArgument),
+	widen: async () => {},
 	skipRequested: () => false,
-}
+})
 
 const EMULATOR_LACKS: Record<string, string> = {
 	'Processing On: phantom power on the source of Channel 40': 'the Emulator has no /ch/N/in/set/$vph',
@@ -60,15 +87,17 @@ const EMULATOR_FINDS: Record<string, RegExp> = {
 	'SOF Active: Sends on Fader for Channel 40': /^feedback sof-active /,
 }
 
-for (const c of guidedCases()) {
+for (const c of feedbackCases()) {
 	const lacks = EMULATOR_LACKS[c.name]
-	it.skipIf(lacks !== undefined)(`guided: ${c.name}${lacks ? ` (${lacks})` : ''}`, async () => {
+	it.skipIf(lacks !== undefined)(`${c.name}${lacks ? ` (${lacks})` : ''}`, async () => {
 		apply(c.emulatorStart ?? [])
 		const m = await startConsoleModule('127.0.0.1', { consolePort: emulator.port, allowSets: [] })
 		const results: Omit<CaseResult, 'case' | 'group' | 'tier'>[] = []
+		const { source, close } = await sourceAt(c, m)
 		try {
-			await runGuidedCase(c, m, emulatorDesk, (r) => results.push(r))
+			await runFeedbackCase(c, m, emulatorDesk(source), (r) => results.push(r))
 		} finally {
+			close()
 			await m.stop()
 		}
 		expect(m.blocked.map((b) => b.address)).toEqual([])

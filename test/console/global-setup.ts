@@ -28,6 +28,8 @@ declare module 'vitest' {
 }
 
 export const REQUIRED_MODEL = 'wing-compact'
+// The name in the Emulator's `/?` reply; the Emulator package does not export it.
+const EMULATOR_NAME = 'WING-EMU'
 
 export default async function setup(project: TestProject): Promise<() => Promise<void>> {
 	const host = process.env.WING_HOST
@@ -44,6 +46,10 @@ export default async function setup(project: TestProject): Promise<() => Promise
 			`Refusing to run: the console is ${identity.model || 'unknown'}, the checks are for ${REQUIRED_MODEL}`,
 		)
 	}
+
+	console.log(
+		'Disable the WING connection in Companion for this run: Companion takes the Subscription back every 9 s, and changes made meanwhile reach it instead of the module under test.',
+	)
 
 	const dir = runDirectory()
 	const snapshot: Snapshot = await takeSnapshot(client, host, identity)
@@ -78,7 +84,8 @@ export default async function setup(project: TestProject): Promise<() => Promise
 		const outcome = await restoreSnapshot(client, loadSnapshot(snapshotFile), true)
 		await client.close()
 		const results = readResults(resultsFile)
-		const docChanges = process.env.WING_GUIDED === '1' ? updateDoc(results, snapshot.identity) : []
+		const onConsole = snapshot.identity.name !== EMULATOR_NAME
+		const docChanges = onConsole && results.some((r) => r.docRows?.length) ? updateDoc(results, snapshot.identity) : []
 		writeReport(join(dir, `run-${stamp}`), snapshot, results, outcome, docChanges)
 		if (outcome.ok) {
 			clearUnrestored()

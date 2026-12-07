@@ -3,12 +3,14 @@ import { DELAY_TIME_RANGES } from '../../src/handlers/tap-tempo.ts'
 import {
 	feedbackChoices,
 	received,
+	type Change,
+	type ChangeSourceKind,
 	type Check,
 	type Env,
-	type GuidedCase,
-	type GuidedStep,
+	type FeedbackCase,
+	type FeedbackStep,
 	type State,
-} from './guided.ts'
+} from './feedback-run.ts'
 
 const CH = '/ch/40'
 const BUS = '/bus/16'
@@ -16,7 +18,12 @@ const MTX = '/mtx/8'
 const DCA = '/dca/16'
 const SEND = `${CH}/send/16`
 const TAP_FX = 4
+const LIB = '/$ctl/lib'
+const MGRP_TAG = '#M1'
 const DOWN = -140
+
+// Another OSC client's set reaches the Subscription holder only as the path's $-twin, if at all; most paths have none.
+const UNHEARD_FROM_OSC: ChangeSourceKind[] = ['osc-client']
 
 const row = (feedback: string, variant = ''): string => `${feedback} | ${variant}`
 const fb = (id: string, options: CompanionOptionValues): { id: string; options: CompanionOptionValues } => ({
@@ -37,8 +44,8 @@ const toggled = (
 	path: string,
 	on: string,
 	off: string,
-	checks: GuidedStep['checks'],
-	extra: Partial<GuidedStep> = {},
+	checks: FeedbackStep['checks'],
+	extra: Partial<FeedbackStep> = {},
 ) =>
 	({
 		do: on,
@@ -46,11 +53,11 @@ const toggled = (
 		observe: isOn(path),
 		ready: { when: (s) => s === false, prompt: `${off} first.` },
 		checks,
-		emulate: { ready: [[path, '0']], do: [[path, '1']], undo: [[path, '0']] },
+		change: { ready: [[path, '0']], do: [[path, '1']], undo: [[path, '0']] },
 		...extra,
-	}) satisfies GuidedStep
+	}) satisfies FeedbackStep
 
-function muteStep(strip: string, label: string, variable: string, extra: Check[] = []): GuidedStep {
+function muteStep(strip: string, label: string, variable: string, extra: Check[] = []): FeedbackStep {
 	return toggled(`${strip}/mute`, `Mute ${label} on the console.`, `Unmute ${label}`, (s) => [
 		{ feedback: 'muted', want: s },
 		{ feedback: 'unmuted', want: !s },
@@ -67,24 +74,35 @@ const muteFeedbacks = (strip: string) => async () => ({
 /** Channel 40's own mute, as the module received it: the feedback without groups must follow only that. */
 const ownMute = (env: Env): boolean => (env.reading(`${CH}/mute`)?.num ?? 0) !== 0
 
-function threshold(path: string, label: string, db: number, checks: GuidedStep['checks'], start: string): GuidedStep {
+function threshold(
+	path: string,
+	label: string,
+	db: number,
+	checks: FeedbackStep['checks'],
+	start: number,
+): FeedbackStep {
 	return {
 		do: `Move ${label} to ${db} dB or above.`,
 		undo: `Move ${label} back below ${db} dB.`,
 		observe: atOrAbove(path, db),
 		ready: { when: (s) => s === false, prompt: `Move ${label} below ${db} dB first` },
 		checks,
-		emulate: { ready: [[path, start]], do: [[path, String(db + 2)]], undo: [[path, start]] },
+		change: { ready: [[path, start]], do: [[path, db + 2]], undo: [[path, start]] },
 	}
 }
 
 const nowSet = (s: State, on: string, off: string): string => (s ? on : off)
 
-export function guidedCases(): GuidedCase[] {
+const withTag = (tags: string, tag: string): string =>
+	tags.split(',').includes(tag) ? tags : [...tags.split(',').filter(Boolean), tag].join(',')
+
+export function feedbackCases(): FeedbackCase[] {
 	let startScene: string | undefined
+	let phantom = ''
 	return [
 		{
 			name: 'Strip Selected: select Channel 40',
+			unheardFrom: UNHEARD_FROM_OSC,
 			rows: [row('Strip Selected')],
 			feedbacks: async () => ({ ch40: fb('strip-selected', { channel: CH }) }),
 			steps: [
@@ -105,7 +123,7 @@ export function guidedCases(): GuidedCase[] {
 						},
 					],
 					undone: (s, _start, done) => s !== done,
-					emulate: {
+					change: {
 						ready: [['/$ctl/$stat/selidx', '1']],
 						do: [['/$ctl/$stat/selidx', '40']],
 						undo: [['/$ctl/$stat/selidx', '1']],
@@ -115,6 +133,7 @@ export function guidedCases(): GuidedCase[] {
 		},
 		{
 			name: 'SOF Active: Sends on Fader for Channel 40',
+			unheardFrom: UNHEARD_FROM_OSC,
 			rows: [row('SOF Active')],
 			sandbox: ['/$ctl/$stat/sof'],
 			feedbacks: async () => ({ ch40: fb('sof-active', { channel: CH }) }),
@@ -132,10 +151,11 @@ export function guidedCases(): GuidedCase[] {
 							describe: nowSet(phase === 'do', CH, `not ${CH}`),
 						},
 					],
-					emulate: {
-						ready: [['/$ctl/$stat/sof', '-1']],
+					undone: (s, _start, done) => s !== done,
+					change: {
+						ready: [['/$ctl/$stat/sof', '0']],
 						do: [['/$ctl/$stat/sof', '40']],
-						undo: [['/$ctl/$stat/sof', '-1']],
+						undo: [['/$ctl/$stat/sof', '0']],
 					},
 				},
 			],
@@ -183,7 +203,7 @@ export function guidedCases(): GuidedCase[] {
 								? [{ feedback: 'changed', want: true, row: row('Changed Since Stored', 'Fader') }]
 								: []),
 						],
-						'-10',
+						-10,
 					),
 					before: [{ action: 'store-fader', options: { sel: CH } }],
 				},
@@ -196,24 +216,24 @@ export function guidedCases(): GuidedCase[] {
 						{ feedback: 'unity', want: s, row: row('Fader Level', 'At unity, at -oo') },
 						levelVariable('ch40_level', (db) => Math.abs(db) <= 0.05 === s, nowSet(s, '0 dB', 'not 0 dB')),
 					],
-					emulate: { ready: [[`${CH}/fdr`, '-10']], do: [[`${CH}/fdr`, '0']], undo: [[`${CH}/fdr`, '-10']] },
+					change: { ready: [[`${CH}/fdr`, -10]], do: [[`${CH}/fdr`, 0]], undo: [[`${CH}/fdr`, -10]] },
 				},
 			],
 		},
 		{
 			name: 'Solo: Channel 40',
+			unheardFrom: UNHEARD_FROM_OSC,
 			rows: [row('Solo')],
 			sandbox: [`${CH}/$solo`],
 			feedbacks: async () => ({ on: fb('solo', { sel: CH, solo: '1' }) }),
 			steps: [toggled(`${CH}/$solo`, 'Solo Channel 40.', 'Unsolo Channel 40', (s) => [{ feedback: 'on', want: s }])],
 		},
-		...(['pre', 'post'] as const).map((insert): GuidedCase => ({
+		...(['pre', 'post'] as const).map((insert): FeedbackCase => ({
 			name: `Insert On: Channel 40 ${insert} insert`,
+			unheardFrom: UNHEARD_FROM_OSC,
 			rows: [row('Insert On', `${insert === 'pre' ? 'Pre' : 'Post'} insert`)],
-			precondition: async (env) =>
-				(await env.read(`${CH}/${insert}ins/ins`)) === 'NONE'
-					? `no FX is assigned to Channel 40's ${insert} insert`
-					: undefined,
+			setup: async (env): Promise<Change[]> =>
+				(await env.read(`${CH}/${insert}ins/ins`)) === 'NONE' ? [[`${CH}/${insert}ins/ins`, `FX${TAP_FX}`]] : [],
 			feedbacks: async () => ({ on: fb('insert-on', { sel: CH, insert, on: '1' }) }),
 			steps: [
 				toggled(
@@ -223,29 +243,41 @@ export function guidedCases(): GuidedCase[] {
 					(s) => [{ feedback: 'on', want: s }],
 				),
 			],
-			emulatorStart: [[`${CH}/${insert}ins/ins`, 'FX1']],
 		})),
 		{
 			name: 'Processing On: phantom power on the source of Channel 40',
+			unheardFrom: UNHEARD_FROM_OSC,
 			rows: [],
+			precondition: async (env) => {
+				const [grp, input] = await Promise.all([env.read(`${CH}/in/conn/grp`), env.read(`${CH}/in/conn/in`)])
+				if (!grp || grp === 'OFF' || !input) return 'Channel 40 has no input source'
+				phantom = `/io/in/${grp}/${input}/vph`
+				await env.widen([phantom])
+				return undefined
+			},
 			feedbacks: async () => ({ on: fb('processing-on', { sel: CH, process: 'phantom' }) }),
 			steps: [
 				{
 					...toggled(
 						`${CH}/in/set/$vph`,
-						"Switch 48 V phantom power on for Channel 40's input source, ONLY if nothing is connected to that input. Otherwise skip this case.",
+						"Switch 48 V phantom power on for Channel 40's input source.",
 						'Switch the phantom power off',
 						(s) => [
 							{ feedback: 'on', want: s },
 							{ variable: 'ch40_phantom', want: s ? 1 : 0 },
 						],
 					),
-					emulate: undefined,
+					change: {
+						ready: () => [[phantom, '0']],
+						do: () => [[phantom, '1']],
+						undo: () => [[phantom, '0']],
+					},
 				},
 			],
 		},
 		{
 			name: 'Main Assign: Channel 40 to Main 1 (#338)',
+			unheardFrom: UNHEARD_FROM_OSC,
 			rows: [],
 			feedbacks: async () => ({ assigned: fb('main-assign', { sel: CH, main: '/main/1' }) }),
 			steps: [
@@ -255,7 +287,7 @@ export function guidedCases(): GuidedCase[] {
 					observe: isOn(`${CH}/main/1/on`),
 					ready: { when: (s) => s === true, prompt: 'Assign Channel 40 to Main 1 first.' },
 					checks: (s) => [{ feedback: 'assigned', want: s }],
-					emulate: {
+					change: {
 						ready: [[`${CH}/main/1/on`, '1']],
 						do: [[`${CH}/main/1/on`, '0']],
 						undo: [[`${CH}/main/1/on`, '1']],
@@ -265,17 +297,17 @@ export function guidedCases(): GuidedCase[] {
 		},
 		{
 			name: 'Strip Audible: Channel 40 on Main 1',
+			unheardFrom: UNHEARD_FROM_OSC,
 			rows: [row('Fader Level', 'At unity, at -oo')],
-			precondition: async (env) => {
-				const [assigned, mute, fader, dca] = await Promise.all([
-					env.read(`${CH}/main/1/on`),
-					env.read(`${CH}/$mute`),
-					env.read(`${CH}/fdr`),
-					env.read(`${DCA}/fdr`),
-				])
-				return assigned === '1' && mute === '0' && fader !== '-oo' && dca !== '-oo'
-					? undefined
-					: 'Channel 40 is not audible on Main 1: assign it, unmute it, and raise its fader and DCA 16 above -oo'
+			setup: async (env): Promise<Change[]> => {
+				const [fader, dca] = await Promise.all([env.read(`${CH}/fdr`), env.read(`${DCA}/fdr`)])
+				return [
+					[`${CH}/main/1/on`, '1'],
+					[`${CH}/mute`, '0'],
+					[`${DCA}/mute`, '0'],
+					...(fader === '-oo' ? [[`${CH}/fdr`, -30] satisfies Change] : []),
+					...(dca === '-oo' ? [[`${DCA}/fdr`, -30] satisfies Change] : []),
+				]
 			},
 			feedbacks: async () => ({
 				audible: fb('strip-audible', { sel: CH, main: '/main/1' }),
@@ -287,7 +319,7 @@ export function guidedCases(): GuidedCase[] {
 					...toggled(`${CH}/mute`, 'Mute Channel 40.', 'Unmute Channel 40', (s) => [{ feedback: 'audible', want: !s }]),
 					ready: undefined,
 					rows: [],
-					emulate: { do: [[`${CH}/mute`, '1']], undo: [[`${CH}/mute`, '0']] },
+					change: { do: [[`${CH}/mute`, '1']], undo: [[`${CH}/mute`, '0']] },
 				},
 				{
 					do: "Pull Channel 40's fader down to -oo.",
@@ -299,7 +331,7 @@ export function guidedCases(): GuidedCase[] {
 						{ feedback: 'down', want: s, row: row('Fader Level', 'At unity, at -oo') },
 						levelVariable('ch40_level', (db) => db <= DOWN === s, nowSet(s, '-oo', 'above -oo')),
 					],
-					emulate: { do: [[`${CH}/fdr`, '-oo']], undo: [[`${CH}/fdr`, '-10']] },
+					change: { do: [[`${CH}/fdr`, -144]], undo: [[`${CH}/fdr`, -10]] },
 				},
 				{
 					do: "Pull DCA 16's fader down to -oo (Channel 40 is a member).",
@@ -311,17 +343,9 @@ export function guidedCases(): GuidedCase[] {
 						{ feedback: 'dcaDown', want: s },
 						levelVariable('dca16_level', (db) => db <= DOWN === s, nowSet(s, '-oo', 'above -oo')),
 					],
+					change: { do: [[`${DCA}/fdr`, -144]], undo: [[`${DCA}/fdr`, 0]] },
 					// The Emulator keeps no DCA membership, so the member's $fdr moves by hand.
-					emulate: {
-						do: [
-							[`${DCA}/fdr`, '-oo'],
-							[`${CH}/$fdr`, '-oo'],
-						],
-						undo: [
-							[`${DCA}/fdr`, '0'],
-							[`${CH}/$fdr`, '-10'],
-						],
-					},
+					emulate: { do: [[`${CH}/$fdr`, '-oo']], undo: [[`${CH}/$fdr`, '-10']] },
 				},
 			],
 			emulatorStart: [
@@ -331,6 +355,7 @@ export function guidedCases(): GuidedCase[] {
 		},
 		{
 			name: 'Send Level, Tap, Pan Link, Pre Always On: Channel 40 to Bus 16',
+			unheardFrom: UNHEARD_FROM_OSC,
 			rows: [row('Send Level'), row('Send Tap'), row('Send Pan Link'), row('Send Pre Always On')],
 			feedbacks: async () => ({
 				above: fb('send-level', { src: CH, dest: BUS, comparison: 'ge', level: 0 }),
@@ -350,7 +375,7 @@ export function guidedCases(): GuidedCase[] {
 							{ feedback: 'above', want: s },
 							levelVariable('ch40_bus16_level', (db) => db >= -0.05 === s, nowSet(s, '0 dB or above', 'below 0 dB')),
 						],
-						'-10',
+						-10,
 					),
 					rows: [row('Send Level')],
 				},
@@ -359,7 +384,10 @@ export function guidedCases(): GuidedCase[] {
 					undo: (start) => `Set the tap back to ${String(start)}.`,
 					observe: received(`${SEND}/mode`, (r) => r.text),
 					checks: (s) => ['PRE', 'POST', 'GRP'].map((tap) => ({ feedback: tap, want: s === tap })),
-					emulate: { do: [[`${SEND}/mode`, 'GRP']], undo: [[`${SEND}/mode`, 'POST']] },
+					change: {
+						do: (start) => [[`${SEND}/mode`, start === 'GRP' ? 'PRE' : 'GRP']],
+						undo: (start) => [[`${SEND}/mode`, String(start)]],
+					},
 					rows: [row('Send Tap')],
 				},
 				{
@@ -371,7 +399,10 @@ export function guidedCases(): GuidedCase[] {
 						...[0, 1, 2].map((link) => ({ feedback: `link${link}`, want: s === link })),
 						{ variable: 'ch40_bus16_pan_link', want: Number(s) },
 					],
-					emulate: { do: [[`${SEND}/plink`, '1']], undo: [[`${SEND}/plink`, '0']] },
+					change: {
+						do: (start) => [[`${SEND}/plink`, start === 1 ? '0' : '1']],
+						undo: (start) => [[`${SEND}/plink`, String(start)]],
+					},
 					rows: [row('Send Pan Link')],
 				},
 				{
@@ -402,8 +433,7 @@ export function guidedCases(): GuidedCase[] {
 						{ feedback: 'included', want: s },
 						{ variable: 'ch40_mute', want: s ? 1 : 0 },
 					],
-					byRunner: { do: [`${CH}/mute`, { type: 'i', value: 1 }], undo: [`${CH}/mute`, { type: 'i', value: 0 }] },
-					emulate: { ready: [[`${CH}/mute`, '0']], do: [], undo: [] },
+					change: { ready: [[`${CH}/mute`, '0']], do: [[`${CH}/mute`, '1']], undo: [[`${CH}/mute`, '0']] },
 				},
 			],
 		},
@@ -421,6 +451,7 @@ export function guidedCases(): GuidedCase[] {
 		},
 		{
 			name: 'Fader Level: Matrix 8 direct input',
+			unheardFrom: UNHEARD_FROM_OSC,
 			rows: [row('Fader Level', 'Matrix direct input')],
 			feedbacks: async () => ({
 				above: fb('fader-level', { sel: `${MTX}/dir`, comparison: 'ge', level: -10 }),
@@ -435,12 +466,13 @@ export function guidedCases(): GuidedCase[] {
 						{ feedback: 'above', want: s },
 						{ feedback: 'below', want: !s },
 					],
-					'-20',
+					-20,
 				),
 			],
 		},
 		{
 			name: 'Mute: DCA 16, with and without DCA and mute group mutes on Channel 40',
+			unheardFrom: UNHEARD_FROM_OSC,
 			rows: [row('Mute', 'Bus, matrix, DCA'), row('Mute', 'Include DCA and mute group mutes')],
 			feedbacks: async () => ({
 				...(await muteFeedbacks(DCA)()),
@@ -458,24 +490,18 @@ export function guidedCases(): GuidedCase[] {
 						{ feedback: 'own', want: ownMute(env), row: row('Mute', 'Include DCA and mute group mutes') },
 					],
 					// The Emulator keeps no DCA membership, so the member's $mute moves by hand.
-					emulate: {
-						ready: [[`${DCA}/mute`, '0']],
-						do: [
-							[`${DCA}/mute`, '1'],
-							[`${CH}/$mute`, '2'],
-						],
-						undo: [
-							[`${DCA}/mute`, '0'],
-							[`${CH}/$mute`, '0'],
-						],
-					},
+					emulate: { do: [[`${CH}/$mute`, '2']], undo: [[`${CH}/$mute`, '0']] },
 				},
 			],
 		},
 		{
 			name: 'Mute: Mute Group 1, with and without DCA and mute group mutes on Channel 40',
+			unheardFrom: UNHEARD_FROM_OSC,
 			rows: [row('Mute', 'Include DCA and mute group mutes')],
 			sandbox: ['/mgrp/1/mute'],
+			setup: async (env): Promise<Change[]> => [
+				[`${CH}/tags`, withTag((await env.read(`${CH}/tags`)) ?? '', MGRP_TAG)],
+			],
 			feedbacks: async () => ({
 				...(await muteFeedbacks('/mgrp/1')()),
 				included: fb('mute', { sel: CH, mute: '1', include_dca_mgrp: true }),
@@ -483,29 +509,15 @@ export function guidedCases(): GuidedCase[] {
 			}),
 			steps: [
 				{
-					...toggled(
-						'/mgrp/1/mute',
-						'Assign Channel 40 to Mute Group 1, then mute Mute Group 1.',
-						'Unmute Mute Group 1 and take Channel 40 out of it',
-						(s, env) => [
-							{ feedback: 'muted', want: s },
-							{ feedback: 'unmuted', want: !s },
-							{ variable: 'mgrp1_mute', want: s ? 1 : 0 },
-							{ feedback: 'included', want: s || ownMute(env) },
-							{ feedback: 'own', want: ownMute(env) },
-						],
-					),
-					emulate: {
-						ready: [['/mgrp/1/mute', '0']],
-						do: [
-							['/mgrp/1/mute', '1'],
-							[`${CH}/$mute`, '2'],
-						],
-						undo: [
-							['/mgrp/1/mute', '0'],
-							[`${CH}/$mute`, '0'],
-						],
-					},
+					...toggled('/mgrp/1/mute', 'Mute Mute Group 1 (Channel 40 is a member).', 'Unmute Mute Group 1', (s, env) => [
+						{ feedback: 'muted', want: s },
+						{ feedback: 'unmuted', want: !s },
+						{ variable: 'mgrp1_mute', want: s ? 1 : 0 },
+						{ feedback: 'included', want: s || ownMute(env) },
+						{ feedback: 'own', want: ownMute(env) },
+					]),
+					// The Emulator keeps no mute group membership, so the member's $mute moves by hand.
+					emulate: { do: [[`${CH}/$mute`, '2']], undo: [[`${CH}/$mute`, '0']] },
 				},
 			],
 		},
@@ -526,6 +538,7 @@ export function guidedCases(): GuidedCase[] {
 		},
 		{
 			name: 'Solo Dim, Solo Mono, Solo LR Swap',
+			unheardFrom: UNHEARD_FROM_OSC,
 			rows: [row('Solo Dim'), row('Solo Mono'), row('Solo LR Swap')],
 			sandbox: ['/cfg/solo/$dim', '/cfg/solo/$mono', '/cfg/solo/$flip'],
 			feedbacks: async () => ({
@@ -556,6 +569,7 @@ export function guidedCases(): GuidedCase[] {
 		},
 		{
 			name: 'Talkback A: on, and assigned to Bus 16',
+			unheardFrom: UNHEARD_FROM_OSC,
 			rows: [row('Talkback'), row('Talkback Assign', 'Bus')],
 			sandbox: ['/cfg/talk/A/$on', '/cfg/talk/A/B16'],
 			feedbacks: async () => ({
@@ -583,6 +597,7 @@ export function guidedCases(): GuidedCase[] {
 		},
 		{
 			name: 'Global Main/Alt',
+			unheardFrom: UNHEARD_FROM_OSC,
 			rows: [row('Global Main/Alt')],
 			sandbox: ['/io/altsw'],
 			feedbacks: async () => ({ alt: fb('main-alt-switch', { sel: '1' }), main: fb('main-alt-switch', { sel: '0' }) }),
@@ -607,18 +622,28 @@ export function guidedCases(): GuidedCase[] {
 						{ feedback: 'on', want: s },
 						{ variable: 'gpio1', want: s ? 1 : 0 },
 					],
+					{
+						change: undefined,
+						emulate: {
+							ready: [['/$ctl/gpio/1/$state', '0']],
+							do: [['/$ctl/gpio/1/$state', '1']],
+							undo: [['/$ctl/gpio/1/$state', '0']],
+						},
+					},
 				),
 			],
 		},
 		{
 			name: `FX Tempo: FX ${TAP_FX}`,
+			unheardFrom: UNHEARD_FROM_OSC,
 			rows: [row('FX Tempo')],
-			sandbox: [`/fx/${TAP_FX}/time`],
-			precondition: async (env) => {
+			// A beat shorter than the feedback's shortest blink would stay on, so the time starts at 500 ms.
+			setup: async (env): Promise<Change[]> => {
 				const model = await env.read(`/fx/${TAP_FX}/mdl`)
-				return model && DELAY_TIME_RANGES.has(model)
-					? undefined
-					: `FX ${TAP_FX} holds ${model}, which has no delay time`
+				return [
+					...(model && DELAY_TIME_RANGES.has(model) ? [] : [[`/fx/${TAP_FX}/mdl`, 'ST-DL'] satisfies Change]),
+					[`/fx/${TAP_FX}/time`, 500],
+				]
 			},
 			feedbacks: async () => ({ tempo: fb('fx-tempo', { fx: String(TAP_FX) }) }),
 			steps: [
@@ -626,10 +651,12 @@ export function guidedCases(): GuidedCase[] {
 					do: `Tap FX ${TAP_FX}'s tempo or change its time.`,
 					undo: (start) => `Set FX ${TAP_FX}'s time back to ${String(start)} ms.`,
 					observe: received(`/fx/${TAP_FX}/time`, (r) => r.num),
-					// A time set by hand rarely lands on the old value exactly; the restore puts it back.
 					undone: (s, _start, done) => s !== done,
 					checks: () => [{ flashes: 'tempo', timePath: `/fx/${TAP_FX}/time` }],
-					emulate: { do: [[`/fx/${TAP_FX}/time`, '400']], undo: [[`/fx/${TAP_FX}/time`, '500']] },
+					change: {
+						do: (start) => [[`/fx/${TAP_FX}/time`, start === 400 ? 500 : 400]],
+						undo: (start) => [[`/fx/${TAP_FX}/time`, Number(start)]],
+					},
 				},
 			],
 			emulatorStart: [
@@ -658,34 +685,57 @@ export function guidedCases(): GuidedCase[] {
 					'Stop the USB recorder',
 				],
 			] as const
-		).map(([feedback, id, path, running, variable, start, stop]): GuidedCase => ({
-			name: feedback,
-			rows: [row(feedback)],
-			precondition: async (env) =>
-				(await env.read('/$stat/usbvolname')) === 'NO DRIVE' ? 'no USB drive in the console' : undefined,
-			feedbacks: async () => ({ running: fb(id, { state: running }), stopped: fb(id, { state: 'STOP' }) }),
-			steps: [
-				{
-					do: start,
-					undo: `${stop}.`,
-					observe: received(path, (r) => r.text === running),
-					ready: { when: (s) => s === false, prompt: `${stop} first.` },
-					checks: (s) => [
-						{ feedback: 'running', want: s },
-						{ feedback: 'stopped', want: !s },
-						{ variable, want: s ? running : 'STOP' },
-					],
-					emulate: { do: [[path, running]], undo: [[path, 'STOP']] },
+		).map(([feedback, id, path, running, variable, start, stop]): FeedbackCase => {
+			const node = path.slice(0, path.indexOf('/$'))
+			const action = `${node}/$action`
+			return {
+				name: feedback,
+				rows: [row(feedback)],
+				commands: [action],
+				precondition: async (env) => {
+					if ((await env.read('/$stat/usbvolname')) === 'NO DRIVE') return 'no USB drive in the console'
+					const state = await env.read(path)
+					return state === 'STOP' ? undefined : `the ${node.slice(1)} state is ${state}, and the case would end it`
 				},
-			],
-			emulatorStart: [
-				['/$stat/usbvolname', 'STICK'],
-				[path, 'STOP'],
-			],
-		})),
+				cleanup: [[action, 'STOP']],
+				feedbacks: async () => ({ running: fb(id, { state: running }), stopped: fb(id, { state: 'STOP' }) }),
+				steps: [
+					{
+						do: start,
+						undo: `${stop}.`,
+						observe: received(path, (r) => r.text === running),
+						checks: async (s, env, phase) => [
+							{ feedback: 'running', want: s },
+							{ feedback: 'stopped', want: !s },
+							{ variable, want: s ? running : 'STOP' },
+							...(running === 'REC' && phase === 'undo'
+								? [
+										{
+											info: 'recording left on the USB drive',
+											value: (await env.read(`${node}/$actfile`)) ?? '(no name)',
+										},
+									]
+								: []),
+						],
+						change: { do: [[action, running]], undo: [[action, 'STOP']] },
+						// The Emulator has no transport, so the state follows by hand.
+						emulate: { do: [[path, running]], undo: [[path, 'STOP']] },
+					},
+				],
+				emulatorStart: [
+					['/$stat/usbvolname', 'STICK'],
+					[path, 'STOP'],
+				],
+			}
+		}),
 		{
 			name: 'Active Scene: recall another scene and back',
 			rows: [row('Active Scene')],
+			tier: 'scene',
+			sandbox: [`${LIB}/$actionidx`],
+			commands: [`${LIB}/$action`],
+			precondition: async (env) =>
+				(await env.read(`${LIB}/$actidx`)) === '0' ? 'no show is open, or no scene of it is loaded' : undefined,
 			feedbacks: async (env) => {
 				const scenes = await env.choices('active-scene', 'scene')
 				return Object.fromEntries(scenes.map((s) => [`scene:${s.id}`, fb('active-scene', { scene: s.id })]))
@@ -706,9 +756,19 @@ export function guidedCases(): GuidedCase[] {
 			},
 			steps: [
 				{
-					do: 'Save the scene if it has unsaved changes, then recall a different scene.',
+					do: 'Recall a different scene.',
 					undo: 'Recall the scene you started from.',
-					observe: received('/$ctl/lib/$actidx', (r) => r.num),
+					observe: received(`${LIB}/$actidx`, (r) => r.num),
+					change: {
+						do: (start) => [
+							[`${LIB}/$actionidx`, String(start === 1 ? 2 : 1)],
+							[`${LIB}/$action`, 'GO'],
+						],
+						undo: (start) => [
+							[`${LIB}/$actionidx`, String(start)],
+							[`${LIB}/$action`, 'GO'],
+						],
+					},
 					checks: (_s, env, phase) => [
 						{
 							label: 'Active Scene feedbacks on',
