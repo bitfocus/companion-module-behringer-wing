@@ -1,13 +1,10 @@
-import type { CompanionActionDefinition } from '@companion-module/base'
-import type { SetRequired } from 'type-fest' // eslint-disable-line n/no-missing-import
-
-export type CompanionActionWithCallback = SetRequired<CompanionActionDefinition, 'callback'>
-
+import { createModuleLogger } from '@companion-module/base'
 import type { CompanionActionDefinitions } from '@companion-module/base'
-import type { InstanceBaseExt } from '../types.js'
-import type { WingConfig } from '../config.js'
+import type { ActionSchema } from '../types.js'
+import type { DeskContext } from '../desk-context.js'
 import * as ActionUtil from './utils.js'
-import { ConfigurationCommands } from '../commands/config.js'
+import { num, setter, str } from './factories.js'
+import { ConfigurationCommands, Solo } from '../commands/config.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import {
 	getTalkbackOptions,
@@ -23,6 +20,9 @@ import {
 	GetOnOffToggleDropdown,
 	GetNumberField,
 } from '../choices/common.js'
+import type { FadeOptions } from '../choices/fades.js'
+
+const logger = createModuleLogger('Actions')
 
 export enum ConfigActions {
 	// Solo
@@ -45,48 +45,57 @@ export enum ConfigActions {
 	TalkbackIndividualLevels = 'talkback-individual-levels',
 }
 
-export function createConfigurationActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions {
-	const send = self.connection!.sendCommand.bind(self.connection)
-	const state = self.stateHandler?.state
-	if (!state) throw new Error('State handler or state is not available')
-	const transitions = self.transitions
-	const model = self.model
+type Talkback = { tb: string }
+type MonitorLevel = { mon: string; level: number | string } & FadeOptions
 
-	const actions: { [id in ConfigActions]: CompanionActionWithCallback | undefined } = {
+export type ConfigActionSchemas = {
+	[ConfigActions.SetSoloMute]: ActionSchema<{ mute: string }>
+	[ConfigActions.SetSoloDim]: ActionSchema<{ dim: string }>
+	[ConfigActions.SetSoloMono]: ActionSchema<{ mono: string }>
+	[ConfigActions.SetSoloLRSwap]: ActionSchema<{ swap: string }>
+	[ConfigActions.SetMonitorLevel]: ActionSchema<MonitorLevel>
+	[ConfigActions.SetMonitorSourceLevel]: ActionSchema<MonitorLevel>
+	[ConfigActions.SetMonitorPflDim]: ActionSchema<{ mon: string; dim: number }>
+	[ConfigActions.TalkbackOn]: ActionSchema<Talkback & { solo: string }>
+	[ConfigActions.TalkbackMode]: ActionSchema<Talkback & { mode: string }>
+	[ConfigActions.TalkbackMonitorDim]: ActionSchema<Talkback & { dim: number }>
+	[ConfigActions.TalkbackBusDim]: ActionSchema<Talkback & { dim: number }>
+	[ConfigActions.TalkbackAssign]: ActionSchema<Talkback & { dest: string; assign: string }>
+	[ConfigActions.TalkbackIndividualLevels]: ActionSchema<Talkback & { mode: string }>
+}
+
+export function createConfigurationActions(desk: DeskContext): CompanionActionDefinitions<ConfigActionSchemas> {
+	const osc = desk.osc
+	const namedChoices = desk.state.namedChoices
+	const transitions = desk.transitions
+	const model = desk.model
+
+	const actions: CompanionActionDefinitions<ConfigActionSchemas> = {
 		////////////////////////////////////////////////////////////////
 		// Solo
 		////////////////////////////////////////////////////////////////
-		[ConfigActions.SetSoloMute]: {
+		[ConfigActions.SetSoloMute]: setter(osc, {
 			name: 'Set Solo Mute',
-			description: 'Set or toggle the mute state of the solo output.',
+			description: 'Set the mute state of the solo output.',
 			options: [GetMuteDropdown('mute', 'Mute', true)],
-			callback: async (event) => {
-				const mute = ActionUtil.getNumberWithVariables(event, 'mute')
-				const cmd = ConfigurationCommands.SoloMute()
-				await send(cmd, mute)
-			},
-		},
-		[ConfigActions.SetSoloDim]: {
+			path: () => Solo.mute,
+			value: num('mute'),
+		}),
+		[ConfigActions.SetSoloDim]: setter(osc, {
 			name: 'Set Solo Dim',
-			description: 'Set or toggle the dim state of the solo output.',
+			description: 'Set the dim state of the solo output.',
 			options: [GetOnOffToggleDropdown('dim', 'Dim', true)],
-			callback: async (event) => {
-				const cmd = ConfigurationCommands.SoloDim()
-				const val = ActionUtil.getNumberWithVariables(event, 'dim')
-				await send(cmd, val)
-			},
-		},
-		[ConfigActions.SetSoloMono]: {
+			path: () => Solo.dim,
+			value: num('dim'),
+		}),
+		[ConfigActions.SetSoloMono]: setter(osc, {
 			name: 'Set Solo Mono',
-			description: 'Set or toggle the mono state of the solo output.',
+			description: 'Set the mono state of the solo output.',
 			options: [GetOnOffToggleDropdown('mono', 'Mono', true)],
-			callback: async (event) => {
-				const cmd = ConfigurationCommands.SoloMono()
-				const val = ActionUtil.getNumberWithVariables(event, 'mono')
-				await send(cmd, val)
-			},
-		},
-		[ConfigActions.SetSoloLRSwap]: {
+			path: () => Solo.mono,
+			value: num('mono'),
+		}),
+		[ConfigActions.SetSoloLRSwap]: setter(osc, {
 			name: 'Set Solo LR Swap',
 			description: 'Set the left-right channel swap of the solo channel.',
 			options: [
@@ -97,140 +106,112 @@ export function createConfigurationActions(self: InstanceBaseExt<WingConfig>): C
 					'1',
 				),
 			],
-			callback: async (event) => {
-				const cmd = ConfigurationCommands.SoloLRSwap()
-				const val = ActionUtil.getNumberWithVariables(event, 'swap')
-				await send(cmd, val)
-			},
-		},
+			path: () => Solo.swap,
+			value: num('swap'),
+		}),
 		[ConfigActions.SetMonitorLevel]:
 			model == WingRack
 				? {
 						name: 'Set Monitor Level',
-						description:
-							'Set the level of a monitor channel. ATTENTION: This command only works on the Rack and Compact Model, due to the full-size Wing having potentiometers as control knobs.',
+						description: 'Set the level of a monitor channel. Only available on the WING Rack.',
 						options: [GetDropdown('Monitor', 'mon', getMonitorOptions(), '1'), ...GetFaderInputField('level')],
 						callback: async (event) => {
 							const monitor = ActionUtil.getNumberWithVariables(event, 'mon')
 							const level = ActionUtil.getNumberWithVariables(event, 'level')
 							const cmd = ConfigurationCommands.MonitorLevel(monitor)
-							ActionUtil.runTransition(cmd, 'level', event, state, transitions, level)
+							ActionUtil.runTransition(cmd, 'level', event, desk.state, transitions, level)
 						},
 					}
 				: undefined,
 		[ConfigActions.SetMonitorSourceLevel]: {
 			name: 'Set Monitor Source Level',
-			description: 'Set the source level of a monitor channel (-144 to 10 dB).',
+			description: 'Set the source level of a monitor channel.',
 			options: [GetDropdown('Monitor', 'mon', getMonitorOptions(), '1'), ...GetFaderInputField('level')],
 			callback: async (event) => {
 				const monitor = ActionUtil.getNumberWithVariables(event, 'mon')
 				const level = ActionUtil.getNumberWithVariables(event, 'level')
 				const cmd = ConfigurationCommands.MonitorSourceLevel(monitor)
-				ActionUtil.runTransition(cmd, 'level', event, state, transitions, level)
+				ActionUtil.runTransition(cmd, 'level', event, desk.state, transitions, level)
 			},
 		},
-		[ConfigActions.SetMonitorPflDim]: {
+		[ConfigActions.SetMonitorPflDim]: setter(osc, {
 			name: 'Set Monitor PFL Dim',
-			description: 'Set the PFL dim amount of a monitor channel (0 to 40 dB).',
+			description: 'Set the PFL dim amount of a monitor channel.',
 			options: [
 				GetDropdown('Monitor', 'mon', getMonitorOptions(), '1'),
 				GetNumberField('Dim [dB]', 'dim', 0, 40, 1, 10),
 			],
-			callback: async (event) => {
-				const monitor = ActionUtil.getNumberWithVariables(event, 'mon')
-				const dim = ActionUtil.getNumberWithVariables(event, 'dim')
-				const cmd = ConfigurationCommands.MonitorPflDim(monitor)
-				await send(cmd, dim, true)
-			},
-		},
+			path: (event) => ConfigurationCommands.MonitorPflDim(ActionUtil.getNumberWithVariables(event, 'mon')),
+			value: num('dim'),
+			float: true,
+		}),
 
 		////////////////////////////////////////////////////////////////
 		// Talkback
 		////////////////////////////////////////////////////////////////
-		[ConfigActions.TalkbackOn]: {
+		[ConfigActions.TalkbackOn]: setter(osc, {
 			name: 'Talkback On',
-			description: 'Enable or disable the on state of a talkback.',
+			description: 'Set the on state of a talkback.',
 			options: [GetDropdown('Talkback', 'tb', getTalkbackOptions()), GetOnOffToggleDropdown('solo', 'Solo', true)],
-			callback: async (event) => {
-				const cmd = ConfigurationCommands.TalkbackOn(ActionUtil.getStringWithVariables(event, 'tb'))
-				const val = ActionUtil.getNumberWithVariables(event, 'solo')
-				await send(cmd, val)
-			},
-		},
-		[ConfigActions.TalkbackMode]: {
+			path: (event) => ConfigurationCommands.TalkbackOn(ActionUtil.getStringWithVariables(event, 'tb')),
+			value: num('solo'),
+		}),
+		[ConfigActions.TalkbackMode]: setter(osc, {
 			name: 'Talkback Mode',
 			description: 'Set the mode of a talkback channel.',
 			options: [
 				GetDropdown('Talkback', 'tb', getTalkbackOptions()),
 				GetDropdown('Mode', 'mode', getTalkbackModeOptions()),
 			],
-			callback: async (event) => {
-				const tb = ActionUtil.getStringWithVariables(event, 'tb')
-				const cmd = ConfigurationCommands.TalkbackMode(tb)
-				const val = ActionUtil.getStringWithVariables(event, 'mode')
-				await send(cmd, val)
-			},
-		},
-		[ConfigActions.TalkbackMonitorDim]: {
+			path: (event) => ConfigurationCommands.TalkbackMode(ActionUtil.getStringWithVariables(event, 'tb')),
+			value: str('mode'),
+		}),
+		[ConfigActions.TalkbackMonitorDim]: setter(osc, {
 			name: 'Talkback Monitor Dim',
 			description: 'Set the the monitor dim amount of a talkback channel.',
 			options: [GetDropdown('Talkback', 'tb', getTalkbackOptions()), GetNumberField('Dim [dB]', 'dim', 0, 40, 1, 10)],
-			callback: async (event) => {
-				const tb = ActionUtil.getStringWithVariables(event, 'tb')
-				const cmd = ConfigurationCommands.TalkbackMonitorDim(tb)
-				const val = ActionUtil.getNumberWithVariables(event, 'dim')
-				await send(cmd, val, true)
-			},
-		},
-		[ConfigActions.TalkbackBusDim]: {
+			path: (event) => ConfigurationCommands.TalkbackMonitorDim(ActionUtil.getStringWithVariables(event, 'tb')),
+			value: num('dim'),
+			float: true,
+		}),
+		[ConfigActions.TalkbackBusDim]: setter(osc, {
 			name: 'Talkback Bus Dim',
 			description: 'Set the the bus dim amount of a talkback channel.',
 			options: [GetDropdown('Talkback', 'tb', getTalkbackOptions()), GetNumberField('Dim [dB]', 'dim', 0, 40, 1, 10)],
-			callback: async (event) => {
-				const tb = ActionUtil.getStringWithVariables(event, 'tb')
-				const cmd = ConfigurationCommands.TalkbackBusDim(tb)
-				const val = ActionUtil.getNumberWithVariables(event, 'dim')
-				await send(cmd, val, true)
-			},
-		},
-		[ConfigActions.TalkbackAssign]: {
+			path: (event) => ConfigurationCommands.TalkbackBusDim(ActionUtil.getStringWithVariables(event, 'tb')),
+			value: num('dim'),
+			float: true,
+		}),
+		[ConfigActions.TalkbackAssign]: setter(osc, {
 			name: 'Talkback Assign',
-			description: 'Enable, disable or toggle the assignment of a talkback to a bus, matrix or main.',
+			description: 'Set the assignment of a talkback to a bus, matrix or main.',
 			options: [
 				GetDropdown('Talkback', 'tb', getTalkbackOptions()),
-				GetDropdown('Destination', 'dest', [
-					...state.namedChoices.busses,
-					...state.namedChoices.matrices,
-					...state.namedChoices.mains,
-				]),
+				GetDropdown('Destination', 'dest', [...namedChoices.busses, ...namedChoices.matrices, ...namedChoices.mains]),
 				GetDropdown('Assign', 'assign', [
 					getIdLabelPair('1', 'Assign'),
 					getIdLabelPair('0', 'Not Assign'),
 					getIdLabelPair('-1', 'Toggle'),
 				]),
 			],
-			callback: async (event) => {
-				const talkback = ActionUtil.getStringWithVariables(event, 'tb')
-				const destination = ActionUtil.getStringWithVariables(event, 'dest')
-				const cmd = ActionUtil.getTalkbackAssignCommand(talkback, destination)
-				const val = ActionUtil.getNumberWithVariables(event, 'assign')
-				await send(cmd, val)
+			path: (event) => {
+				const dest = ActionUtil.getStringWithVariables(event, 'dest')
+				const cmd = ActionUtil.getTalkbackAssignCommand(ActionUtil.getStringWithVariables(event, 'tb'), dest)
+				if (cmd === undefined) logger.warn(`${dest || 'No destination'} has no talkback assign, action skipped`)
+				return cmd
 			},
-		},
-		[ConfigActions.TalkbackIndividualLevels]: {
+			value: num('assign'),
+		}),
+		[ConfigActions.TalkbackIndividualLevels]: setter(osc, {
 			name: 'Talkback Individual Levels',
-			description: 'Enable or disable individual bus and main talkback levels.',
+			description: 'Set whether a talkback uses individual bus and main levels.',
 			options: [
 				GetDropdown('Talkback', 'tb', getTalkbackOptions()),
 				GetDropdown('Mode', 'mode', getTalkbackIndividualOptions()),
 			],
-			callback: async (event) => {
-				const tb = ActionUtil.getStringWithVariables(event, 'tb')
-				const cmd = ConfigurationCommands.TalkbackIndividual(tb)
-				const val = ActionUtil.getNumberWithVariables(event, 'mode')
-				await send(cmd, val)
-			},
-		},
+			path: (event) => ConfigurationCommands.TalkbackIndividual(ActionUtil.getStringWithVariables(event, 'tb')),
+			value: num('mode'),
+		}),
 	}
 	return actions
 }

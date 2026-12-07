@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { captureLogs } from '../../__tests__/log-capture.js'
 import { FxActionId } from '../fx.js'
 import { createActions } from '../index.js'
 import { actionEvent, callbackContext } from '../../__tests__/mock/instance.js'
 import { setupActions, type ActionHarness } from './helpers.js'
+
+const logs = captureLogs()
 
 describe('FX actions', () => {
 	describe('Tap Tempo (#244)', () => {
@@ -76,15 +79,15 @@ describe('FX actions', () => {
 
 		it('sends the time as a float', async () => {
 			await tapAt(500)
-			expect(h.fake.sendCommand).toHaveBeenCalledWith('/fx/3/time', 500, true)
+			expect(h.fake.osc.set).toHaveBeenCalledWith('/fx/3/time', 500, { float: true })
 		})
 
 		it('warns and sends nothing when the loaded model has no delay time', async () => {
 			h.fake.setDesk('/fx/3/mdl', 'HALL')
 			await tapAt(500)
 			expect(h.fake.sent).toEqual([])
-			expect(h.fake.logger.warn).toHaveBeenCalledTimes(1)
-			expect(h.fake.logger.warn.mock.calls[0][0]).toContain('HALL')
+			expect(logs.warn).toHaveBeenCalledTimes(1)
+			expect(logs.warn.mock.calls[0][0]).toContain('HALL')
 		})
 
 		it('requests the model and sends nothing while it is unknown', async () => {
@@ -92,12 +95,12 @@ describe('FX actions', () => {
 			vi.advanceTimersByTime(500)
 			await h.run(FxActionId.TapTempo, { fx: '7' })
 			expect(h.fake.sent).toEqual([])
-			expect(h.fake.ensureLoaded).toHaveBeenCalledWith('/fx/7/mdl')
+			expect(h.fake.osc.read).toHaveBeenCalledWith('/fx/7/mdl')
 		})
 
 		it('loads the model of the chosen slot when the action is added', async () => {
 			await h.subscribe(FxActionId.TapTempo, { fx: '9' })
-			expect(h.fake.ensureLoaded).toHaveBeenCalledWith('/fx/9/mdl')
+			expect(h.fake.osc.read).toHaveBeenCalledWith('/fx/9/mdl')
 		})
 
 		it('follows a model change on the desk', async () => {
@@ -111,7 +114,7 @@ describe('FX actions', () => {
 		it('keeps the timing when the module rebuilds its actions', async () => {
 			await h.run(FxActionId.TapTempo, { fx: '3' })
 			vi.advanceTimersByTime(500)
-			const rebuilt = createActions(h.fake.self)[FxActionId.TapTempo]
+			const rebuilt = createActions(h.fake.desk)[FxActionId.TapTempo]
 			if (!rebuilt) throw new Error('Tap Tempo action missing')
 			await rebuilt.callback(actionEvent(FxActionId.TapTempo, { fx: '3' }), callbackContext)
 			expect(h.fake.sent).toEqual([{ path: '/fx/3/time', value: 500 }])

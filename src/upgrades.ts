@@ -8,6 +8,7 @@ import {
 	type JsonValue,
 } from '@companion-module/base'
 import { consolePortDefault, type WingConfig } from './config.js'
+import { foldLegacyMainDest } from './sends/legacy.js'
 
 type OptionValue = ExpressionOrValue<JsonValue | undefined> | undefined
 
@@ -113,22 +114,6 @@ function upgradeLegacyVariableOptions(options: CompanionMigrationOptionValues, n
 }
 
 /**
- * Fold the legacy `mainDest` option into `dest`. Only plain Main sources used `mainDest`.
- * @returns true if the options changed
- */
-function foldLegacyMainDestOption(options: CompanionMigrationOptionValues): boolean {
-	if (!('mainDest' in options)) return false
-	const src = options.src
-	const isPlainMainSource =
-		src?.isExpression === false && typeof src.value === 'string' && src.value.startsWith('/main')
-	if (isPlainMainSource && options.mainDest !== undefined) {
-		options.dest = options.mainDest
-	}
-	delete options.mainDest
-	return true
-}
-
-/**
  * Turn a Set Channel EQ Parameter action into Set Channel EQ Model, which is all the old action ever sent.
  * @param options the old options; replaced in place by the channel and model, with Set Channel EQ Model's defaults
  * for values it cannot take
@@ -222,8 +207,8 @@ export const UpgradeScripts: CompanionStaticUpgradeScript<WingConfig>[] = [
 	((_context, props): CompanionStaticUpgradeResult<WingConfig, undefined> => {
 		return {
 			updatedConfig: null,
-			updatedActions: props.actions.filter((action) => foldLegacyMainDestOption(action.options)),
-			updatedFeedbacks: props.feedbacks.filter((feedback) => foldLegacyMainDestOption(feedback.options)),
+			updatedActions: props.actions.filter((action) => foldLegacyMainDest(action.options)),
+			updatedFeedbacks: props.feedbacks.filter((feedback) => foldLegacyMainDest(feedback.options)),
 		}
 	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
 	// Configurable console port (v3.0.0)
@@ -238,13 +223,14 @@ export const UpgradeScripts: CompanionStaticUpgradeScript<WingConfig>[] = [
 		}
 	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
 	// Send Mute feedback reported the opposite state before v3.0.0. Swapping Mute and Unmute keeps existing buttons
-	// as they were, including those where users ticked Invert as a workaround.
+	// as they were, including those where users ticked Invert as a workaround. An inverted expression gives the text of a
+	// choice, as a number may be rejected by the dropdown.
 	((_context, props): CompanionStaticUpgradeResult<WingConfig, undefined> => {
 		const updatedFeedbacks = props.feedbacks.filter((feedback) => feedback.feedbackId === 'send-mute')
 		for (const feedback of updatedFeedbacks) {
 			const mute = feedback.options.mute
 			feedback.options.mute = mute?.isExpression
-				? { isExpression: true, value: `1 - (${String(mute.value)})` }
+				? { isExpression: true, value: `(${String(mute.value)}) == 0 ? '1' : '0'` }
 				: { isExpression: false, value: mute?.value === '0' || mute?.value === 0 ? '1' : '0' }
 		}
 		return { updatedConfig: null, updatedActions: [], updatedFeedbacks }
@@ -265,5 +251,53 @@ export const UpgradeScripts: CompanionStaticUpgradeScript<WingConfig>[] = [
 		})
 		for (const action of updatedActions) action.options.model = { isExpression: false, value: 'MACH4' }
 		return { updatedConfig: null, updatedActions, updatedFeedbacks: [] }
+	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
+	// The three Send Command actions became Send OSC (v3.0.0). Send Command with Number sent integers, so it keeps doing that.
+	((_context, props): CompanionStaticUpgradeResult<WingConfig, undefined> => {
+		const sendCommands: Record<string, { type: string; valueId?: string }> = {
+			'send-command': { type: 'none' },
+			'send-command-with-number': { type: 'int', valueId: 'num' },
+			'send-command-with-string': { type: 'string', valueId: 'val' },
+		}
+		const updatedActions = props.actions.filter((action) => action.actionId in sendCommands)
+		for (const action of updatedActions) {
+			const { type, valueId } = sendCommands[action.actionId]
+			const empty = { isExpression: false, value: '' }
+			action.actionId = 'send-osc'
+			action.options = {
+				path: action.options.cmd ?? empty,
+				type: { isExpression: false, value: type },
+				value: (valueId && action.options[valueId]) || empty,
+			}
+		}
+		return { updatedConfig: null, updatedActions, updatedFeedbacks: [] }
+	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
+	// From of the Set Send actions became a multi-select (v3.0.0). Expressions stay: the actions read their text as a
+	// comma-separated list.
+	((_context, props): CompanionStaticUpgradeResult<WingConfig, undefined> => {
+		const multiSource = ['set-send-fader', 'set-send-panorama', 'set-send-mute', 'set-send-tap']
+		const updatedActions = props.actions.filter((action) => {
+			const src = action.options.src
+			return multiSource.includes(action.actionId) && src?.isExpression === false && typeof src.value === 'string'
+		})
+		for (const action of updatedActions) {
+			action.options.src = { isExpression: false, value: [action.options.src!.value as string] }
+		}
+		return { updatedConfig: null, updatedActions, updatedFeedbacks: [] }
+	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
+	// Global Main/Alt (v3.0.0): the action id lost its typo, and the feedback took the console's values (0 Main, 1 Alt)
+	// instead of inverting them. Expressions are inverted too, so they keep selecting what they did. Choice ids are text,
+	// so an inverted expression gives text rather than a number the dropdown may reject.
+	((_context, props): CompanionStaticUpgradeResult<WingConfig, undefined> => {
+		const updatedActions = props.actions.filter((action) => action.actionId === 'main-alt-swtich')
+		for (const action of updatedActions) action.actionId = 'main-alt-switch'
+		const updatedFeedbacks = props.feedbacks.filter((feedback) => feedback.feedbackId === 'main-alt-switch')
+		for (const feedback of updatedFeedbacks) {
+			const sel = feedback.options.sel
+			feedback.options.sel = sel?.isExpression
+				? { isExpression: true, value: `(${String(sel.value)}) == 0 ? '1' : '0'` }
+				: { isExpression: false, value: sel?.value === '0' || sel?.value === 0 ? '1' : '0' }
+		}
+		return { updatedConfig: null, updatedActions, updatedFeedbacks }
 	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
 ]

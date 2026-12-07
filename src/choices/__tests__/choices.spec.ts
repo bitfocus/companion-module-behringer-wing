@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { DropdownChoice, SomeCompanionActionInputField } from '@companion-module/base'
 import { createFakeInstance } from '../../__tests__/mock/instance.js'
 import { createActions } from '../../actions/index.js'
-import * as Commands from '../../commands/index.js'
+import { stripPath } from '../../paths/index.js'
 import { WingModel } from '../../models/types.js'
 import {
 	compareNumber,
@@ -19,11 +19,11 @@ import {
 	GetOnOffToggleDropdown,
 	GetPanoramaDeltaSlider,
 	GetPanoramaSlider,
-	GetSendSourceDestinationFields,
 	getSourceGroupChoices,
 	getTimeFormatChoices,
 	NumberComparator,
 } from '../common.js'
+import { getSendFields } from '../../sends/fields.js'
 import {
 	getCardsActionChoices,
 	getCardsAutoInChoices,
@@ -93,7 +93,13 @@ const fields: SomeCompanionActionInputField[] = [
 	...GetPanoramaDeltaSlider('pan'),
 	...GetFaderInputField('fdr'),
 	...GetFaderDeltaInputField('fdr'),
-	...GetSendSourceDestinationFields(getSourceGroupChoices(), getSourceGroupChoices()),
+	...getSendFields({
+		channels: getSourceGroupChoices(),
+		auxes: [],
+		busses: [],
+		mains: [],
+		matrices: getSourceGroupChoices(),
+	}).single,
 	...FadeDurationChoice(),
 	...FaderBankChoice,
 ]
@@ -148,6 +154,16 @@ describe('option fields', () => {
 			]).default,
 		).toBe('a')
 		expect(GetDropdown('L', 'x', [])).toMatchObject({ default: '', choices: [] })
+	})
+
+	it('lets an expression give a padded strip id such as /ch/01 when every choice is a strip', () => {
+		const strips = [
+			{ id: '/ch/1', label: 'Ch 1' },
+			{ id: '/bus/16', label: 'Bus 16' },
+		]
+		expect(GetDropdown('Selection', 'sel', strips).allowInvalidValues).toBe(true)
+		expect(GetDropdown('Selection', 'sel', [...strips, { id: 'off', label: 'Off' }]).allowInvalidValues).toBeFalsy()
+		expect(GetDropdown('L', 'x', [{ id: 'a', label: 'A' }]).allowInvalidValues).toBeFalsy()
 	})
 
 	it('hides the fade algorithm until a duration is set, combined with the caller condition', () => {
@@ -207,9 +223,9 @@ describe('compareNumber', () => {
 describe('named strip choices', () => {
 	function seeded() {
 		const fake = createFakeInstance(WingModel.Full)
-		fake.setDesk(Commands.Channel.RealName(1), 'Kick')
-		fake.setDesk(Commands.Bus.Name(2), 'Wedges')
-		fake.setDesk(Commands.Dca.Name(3), 'Band')
+		fake.setDesk(stripPath({ kind: 'ch', index: 1 }, 'shownName'), 'Kick')
+		fake.setDesk(stripPath({ kind: 'bus', index: 2 }, 'name'), 'Wedges')
+		fake.setDesk(stripPath({ kind: 'dca', index: 3 }, 'name'), 'Band')
 		fake.state.updateNames(fake.model)
 		return fake
 	}
@@ -238,8 +254,8 @@ describe('named strip choices', () => {
 	})
 
 	it('reaches the strip dropdowns of the actions', () => {
-		const { self } = seeded()
-		const sel = (createActions(self) as Record<string, { options: SomeCompanionActionInputField[] }>)[
+		const { desk } = seeded()
+		const sel = (createActions(desk) as Record<string, { options: SomeCompanionActionInputField[] }>)[
 			'set-mute'
 		].options.find((o) => o.id === 'sel')
 		expect(sel?.type === 'dropdown' && sel.choices).toContainEqual({ id: '/ch/1', label: 'CH1 - Kick' })

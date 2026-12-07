@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { captureLogs } from '../../__tests__/log-capture.js'
 import { CommonActions } from '../common.js'
+import { MatrixActions } from '../matrix.js'
+import { WingModel } from '../../models/types.js'
 import { instant, setupActions, type ActionHarness } from './helpers.js'
+
+const logs = captureLogs()
 
 describe('Fader actions', () => {
 	let h: ActionHarness
@@ -17,6 +22,7 @@ describe('Fader actions', () => {
 			['/mtx/4', '/mtx/4/fdr'],
 			['/main/1', '/main/1/fdr'],
 			['/dca/16', '/dca/16/fdr'],
+			['/ch/01', '/ch/1/fdr'],
 		])('sets the fader of %s', async (sel, path) => {
 			await h.run(CommonActions.SetFader, { sel, level: -5, ...instant })
 			expect(h.fake.sent).toEqual([{ path, value: -5 }])
@@ -30,6 +36,18 @@ describe('Fader actions', () => {
 		it('rejects a level that is not a number and sends nothing', async () => {
 			await expect(h.run(CommonActions.SetFader, { sel: '/ch/1', level: 'loud', ...instant })).rejects.toThrow()
 			expect(h.fake.sent).toEqual([])
+		})
+
+		// Companion skips the action when an expression gives a value the field rejects, such as -oo.
+		it('lets every level field pass -oo from an expression on to the action', () => {
+			const { actions } = setupActions(WingModel.Rack)
+			const levelFields = Object.entries(actions).flatMap(([id, def]) =>
+				(def ? def.options : [])
+					.filter((o) => o.type === 'number' && o.id === 'level')
+					.map((o) => [id, o.allowInvalidValues === true]),
+			)
+			expect(levelFields.length).toBeGreaterThan(0)
+			expect(levelFields.filter(([, allowed]) => !allowed)).toEqual([])
 		})
 	})
 
@@ -112,7 +130,7 @@ describe('Fader actions', () => {
 
 		it('requests the fader value from the desk when subscribed', async () => {
 			await h.subscribe(CommonActions.DeltaFader, { sel: '/main/2' })
-			expect(h.fake.ensureLoaded).toHaveBeenCalledWith('/main/2/fdr')
+			expect(h.fake.osc.read).toHaveBeenCalledWith('/main/2/fdr')
 		})
 	})
 
@@ -132,11 +150,26 @@ describe('Fader actions', () => {
 			await h.run(CommonActions.RestoreFader, { sel: '/ch/7', ...instant })
 			expect(h.fake.sent).toEqual([{ path: '/ch/7/fdr', value: -20 }])
 		})
+	})
 
-		// Without a stored value the restore falls back to a 'level' option it does not have and throws
-		it.fails('does nothing when restoring without a stored value', async () => {
-			await h.run(CommonActions.RestoreFader, { sel: '/ch/7', ...instant })
+	describe('Restore before Store', () => {
+		it.each([
+			[CommonActions.RestoreGain, 'Restore Gain', { sel: '/ch/7' }, '/ch/7/in/set/$g'],
+			[CommonActions.RestoreFader, 'Restore Level', { sel: '/ch/7' }, '/ch/7/fdr'],
+			[CommonActions.RestorePanorama, 'Restore Panorama', { sel: '/bus/2' }, '/bus/2/pan'],
+			[CommonActions.RestoreSendFader, 'Restore Send Level', { src: '/ch/1', dest: '/bus/1' }, '/ch/1/send/1/lvl'],
+			[
+				CommonActions.RestoreSendPanorama,
+				'Restore Send Panorama',
+				{ src: '/ch/1', dest: '/bus/1' },
+				'/ch/1/send/1/pan',
+			],
+			[MatrixActions.MatrixDirectInRecallFader, 'Recall Direct Input Level', { sel: '/mtx/8' }, '/mtx/8/dir/lvl'],
+		])('%s warns and sends nothing', async (actionId, name, options, path) => {
+			h.fake.setDesk(path, -10)
+			await h.run(actionId, { ...options, ...instant })
 			expect(h.fake.sent).toEqual([])
+			expect(logs.warn).toHaveBeenCalledExactlyOnceWith(`${name} skipped: nothing stored for ${path}`)
 		})
 	})
 })

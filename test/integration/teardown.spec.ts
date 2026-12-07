@@ -5,7 +5,11 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { InstanceStatus } from '@companion-module/base'
 import { startEmulator } from '../../emulator/src/index.ts'
 import { startFakeHost, useIntegrationTimers } from './fake-host.ts'
-import { ConnectionHandler } from '../../src/handlers/connection-handler.ts'
+import { ConsoleSession } from '../../src/handlers/console-session.ts'
+import { WingDeviceDetector, WingDeviceDetectorInstance } from '../../src/handlers/device-detector.ts'
+import { captureLogs } from '../../src/__tests__/log-capture.ts'
+
+const logs = captureLogs()
 
 interface Refable {
 	hasRef?: () => boolean
@@ -85,9 +89,8 @@ it('stops the FX Tempo blink timer once the module stops (#244)', async () => {
 	expect(recheck).not.toHaveBeenCalled()
 })
 
-// The prefetch binds the send function when it starts, so the spy has to be in place before the module starts.
 it('sends nothing once the module stops in the middle of the variable prefetch', async () => {
-	const send = vi.spyOn(ConnectionHandler.prototype, 'sendCommand')
+	const get = vi.spyOn(ConsoleSession.prototype, 'get')
 	useIntegrationTimers()
 	const emulator = await startEmulator()
 	const chunkWait = 1000
@@ -99,10 +102,10 @@ it('sends nothing once the module stops in the middle of the variable prefetch',
 
 	await host.stop()
 	await emulator.stop()
-	const sentBeforeStop = send.mock.calls.length
+	const sentBeforeStop = get.mock.calls.length
 	await vi.advanceTimersByTimeAsync(100 * chunkWait)
 
-	expect(send).toHaveBeenCalledTimes(sentBeforeStop)
+	expect(get).toHaveBeenCalledTimes(sentBeforeStop)
 })
 
 it('processes no message still waiting in the debounce once the module stops', async () => {
@@ -112,10 +115,54 @@ it('processes no message still waiting in the debounce once the module stops', a
 	await host.until(() => host.status.status === InstanceStatus.Ok)
 	const process = vi.spyOn(host.instance.stateHandler!, 'processMessage')
 
-	host.instance.connection!.emit('message', { address: '/ch/1/fdr', args: [{ type: 'f', value: -10 }] })
+	host.socket.emit('message', { address: '/ch/1/fdr', args: [{ type: 'f', value: -10 }] })
 	await host.stop()
 	await emulator.stop()
 	await vi.advanceTimersByTimeAsync(1000)
 
 	expect(process).not.toHaveBeenCalled()
+})
+
+// The device detector is a module-level singleton, so whatever an instance hangs on it outlives the instance.
+it('leaves one device detector listener across config saves and none once the module stops', async () => {
+	useIntegrationTimers()
+	const detector = WingDeviceDetectorInstance as WingDeviceDetector
+	const emulator = await startEmulator()
+	const host = await startFakeHost({ consolePort: emulator.port })
+	await host.instance.configUpdated(host.instance.config)
+	await host.instance.configUpdated(host.instance.config)
+	expect(detector.listenerCount('no-device-detected')).toBe(1)
+
+	await host.stop()
+	await emulator.stop()
+	detector.emit('no-device-detected')
+
+	expect(detector.listenerCount('no-device-detected')).toBe(0)
+	expect(logs.warn).not.toHaveBeenCalled()
+})
+
+it('sends no state update or feedback check still waiting in a debounce once the module stops', async () => {
+	useIntegrationTimers()
+	const emulator = await startEmulator()
+	const host = await startFakeHost({ consolePort: emulator.port, config: { prefetchVariablesOnStartup: false } })
+	await host.until(() => host.status.status === InstanceStatus.Ok)
+	const muted = host.placeFeedback('mute', { sel: '/ch/1', mute: '1' })
+	await host.until(() => muted.value === false)
+	const mute = (value: number) => host.socket.emit('message', { address: '/ch/1/mute', args: [{ type: 'i', value }] })
+	const update = vi.fn()
+	host.instance.stateHandler!.on('update', update)
+	const check = vi.spyOn(host.instance, 'checkFeedbacks')
+
+	host.instance.stateHandler!.requestUpdate()
+	mute(1)
+	await host.advance(30)
+	check.mockClear()
+	mute(0)
+	await host.advance(30)
+	await host.stop()
+	await emulator.stop()
+	await vi.advanceTimersByTimeAsync(3000)
+
+	expect(update).not.toHaveBeenCalled()
+	expect(check).not.toHaveBeenCalled()
 })

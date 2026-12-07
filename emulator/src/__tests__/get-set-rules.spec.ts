@@ -33,6 +33,22 @@ describe('read-only paths', () => {
 	})
 })
 
+describe('send pans', () => {
+	test.each([
+		'/ch/40/send/16/pan',
+		'/ch/1/send/9/pan',
+		'/ch/13/send/12/pan',
+		'/aux/8/send/16/pan',
+		'/ch/40/send/1/pan',
+	])('a Set on %s changes the pan', async (path) => {
+		const logged = emulator.waitFor({ address: path, direction: 'in' })
+		client.send(path, { type: 'f', value: 37 })
+
+		expect(await logged).not.toHaveProperty('problem')
+		expect(emulator.get(path).value).toBe(37)
+	})
+})
+
 describe('ignored Sets', () => {
 	test.each([
 		['a number on a string', '/ch/1/name', { type: 'i', value: 3 }],
@@ -260,6 +276,74 @@ describe('node queries', () => {
 		expect(await client.quiet()).toEqual([])
 	})
 
+	test(',s * dumps the settable leaves of a flat node as one name=value string', async () => {
+		emulator.edit('/ch/1/eq/on', '1')
+		emulator.edit('/ch/1/eq/mdl', 'SOUL')
+		client.send('/ch/1/eq', { type: 's', value: '*' })
+
+		// "WING Remote Protocols" V3.0.5-1 p. 22: the dump leaves out read-only and $ values and ends in a comma
+		expect(await client.next()).toEqual({
+			address: '/ch/1/eq',
+			args: [{ type: 's', value: 'on=1,mdl=SOUL,mix=0,' }],
+		})
+	})
+
+	test('a name=value string sets several leaves of a node and answers OK on the address with a *', async () => {
+		client.send('/ch/2/eq', { type: 's', value: 'on=1,mdl=SOUL,mix=50,' })
+
+		expect(await client.next()).toEqual({ address: '/ch/2/eq*', args: [{ type: 's', value: 'OK' }] })
+		expect(emulator.get('/ch/2/eq/on').value).toBe(1)
+		expect(emulator.get('/ch/2/eq/mdl').value).toBe('SOUL')
+		expect(emulator.get('/ch/2/eq/mix').value).toBe(50)
+	})
+
+	test('a dump pasted onto another node gives it the same values', async () => {
+		emulator.edit('/ch/1/dyn/on', '1')
+		emulator.edit('/ch/1/dyn/mdl', 'B160')
+		emulator.edit('/ch/1/dyn/gain', '6')
+		client.send('/ch/1/dyn', { type: 's', value: '*' })
+		const [dump] = (await client.next()).args
+
+		client.send('/ch/3/dyn', dump)
+
+		expect(await client.next()).toMatchObject({ address: '/ch/3/dyn*', args: [{ value: 'OK' }] })
+		for (const leaf of ['on', 'mdl', 'mix', 'gain']) {
+			expect(emulator.get(`/ch/3/dyn/${leaf}`)).toEqual(emulator.get(`/ch/1/dyn/${leaf}`))
+		}
+	})
+
+	test('a dump steps into child nodes with name. and back out with a leading .', async () => {
+		client.send('/ch/1/in', { type: 's', value: '*' })
+
+		const text = String((await client.next()).args[0].value)
+		expect(text).toMatch(/^set\.srcauto=0,altsrc=0,/)
+		expect(text).toContain(',.conn.grp=')
+	})
+
+	test('a nested dump pasted onto another node sets the leaves of its child nodes', async () => {
+		emulator.edit('/ch/1/in/set/inv', '1')
+		emulator.edit('/ch/1/in/conn/in', '7')
+		client.send('/ch/1/in', { type: 's', value: '*' })
+		const [dump] = (await client.next()).args
+
+		client.send('/ch/2/in', dump)
+
+		expect(await client.next()).toMatchObject({ args: [{ value: 'OK' }] })
+		expect(emulator.get('/ch/2/in/set/inv').value).toBe(1)
+		expect(emulator.get('/ch/2/in/conn/in').value).toBe(7)
+	})
+
+	test.each([
+		['a name the node lacks', 'on=1,nope=3', 'NODE NOT FOUND'],
+		['a value the leaf refuses', 'mdl=NOPE', 'VALUE ERROR'],
+		['an entry without =', 'on', 'INCOMPLETE DATA'],
+		['a step above the node', '.fdr=0', 'STACK EMPTY'],
+	])('%s answers the error on the address with a *', async (_name, text, error) => {
+		client.send('/ch/2/eq', { type: 's', value: text })
+
+		expect(await client.next()).toEqual({ address: '/ch/2/eq*', args: [{ type: 's', value: error }] })
+	})
+
 	test('a Set on /$ctl/lib gets no reply and is marked', async () => {
 		const logged = emulator.waitFor({ address: '/$ctl/lib', direction: 'in' })
 		client.send('/$ctl/lib', { type: 'i', value: 1 })
@@ -294,5 +378,56 @@ describe('toggle', () => {
 
 		expect(await logged).toMatchObject({ problem: 'clamped' })
 		expect(emulator.get('/$ctl/$stat/pageidx').value).toBe(0)
+	})
+})
+
+describe('ranges written high to low', () => {
+	const dims = [
+		'/cfg/mon/1/dim',
+		'/cfg/mon/2/dim',
+		'/cfg/mon/1/pfldim',
+		'/cfg/mon/2/pfldim',
+		'/cfg/talk/A/mondim',
+		'/cfg/talk/B/mondim',
+		'/cfg/talk/A/busdim',
+		'/cfg/talk/B/busdim',
+	]
+
+	test.each(dims)('%s stores a value inside the range', async (path) => {
+		const logged = emulator.waitFor({ address: path, direction: 'in' })
+		client.send(path, { type: 'f', value: 21 })
+
+		expect((await logged).problem).toBeUndefined()
+		expect(emulator.get(path)).toMatchObject({ value: 21, ascii: '21.0' })
+	})
+
+	test.each([
+		['above the higher bound', 50, 40],
+		['below the lower bound', -5, 0],
+	] as const)('a value %s is clamped to it', async (_name, sent, stored) => {
+		const logged = emulator.waitFor({ address: '/cfg/mon/1/pfldim', direction: 'in' })
+		client.send('/cfg/mon/1/pfldim', { type: 'f', value: sent })
+
+		expect(await logged).toMatchObject({ problem: 'clamped' })
+		expect(emulator.get('/cfg/mon/1/pfldim').value).toBe(stored)
+	})
+
+	test('a value snaps to the nearest step', async () => {
+		await sendApplied(emulator, client, '/cfg/talk/A/mondim', { type: 'f', value: 12.4 })
+
+		expect(emulator.get('/cfg/talk/A/mondim')).toMatchObject({ value: 12, ascii: '12.0' })
+	})
+
+	test.each([
+		[40, 0],
+		[10, 0.75],
+		[0, 1],
+	])('raw runs from the written min to the written max: %d dB is %d', async (value, raw) => {
+		client.send('/cfg/mon/1/dim', { type: 'f', value })
+		client.send('/cfg/mon/1/dim')
+
+		const reply = await client.next()
+		expect(reply.args[1]?.value).toBeCloseTo(raw, 5)
+		expect(reply.args[2]?.value).toBe(value)
 	})
 })

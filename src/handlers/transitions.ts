@@ -1,7 +1,9 @@
-import type { ModuleLogger } from '@companion-module/base'
-import type { WingConfig } from '../config.js'
+import { createModuleLogger } from '@companion-module/base'
 import { Easing } from '../easings.js'
-import type { InstanceBaseExt } from '../types.js'
+import type { DeskContext } from '../desk-context.js'
+import { FeedbackId } from '../feedbacks/utils.js'
+
+const logger = createModuleLogger('Actions')
 
 export interface TransitionInfo {
 	steps: number[]
@@ -12,18 +14,12 @@ export interface TransitionInfo {
  */
 export class WingTransitions {
 	private readonly transitions: Map<string, TransitionInfo>
-	private readonly instance: InstanceBaseExt<WingConfig>
 	private fadeUpdateRate: number
 
 	private tickInterval: NodeJS.Timeout | undefined
 
-	/**
-	 * Create a new WingTransitions manager.
-	 * @param instance Module instance for OSC communication.
-	 */
-	constructor(instance: InstanceBaseExt<WingConfig>) {
+	constructor(private readonly desk: Pick<DeskContext, 'osc' | 'recheck'>) {
 		this.transitions = new Map()
-		this.instance = instance
 		this.fadeUpdateRate = 50
 	}
 
@@ -35,22 +31,18 @@ export class WingTransitions {
 		this.fadeUpdateRate = rate
 	}
 
-	/**
-	 * Send an OSC command with an optional argument.
-	 * @param cmd OSC address string.
-	 * @param arg Optional argument.
-	 */
-	private sendOsc(cmd: string, arg?: string | number): void {
-		if (this.instance.config.host) {
-			this.instance.connection!.sendCommand(cmd, arg, true).catch(() => {})
-		}
+	/** @param path The faded path, or undefined for any path. */
+	public isRunning(path?: string): boolean {
+		return path === undefined ? this.transitions.size > 0 : this.transitions.has(path)
 	}
 
 	/**
 	 * Stop all running transitions and clear timers.
 	 */
 	public stopAll(): void {
+		const hadFades = this.transitions.size > 0
 		this.transitions.clear()
+		if (hadFades) this.desk.recheck(FeedbackId.FadeRunning)
 
 		if (this.tickInterval) {
 			clearInterval(this.tickInterval)
@@ -66,7 +58,7 @@ export class WingTransitions {
 		for (const [path, info] of this.transitions.entries()) {
 			const newValue = info.steps.shift()
 			if (newValue !== undefined) {
-				this.sendOsc(path, newValue)
+				this.desk.osc.set(path, newValue, { float: true })
 			}
 			if (info.steps.length === 0) {
 				completedPaths.push(path)
@@ -77,6 +69,7 @@ export class WingTransitions {
 		for (const path of completedPaths) {
 			this.transitions.delete(path)
 		}
+		if (completedPaths.length > 0) this.desk.recheck(FeedbackId.FadeRunning)
 
 		// If nothing is left, stop the timer
 		if (this.transitions.size === 0) {
@@ -106,13 +99,13 @@ export class WingTransitions {
 		const stepCount = Math.ceil(duration / interval)
 
 		if (stepCount <= 1 || typeof from !== 'number') {
-			this.transitions.delete(path)
-			this.sendOsc(path, to)
+			if (this.transitions.delete(path)) this.desk.recheck(FeedbackId.FadeRunning)
+			this.desk.osc.set(path, to, { float: true })
 		} else {
 			// Map the transition in dB to a linear scale (=linear fader movement)
 			if (mapLinearToDb != false) {
-				from = dbToFloat(from, this.instance.logger)
-				to = dbToFloat(to, this.instance.logger)
+				from = dbToFloat(from)
+				to = dbToFloat(to)
 			}
 			const diff = to - from
 			const steps: number[] = []
@@ -123,11 +116,12 @@ export class WingTransitions {
 				if (mapLinearToDb == false) {
 					steps.push(from + diff * fraction)
 				} else {
-					steps.push(floatToDb(from + diff * fraction, this.instance.logger)) // map back to dB
+					steps.push(floatToDb(from + diff * fraction)) // map back to dB
 				}
 			}
 
 			this.transitions.set(path, { steps })
+			this.desk.recheck(FeedbackId.FadeRunning)
 
 			// Start the tick if not already running
 			if (!this.tickInterval) {
@@ -140,13 +134,12 @@ export class WingTransitions {
 /**
  * Converts a fader position in float to the value of that fader in dB
  * @param f Fader position between 0.0 and 1.0
- * @param logger Module logger
  * @returns Value of the fader position in dB
  */
-function floatToDb(f: number, logger?: ModuleLogger): number {
+function floatToDb(f: number): number {
 	if (f > 1.0 || f < 0.0) {
 		// Eased steps can overshoot the range, so this is not a warning
-		logger?.debug(`Illegal value for fader float ([0.0, 1.0]) = ${f}`)
+		logger.debug(`Illegal value for fader float ([0.0, 1.0]) = ${f}`)
 	}
 	if (f >= 0.5) {
 		return f * 40 - 30
@@ -164,12 +157,11 @@ function floatToDb(f: number, logger?: ModuleLogger): number {
 /**
  * Converts a fader value in dB to a fader position
  * @param d A value of a fader in dB
- * @param logger Module logger
  * @returns The fader position between 0.0 and 1.0
  */
-function dbToFloat(d: number, logger?: ModuleLogger): number {
+function dbToFloat(d: number): number {
 	if (d > 10 || d < -144) {
-		logger?.warn(`Illegal value for fader ([-144 10]) = ${d}`)
+		logger.warn(`Illegal value for fader ([-144 10]) = ${d}`)
 	}
 
 	let f: number

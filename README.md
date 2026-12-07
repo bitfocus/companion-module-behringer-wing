@@ -4,83 +4,123 @@ See also HELP.md and LICENSE
 
 # Changelog
 
-## 3.0.0-alpha.3
+## 3.0.0-beta.1
 
 This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It is now 3.0.0, because the module requires Companion 5.0 or newer. The list covers all changes since 2.3.1.
 
 ### Breaking
 
 - Requires Companion 5.0 or newer (module API v2.1, `@companion-module/base` ~2.1.3)
-- The "Use Variables" checkboxes and their separate variable text fields were removed. Every option can now be switched to expression mode in Companion to use variables or expressions instead. Existing actions and feedbacks are converted by an upgrade script
-- The percentage mode of "Adjust Fader Level" and "Adjust Direct Input Level" was removed. Existing percentage adjustments are converted to the equivalent dB value (percent / 100), which is how they were applied before
-- Number options that used to be text fields are now number fields. Existing values and variables are converted automatically
-- Removed the "Debug Mode" configuration option. Use Companion's log level to see debug output instead
-- Removed the "Status Poll Rate" configuration option. It has had no effect since v2.2.4: the scene list for "Recall Scene by Name" is fetched once per connection, and the USB player state arrives as console events
-- Removed "Set Channel EQ Parameter", which never set a band value. It only set the channel's EQ model, so existing actions are converted to "Set Channel EQ Model" by an upgrade script and keep doing just that. Use "Set EQ Band" to set a band's gain, frequency or Q (#250)
+- The "Use Variables" checkboxes and their text fields are gone: every option can be switched to expression mode instead. Existing buttons are upgraded
+- The percentage mode of "Adjust Fader Level" and "Adjust Direct Input Level" was removed. Existing adjustments are converted to dB
+- Number options that were text fields are now number fields. Existing values and variables are converted
+- Removed the "Debug Mode" configuration option; use Companion's log level instead
+- Removed the "Status Poll Rate" configuration option, which had no effect since v2.2.4
+- Removed "Set Channel EQ Parameter", which only ever set the EQ model. Existing actions become "Set Channel EQ Model"; use "Set EQ Band" for band values (#250)
+- "Send Command", "Send Command with Number" and "Send Command with String" are replaced by "Send OSC". Existing actions are upgraded and send what they sent before
 
 ### Added
 
-- "Fader Level" and "Send Level" feedbacks are true when a fader or send is above, below or at a level in dB (#205)
-- "Console Port" advanced option, to connect to the WING Emulator instead of a console
-- Status variables `last_msg_received_timestamp`, `last_msg_path` and `last_msg_value` for the last message received from the console
-- Effective level variables (`ch1_effective_level`, and the same for auxes, buses, matrices and mains) hold a strip's level as affected by DCAs and, for a linked main, by Main Link. The `_level` variables hold the fader position
-- Dropdowns list their valid values when switched to expression mode. Numbered ids are shortened to ranges (e.g. `/ch/1 to /ch/40`)
-- Variables `chN_phantom` and `auxN_phantom` show whether phantom power (48 V) is on (`1`) or off (`0`) for a channel's or aux's input (#234)
-- "Include DCA and mute group mutes" option on the "Mute" feedback, so a strip also counts as muted while a DCA or mute group mutes it (#285)
-- "Set EQ Band" and "Adjust EQ Band" actions set or adjust the gain, frequency or Q of a WING EQ band on channels, auxes, buses, matrices and mains. Frequency adjusts in octaves, so a rotary encoder can sweep e.g. a matrix low-pass or high-pass. Mains, matrices and buses have no separate low-cut/high-cut filter; their low and high EQ bands do that job (#250)
-- "FX Tap Tempo" action sets the delay time of an FX slot from the interval between button presses, averaged over the last four presses. Works with the Stereo Delay, Ultratap Delay, Tape Delay and Delay/Reverb models. The "FX Tempo" feedback blinks in the slot's delay time, and an FX preset per slot combines both on one button (#244)
-- "Variable groups to skip" advanced option to skip groups of variables, such as sends, talkback assigns or WING Live cards. Skipped groups are not created or fetched, which makes the variable list faster and reduces traffic with the console. No group is skipped by default, so existing connections keep all variables (#204)
+- "Fader Level" and "Send Level" feedbacks compare a fader or send to a level in dB (#205)
+- "Fade Running" feedback is true while a fade started by this module is running (#341)
+- "Fader Level" and "Send Level" feedbacks can test "At unity (0 dB)" and "At -oo" (#336)
+- "Console Port" advanced option, to connect to the WING Emulator
+- Status variables for the last message received from the console
+- Effective level variables (e.g. `ch1_effective_level`) hold a strip's level after DCAs and Main Link
+- Dropdowns list their valid values in expression mode
+- Variables `chN_phantom` and `auxN_phantom` show the 48 V phantom power state (#234)
+- "Include DCA and mute group mutes" option on the "Mute" feedback (#285)
+- "Set EQ Band" and "Adjust EQ Band" actions set or adjust the gain, frequency or Q of an EQ band (#250)
+- "FX Tap Tempo" action and "FX Tempo" feedback set and show the delay time of an FX slot (#244)
+- "Main Assign" feedback is true while a strip is assigned to a chosen main (#338)
+- "Strip Audible" feedback is true while a strip can be heard on a chosen main (#342)
+- "Variable groups to skip" advanced option skips groups of variables to reduce startup traffic (#204)
+- "OSC Value Matches" and "OSC Value" feedbacks and the "Read OSC Value" action read the value at any console path. See "OSC" in the help
+- "Set OSC Value", "Adjust OSC Value", "Undo OSC Adjust", "Store OSC Value" and "Restore OSC Value" actions work on the number at any console path. See "OSC" in the help
+- "Send Tap" feedback shows where a send taps its signal (#337)
+- "Set Send Tap" action sets where a send taps its signal (#371)
+- "Set Send Pan Link" and "Set Send Pre Always On" actions, with matching feedbacks and send variables (#373)
+- "Processing On" feedback is true while a strip's gate, dynamics, EQ, filters, phase invert or 48 V is on (#334)
+- "Changed Since Stored" feedback is true when a value has moved away from what its Store action saved (#340)
+- "Strip Selected" feedback is true while a strip is selected on the console (#335)
+- "Copy Source Names" action copies the names, colours, icons and tags of a range of input sources to other source groups
+- "Connection State" feedback shows whether the module is connected, and to a console of the configured model
+- "Copy Strip Settings" action copies the EQ, dynamics, gate and filter of a strip to strips of the same type
+- The Emulator answers node data (`,s *` and `name=value` strings)
+- "Set Send Level", "Set Send Panorama", "Set Send Mute" and "Set Send Tap" take one or more sources. Existing buttons are upgraded (#372)
+- "Set Source Name", "Set Source Colour", "Set Source Icon" and "Set Source Tags" actions set one input source (#379)
+- "Source Setup" presets name a whole input source group in one press, e.g. A1–A48 or Dante 1–Dante 64 (#379)
+- "Route Outputs" action patches a range of sources to one or more output groups, e.g. AES50 A 1–48 to USB 1–48 (#381)
 - Live meters: the opt-in "Meters" config field creates variables with the input and output levels of every channel, aux, bus, main or matrix in dB, for Companion's gauge element. Meters use one extra network connection to the console. "Meter Update Rate" caps how often they update. Based on the meter code by michto01 in #265
 - "Meters" presets: a button per metered strip with its name and gauges for the left and right output level, for each strip type selected under "Meters"
 
 ### Changed
 
-- Existing "Send Mute" feedbacks are switched between Mute and Unmute by an upgrade script, so buttons keep showing the same state after the Send Mute fix (#227)
-- The send actions (Set/Store/Restore/Adjust/Undo Send Level, Set Send Mute) and the Send Mute feedback have a single "To" dropdown that lists Buses, Mains and Matrices. Main sources can only send to Matrices: any other destination does nothing and logs a warning. Existing actions and feedbacks are converted by an upgrade script
-- Presets are grouped by section (Mute, Solo, Sends on Fader, Boost & Center, Control) and strip type. Channel presets are plain presets, one per strip, so buttons made from them use normal dropdowns and the selected strip can be changed directly
-- The module runs on Node 26 (Companion module runtime `node26`)
-- The module manifest lists WING, WING Compact and WING Rack as products, with keywords and a longer description
-- `companion/HELP.md` documents every configuration field, the feedbacks, the presets and the connection statuses. It is regenerated and formatted with `yarn docs` instead of in the pre-commit hook
+- Existing "Send Mute" feedbacks are switched between Mute and Unmute by an upgrade script, so they keep showing the same state (#227)
+- The send actions and the Send Mute feedback have a single "To" dropdown for buses, mains and matrices. Existing buttons are upgraded
+- Presets are grouped by section and strip type, one plain preset per strip
+- The module runs on Node 26
+- The module manifest lists WING, WING Compact and WING Rack as products
+- `companion/HELP.md` documents every configuration field, feedback, preset and connection status
 - Switched to Companion's built-in module logger
 - Feedbacks and presets are split into separate files per category
-- The GitHub workflows, issue templates and pre-commit hook match the Companion module template. The extra pre-push hook (and its tag and README check scripts), the issue-template opt-out marker and the unused `images/` files were removed
-- The development toolchain matches the Companion module template: TypeScript 6, ESLint 10 and the template's versions of the other development dependencies
-- The `ws` package (pulled in by the `osc` library) is pinned to 8.21.0 or newer to clear two security advisories. The module only uses UDP, so it was not affected
+- The GitHub workflows, issue templates and pre-commit hook match the Companion module template
+- The development toolchain matches the Companion module template (TypeScript 6, ESLint 10)
+- The `ws` package is pinned to 8.21.0 or newer to clear two security advisories; the module was not affected
+- Action and feedback descriptions no longer list the choices or ranges of their options
+- "Set Channel/Aux Auto Source Switch" is renamed to "Set Auto Source Switch". Existing buttons keep working (#383)
+- "Set Main/Alt Switch" and the "Main/Alt Input Source" feedback are renamed to "Set Global Main/Alt" and "Global Main/Alt". Existing buttons are upgraded and keep their meaning (#384)
+- "Send OSC" with type "None (get)" now counts as a request: with "Panic on lost request" on, a get the console never answers raises the panic status (#391)
 
 ### Fixed
 
-- Channel, aux, matrix and main name variables are no longer blank after startup for strips that show their input source's name (#267). They now hold the name the console shows, which can differ from the strip's own name when the strip is linked to its source
-- Fader level variables such as `main2_level` no longer jump between the fader position and the effective level, e.g. with Main Link 1>2 or a strip in a DCA (#274)
-- Bus variables (name, mute, level, pan, sends, color) are filled on startup instead of staying empty until a value changes (#202)
+- Strip name variables are no longer blank after startup for strips that show their input source's name (#267)
+- Fader level variables no longer jump between the fader position and the effective level (#274)
+- Bus variables are filled on startup (#202)
 - "Set Name" works for mute groups (#212)
+- The "Set Monitor Level" description says the action is only available on the WING Rack (#324)
 - The "Send Mute" feedback matches the send's mute state (#227)
-- Feedbacks and push/poll updates now update reliably
-- The connection status no longer stays at "Connecting" when the console is off or the IP is wrong. The module checks continuously that the console answers: after 5 s without an answer the status changes to "Disconnected" ("No answer from console at <host>"). When the console answers again, the status returns to OK and the variables update
-- After an OSC connection error, the status returns to OK with the next message from the console instead of staying at "Connection Failure"
-- Failing to auto-detect a console on the network (e.g. with multiple network interfaces) no longer marks the module as disconnected
+- Feedbacks and push/poll updates update reliably
+- The connection status no longer stays at "Connecting" when the console is off or unreachable; it shows "Disconnected" after 5 s without an answer
+- Variables update with a "Variable Update Rate" of 2000 ms or more, and at the set rate during fader moves
+- After an OSC connection error, the status returns to OK with the next message from the console
+- Failing to auto-detect a console on the network no longer marks the module as disconnected
 - Send actions and the Send Mute feedback that use variables keep working after the upgrade
-- Channel presets (Mute, Solo, SOF, Boost & Center) show the console's channel name, and fall back to "Mute CH 1" style text while the name is empty
-- Light presets ("Bright Lights" / "Dark Lights") work correctly and include the easing type
-- Talkback presets now toggle talkback instead of sending an invalid value
+- Channel presets show the console's channel name
+- Light presets work and include the easing type
+- Talkback presets toggle talkback
 - Mute and Solo presets use valid option values
-- The "Set SOF" action now respects its "Toggle" option. Existing "Set SOF" actions get "Toggle" enabled on upgrade to keep their previous behaviour
-- The delay amount fields of "Set Delay Mode" are only shown for the selected delay mode again
-- Text fields (Send Command, Set Name, Session Name) substitute variables again
-- The `main_alt_status` variable is listed in Companion again
-- All three layout gaps on the configuration page show again. They shared one field id, and Companion 5 drops duplicate ids
-- Fades no longer report a false "Illegal value for fader" error for normal dB values. A fade to a value outside -144 to +10 dB is logged as a warning in the Companion log
-- The `desk_ip` and `desk_name` variables are filled with the console's IP address and name (#185)
-- Channel, aux, matrix and main color variables no longer jump between the strip's own color and its input source's color. Like the name variables, they hold the color the console shows (#285)
-- Fader and mute changes made by other OSC clients (or by the module itself) now reach the `_level` and `_mute` variables and the feedbacks that read them, such as "Mute" and "Fader Level" (#285)
-- "Set Channel EQ Model" with Mach EQ4 sets the model. Existing actions are updated by an upgrade script
-- Disabling or reconfiguring the connection while it still loads the variables on startup no longer causes "Not running" errors in the log
-- The WING Live position variables (`wlive_1_pos_ss` and the others) are filled. A new `active_show_path` variable holds the path of the active show
-- Numeric variables such as mutes, phantom power, talkback assigns, GPIOs and WING Live counters are always numbers. Before, they were text after startup and numbers after a change. Color variables count from 1 like the console and the "Set Scribble Light Color" action, also after a color change
-- Reconfiguring the connection no longer shows "Connection Failure" for requests sent before the change when "Panic on lost request" is on
+- "Set SOF" respects its "Toggle" option. Existing actions are upgraded to keep their behaviour
+- The delay amount fields of "Set Delay Mode" show only for the selected mode
+- Text fields substitute variables again
+- The `main_alt_status` variable is listed again
+- All three layout gaps on the configuration page show again
+- Fades no longer report a false "Illegal value for fader" error
+- The `desk_ip` and `desk_name` variables are filled (#185)
+- Strip color variables no longer jump between the strip's and its input source's color (#285)
+- Undo after an Adjust that hit the end of the range returns to the value before the Adjust
+- Changes made by other OSC clients reach the `_level` and `_mute` variables and their feedbacks (#285)
+- "Set Channel EQ Model" with Mach EQ4 sets the model. Existing actions are upgraded
+- Disabling or reconfiguring the connection during startup no longer logs "Not running" errors
+- The WING Live position variables are filled, and `active_show_path` holds the active show's path
+- The gain actions list only channels and auxes (#309)
+- The "Insert On" feedback for an aux no longer requests an empty address (#307)
+- Saving the connection settings no longer piles up auto-detection warnings or leaves loggers behind
+- Saving the connection settings right after startup no longer crashes the module
+- Numeric variables are always numbers, and color variables count from 1 like the console
+- Reconfiguring the connection no longer shows "Connection Failure" for earlier requests
+- "Set Insert On" with Post-Insert and Toggle switches the post insert off again (#306)
+- "Talkback Assign" warns instead of sending to an empty address when the destination isn't a bus, matrix or main (#308)
+- Restore actions pressed before their Store send nothing and log a warning instead of failing (#322)
+- The `sel_string` and `sof_mode_string` variables hold the right strip path for every strip (#369)
+- An empty or invalid host keeps the status at "Bad Config" and sends nothing (#389)
+- Saving the connection settings no longer flashes "OSC connection closed" (#391)
+- Feedbacks and actions show values changed while the console was unreachable (#391)
+- "Store Direct Input Level" and "Recall Direct Input Level" update the Changed Since Stored feedback (#391)
 
 ### Known issues
 
-- An alpha tester who set a send action or feedback `src` to an expression and gave the two old "To" fields different values by hand keeps the first "To" value (`dest`) after the upgrade. Check these buttons and set "To" again if needed
+- An alpha tester who set a send `src` to an expression and gave the two old "To" fields different values keeps the first one after the upgrade. Check these buttons
 
 ## 2.3.1
 

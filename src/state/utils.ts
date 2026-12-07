@@ -65,3 +65,26 @@ export function storeValueForCommand(cmd: string, state: WingState): void {
 export function restoreValueForCommand(cmd: string, state: WingState): number | undefined {
 	return getValueFromKey(cmd, state)
 }
+
+/** A value at any console path, as far as the state knows it. */
+export interface OscValue {
+	/** The value in its own units */
+	number?: number
+	text?: string
+}
+
+/**
+ * Read the value at `cmd`, from either a change event (one native-typed argument)
+ * or a Get reply (text, raw 0..1, value).
+ * @returns `number`: the last `f`/`i` argument; `text`: the first string argument, else `number` as text.
+ * Both are missing when nothing is stored. Text is never parsed into a number.
+ */
+export function getOscValue(cmd: string, state: WingState): OscValue {
+	const args = state.get(cmd) ?? []
+	const number = args.findLast((arg) => arg.type === 'f' || arg.type === 'i')?.value as number | undefined
+	const text = args.find((arg) => arg.type === 's')?.value ?? number?.toString()
+	const value: OscValue = {}
+	if (number !== undefined) value.number = number
+	if (text !== undefined) value.text = text
+	return value
+}

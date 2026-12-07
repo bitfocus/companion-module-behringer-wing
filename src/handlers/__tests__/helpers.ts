@@ -1,6 +1,5 @@
 import { EventEmitter } from 'events'
-import { vi, type Mock } from 'vitest'
-import type { ModuleLogger } from '@companion-module/base'
+import { vi } from 'vitest'
 import type { OscMessage } from 'osc'
 
 /** Build an incoming OSC message with typed arguments */
@@ -13,12 +12,6 @@ export function oscMsg(address: string, ...values: (number | string)[]): OscMess
 				: { type: Number.isInteger(value) ? ('i' as const) : ('f' as const), value },
 		),
 	}
-}
-
-export type FakeLogger = ModuleLogger & Record<'debug' | 'info' | 'warn' | 'error', Mock>
-
-export function createLogger(): FakeLogger {
-	return { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 }
 
 /**

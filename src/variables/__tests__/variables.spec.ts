@@ -60,7 +60,7 @@ describe('variable definitions', () => {
 	})
 
 	it('defines channel send variables for every bus, main and matrix', () => {
-		const perChannel = full.busses * 3 + full.mains * 2 + full.matrices * 3
+		const perChannel = full.busses * 5 + full.mains * 2 + full.matrices * 5
 		expect(getChannelSendVariables(full)).toHaveLength(full.channels * perChannel)
 	})
 
@@ -78,6 +78,8 @@ describe('variable definitions', () => {
 		['dca6_color', 'DCA 6 Color', '/dca/6/col'],
 		['ch40_bus16_level', 'Channel 40 to Bus 16 Level', '/ch/40/send/16/lvl'],
 		['ch3_mtx2_pan', 'Channel 3 to Matrix 2 Pan', '/ch/3/send/MX2/pan'],
+		['ch3_mtx2_pan_link', 'Channel 3 to Matrix 2 Pan Link', '/ch/3/send/MX2/plink'],
+		['aux8_bus16_pre_always_on', 'Aux 8 to Bus 16 Pre Always On', '/aux/8/send/16/pon'],
 		['ch2_main4_mute', 'Channel 2 to Main 4 Mute', '/ch/2/main/4/on'],
 		['aux8_mute', 'Aux 8 Mute', '/aux/8/mute'],
 		['ch40_phantom', 'Channel 40 Phantom Power', '/ch/40/in/set/$vph'],
@@ -94,7 +96,7 @@ describe('variable definitions', () => {
 		['gpio4', 'GPIO 4 state (true = pressed/connected)', '/$ctl/gpio/4/$state'],
 		['wlive_2_sdstate', 'Wing Live Card 2 SD State', '/cards/wlive/2/$stat/sdstate'],
 	])('%s is named "%s" and requested from %s', (id, name, path) => {
-		expect(ids.get(id)).toEqual({ variableId: id, name, path })
+		expect(ids.get(id)).toMatchObject({ variableId: id, name, path })
 	})
 
 	// The console reports no DCA-affected level for DCAs themselves or for sends
@@ -136,6 +138,10 @@ describe('variable definitions', () => {
 		expect(ids.has(id)).toBe(true)
 	})
 
+	it('names the main_alt_status variable after the Global Main/Alt switch', () => {
+		expect(ids.get('main_alt_status')?.name).toBe('Global Main/Alt')
+	})
+
 	it('gives bus variables a desk path like the other strips', () => {
 		expect(ids.get('bus1_mute')?.path).toBe('/bus/1/mute')
 	})
@@ -147,13 +153,17 @@ describe('variable groups', () => {
 	const always = idsFor([])
 
 	it('defines every group that is not opt-in by default', () => {
-		expect(getAllVariables(full)).toEqual(
-			getAllVariables(
-				full,
-				VariableGroups.filter((g) => !g.optIn).map((g) => g.id),
+		const described = (vars: VariableDefinition[]) =>
+			vars.map(({ variableId, name, path }) => ({ variableId, name, path }))
+		expect(described(getAllVariables(full))).toEqual(
+			described(
+				getAllVariables(
+					full,
+					VariableGroups.filter((g) => !g.optIn).map((g) => g.id),
+				),
 			),
 		)
-		expect(getAllVariables(full)).toHaveLength(5772)
+		expect(getAllVariables(full)).toHaveLength(8076)
 	})
 
 	it('leaves the opt-in meter groups out by default', () => {
@@ -176,8 +186,8 @@ describe('variable groups', () => {
 	})
 
 	it.each([
-		['channel-sends', 3200, 'ch40_mtx8_pan'],
-		['aux-sends', 640, 'aux8_bus16_level'],
+		['channel-sends', 5120, 'ch40_mtx8_pan_link'],
+		['aux-sends', 1024, 'aux8_bus16_pre_always_on'],
 		['bus-sends', 1104, 'bus1_bus2_pan'],
 		['main-sends', 64, 'main4_mtx8_mute'],
 		['talkback', 56, 'talkback_b_main4_assign'],

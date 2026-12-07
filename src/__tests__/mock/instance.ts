@@ -1,70 +1,115 @@
 import { vi, type Mock } from 'vitest'
 import type { CompanionActionEvent, CompanionFeedbackInfo, CompanionOptionValues } from '@companion-module/base'
-import { WingState, WingSubscriptions } from '../../state/index.js'
+import { WingState, FeedbackPaths } from '../../state/index.js'
 import { WingTransitions } from '../../handlers/transitions.js'
+import type { FeedbackId } from '../../feedbacks/utils.js'
 import { TapTempo } from '../../handlers/tap-tempo.js'
+import { ConnectionStatus } from '../../handlers/connection-status.js'
 import { getDeskModel } from '../../models/index.js'
 import type { ModelSpec, WingModel } from '../../models/types.js'
-import type { InstanceBaseExt } from '../../types.js'
-import type { WingConfig } from '../../config.js'
+import type { DeskContext, DeskOsc } from '../../desk-context.js'
 
 /**
  * A stand-in for the module instance with only the parts actions, feedbacks and presets use.
- * State and subscriptions are real, so tests can seed desk values and inspect subscriptions.
+ * State and feedback paths are real, so tests can seed desk values and inspect the feedback paths.
  * Everything sent to the desk is recorded in `sent` instead of going over the network.
  */
 export interface SentCommand {
 	path: string
-	value: number | string | undefined
+	value: number | string
+}
+
+export interface FakeOsc {
+	set: Mock<DeskOsc['set']>
+	/** Resolves true, as if the console answered without changing the state; tests seed the reply themselves */
+	read: Mock<DeskOsc['read']>
+	/** Resolves undefined, as if the console did not answer */
+	readNode: Mock<DeskOsc['readNode']>
+	list: Mock<DeskOsc['list']>
 }
 
 export interface FakeInstance {
-	self: InstanceBaseExt<WingConfig>
+	desk: DeskContext
+	tapTempo: TapTempo
+	checkFeedbacks: Mock<(...ids: string[]) => void>
+	checkFeedbacksById: Mock<(...ids: string[]) => void>
 	model: ModelSpec
 	state: WingState
-	subscriptions: WingSubscriptions
-	/** Every command sent to the desk, in order; `sendCommand.mock.calls` also has the prefer-float flag */
+	feedbackPaths: FeedbackPaths
+	/** Starts as for a fresh connection to a console of the fake's model */
+	connectionStatus: ConnectionStatus
+	/** Every value set on the desk, in order; `osc.set.mock.calls` also has the float option */
 	sent: SentCommand[]
-	sendCommand: Mock<(path: string, value?: number | string, preferFloat?: boolean) => Promise<void>>
-	ensureLoaded: Mock<(path: string) => void>
-	logger: Record<'debug' | 'info' | 'warn' | 'error', Mock>
+	osc: FakeOsc
 	/** Seed a desk value, as if the console had reported it */
 	setDesk: (path: string, value: number | string) => void
+	clearState: () => void
 }
 
 export function createFakeInstance(modelId?: WingModel): FakeInstance {
 	const model = getDeskModel(modelId)
-	const state = new WingState(model)
-	const subscriptions = new WingSubscriptions()
+	let state = new WingState(model)
+	const feedbackPaths = new FeedbackPaths()
 	const sent: SentCommand[] = []
 
-	const sendCommand = vi.fn(async (path: string, value?: number | string, _preferFloat?: boolean): Promise<void> => {
-		sent.push({ path, value })
-	})
-	const ensureLoaded = vi.fn<(path: string) => void>()
-	const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }
+	const osc: FakeOsc = {
+		set: vi.fn<DeskOsc['set']>((path, value) => {
+			sent.push({ path, value })
+		}),
+		read: vi.fn<DeskOsc['read']>(async () => true),
+		readNode: vi.fn<DeskOsc['readNode']>(async () => undefined),
+		list: vi.fn<DeskOsc['list']>(),
+	}
 
-	const self = {
+	const checkFeedbacks = vi.fn<(...ids: string[]) => void>()
+	const checkFeedbacksById = vi.fn<(...ids: string[]) => void>()
+	const recheck = {
+		recheck: (...ids: FeedbackId[]) => {
+			if (ids.length > 0) checkFeedbacks(...ids)
+		},
+		recheckById: (...ids: string[]) => {
+			if (ids.length > 0) checkFeedbacksById(...ids)
+		},
+	}
+	const transitions = new WingTransitions({ osc, ...recheck })
+	const tapTempo = new TapTempo(recheck)
+	const connectionStatus = new ConnectionStatus(recheck)
+	connectionStatus.reset(model.id)
+	const desk: DeskContext = {
 		model,
-		logger,
-		// Fades only reach the desk while a host is configured
-		config: { host: '192.168.1.10' } as WingConfig,
-		connection: { sendCommand },
-		stateHandler: { state, ensureLoaded },
-		feedbackHandler: { subscriptions },
-		checkFeedbacks: vi.fn(),
-		checkFeedbacksById: vi.fn(),
-		setVariableValues: vi.fn(),
-		log: vi.fn(),
-	} as unknown as InstanceBaseExt<WingConfig>
-	self.transitions = new WingTransitions(self)
-	self.tapTempo = new TapTempo((ids) => self.checkFeedbacksById(...ids))
+		get state() {
+			return state
+		},
+		feedbackPaths,
+		transitions,
+		osc,
+		tapTempo,
+		connectionStatus,
+		...recheck,
+	}
 
 	function setDesk(path: string, value: number | string): void {
 		state.set(path, [typeof value === 'number' ? { type: 'f', value } : { type: 's', value }])
 	}
 
-	return { self, model, state, subscriptions, sent, sendCommand, ensureLoaded, logger, setDesk }
+	return {
+		desk,
+		tapTempo,
+		checkFeedbacks,
+		checkFeedbacksById,
+		model,
+		get state() {
+			return state
+		},
+		feedbackPaths,
+		connectionStatus,
+		sent,
+		osc,
+		setDesk,
+		clearState: () => {
+			state = new WingState(model)
+		},
+	}
 }
 
 /** Build an action event. Companion resolves expressions before the callback, so options are plain values. */

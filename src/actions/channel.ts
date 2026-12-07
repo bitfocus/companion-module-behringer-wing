@@ -1,12 +1,10 @@
 import type { CompanionActionDefinitions } from '@companion-module/base'
 import { GetDropdown } from '../choices/common.js'
 import { getChannelProcessOrderChoices, getFilterModelOptions } from '../choices/channel.js'
-import { ChannelCommands as Commands } from '../commands/channel.js'
-import * as ActionUtil from './utils.js'
-import type { CompanionActionWithCallback } from './common.js'
+import { setter, str, stripParam } from './factories.js'
 import { EqModelChoice } from '../choices/eq.js'
-import type { InstanceBaseExt } from '../types.js'
-import type { WingConfig } from '../config.js'
+import type { ActionSchema } from '../types.js'
+import type { DeskContext } from '../desk-context.js'
 
 export enum ChannelActions {
 	SetChannelFilterModel = 'set-channel-filter-model',
@@ -14,54 +12,47 @@ export enum ChannelActions {
 	SetChannelProcessOrder = 'set-channel-process-order',
 }
 
-export function createChannelActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions {
-	const send = self.connection!.sendCommand.bind(self.connection)
-	const state = self.stateHandler?.state
-	if (!state) throw new Error('State handler or state is not available')
+export type ChannelActionSchemas = {
+	[ChannelActions.SetChannelFilterModel]: ActionSchema<{ channel: string; filter: string }>
+	[ChannelActions.SetChannelEqType]: ActionSchema<{ channel: string; model: string }>
+	[ChannelActions.SetChannelProcessOrder]: ActionSchema<{ channel: string; order: string }>
+}
 
-	const actions: { [id in ChannelActions]: CompanionActionWithCallback | undefined } = {
-		[ChannelActions.SetChannelFilterModel]: {
+export function createChannelActions(desk: DeskContext): CompanionActionDefinitions<ChannelActionSchemas> {
+	const osc = desk.osc
+	const namedChoices = desk.state.namedChoices
+
+	const actions: CompanionActionDefinitions<ChannelActionSchemas> = {
+		[ChannelActions.SetChannelFilterModel]: setter(osc, {
 			name: 'Set Channel Filter Model',
 			description: 'Set the filter model for a channel.',
 			options: [
-				GetDropdown('Channel', 'channel', state.namedChoices.channels),
+				GetDropdown('Channel', 'channel', namedChoices.channels),
 				GetDropdown('Filter', 'filter', getFilterModelOptions()),
 			],
-			callback: async (event) => {
-				const channel = ActionUtil.getStringWithVariables(event, 'channel')
-				const filter = ActionUtil.getStringWithVariables(event, 'filter')
-				const cmd = Commands.FilterModel(ActionUtil.getNodeNumberFromID(channel))
-				await send(cmd, filter)
-			},
-		},
-		[ChannelActions.SetChannelEqType]: {
+			path: stripParam('filterModel', 'channel'),
+			value: str('filter'),
+		}),
+		[ChannelActions.SetChannelEqType]: setter(osc, {
 			name: 'Set Channel EQ Model',
 			description: 'Set the EQ model for a channel.',
 			options: [
-				GetDropdown('Channel', 'channel', state.namedChoices.channels),
+				GetDropdown('Channel', 'channel', namedChoices.channels),
 				GetDropdown('EQ Model', 'model', EqModelChoice),
 			],
-			callback: async (event) => {
-				const channel = ActionUtil.getStringWithVariables(event, 'channel')
-				const model = ActionUtil.getStringWithVariables(event, 'model')
-				const cmd = Commands.EqModel(ActionUtil.getNodeNumberFromID(channel))
-				await send(cmd, model)
-			},
-		},
-		[ChannelActions.SetChannelProcessOrder]: {
+			path: stripParam('eqModel', 'channel'),
+			value: str('model'),
+		}),
+		[ChannelActions.SetChannelProcessOrder]: setter(osc, {
 			name: 'Set Channel Process Order',
 			description: 'Set the process order of EQ, gate, dynamics and insert of a channel.',
 			options: [
-				GetDropdown('Channel', 'channel', state.namedChoices.channels),
+				GetDropdown('Channel', 'channel', namedChoices.channels),
 				GetDropdown('Order', 'order', getChannelProcessOrderChoices()),
 			],
-			callback: async (event) => {
-				const channel = ActionUtil.getStringWithVariables(event, 'channel')
-				const order = ActionUtil.getStringWithVariables(event, 'order')
-				const cmd = Commands.ProcessOrder(ActionUtil.getNodeNumberFromID(channel))
-				await send(cmd, order)
-			},
-		},
+			path: stripParam('processOrder', 'channel'),
+			value: str('order'),
+		}),
 	}
 
 	return actions

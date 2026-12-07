@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { captureLogs } from '../../__tests__/log-capture.js'
 import { OtherActionId as ControlActionId } from '../control.js'
 import { ConfigActions } from '../config.js'
 import { WingModel } from '../../models/types.js'
 import { instant, setupActions, type ActionHarness } from './helpers.js'
+
+const logs = captureLogs()
 
 describe('Control actions', () => {
 	let h: ActionHarness
@@ -78,6 +81,12 @@ describe('Control actions', () => {
 		expect(h.fake.sent).toEqual([{ path: '/$ctl/$stat/selidx', value: 50 }])
 	})
 
+	it('selects nothing for a selection that names no strip', async () => {
+		await h.run(ControlActionId.SetSelected, { channel: '/ch/41' })
+		await h.run(ControlActionId.SetSelected, { channel: 'Vocals' })
+		expect(h.fake.sent).toEqual([])
+	})
+
 	it('sets GPIO mode and state', async () => {
 		await h.run(ControlActionId.SetGpioMode, { gpio: '2', mode: 'TGLNO' })
 		await h.run(ControlActionId.SetGpioState, { sel: '2', state: '-1' })
@@ -125,6 +134,12 @@ describe('Configuration actions', () => {
 		expect(h.fake.sent).toEqual([{ path, value: 1 }])
 	})
 
+	it.each(['/ch/1', '', '/bus'])('warns and sends nothing for talkback destination %j', async (dest) => {
+		await h.run(ConfigActions.TalkbackAssign, { tb: 'A', dest, assign: '1' })
+		expect(h.fake.sent).toEqual([])
+		expect(logs.warn).toHaveBeenCalledTimes(1)
+	})
+
 	it('switches talkback on', async () => {
 		await h.run(ConfigActions.TalkbackOn, { tb: 'B', solo: '1' })
 		expect(h.fake.sent).toEqual([{ path: '/cfg/talk/B/$on', value: 1 }])
@@ -136,19 +151,17 @@ describe('Configuration actions', () => {
 	})
 
 	describe('Set Monitor Level', () => {
-		it('is not offered on the full-size desk, whose monitor knobs are analog', () => {
-			expect(setupActions(WingModel.Full).actions[ConfigActions.SetMonitorLevel]).toBeUndefined()
-		})
+		it.each([WingModel.Full, WingModel.Compact])(
+			'is not offered on the %s, whose monitor knobs are analog',
+			(model) => {
+				expect(setupActions(model).actions[ConfigActions.SetMonitorLevel]).toBeUndefined()
+			},
+		)
 
 		it('sets the monitor level on the Rack', async () => {
 			const rack = setupActions(WingModel.Rack)
 			await rack.run(ConfigActions.SetMonitorLevel, { mon: '1', level: -20, ...instant })
 			expect(rack.fake.sent).toEqual([{ path: '/cfg/mon/1/lvl', value: -20 }])
-		})
-
-		// The action's description says it works on Rack and Compact, but only Rack gets it
-		it.fails('is offered on the Compact', () => {
-			expect(setupActions(WingModel.Compact).actions[ConfigActions.SetMonitorLevel]).toBeDefined()
 		})
 	})
 })

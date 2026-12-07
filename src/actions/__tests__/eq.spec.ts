@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { captureLogs } from '../../__tests__/log-capture.js'
 import { CommonActions } from '../common.js'
 import { setupActions, type ActionHarness } from './helpers.js'
+
+const logs = captureLogs()
 
 describe('EQ band actions', () => {
 	let h: ActionHarness
@@ -26,7 +29,7 @@ describe('EQ band actions', () => {
 		it('skips bands 5 and 6 on a channel, which has only four, and warns', async () => {
 			await h.run(CommonActions.SetEqBand, { sel: '/ch/1', band: '5', parameter: 'gain', ...values })
 			expect(h.fake.sent).toEqual([])
-			expect(h.fake.logger.warn).toHaveBeenCalledTimes(1)
+			expect(logs.warn).toHaveBeenCalledTimes(1)
 		})
 
 		it('keeps the value inside the range of the parameter', async () => {
@@ -36,7 +39,7 @@ describe('EQ band actions', () => {
 
 		it('loads the band parameter it sets', async () => {
 			await h.subscribe(CommonActions.SetEqBand, { sel: '/mtx/2', band: 'h', parameter: 'frequency' })
-			expect(h.fake.ensureLoaded).toHaveBeenCalledWith('/mtx/2/eq/hf')
+			expect(h.fake.osc.read).toHaveBeenCalledWith('/mtx/2/eq/hf')
 		})
 	})
 
@@ -70,7 +73,7 @@ describe('EQ band actions', () => {
 
 		it('loads the band parameter it adjusts', async () => {
 			await h.subscribe(CommonActions.DeltaEqBand, { sel: '/main/2', band: 'l', parameter: 'frequency' })
-			expect(h.fake.ensureLoaded).toHaveBeenCalledWith('/main/2/eq/lf')
+			expect(h.fake.osc.read).toHaveBeenCalledWith('/main/2/eq/lf')
 		})
 	})
 })

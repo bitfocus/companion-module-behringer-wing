@@ -1,14 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { createFakeInstance } from './mock/instance.js'
 import { GetConfigFields, consolePort, loadedVariableGroups, meterKinds, meterPort } from '../config.js'
 import { getDeskModel } from '../models/index.js'
 import { WingFull } from '../models/full.js'
 import type { WingModel } from '../models/types.js'
 
 function fields(config = {}) {
-	const fake = createFakeInstance()
-	Object.assign(fake.self.config, config)
-	return GetConfigFields(fake.self)
+	return GetConfigFields({ host: '192.168.1.10', ...config })
 }
 
 describe('config fields', () => {

@@ -1,7 +1,7 @@
 import dgram from 'node:dgram'
 import { EventEmitter } from 'node:events'
 import net from 'node:net'
-import type { CompanionVariableValues, ModuleLogger } from '@companion-module/base'
+import { createModuleLogger, type CompanionVariableValues } from '@companion-module/base'
 import type { MeterPlan } from '../meters/plan.js'
 import {
 	METER_FLOOR_DB,
@@ -21,6 +21,8 @@ const WATCHDOG_MS = 3_000
 const FIRST_BACKOFF_MS = 1_000
 const MAX_BACKOFF_MS = 30_000
 
+const logger = createModuleLogger('Meters')
+
 export interface MeterHandlerOptions {
 	/** The console's address; packets from anywhere but it or the address the TCP connection reached are dropped. */
 	host: string
@@ -29,7 +31,6 @@ export interface MeterHandlerOptions {
 	plan: MeterPlan
 	/** The shortest time between two `update-variables` events, in ms. */
 	updateRate: number
-	logger?: ModuleLogger
 }
 
 type State = 'idle' | 'connecting' | 'streaming' | 'waiting' | 'destroyed'
@@ -146,16 +147,14 @@ export class MeterHandler extends EventEmitter {
 		if (!values) {
 			if (!this.droppedLogged) {
 				this.droppedLogged = true
-				this.options.logger?.debug(`Dropped a meter packet of ${packet.length} bytes from ${from}`)
+				logger.debug(`Dropped a meter packet of ${packet.length} bytes from ${from}`)
 			}
 			return
 		}
 		if (!this.fromConsole(from)) {
 			if (!this.foreignWarned) {
 				this.foreignWarned = true
-				this.options.logger?.warn(
-					`Ignoring meter packets from ${from}: they do not come from the console at ${this.options.host}`,
-				)
+				logger.warn(`Ignoring meter packets from ${from}: they do not come from the console at ${this.options.host}`)
 			}
 			return
 		}
@@ -164,7 +163,7 @@ export class MeterHandler extends EventEmitter {
 			this.backoff = FIRST_BACKOFF_MS
 			this.outage = false
 			this.everStreamed = true
-			this.options.logger?.info(`Meters are streaming from ${this.options.host}`)
+			logger.info(`Meters are streaming from ${this.options.host}`)
 		}
 		this.lastPacketAt = Date.now()
 		this.latestFrame = values
@@ -211,7 +210,7 @@ export class MeterHandler extends EventEmitter {
 		if (!this.outage) {
 			this.outage = true
 			const what = this.everStreamed ? 'stopped' : 'could not start'
-			this.options.logger?.warn(`Meters from ${this.options.host} ${what}: ${reason}. Retrying in the background.`)
+			logger.warn(`Meters from ${this.options.host} ${what}: ${reason}. Retrying in the background.`)
 		}
 		this.state = 'waiting'
 		this.retryTimer = setTimeout(() => {

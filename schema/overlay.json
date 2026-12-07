@@ -164,6 +164,199 @@
 			"steps": 3000,
 			"unit": "ms",
 			"source": "Listed under /fx/4 with the ST-DL model on a WING Compact FW 3.1.1 (lin 1..3000 ms, 3000 steps); it only exists while a delay model is loaded"
+		},
+		{
+			"path": "/$ctl/user/{1..16}/{1..4}/bu/ch",
+			"type": "integer",
+			"min": 1,
+			"max": 16,
+			"source": "WRP V3.0.5-1 p.130 (Buttons appendix): child of MIDICCP/MIDICCT (ch, cc, val) or MIDINP/MIDINT (ch, note, val); it only exists in those modes. val seen on a WING Compact in #19"
+		},
+		{
+			"path": "/$ctl/user/{1..16}/{1..4}/bu/cc",
+			"type": "integer",
+			"min": 0,
+			"max": 127,
+			"source": "WRP V3.0.5-1 p.130 (Buttons appendix): child of MIDICCP/MIDICCT (ch, cc, val) or MIDINP/MIDINT (ch, note, val); it only exists in those modes. val seen on a WING Compact in #19"
+		},
+		{
+			"path": "/$ctl/user/{1..16}/{1..4}/bu/note",
+			"type": "integer",
+			"min": 0,
+			"max": 127,
+			"source": "WRP V3.0.5-1 p.130 (Buttons appendix): child of MIDICCP/MIDICCT (ch, cc, val) or MIDINP/MIDINT (ch, note, val); it only exists in those modes. val seen on a WING Compact in #19"
+		},
+		{
+			"path": "/$ctl/user/{1..16}/{1..4}/bu/val",
+			"type": "integer",
+			"min": 0,
+			"max": 127,
+			"source": "WRP V3.0.5-1 p.130 (Buttons appendix): child of MIDICCP/MIDICCT (ch, cc, val) or MIDINP/MIDINT (ch, note, val); it only exists in those modes. val seen on a WING Compact in #19"
+		},
+		{
+			"path": "/$ctl/user/{1..16}/{1..4}/bd/ch",
+			"type": "integer",
+			"min": 1,
+			"max": 16,
+			"source": "WRP V3.0.5-1 p.130 (Buttons appendix): child of MIDICCP/MIDICCT (ch, cc, val) or MIDINP/MIDINT (ch, note, val); it only exists in those modes. val seen on a WING Compact in #19"
+		},
+		{
+			"path": "/$ctl/user/{1..16}/{1..4}/bd/cc",
+			"type": "integer",
+			"min": 0,
+			"max": 127,
+			"source": "WRP V3.0.5-1 p.130 (Buttons appendix): child of MIDICCP/MIDICCT (ch, cc, val) or MIDINP/MIDINT (ch, note, val); it only exists in those modes. val seen on a WING Compact in #19"
+		},
+		{
+			"path": "/$ctl/user/{1..16}/{1..4}/bd/note",
+			"type": "integer",
+			"min": 0,
+			"max": 127,
+			"source": "WRP V3.0.5-1 p.130 (Buttons appendix): child of MIDICCP/MIDICCT (ch, cc, val) or MIDINP/MIDINT (ch, note, val); it only exists in those modes. val seen on a WING Compact in #19"
+		},
+		{
+			"path": "/$ctl/user/{1..16}/{1..4}/bd/val",
+			"type": "integer",
+			"min": 0,
+			"max": 127,
+			"source": "WRP V3.0.5-1 p.130 (Buttons appendix): child of MIDICCP/MIDICCT (ch, cc, val) or MIDINP/MIDINT (ch, note, val); it only exists in those modes. val seen on a WING Compact in #19"
+		},
+		{
+			"path": "/$ctl/user/U{1..4}/{1..4}/bu/ch",
+			"type": "integer",
+			"min": 1,
+			"max": 16,
+			"source": "WRP V3.0.5-1 p.130 (Buttons appendix): child of MIDICCP/MIDICCT (ch, cc, val) or MIDINP/MIDINT (ch, note, val); it only exists in those modes. val seen on a WING Compact in #19"
+		},
+		{
+			"path": "/$ctl/user/U{1..4}/{1..4}/bu/cc",
+			"type": "integer",
+			"min": 0,
+			"max": 127,
+			"source": "WRP V3.0.5-1 p.130 (Buttons appendix): child of MIDICCP/MIDICCT (ch, cc, val) or MIDINP/MIDINT (ch, note, val); it only exists in those modes. val seen on a WING Compact in #19"
+		},
+		{
+			"path": "/$ctl/user/U{1..4}/{1..4}/bu/note",
+			"type": "integer",
+			"min": 0,
+			"max": 127,
+			"source": "WRP V3.0.5-1 p.130 (Buttons appendix): child of MIDICCP/MIDICCT (ch, cc, val) or MIDINP/MIDINT (ch, note, val); it only exists in those modes. val seen on a WING Compact in #19"
+		},
+		{
+			"path": "/$ctl/user/U{1..4}/{1..4}/bu/val",
+			"type": "integer",
+			"min": 0,
+			"max": 127,
+			"source": "WRP V3.0.5-1 p.130 (Buttons appendix): child of MIDICCP/MIDICCT (ch, cc, val) or MIDINP/MIDINT (ch, note, val); it only exists in those modes. val seen on a WING Compact in #19"
+		},
+		{
+			"path": "/$ctl/user/MM/{1..4}/bu/ch",
+			"type": "integer",
+			"min": 1,
+			"max": 16,
+			"source": "WRP V3.0.5-1 p.130 (Buttons appendix): child of MIDICCP/MIDICCT (ch, cc, val) or MIDINP/MIDINT (ch, note, val); it only exists in those modes. val seen on a WING Compact in #19"
+		},
+		{
+			"path": "/$ctl/user/MM/{1..4}/bu/cc",
+			"type": "integer",
+			"min": 0,
+			"max": 127,
+			"source": "WRP V3.0.5-1 p.130 (Buttons appendix): child of MIDICCP/MIDICCT (ch, cc, val) or MIDINP/MIDINT (ch, note, val); it only exists in those modes. val seen on a WING Compact in #19"
+		},
+		{
+			"path": "/$ctl/user/MM/{1..4}/bu/note",
+			"type": "integer",
+			"min": 0,
+			"max": 127,
+			"source": "WRP V3.0.5-1 p.130 (Buttons appendix): child of MIDICCP/MIDICCT (ch, cc, val) or MIDINP/MIDINT (ch, note, val); it only exists in those modes. val seen on a WING Compact in #19"
+		},
+		{
+			"path": "/$ctl/user/MM/{1..4}/bu/val",
+			"type": "integer",
+			"min": 0,
+			"max": 127,
+			"source": "WRP V3.0.5-1 p.130 (Buttons appendix): child of MIDICCP/MIDICCT (ch, cc, val) or MIDINP/MIDINT (ch, note, val); it only exists in those modes. val seen on a WING Compact in #19"
+		},
+		{
+			"path": "/$ctl/user/D{1..4}/{1..4}/bu/ch",
+			"type": "integer",
+			"min": 1,
+			"max": 16,
+			"source": "WRP V3.0.5-1 p.130 (Buttons appendix): child of MIDICCP/MIDICCT (ch, cc, val) or MIDINP/MIDINT (ch, note, val); it only exists in those modes. val seen on a WING Compact in #19"
+		},
+		{
+			"path": "/$ctl/user/D{1..4}/{1..4}/bu/cc",
+			"type": "integer",
+			"min": 0,
+			"max": 127,
+			"source": "WRP V3.0.5-1 p.130 (Buttons appendix): child of MIDICCP/MIDICCT (ch, cc, val) or MIDINP/MIDINT (ch, note, val); it only exists in those modes. val seen on a WING Compact in #19"
+		},
+		{
+			"path": "/$ctl/user/D{1..4}/{1..4}/bu/note",
+			"type": "integer",
+			"min": 0,
+			"max": 127,
+			"source": "WRP V3.0.5-1 p.130 (Buttons appendix): child of MIDICCP/MIDICCT (ch, cc, val) or MIDINP/MIDINT (ch, note, val); it only exists in those modes. val seen on a WING Compact in #19"
+		},
+		{
+			"path": "/$ctl/user/D{1..4}/{1..4}/bu/val",
+			"type": "integer",
+			"min": 0,
+			"max": 127,
+			"source": "WRP V3.0.5-1 p.130 (Buttons appendix): child of MIDICCP/MIDICCT (ch, cc, val) or MIDINP/MIDINT (ch, note, val); it only exists in those modes. val seen on a WING Compact in #19"
+		},
+		{
+			"path": "/$ctl/user/{1..16}/{1..4}/enc/ch",
+			"type": "integer",
+			"min": 1,
+			"max": 16,
+			"source": "WRP V3.0.5-1 p.131 (Buttons appendix): child of the encoder mode MIDICC; it only exists in that mode"
+		},
+		{
+			"path": "/$ctl/user/{1..16}/{1..4}/enc/cc",
+			"type": "integer",
+			"min": 0,
+			"max": 127,
+			"source": "WRP V3.0.5-1 p.131 (Buttons appendix): child of the encoder mode MIDICC; it only exists in that mode"
+		},
+		{
+			"path": "/$ctl/user/{1..16}/{1..4}/enc/val",
+			"type": "integer",
+			"min": 0,
+			"max": 127,
+			"source": "WRP V3.0.5-1 p.131 (Buttons appendix): child of the encoder mode MIDICC; it only exists in that mode"
+		}
+	],
+	"writable": [
+		{
+			"path": "/ch/{1..40}/send/{1..16}/pan",
+			"source": "WRP V3.0.5-1 p.44 and p.48 list every channel and aux send pan as a settable F -100..100 with no $ prefix; the dump's read-only bit on 117 of them follows no bus or send pattern, so it is the swept console's state, not a fixed rule"
+		},
+		{
+			"path": "/aux/{1..8}/send/{1..16}/pan",
+			"source": "WRP V3.0.5-1 p.44 and p.48 list every channel and aux send pan as a settable F -100..100 with no $ prefix; the dump's read-only bit on 117 of them follows no bus or send pattern, so it is the swept console's state, not a fixed rule"
+		}
+	],
+	"ranges": [
+		{
+			"path": "/ch/{1..40}/send/{1..16}/plink",
+			"max": 2,
+			"source": "WRP V3.0.5-1 p.44 and p.48 and the schema list plink as 0..1, but the console shows a third state, LINK REVERSED, assumed to be 2 (open console check in docs/console-verification.md)"
+		},
+		{
+			"path": "/ch/{1..40}/send/MX{1..8}/plink",
+			"max": 2,
+			"source": "WRP V3.0.5-1 p.44 and p.48 and the schema list plink as 0..1, but the console shows a third state, LINK REVERSED, assumed to be 2 (open console check in docs/console-verification.md)"
+		},
+		{
+			"path": "/aux/{1..8}/send/{1..16}/plink",
+			"max": 2,
+			"source": "WRP V3.0.5-1 p.44 and p.48 and the schema list plink as 0..1, but the console shows a third state, LINK REVERSED, assumed to be 2 (open console check in docs/console-verification.md)"
+		},
+		{
+			"path": "/aux/{1..8}/send/MX{1..8}/plink",
+			"max": 2,
+			"source": "WRP V3.0.5-1 p.44 and p.48 and the schema list plink as 0..1, but the console shows a third state, LINK REVERSED, assumed to be 2 (open console check in docs/console-verification.md)"
 		}
 	]
 }

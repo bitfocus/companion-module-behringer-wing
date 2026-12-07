@@ -2,7 +2,6 @@ import type { SomeCompanionConfigField } from '@companion-module/base'
 import { WingDeviceDetectorInstance } from './handlers/device-detector.js'
 import type { MeterKind } from './meters/plan.js'
 import { ModelChoices, WingModel } from './models/types.js'
-import type { InstanceBaseExt } from './types.js'
 import {
 	DefaultVariableGroups,
 	MeterGroups,
@@ -65,7 +64,7 @@ export function meterPort(config: WingConfig): number {
 }
 
 /** The strip kinds whose meters the Meter Stream asks for, in group order; none means no Meter Stream. */
-export function meterKinds(config: WingConfig): MeterKind[] {
+export function meterKinds(config: Pick<WingConfig, 'meterGroups'>): MeterKind[] {
 	const enabled: readonly string[] = config.meterGroups ?? []
 	return MeterGroups.filter((g) => enabled.includes(g.id)).map((g) => g.meterKind)
 }
@@ -75,7 +74,9 @@ export function meterKinds(config: WingConfig): MeterKind[] {
  * @returns every group not skipped, then the opt-in groups listed in `meterGroups`. Missing lists skip nothing and
  *   opt in to nothing, so groups added later load without an upgrade.
  */
-export function loadedVariableGroups(config: WingConfig): VariableGroup[] {
+export function loadedVariableGroups(
+	config: Pick<WingConfig, 'skippedVariableGroups' | 'meterGroups'>,
+): VariableGroup[] {
 	const skipped: readonly string[] = config.skippedVariableGroups ?? []
 	const optedIn: readonly string[] = config.meterGroups ?? []
 	return [
@@ -84,7 +85,7 @@ export function loadedVariableGroups(config: WingConfig): VariableGroup[] {
 	]
 }
 
-export function GetConfigFields(_self: InstanceBaseExt<WingConfig>): SomeCompanionConfigField[] {
+export function GetConfigFields(config: Partial<WingConfig> | undefined): SomeCompanionConfigField[] {
 	// Companion drops config fields with duplicate ids
 	const spacer = (n: number): SomeCompanionConfigField => ({
 		type: 'static-text',
@@ -147,7 +148,7 @@ export function GetConfigFields(_self: InstanceBaseExt<WingConfig>): SomeCompani
 		{
 			type: 'number',
 			id: 'fadeUpdateRate',
-			label: `Fader Update Rate (${calcUpdateRate(_self.config?.fadeUpdateRate ?? fadeUpdateRateDefault)} updates/sec)`,
+			label: `Fader Update Rate (${calcUpdateRate(config?.fadeUpdateRate ?? fadeUpdateRateDefault)} updates/sec)`,
 			tooltip:
 				'Update rate of the faders in milliseconds. A lower values makes the transitions smoother but increases system load.',
 			width: 6,
@@ -158,7 +159,7 @@ export function GetConfigFields(_self: InstanceBaseExt<WingConfig>): SomeCompani
 		{
 			type: 'number',
 			id: 'variableUpdateRate',
-			label: `Variable Update Rate (${calcUpdateRate(_self.config?.variableUpdateRate ?? variableUpdateRateDefault)} updates/sec)`,
+			label: `Variable Update Rate (${calcUpdateRate(config?.variableUpdateRate ?? variableUpdateRateDefault)} updates/sec)`,
 			tooltip:
 				'Defines how many milliseconds elapse between variable updates. A lower number makes variables more responsive but may decrease system performance.',
 			width: 6,
@@ -187,7 +188,7 @@ export function GetConfigFields(_self: InstanceBaseExt<WingConfig>): SomeCompani
 		{
 			type: 'number',
 			id: 'meterUpdateRate',
-			label: `Meter Update Rate (${calcUpdateRate(_self.config?.meterUpdateRate ?? meterUpdateRateDefault)} updates/sec)`,
+			label: `Meter Update Rate (${calcUpdateRate(config?.meterUpdateRate ?? meterUpdateRateDefault)} updates/sec)`,
 			tooltip:
 				'The shortest time in milliseconds between two meter variable updates. A lower value makes meters smoother but increases system load.',
 			width: 6,

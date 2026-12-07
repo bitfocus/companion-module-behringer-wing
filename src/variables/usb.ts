@@ -1,27 +1,50 @@
 import type { VariableDefinition } from './index.js'
+import { asIs, durationVariables } from './format.js'
+import { Player, Recorder } from '../commands/usbplayer.js'
 
 export function getUsbVariables(): VariableDefinition[] {
 	const variables: VariableDefinition[] = []
 
-	variables.push({ variableId: 'usb_record_time_ss', name: 'USB Record Time (ss)' })
-	variables.push({ variableId: 'usb_record_time_mm_ss', name: 'USB Record Time (mm:ss)' })
-	variables.push({ variableId: 'usb_record_time_hh_mm_ss', name: 'USB Record Time (hh:mm:ss)' })
-	variables.push({ variableId: 'usb_record_path', name: 'USB Record File Path' })
-	variables.push({ variableId: 'usb_record_state', name: 'USB Record State' })
+	const time = (id: string, name: string, path: string) => variables.push(...durationVariables(id, name, path, 's'))
 
-	variables.push({ variableId: 'usb_play_pos_ss', name: 'USB Player Position (ss)' })
-	variables.push({ variableId: 'usb_play_pos_mm_ss', name: 'USB Player Position (mm:ss)' })
-	variables.push({ variableId: 'usb_play_pos_hh_mm_ss', name: 'USB Player Position (hh:mm:ss)' })
-	variables.push({ variableId: 'usb_play_total_ss', name: 'USB Player File Length (ss)' })
-	variables.push({ variableId: 'usb_play_total_mm_ss', name: 'USB Player File Length (mm:ss)' })
-	variables.push({ variableId: 'usb_play_total_hh_mm_ss', name: 'USB Player File Length (hh:mm:ss)' })
-	variables.push({ variableId: 'usb_play_path', name: 'USB Player File Path' })
-	variables.push({ variableId: 'usb_play_state', name: 'USB Player State' })
-	variables.push({ variableId: 'usb_play_name', name: 'USB Player File Name' })
-	variables.push({ variableId: 'usb_play_directory', name: 'USB Player File Directory' })
-	variables.push({ variableId: 'usb_play_playlist', name: 'USB Player Active Playlist' })
-	variables.push({ variableId: 'usb_play_playlist_index', name: 'USB Player Playlist Index' })
-	variables.push({ variableId: 'usb_play_repeat', name: 'USB Player Repeat Playlist' })
+	time('usb_record_time', 'USB Record Time', Recorder.time)
+	variables.push({
+		variableId: 'usb_record_path',
+		name: 'USB Record File Path',
+		path: Recorder.activeFile,
+		format: asIs,
+	})
+	variables.push({ variableId: 'usb_record_state', name: 'USB Record State', path: Recorder.activeState, format: asIs })
+
+	time('usb_play_pos', 'USB Player Position', Player.position)
+	time('usb_play_total', 'USB Player File Length', Player.totalTime)
+	variables.push({ variableId: 'usb_play_path', name: 'USB Player File Path', path: Player.activeFile, format: asIs })
+	variables.push({ variableId: 'usb_play_state', name: 'USB Player State', path: Player.activeState, format: asIs })
+	variables.push({ variableId: 'usb_play_name', name: 'USB Player File Name', path: Player.song, format: asIs })
+	variables.push({
+		variableId: 'usb_play_directory',
+		name: 'USB Player File Directory',
+		path: Player.album,
+		format: asIs,
+	})
+	variables.push({
+		variableId: 'usb_play_playlist',
+		name: 'USB Player Active Playlist',
+		path: Player.activePlaylist,
+		format: asIs,
+	})
+	variables.push({
+		variableId: 'usb_play_playlist_index',
+		name: 'USB Player Playlist Index',
+		path: Player.activePlaylistIndex,
+		format: asIs,
+	})
+	variables.push({
+		variableId: 'usb_play_repeat',
+		name: 'USB Player Repeat Playlist',
+		path: Player.repeat,
+		format: asIs,
+	})
 
 	return variables
 }

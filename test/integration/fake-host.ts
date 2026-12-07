@@ -1,3 +1,4 @@
+import type { EventEmitter } from 'node:events'
 import { vi } from 'vitest'
 import type {
 	CompanionActionDefinition,
@@ -50,6 +51,8 @@ export interface PlacedFeedback {
 
 export interface FakeHost {
 	readonly instance: WingInstance
+	/** The current session's socket, for faking socket events. Throws before the module opens one. */
+	readonly socket: EventEmitter
 	readonly status: HostStatus
 	/** Every status the module reported, oldest first. */
 	readonly statusHistory: readonly HostStatus[]
@@ -219,7 +222,8 @@ export async function startFakeHost(options: FakeHostOptions): Promise<FakeHost>
 				void definition.unsubscribe?.(info, { type: 'feedback' })
 			}
 		},
-		checkFeedbacks: (feedbackTypes) => checkFeedbacks((record) => feedbackTypes.includes(record.placed.feedbackId)),
+		checkFeedbacks: (feedbackTypes: string[]) =>
+			checkFeedbacks((record) => feedbackTypes.includes(record.placed.feedbackId)),
 		checkAllFeedbacks: () => checkFeedbacks(() => true),
 		checkFeedbacksById: (feedbackIds) => checkFeedbacks((record) => feedbackIds.includes(record.placed.id)),
 		setPresetDefinitions: () => {},
@@ -312,6 +316,11 @@ export async function startFakeHost(options: FakeHostOptions): Promise<FakeHost>
 
 	return {
 		instance,
+		get socket() {
+			const port = instance.session?.port
+			if (!port) throw new Error('The module has no socket open')
+			return port as unknown as EventEmitter
+		},
 		get status() {
 			return status
 		},

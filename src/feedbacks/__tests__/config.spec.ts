@@ -17,7 +17,7 @@ describe('Configuration feedbacks', () => {
 	])('%s follows %s at %s', async (id, option, path) => {
 		const fb = getFeedback(fake, id)
 		expect(await fb.run({ [option]: 1 })).toBe(false)
-		expect(fake.ensureLoaded).toHaveBeenCalledWith(path)
+		expect(fake.osc.read).toHaveBeenCalledWith(path)
 
 		fake.state.set(path, [{ type: 'i', value: 1 }])
 		expect(await fb.run({ [option]: 1 })).toBe(true)
@@ -30,15 +30,15 @@ describe('Configuration feedbacks', () => {
 			fake.state.set('/cfg/talk/B/$on', [{ type: 'i', value: 1 }])
 			expect(await fb.run({ tb: 'B', on: 1 })).toBe(true)
 			expect(await fb.run({ tb: 'A', on: 1 })).toBe(false)
-			expect(fake.subscriptions.getFeedbacks('/cfg/talk/A/$on')).toEqual([FeedbackId.Talkback])
+			expect(fake.feedbackPaths.getFeedbacks('/cfg/talk/A/$on')).toEqual([FeedbackId.Talkback])
 		})
 
 		it('moves its subscription when the talkback changes', async () => {
 			const fb = getFeedback(fake, FeedbackId.Talkback)
 			await fb.run({ tb: 'A', on: 1 })
 			await fb.run({ tb: 'B', on: 1 }, { tb: 'A', on: 1 })
-			expect(fake.subscriptions.getFeedbacks('/cfg/talk/A/$on')).toEqual([])
-			expect(fake.subscriptions.getFeedbacks('/cfg/talk/B/$on')).toEqual([FeedbackId.Talkback])
+			expect(fake.feedbackPaths.getFeedbacks('/cfg/talk/A/$on')).toEqual([])
+			expect(fake.feedbackPaths.getFeedbacks('/cfg/talk/B/$on')).toEqual([FeedbackId.Talkback])
 		})
 	})
 
@@ -52,6 +52,12 @@ describe('Configuration feedbacks', () => {
 			fake.state.set(path, [{ type: 'i', value: 1 }])
 			expect(await fb.run({ tb: 'A', dest, assign: 1 })).toBe(true)
 			expect(await fb.run({ tb: 'A', dest, assign: 0 })).toBe(false)
+		})
+
+		it('is false and subscribes nothing for a destination that is no bus, matrix or main', async () => {
+			const fb = getFeedback(fake, FeedbackId.TalkbackAssign)
+			expect(await fb.run({ tb: 'A', dest: '/ch/1', assign: 0 })).toBe(false)
+			expect(fake.osc.read).not.toHaveBeenCalled()
 		})
 
 		it('is false while the assignment is unknown', async () => {

@@ -6,6 +6,7 @@ interface Common {
 
 export interface FloatDefinition extends Common {
 	type: 'float'
+	/** The raw 0..1 value runs from min to max, so min can be the higher bound. */
 	min: number
 	max: number
 	/** Positions from min to max inclusive, not a step size. */
@@ -92,10 +93,15 @@ export function baselineValue(definition: Definition): Value {
 	switch (definition.type) {
 		case 'float':
 		case 'int':
-			return Math.min(Math.max(0, definition.min), definition.max)
+			return clampToRange(definition, 0)
 		case 'string':
 			return ''
 		case 'enum':
 			return definition.items[0] ?? ''
 	}
+}
+
+/** `value` held between the range's bounds, whichever of min and max is the lower. */
+export function clampToRange({ min, max }: { min: number; max: number }, value: number): number {
+	return Math.min(Math.max(value, Math.min(min, max)), Math.max(min, max))
 }

@@ -1,4 +1,4 @@
-import type { FloatDefinition } from './tree.ts'
+import { clampToRange, type FloatDefinition } from './tree.ts'
 
 const MAX_DECIMALS = 6
 
@@ -15,7 +15,7 @@ export function snapToStep(definition: FloatDefinition, value: number): number {
 		const size = (max - min) / (steps - 1)
 		snapped = Number((min + Math.round((value - min) / size) * size).toFixed(stepDecimals(definition)))
 	}
-	return Math.min(Math.max(snapped, min), max)
+	return clampToRange(definition, snapped)
 }
 
 /** How many decimals tell neighbouring linear steps apart. */

@@ -4,6 +4,7 @@ import { CommonActions } from '../actions/common.js'
 import { OtherActionId } from '../actions/control.js'
 import { FeedbackId } from '../feedbacks/index.js'
 import type { ModelSpec } from '../models/types.js'
+import type { FadeOptions } from '../choices/fades.js'
 
 /**
  * Button text: the console's name for the strip, or the fallback while the name is empty.
@@ -32,7 +33,7 @@ const textStyle = {
 	bgcolor: combineRgb(0, 0, 0),
 } as const
 
-const fade = { fadeDuration: 1000, fadeAlgorithm: 'quadratic', fadeType: 'ease-in-out' }
+const fade: FadeOptions = { fadeDuration: 1000, fadeAlgorithm: 'quadratic', fadeType: 'ease-in-out' }
 
 function mutePreset(sel: string, name: string, text: string): ChannelPreset {
 	return {

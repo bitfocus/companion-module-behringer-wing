@@ -14,11 +14,35 @@ import { getStatusVariables } from './status.js'
 import { getTalkbackVariables } from './talkback.js'
 import { getUsbVariables } from './usb.js'
 import { getWliveVariables } from './wlive.js'
+import type { VariableFormat } from './format.js'
 
-export interface VariableDefinition {
-	variableId: string
-	name: string
-	path?: string
+/** A variable with a `path` takes its value from every message on that path; one without is set by the handler. */
+export type VariableDefinition = { variableId: string; name: string } & (
+	{ path?: undefined; format?: undefined } | { path: string | readonly string[] | undefined; format: VariableFormat }
+)
+
+export type TabledVariable = { variableId: string; format: VariableFormat }
+
+function pathsOf({ path }: VariableDefinition): readonly string[] {
+	return path === undefined ? [] : typeof path === 'string' ? [path] : path
+}
+
+export function variablesByPath(definitions: readonly VariableDefinition[]): Map<string, TabledVariable[]> {
+	const index = new Map<string, TabledVariable[]>()
+	for (const definition of definitions) {
+		const { variableId, format } = definition
+		if (format === undefined) continue
+		for (const path of pathsOf(definition)) {
+			const listed = index.get(path)
+			if (listed) listed.push({ variableId, format })
+			else index.set(path, [{ variableId, format }])
+		}
+	}
+	return index
+}
+
+export function variablePaths(definitions: readonly VariableDefinition[]): string[] {
+	return [...new Set(definitions.flatMap(pathsOf))]
 }
 
 type VariableSource = (model: ModelSpec) => VariableDefinition[]

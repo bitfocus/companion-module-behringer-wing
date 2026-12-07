@@ -15,13 +15,20 @@ describe('Mute feedback', () => {
 
 	beforeEach(() => {
 		fake = createFakeInstance()
-		mute = createCommonFeedbacks(fake.self)[FeedbackId.Mute] as CompanionBooleanFeedbackDefinition
+		mute = createCommonFeedbacks(fake.desk)[FeedbackId.Mute] as CompanionBooleanFeedbackDefinition
 	})
 
 	it('is true when the desk mute matches the selected state', async () => {
 		fake.state.set('/ch/1/mute', [{ type: 'i', value: 1 }])
 		expect(await run({ sel: '/ch/1', mute: 1 })).toBe(true)
 		expect(await run({ sel: '/ch/1', mute: 0 })).toBe(false)
+	})
+
+	it('reads the state that replaced a cleared one without being rebuilt', async () => {
+		fake.setDesk('/ch/1/mute', 1)
+		fake.clearState()
+		fake.setDesk('/ch/1/mute', 0)
+		expect(await run({ sel: '/ch/1', mute: 0 })).toBe(true)
 	})
 
 	it('is false while the desk value is unknown', async () => {
@@ -32,24 +39,24 @@ describe('Mute feedback', () => {
 		await run({ sel: '/ch/1', mute: 1 })
 		await run({ sel: '/ch/1', mute: 1 })
 
-		expect(fake.subscriptions.getFeedbacks('/ch/1/mute')).toEqual([FeedbackId.Mute])
-		expect(fake.ensureLoaded).toHaveBeenCalledTimes(1)
-		expect(fake.ensureLoaded).toHaveBeenCalledWith('/ch/1/mute')
+		expect(fake.feedbackPaths.getFeedbacks('/ch/1/mute')).toEqual([FeedbackId.Mute])
+		expect(fake.osc.read).toHaveBeenCalledTimes(1)
+		expect(fake.osc.read).toHaveBeenCalledWith('/ch/1/mute')
 	})
 
 	it('moves the subscription when the selected channel changes', async () => {
 		await run({ sel: '/ch/1', mute: 1 })
 		await run({ sel: '/ch/2', mute: 1 }, { sel: '/ch/1', mute: 1 })
 
-		expect(fake.subscriptions.getFeedbacks('/ch/1/mute')).toEqual([])
-		expect(fake.subscriptions.getFeedbacks('/ch/2/mute')).toEqual([FeedbackId.Mute])
+		expect(fake.feedbackPaths.getFeedbacks('/ch/1/mute')).toEqual([])
+		expect(fake.feedbackPaths.getFeedbacks('/ch/2/mute')).toEqual([FeedbackId.Mute])
 	})
 
 	it('drops the subscription when the feedback is removed', async () => {
 		await run({ sel: '/ch/1', mute: 1 })
 		await mute.unsubscribe?.(feedbackEvent(FeedbackId.Mute, { sel: '/ch/1', mute: 1 }), callbackContext)
 
-		expect(fake.subscriptions.getFeedbacks('/ch/1/mute')).toEqual([])
+		expect(fake.feedbackPaths.getFeedbacks('/ch/1/mute')).toEqual([])
 	})
 
 	describe('with DCA and mute group mutes included', () => {
@@ -75,15 +82,15 @@ describe('Mute feedback', () => {
 		it('subscribes to and requests only the path the switch selects', async () => {
 			await run({ sel: '/bus/3', mute: 1, include_dca_mgrp: true })
 
-			expect(fake.subscriptions.getFeedbacks('/bus/3/$mute')).toEqual([FeedbackId.Mute])
-			expect(fake.subscriptions.getFeedbacks('/bus/3/mute')).toEqual([])
-			expect(fake.ensureLoaded).toHaveBeenCalledWith('/bus/3/$mute')
+			expect(fake.feedbackPaths.getFeedbacks('/bus/3/$mute')).toEqual([FeedbackId.Mute])
+			expect(fake.feedbackPaths.getFeedbacks('/bus/3/mute')).toEqual([])
+			expect(fake.osc.read).toHaveBeenCalledWith('/bus/3/$mute')
 
 			await run({ sel: '/bus/3', mute: 1 }, { sel: '/bus/3', mute: 1, include_dca_mgrp: true })
 
-			expect(fake.subscriptions.getFeedbacks('/bus/3/$mute')).toEqual([])
-			expect(fake.subscriptions.getFeedbacks('/bus/3/mute')).toEqual([FeedbackId.Mute])
-			expect(fake.ensureLoaded).toHaveBeenLastCalledWith('/bus/3/mute')
+			expect(fake.feedbackPaths.getFeedbacks('/bus/3/$mute')).toEqual([])
+			expect(fake.feedbackPaths.getFeedbacks('/bus/3/mute')).toEqual([FeedbackId.Mute])
+			expect(fake.osc.read).toHaveBeenLastCalledWith('/bus/3/mute')
 		})
 
 		it('ignores the switch for DCAs and mute groups', async () => {
@@ -92,7 +99,7 @@ describe('Mute feedback', () => {
 
 			expect(await run({ sel: '/dca/2', mute: 1, include_dca_mgrp: true })).toBe(true)
 			expect(await run({ sel: '/mgrp/4', mute: 1, include_dca_mgrp: true })).toBe(true)
-			expect(fake.subscriptions.getFeedbacks('/dca/2/mute')).toEqual([FeedbackId.Mute])
+			expect(fake.feedbackPaths.getFeedbacks('/dca/2/mute')).toEqual([FeedbackId.Mute])
 		})
 	})
 })

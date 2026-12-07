@@ -1,10 +1,10 @@
 import type { CompanionActionDefinitions } from '@companion-module/base'
-import type { CompanionActionWithCallback } from './common.js'
-import { UsbPlayerCommands as Commands } from '../commands/usbplayer.js'
-import type { InstanceBaseExt } from '../types.js'
-import type { WingConfig } from '../config.js'
+import type { ActionSchema } from '../types.js'
+import type { DeskContext } from '../desk-context.js'
+import { Player, Recorder } from '../commands/usbplayer.js'
 import { getUsbPlayerActionChoices, getUsbRecorderActionChoices } from '../choices/usbplayer.js'
-import { getStringWithVariables, getNumberWithVariables } from './utils.js'
+import { getNumberWithVariables } from './utils.js'
+import { setter, str } from './factories.js'
 import { GetCheckbox, GetDropdown } from '../choices/common.js'
 
 export enum UsbPlayerActionId {
@@ -13,40 +13,40 @@ export enum UsbPlayerActionId {
 	RecordAction = 'record-action',
 }
 
-export function createUsbPlayerActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions {
-	const send = self.connection!.sendCommand.bind(self.connection)
+export type UsbPlayerActionSchemas = {
+	[UsbPlayerActionId.PlaybackAction]: ActionSchema<{ action: string }>
+	[UsbPlayerActionId.SetRepeat]: ActionSchema<{ repeat: boolean }>
+	[UsbPlayerActionId.RecordAction]: ActionSchema<{ action: string }>
+}
 
-	const actions: { [id in UsbPlayerActionId]: CompanionActionWithCallback | undefined } = {
-		[UsbPlayerActionId.PlaybackAction]: {
+export function createUsbPlayerActions(desk: DeskContext): CompanionActionDefinitions<UsbPlayerActionSchemas> {
+	const osc = desk.osc
+
+	const actions: CompanionActionDefinitions<UsbPlayerActionSchemas> = {
+		[UsbPlayerActionId.PlaybackAction]: setter(osc, {
 			name: 'USB: Playback Action',
-			description: 'Start, stop, pause, jump to previous or next in the USB player.',
+			description: 'Control the transport of the USB player.',
 			options: [GetDropdown('Action', 'action', getUsbPlayerActionChoices())],
-			callback: async (event) => {
-				const action = getStringWithVariables(event, 'action')
-				const cmd = Commands.PlayerAction()
-				await send(cmd, action)
-			},
-		},
+			path: () => Player.action,
+			value: str('action'),
+		}),
 		[UsbPlayerActionId.SetRepeat]: {
 			name: 'USB: Set Repeat',
 			description: 'Enable the repeat functionality of the USB player',
 			options: [GetCheckbox('Repeat', 'repeat', false, 'Enable or disable repeat functionality')],
 			callback: async (event) => {
 				const repeat = getNumberWithVariables(event, 'repeat')
-				const cmd = Commands.PlayerRepeat()
-				await send(cmd, repeat == 1 ? 1 : 0)
+				const cmd = Player.repeat
+				osc.set(cmd, repeat == 1 ? 1 : 0)
 			},
 		},
-		[UsbPlayerActionId.RecordAction]: {
+		[UsbPlayerActionId.RecordAction]: setter(osc, {
 			name: 'USB: Record Action',
-			description: 'Start, stop, pause or create a new file in the USB recorder.',
+			description: 'Control the transport of the USB recorder.',
 			options: [GetDropdown('Action', 'action', getUsbRecorderActionChoices())],
-			callback: async (event) => {
-				const action = getStringWithVariables(event, 'action')
-				const cmd = Commands.RecorderAction()
-				await send(cmd, action)
-			},
-		},
+			path: () => Recorder.action,
+			value: str('action'),
+		}),
 	}
 
 	return actions

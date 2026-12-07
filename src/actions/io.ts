@@ -1,23 +1,26 @@
 import type { CompanionActionDefinitions } from '@companion-module/base'
-import type { CompanionActionWithCallback } from './common.js'
-import type { InstanceBaseExt } from '../types.js'
-import type { WingConfig } from '../config.js'
-import { IoCommands } from '../commands/io.js'
+import type { ActionSchema } from '../types.js'
+import type { DeskContext } from '../desk-context.js'
+import { IO } from '../commands/io.js'
 import { getIdLabelPair } from '../choices/utils.js'
-import * as ActionUtil from './utils.js'
+import { num, setter } from './factories.js'
 import { GetDropdown } from '../choices/common.js'
 
 export enum IoActionId {
-	MainAltSwitch = 'main-alt-swtich',
+	MainAltSwitch = 'main-alt-switch',
 }
 
-export function createIoActions(self: InstanceBaseExt<WingConfig>): CompanionActionDefinitions {
-	const send = self.connection!.sendCommand.bind(self.connection)
+export type IoActionSchemas = {
+	[IoActionId.MainAltSwitch]: ActionSchema<{ sel: string }>
+}
 
-	const actions: { [id in IoActionId]: CompanionActionWithCallback | undefined } = {
-		[IoActionId.MainAltSwitch]: {
-			name: 'Set Main/Alt Switch',
-			description: 'Sets the desk to use the configured main/alt input sources.',
+export function createIoActions(desk: DeskContext): CompanionActionDefinitions<IoActionSchemas> {
+	const osc = desk.osc
+
+	const actions: CompanionActionDefinitions<IoActionSchemas> = {
+		[IoActionId.MainAltSwitch]: setter(osc, {
+			name: 'Set Global Main/Alt',
+			description: 'Set the console-wide switch between the main and alt inputs.',
 			options: [
 				GetDropdown('Selection', 'sel', [
 					getIdLabelPair('1', 'Alt'),
@@ -25,12 +28,9 @@ export function createIoActions(self: InstanceBaseExt<WingConfig>): CompanionAct
 					getIdLabelPair('-1', 'Toggle'),
 				]),
 			],
-			callback: async (event) => {
-				const cmd = IoCommands.MainAltSwitch()
-				const val = ActionUtil.getNumberWithVariables(event, 'sel')
-				await send(cmd, val)
-			},
-		},
+			path: () => IO.altSwitch,
+			value: num('sel'),
+		}),
 	}
 	return actions
 }

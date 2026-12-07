@@ -1,0 +1,246 @@
+import type { OscMessage } from 'osc'
+import osc from 'osc'
+import debounceFn, { type DebouncedFunction } from 'debounce-fn'
+import { createModuleLogger } from '@companion-module/base'
+import type { FeedbackId } from '../feedbacks/utils.js'
+import type { ModelSpec } from '../models/types.js'
+import type { WingConfig } from '../config.js'
+import type { DeskContext, DeskOsc } from '../desk-context.js'
+import { FeedbackPaths } from '../state/index.js'
+import { Liveness } from './liveness.js'
+import { StartupRequests, type PrefetchConfig } from './startup-requests.js'
+
+const logger = createModuleLogger('Connection')
+
+// The console answers the liveness probe on /*; /? is accepted too in case a firmware echoes the query's address
+export const IDENTITY_ADDRESSES: ReadonlySet<string> = new Set(['/*', '/?'])
+
+export type SessionStatus =
+	| { state: 'connecting' }
+	| { state: 'ok' }
+	| { state: 'no-answer' }
+	| { state: 'failed'; message: string }
+	| { state: 'closed' }
+
+export interface SessionPort {
+	on(event: 'ready' | 'close', listener: () => void): unknown
+	on(event: 'error', listener: (err: Error) => void): unknown
+	on(event: 'message', listener: (msg: OscMessage) => void): unknown
+	send(msg: OscMessage): void
+	close(): void
+}
+
+export interface SessionHooks {
+	status(status: SessionStatus): void
+	/** Incoming messages, batched; feedbacks are checked after this returns. */
+	messages(batch: ReadonlySet<OscMessage>): void
+	/** Runs after the session requested its paths on every ready and recovery. */
+	refetch(): void
+}
+
+export type SessionConfig = Pick<WingConfig, 'subscriptionInterval' | 'prefetchVariablesOnStartup'> & PrefetchConfig
+
+export interface SessionOptions {
+	model: ModelSpec
+	config: SessionConfig
+	hooks: SessionHooks
+	osc: Pick<DeskOsc, 'read'>
+	recheck: DeskContext['recheck']
+	openPort?: (remoteAddress: string, remotePort: number) => SessionPort
+}
+
+export interface GetOptions {
+	/** `?` lists a node's children, `*` asks for its data */
+	node?: '?' | '*'
+	quiet?: boolean
+}
+
+/** Plain gets that bypass the request queue. */
+export type ConsoleWire = Pick<ConsoleSession, 'get'>
+
+export function openUdpPort(remoteAddress: string, remotePort: number): SessionPort {
+	const port = new osc.UDPPort({
+		localAddress: '0.0.0.0',
+		localPort: 0,
+		remoteAddress,
+		remotePort,
+		broadcast: true,
+		metadata: true,
+	})
+	port.open()
+	return port
+}
+
+/**
+ * One connection to the console: the socket, the Subscription, Liveness, and the paths the module needs, which it
+ * requests again on every ready and every recovery so values changed during an outage show up.
+ */
+export class ConsoleSession {
+	readonly feedbackPaths = new FeedbackPaths()
+	private openedPort: SessionPort | undefined
+	private closed = false
+	private renewalTimer?: NodeJS.Timeout
+	private readonly liveness = new Liveness(() => this.sendProbe(), {
+		alive: (recovered) => this.alive(recovered),
+		timeout: () => this.hooks.status({ state: 'no-answer' }),
+	})
+	private readonly startupRequests: StartupRequests
+	private batch = new Set<OscMessage>()
+	private readonly debounceBatch: DebouncedFunction<[], void>
+	private readonly changedFeedbacks = new Set<FeedbackId>()
+	private readonly debounceFeedbackCheck: DebouncedFunction<[], void>
+	private readonly model: ModelSpec
+	private readonly config: SessionConfig
+	private readonly hooks: SessionHooks
+	private readonly osc: SessionOptions['osc']
+	private readonly recheck: SessionOptions['recheck']
+	private readonly openPort: NonNullable<SessionOptions['openPort']>
+
+	constructor(options: SessionOptions) {
+		this.model = options.model
+		this.config = options.config
+		this.hooks = options.hooks
+		this.osc = options.osc
+		this.recheck = options.recheck
+		this.openPort = options.openPort ?? openUdpPort
+		this.startupRequests = new StartupRequests(this)
+		this.debounceBatch = debounceFn(() => this.handOnBatch(), { wait: 20, maxWait: 100, before: false, after: true })
+		this.debounceFeedbackCheck = debounceFn(
+			() => {
+				const ids = [...this.changedFeedbacks]
+				this.changedFeedbacks.clear()
+				this.recheck(...ids)
+			},
+			{ wait: 100, maxWait: 500, before: true, after: true },
+		)
+	}
+
+	get port(): SessionPort | undefined {
+		return this.openedPort
+	}
+
+	open(remoteAddress: string, remotePort: number): void {
+		logger.info(`Opening OSC connection to ${remoteAddress}:${remotePort}`)
+		const port = this.openPort(remoteAddress, remotePort)
+		this.openedPort = port
+		// Node delivers the old socket's close after a new session has started, so a closed session ignores its port
+		port.on('ready', () => {
+			if (this.closed) return
+			this.hooks.status({ state: 'connecting' })
+			this.startRenewal()
+			this.refetch()
+			this.liveness.start()
+		})
+		port.on('error', (err: Error) => {
+			if (this.closed) return
+			logger.error(`OSC error: ${err.message}`)
+			this.liveness.forgetAnswer()
+			this.hooks.status({ state: 'failed', message: err.message })
+		})
+		port.on('close', () => {
+			if (this.closed) return
+			logger.info('OSC connection closed')
+			this.stopTimers()
+			this.hooks.status({ state: 'closed' })
+		})
+		port.on('message', (msg: OscMessage) => {
+			if (this.closed) return
+			this.liveness.heard()
+			this.batch.add(msg)
+			this.debounceBatch()
+		})
+	}
+
+	close(): void {
+		this.closed = true
+		this.stopTimers()
+		this.debounceBatch.cancel()
+		this.debounceFeedbackCheck.cancel()
+		this.batch.clear()
+		this.changedFeedbacks.clear()
+		this.openedPort?.close()
+	}
+
+	/** Sends nothing before `open()` or after `close()`. */
+	set(path: string, value: number | string, opts?: { float?: boolean }): void {
+		const args: OscMessage['args'] =
+			typeof value === 'string'
+				? { type: 's', value }
+				: { type: opts?.float || !Number.isInteger(value) ? 'f' : 'i', value }
+		if (!this.transmit({ address: path, args }, `${path} ${value}`)) return
+		// the console reports a client's own set on the `$` twin at most, never on the set path, so ask for the value it took
+		this.transmit({ address: path, args: [] })
+	}
+
+	/** Sends nothing before `open()` or after `close()`. */
+	get(path: string, opts?: GetOptions): void {
+		const args: OscMessage['args'] = opts?.node ? { type: 's', value: opts.node } : []
+		this.transmit({ address: path, args }, opts?.quiet ? undefined : `${path}${opts?.node ? ` ${opts.node}` : ''}`)
+	}
+
+	/** @returns false when the port is missing, closed or failed to send */
+	private transmit(msg: OscMessage, logText?: string): boolean {
+		const port = this.openedPort
+		if (!port || this.closed) return false
+		if (logText !== undefined) logger.debug(`Sending OSC command: ${logText}`)
+		try {
+			port.send(msg)
+			return true
+		} catch (e: unknown) {
+			logger.warn(`Sending ${msg.address} failed: ${e instanceof Error ? e.message : String(e)}`)
+			return false
+		}
+	}
+
+	private alive(recovered: boolean): void {
+		this.hooks.status({ state: 'ok' })
+		if (recovered) {
+			this.renew()
+			this.refetch()
+		}
+	}
+
+	private refetch(): void {
+		for (const path of this.feedbackPaths.getNeededPaths()) void this.osc.read(path)
+		this.startupRequests.requestNames(this.model)
+		if (this.config.prefetchVariablesOnStartup) this.startupRequests.prefetchVariables(this.model, this.config)
+		this.hooks.refetch()
+	}
+
+	private handOnBatch(): void {
+		const batch = this.batch
+		this.batch = new Set()
+		this.hooks.messages(batch)
+		for (const msg of batch) {
+			const ids = this.feedbackPaths.getFeedbacks(msg.address)
+			if (ids.length === 0) continue
+			ids.forEach((id) => this.changedFeedbacks.add(id))
+			this.debounceFeedbackCheck()
+		}
+	}
+
+	private startRenewal(): void {
+		clearInterval(this.renewalTimer)
+		this.renew()
+		this.renewalTimer = setInterval(() => this.renew(), this.config.subscriptionInterval ?? 9000)
+	}
+
+	private renew(): void {
+		this.transmit({ address: '/*S', args: [] })
+	}
+
+	private sendProbe(): void {
+		try {
+			this.openedPort?.send({ address: '/?', args: [] })
+		} catch {
+			// A send failure surfaces as a liveness timeout.
+		}
+	}
+
+	private stopTimers(): void {
+		clearInterval(this.renewalTimer)
+		this.renewalTimer = undefined
+		this.liveness.stop()
+		this.startupRequests.cancel()
+	}
+}

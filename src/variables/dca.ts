@@ -1,6 +1,7 @@
 import type { ModelSpec } from '../models/types.js'
 import type { VariableDefinition } from './index.js'
-import * as Commands from '../commands/index.js'
+import { asIs, colorNumber, level } from './format.js'
+import { stripPath } from '../paths/index.js'
 
 export function getDcaVariables(model: ModelSpec): VariableDefinition[] {
 	const variables: VariableDefinition[] = []
@@ -9,23 +10,27 @@ export function getDcaVariables(model: ModelSpec): VariableDefinition[] {
 		variables.push({
 			variableId: `dca${dca}_name`,
 			name: `DCA ${dca} Name`,
-			path: Commands.Dca.Name(dca),
+			path: stripPath({ kind: 'dca', index: dca }, 'name'),
+			format: asIs,
 		})
 		variables.push({
 			variableId: `dca${dca}_mute`,
 			name: `DCA ${dca} Mute`,
-			path: Commands.Dca.Mute(dca),
+			path: stripPath({ kind: 'dca', index: dca }, 'mute'),
+			format: asIs,
 		})
 		variables.push({
 			variableId: `dca${dca}_level`,
 			name: `DCA ${dca} Level`,
-			path: Commands.Dca.Fader(dca),
+			path: stripPath({ kind: 'dca', index: dca }, 'fader'),
+			format: level,
 		})
 
 		variables.push({
 			variableId: `dca${dca}_color`,
 			name: `DCA ${dca} Color`,
-			path: Commands.Dca.Color(dca),
+			path: stripPath({ kind: 'dca', index: dca }, 'color'),
+			format: colorNumber,
 		})
 	}
 

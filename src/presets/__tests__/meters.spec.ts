@@ -5,13 +5,13 @@ import type { MeterGroup } from '../../variables/index.js'
 import { getDeskModel } from '../../models/index.js'
 import { WingModel } from '../../models/types.js'
 import type { WingPresetsContext } from '../types.js'
-import { GetPresets } from '../index.js'
+import { createPresets } from '../index.js'
+import { meterKinds } from '../../config.js'
 import { createMeterPresets } from '../meters.js'
 
 function presetsFor(meterGroups?: MeterGroup[]) {
 	const fake = createFakeInstance(WingModel.Full)
-	fake.self.config = { host: '192.168.1.10', meterGroups }
-	const [sections, definitions] = GetPresets(fake.self)
+	const [sections, definitions] = createPresets(fake.desk, meterKinds({ meterGroups }))
 	return { sections, definitions }
 }
 
@@ -49,7 +49,7 @@ describe('meter presets', () => {
 
 	it('show the strip name and output L and R gauges from -60 to 0 dB', () => {
 		const { definitions } = presetsFor(['meters-ch'])
-		const preset = definitions['ch3-meter'] as CompanionLayeredButtonPresetDefinition
+		const preset = definitions['ch3-meter'] as unknown as CompanionLayeredButtonPresetDefinition
 		expect(preset.type).toBe('layered')
 		expect(preset.name).toBe('Meter CH 3')
 		expect(preset.steps).toEqual([{ down: [], up: [] }])
@@ -83,7 +83,7 @@ describe('meter presets', () => {
 			['bus-meter', 'Buses', 16],
 			['mtx-meter', 'Matrices', 8],
 		])
-		const main2 = context.definitions['main2-meter'] as CompanionLayeredButtonPresetDefinition
+		const main2 = context.definitions['main2-meter'] as unknown as CompanionLayeredButtonPresetDefinition
 		expect(main2.name).toBe('Meter MAIN 2')
 		const gauges = main2.elements.filter((e): e is ButtonGraphicsGaugeElement => e.type === 'gauge')
 		expect(gauges.map((g) => g.value)).toEqual([

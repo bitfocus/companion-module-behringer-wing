@@ -2,32 +2,32 @@ import type {
 	CompanionInputFieldCheckbox,
 	CompanionInputFieldDropdown,
 	CompanionInputFieldNumber,
-	CompanionInputFieldStaticText,
 	CompanionInputFieldTextInput,
 	DropdownChoice,
 } from '@companion-module/base'
-import { FadeDurationChoice } from './fades.js'
+import { FadeDurationChoice, type FadeFields } from './fades.js'
 import { getIdLabelPair } from '../choices/utils.js'
+import { parseStrip } from '../paths/strip.js'
 
-export function GetCheckbox(
+export function GetCheckbox<K extends string>(
 	label: string,
-	id: string,
+	id: K,
 	defaultValue?: boolean,
 	tooltip?: string,
-): CompanionInputFieldCheckbox {
+): CompanionInputFieldCheckbox<K> {
 	return { type: 'checkbox', label: label, id: id, default: defaultValue ?? false, tooltip: tooltip }
 }
 
-export function GetNumberField(
+export function GetNumberField<K extends string>(
 	label: string,
-	id: string,
+	id: K,
 	min: number,
 	max: number,
 	step?: number,
 	defaultValue?: number,
 	range?: boolean,
 	tooltip?: string,
-): CompanionInputFieldNumber {
+): CompanionInputFieldNumber<K> {
 	return {
 		type: 'number',
 		label: label,
@@ -41,12 +41,12 @@ export function GetNumberField(
 	}
 }
 
-export function getTextField(
+export function getTextField<K extends string>(
 	label: string,
-	id: string,
+	id: K,
 	defaultValue?: string,
 	tooltip?: string,
-): CompanionInputFieldTextInput {
+): CompanionInputFieldTextInput<K> {
 	return {
 		type: 'textinput',
 		label: label,
@@ -57,25 +57,25 @@ export function getTextField(
 	}
 }
 
-export function GetSlider(
+export function GetSlider<K extends string>(
 	label: string,
-	id: string,
+	id: K,
 	min: number,
 	max: number,
 	step?: number,
 	defaultValue?: number,
 	tooltip?: string,
-): CompanionInputFieldNumber {
+): CompanionInputFieldNumber<K> {
 	return GetNumberField(label, id, min, max, step, defaultValue, true, tooltip)
 }
 
-export function GetDropdown(
+export function GetDropdown<K extends string>(
 	label: string,
-	id: string,
+	id: K,
 	choices: DropdownChoice[],
 	defaultChoice?: string,
 	tooltip?: string,
-): CompanionInputFieldDropdown {
+): CompanionInputFieldDropdown<K> {
 	if (choices.length == 0) {
 		// return empty dropdown
 		return { type: 'dropdown', label: label, id: id, default: '', choices: [], tooltip: tooltip }
@@ -88,6 +88,7 @@ export function GetDropdown(
 			choices: choices,
 			tooltip: tooltip,
 			expressionDescription: GetChoiceIdDescription(choices),
+			...(choices.every((choice) => parseStrip(String(choice.id))) && { allowInvalidValues: true }),
 		}
 	}
 }
@@ -128,7 +129,11 @@ function isNextNumberedId(next: { prefix: string; num: number } | undefined, pre
 	return next !== undefined && next.prefix === prefix && next.num === num
 }
 
-export function GetMuteDropdown(id: string, label?: string, includeToggle?: boolean): CompanionInputFieldDropdown {
+export function GetMuteDropdown<K extends string>(
+	id: K,
+	label?: string,
+	includeToggle?: boolean,
+): CompanionInputFieldDropdown<K> {
 	const dropdown = GetDropdown(
 		label ?? 'Mute',
 		id,
@@ -142,11 +147,11 @@ export function GetMuteDropdown(id: string, label?: string, includeToggle?: bool
 	return { ...dropdown, choices, default: '-1', expressionDescription: GetChoiceIdDescription(choices) }
 }
 
-export function GetOnOffToggleDropdown(
-	id: string,
+export function GetOnOffToggleDropdown<K extends string>(
+	id: K,
 	label?: string,
 	includeToggle?: boolean,
-): CompanionInputFieldDropdown {
+): CompanionInputFieldDropdown<K> {
 	const dropdown = GetDropdown(
 		label ?? 'Selection',
 		id,
@@ -160,10 +165,20 @@ export function GetOnOffToggleDropdown(
 	return { ...dropdown, choices, expressionDescription: GetChoiceIdDescription(choices) }
 }
 
-export function GetPanoramaSlider(
-	id: string,
+export function GetSendTapDropdown(): CompanionInputFieldDropdown<'tap'> {
+	return GetDropdown(
+		'Tap',
+		'tap',
+		[getIdLabelPair('PRE', 'Pre'), getIdLabelPair('POST', 'Post'), getIdLabelPair('GRP', 'Group')],
+		'POST',
+		"Channel and aux sends to busses and matrices take Pre from the strip's tap point and also offer Group. Other sends are only pre or post fader.",
+	)
+}
+
+export function GetPanoramaSlider<K extends string>(
+	id: K,
 	name?: string,
-): [CompanionInputFieldNumber, CompanionInputFieldNumber, CompanionInputFieldDropdown, CompanionInputFieldDropdown] {
+): [CompanionInputFieldNumber<K>, ...FadeFields] {
 	return [
 		GetSlider(
 			name ?? 'Panorama',
@@ -178,52 +193,49 @@ export function GetPanoramaSlider(
 	]
 }
 
-export function GetPanoramaDeltaSlider(
-	id: string,
+export function GetPanoramaDeltaSlider<K extends string>(
+	id: K,
 	name?: string,
-): [CompanionInputFieldNumber, CompanionInputFieldNumber, CompanionInputFieldDropdown, CompanionInputFieldDropdown] {
+): [CompanionInputFieldNumber<K>, ...FadeFields] {
 	return [GetSlider(name ?? 'Panorama', id, -200, 200, 1, 0), ...FadeDurationChoice()]
 }
 
-export function GetGainSlider(id: string, name?: string): CompanionInputFieldNumber {
+export function GetGainSlider<K extends string>(id: K, name?: string): CompanionInputFieldNumber<K> {
 	return GetSlider(name ?? 'Gain (dB)', id, -3, 45.5, 0.5, 10, 'Set the input gain of the selected target')
 }
 
-export function GetFaderInputField(
-	id: string,
+export function GetFaderInputField<K extends string>(
+	id: K,
 	name?: string,
-): [CompanionInputFieldNumber, CompanionInputFieldNumber, CompanionInputFieldDropdown, CompanionInputFieldDropdown] {
+): [CompanionInputFieldNumber<K>, ...FadeFields] {
 	return [
-		GetNumberField(name ?? 'Level (dB)', id, -144, 10, 0.1, 0, true, 'Set the fader level of the selected target'),
+		{
+			...GetNumberField(name ?? 'Level (dB)', id, -144, 10, 0.1, 0, true, 'Set the fader level of the selected target'),
+			allowInvalidValues: true,
+			expressionDescription: 'A level in dB from -144 to 10, or -oo',
+		},
 		...FadeDurationChoice(),
 	]
 }
 
-export function GetFaderDeltaInputField(
-	id: string,
+export function GetFaderDeltaInputField<K extends string>(
+	id: K,
 	name?: string,
-): [CompanionInputFieldNumber, CompanionInputFieldNumber, CompanionInputFieldDropdown, CompanionInputFieldDropdown] {
+): [CompanionInputFieldNumber<K>, ...FadeFields] {
 	return [GetNumberField(name ?? 'Level (dB)', id, -154, 154, 1, 0, true), ...FadeDurationChoice()]
 }
 
-const MainSendNote = 'Main sources can only send to Matrices.'
-
-export function GetSendSourceDestinationFields(
-	sendSources: DropdownChoice[],
-	sendDestinations: DropdownChoice[],
-): [
-	CompanionInputFieldDropdown, // Source Dropdown
-	CompanionInputFieldDropdown, // Destination Dropdown
-	CompanionInputFieldStaticText, // Send Destination Note
-] {
-	return [
-		GetDropdown('From', 'src', sendSources),
-		GetDropdown('To', 'dest', sendDestinations, undefined, MainSendNote),
-		{ type: 'static-text', id: 'send_dest_note', label: '', value: MainSendNote },
-	]
+export function GetSendPanLinkDropdown<K extends string>(id: K): CompanionInputFieldDropdown<K> {
+	return GetDropdown(
+		'Pan Link',
+		id,
+		[getIdLabelPair('0', 'Off'), getIdLabelPair('1', 'Linked'), getIdLabelPair('2', 'Linked Reversed')],
+		'0',
+		"Off gives the send its own pan. Linked follows the strip's pan, Linked Reversed follows it mirrored.",
+	)
 }
 
-export function GetColorDropdown(id: string, label?: string): CompanionInputFieldDropdown {
+export function GetColorDropdown<K extends string>(id: K, label?: string): CompanionInputFieldDropdown<K> {
 	return GetDropdown(
 		label ?? 'Color',
 		id,
@@ -250,6 +262,23 @@ export function GetColorDropdown(id: string, label?: string): CompanionInputFiel
 		'1',
 		'Set the color of the selected target',
 	)
+}
+
+export function getSourceColourChoices(): DropdownChoice[] {
+	return [
+		getIdLabelPair('1', 'Gray Blue'),
+		getIdLabelPair('2', 'Medium Blue'),
+		getIdLabelPair('3', 'Dark Blue'),
+		getIdLabelPair('4', 'Turquoise'),
+		getIdLabelPair('5', 'Green'),
+		getIdLabelPair('6', 'Olive Green'),
+		getIdLabelPair('7', 'Yellow'),
+		getIdLabelPair('8', 'Orange'),
+		getIdLabelPair('9', 'Red'),
+		getIdLabelPair('10', 'Coral'),
+		getIdLabelPair('11', 'Pink'),
+		getIdLabelPair('12', 'Mauve'),
+	]
 }
 
 export function getIconChoices(): DropdownChoice[] {
@@ -404,7 +433,7 @@ export enum NumberComparator {
 	GreaterThanEqual = 'gte',
 }
 
-export function GetNumberComparator(id: string, label?: string): CompanionInputFieldDropdown {
+export function GetNumberComparator<K extends string>(id: K, label?: string): CompanionInputFieldDropdown<K> {
 	const options = [
 		{ id: NumberComparator.Equal, label: '=' },
 		{ id: NumberComparator.NotEqual, label: '!=' },

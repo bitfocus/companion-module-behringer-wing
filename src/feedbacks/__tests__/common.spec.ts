@@ -31,9 +31,9 @@ describe('Solo feedback', () => {
 
 	it('"any" subscribes to every channel, aux, bus, matrix, main and DCA', async () => {
 		await fb.run({ sel: 'any', solo: 1 })
-		expect(fake.ensureLoaded).toHaveBeenCalledTimes(40 + 8 + 16 + 8 + 4 + 16)
-		expect(fake.subscriptions.getFeedbacks('/ch/40/$solo')).toEqual([FeedbackId.Solo])
-		expect(fake.subscriptions.getFeedbacks('/dca/16/$solo')).toEqual([FeedbackId.Solo])
+		expect(fake.osc.read).toHaveBeenCalledTimes(40 + 8 + 16 + 8 + 4 + 16)
+		expect(fake.feedbackPaths.getFeedbacks('/ch/40/$solo')).toEqual([FeedbackId.Solo])
+		expect(fake.feedbackPaths.getFeedbacks('/dca/16/$solo')).toEqual([FeedbackId.Solo])
 	})
 
 	it('"any" is true when one strip matches', async () => {
@@ -58,11 +58,11 @@ describe('Solo feedback', () => {
 		expect(await fb.run({ sel: 'all', solo: 0 })).toBe(false)
 	})
 
-	it('switching from "any" to one strip drops the other subscriptions', async () => {
+	it('switching from "any" to one strip drops the other feedback paths', async () => {
 		await fb.run({ sel: 'any', solo: 1 })
 		await fb.run({ sel: '/ch/2', solo: 1 }, { sel: 'any', solo: 1 })
-		expect(fake.subscriptions.getFeedbacks('/ch/1/$solo')).toEqual([])
-		expect(fake.subscriptions.getFeedbacks('/ch/2/$solo')).toEqual([FeedbackId.Solo])
+		expect(fake.feedbackPaths.getFeedbacks('/ch/1/$solo')).toEqual([])
+		expect(fake.feedbackPaths.getFeedbacks('/ch/2/$solo')).toEqual([FeedbackId.Solo])
 	})
 })
 
@@ -79,8 +79,8 @@ describe('Insert On feedback', () => {
 
 	it('subscribes to the pre- and post-insert of the strip', async () => {
 		await fb.run({ insert: 'pre', sel: '/ch/3', on: 1 })
-		expect(fake.subscriptions.getFeedbacks('/ch/3/preins/on')).toEqual([FeedbackId.InsertOn])
-		expect(fake.subscriptions.getFeedbacks('/ch/3/postins/on')).toEqual([FeedbackId.InsertOn])
+		expect(fake.feedbackPaths.getFeedbacks('/ch/3/preins/on')).toEqual([FeedbackId.InsertOn])
+		expect(fake.feedbackPaths.getFeedbacks('/ch/3/postins/on')).toEqual([FeedbackId.InsertOn])
 	})
 
 	it.each([
@@ -109,8 +109,18 @@ describe('Insert On feedback', () => {
 	})
 
 	// Auxes have no post-insert, so there is no second path to watch
-	it.fails('does not subscribe or request an empty path for an aux', async () => {
+	it('does not subscribe or request an empty path for an aux', async () => {
 		await fb.run({ insert: 'pre', sel: '/aux/1', on: 1 })
-		expect(fake.ensureLoaded).not.toHaveBeenCalledWith('')
+		expect(fake.osc.read).toHaveBeenCalledWith('/aux/1/preins/on')
+		expect(fake.osc.read).not.toHaveBeenCalledWith('')
+		expect(fake.feedbackPaths.getFeedbacks('')).toEqual([])
+	})
+
+	it('treats the missing aux post-insert as off', async () => {
+		set('/aux/1/preins/on', 1)
+		expect(await fb.run({ insert: 'pre', sel: '/aux/1', on: 1 })).toBe(true)
+		expect(await fb.run({ insert: 'post', sel: '/aux/1', on: 0 })).toBe(true)
+		expect(await fb.run({ insert: 'both', sel: '/aux/1', on: 1 })).toBe(false)
+		expect(await fb.run({ insert: 'either', sel: '/aux/1', on: 1 })).toBe(true)
 	})
 })

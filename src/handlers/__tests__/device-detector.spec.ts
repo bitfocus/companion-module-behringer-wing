@@ -2,8 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WingDeviceDetector } from '../device-detector.js'
 import { WingModel } from '../../models/types.js'
 import { FakeUDPPort, oscMsg } from './helpers.js'
+import { captureLogs } from '../../__tests__/log-capture.js'
 
 vi.mock('osc', async () => (await import('./helpers.js')).oscModuleMock)
+
+const logs = captureLogs()
 
 describe('WingDeviceDetector', () => {
 	let detector: WingDeviceDetector
@@ -91,13 +94,18 @@ describe('WingDeviceDetector', () => {
 		expect(port.sent).toEqual([])
 	})
 
-	// the 30 s no-device timer is not cleared when listening stops
-	it.fails('reports no missing device after the last subscriber left', async () => {
+	it('reports no missing device after the last subscriber left', async () => {
 		const noDevice = vi.fn()
 		detector.on('no-device-detected', noDevice)
 		detector.unsubscribe('instance-1')
 		await vi.advanceTimersByTimeAsync(30000)
 		expect(noDevice).not.toHaveBeenCalled()
+	})
+
+	it('logs a console once, when it is first detected', () => {
+		announce('192.168.1.20', 'FOH')
+		announce('192.168.1.20', 'FOH')
+		expect(logs.info).toHaveBeenCalledExactlyOnceWith('Detected console FOH at 192.168.1.20')
 	})
 
 	it('reopens the port after a socket error', () => {

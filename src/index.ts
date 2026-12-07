@@ -1,6 +1,6 @@
-import type { SomeCompanionConfigField, CompanionVariableValues, ModuleLogger } from '@companion-module/base'
+import type { SomeCompanionConfigField, CompanionVariableValues } from '@companion-module/base'
 import { InstanceBase, InstanceStatus, Regex, createModuleLogger } from '@companion-module/base'
-import type { InstanceBaseExt, WingTypes } from './types.js'
+import type { WingTypes } from './types.js'
 import type { WingConfig } from './config.js'
 import {
 	GetConfigFields,
@@ -11,73 +11,65 @@ import {
 	meterUpdateRateDefault,
 } from './config.js'
 import { createActions } from './actions/index.js'
-import { GetFeedbacksList } from './feedbacks/index.js'
-import type { OscMessage } from 'osc'
+import { createFeedbacks } from './feedbacks/index.js'
 import { WingTransitions } from './handlers/transitions.js'
+import { createConsoleWire, createDeskContext, type DeskContext } from './desk-context.js'
 import { TapTempo } from './handlers/tap-tempo.js'
+import { ConnectionStatus } from './handlers/connection-status.js'
 import type { WingDeviceDetectorInterface } from './handlers/device-detector.js'
 import { WingDeviceDetectorInstance } from './handlers/device-detector.js'
 import type { ModelSpec } from './models/types.js'
 import { WingModel } from './models/types.js'
 import { getDeskModel } from './models/index.js'
-import { GetPresets } from './presets/index.js'
-import { ConnectionHandler } from './handlers/connection-handler.js'
+import { createPresets } from './presets/index.js'
+import { ConsoleSession, IDENTITY_ADDRESSES, type SessionStatus } from './handlers/console-session.js'
 import { StateHandler } from './handlers/state-handler.js'
-import { FeedbackHandler } from './handlers/feedback-handler.js'
 import { VariableHandler } from './handlers/variable-handler.js'
 import { OscForwarder } from './handlers/osc-forwarder.js'
 import { MeterHandler } from './handlers/meter-handler.js'
 import { buildMeterPlan } from './meters/plan.js'
 import { meterFloorValues } from './meters/protocol.js'
-import debounceFn, { type DebouncedFunction } from 'debounce-fn'
 import { UpgradeScripts } from './upgrades.js'
 
 export { UpgradeScripts }
 
-export default class WingInstance extends InstanceBase<WingTypes> implements InstanceBaseExt<WingConfig> {
-	private readonly debounceHandleMessages: DebouncedFunction<[], void>
-	private readonly messages = new Set<OscMessage>()
+const logger = createModuleLogger('Connection')
 
+export default class WingInstance extends InstanceBase<WingTypes> {
 	config!: WingConfig
 	model: ModelSpec
 
 	deviceDetector: WingDeviceDetectorInterface | undefined
-	connection: ConnectionHandler | undefined
+	session: ConsoleSession | undefined
 	stateHandler: StateHandler | undefined
-	feedbackHandler: FeedbackHandler | undefined
 	variableHandler: VariableHandler | undefined
 	transitions: WingTransitions
 	tapTempo: TapTempo
+	connectionStatus: ConnectionStatus
 	oscForwarder: OscForwarder | undefined
 	meterHandler: MeterHandler | undefined
-	logger: ModuleLogger | undefined
+	readonly desk: DeskContext = createDeskContext(this)
+	private readonly wire = createConsoleWire(this)
+	private readonly onNoDeviceDetected = (): void => {
+		logger.warn(
+			'The device detector was not able to detect a console on the network. This behavior is normal when multiple network interfaces are active. The module is still functional.',
+		)
+	}
 
 	constructor(internal: unknown) {
 		super(internal)
 		this.model = getDeskModel(WingModel.Full) // later populated correctly
-		this.transitions = new WingTransitions(this)
-		this.tapTempo = new TapTempo((ids) => this.checkFeedbacksById(...ids))
-		this.debounceHandleMessages = debounceFn(
-			() => {
-				this.handleMessages()
-				this.messages.clear()
-			},
-			{
-				wait: 20,
-				maxWait: 100,
-				before: false,
-				after: true,
-			},
-		)
+		this.transitions = new WingTransitions(this.desk)
+		this.tapTempo = new TapTempo(this.desk)
+		this.connectionStatus = new ConnectionStatus(this.desk)
 	}
 
 	async init(config: WingConfig): Promise<void> {
-		this.logger = createModuleLogger('Behringer-Wing')
 		await this.configUpdated(config)
 	}
 
 	async destroy(): Promise<void> {
-		this.deviceDetector?.unsubscribe(this.id)
+		this.releaseDeviceDetector()
 		this.transitions.stopAll()
 		this.tapTempo.stopAll()
 		this.stop()
@@ -85,9 +77,8 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 
 	private start(config: WingConfig): void {
 		this.setupDeviceDetector()
-		this.setupConnectionHandler()
+		this.setupSession()
 		this.setupStateHandler()
-		this.setupFeedbackHandler()
 		this.setupVariableHandler()
 		this.transitions.setUpdateRate(config.fadeUpdateRate ?? 50)
 		this.setupOscForwarder()
@@ -97,10 +88,8 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 	}
 
 	private stop(): void {
-		this.debounceHandleMessages.cancel()
-		this.messages.clear()
-		this.connection?.close()
-		this.stateHandler?.clearState()
+		this.session?.close()
+		this.stateHandler?.destroy()
 		this.oscForwarder?.close()
 		this.oscForwarder = undefined
 		this.variableHandler?.destroy()
@@ -120,110 +109,102 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 	}
 
 	getConfigFields(): SomeCompanionConfigField[] {
-		return GetConfigFields(this)
+		return GetConfigFields(this.config)
 	}
 
 	updateActions(): void {
-		this.setActionDefinitions(createActions(this))
+		this.setActionDefinitions(createActions(this.desk))
 	}
 
 	updateFeedbacks(): void {
-		this.setFeedbackDefinitions(GetFeedbacksList(this))
+		this.setFeedbackDefinitions(createFeedbacks(this.desk))
 	}
 
 	updatePresets(): void {
-		const [presetSections, presetDefinitions] = GetPresets(this)
+		const [presetSections, presetDefinitions] = createPresets(this.desk, meterKinds(this.config))
 		this.setPresetDefinitions(presetSections, presetDefinitions)
 	}
 
 	private setupDeviceDetector(): void {
 		this.deviceDetector = WingDeviceDetectorInstance
-		if (this.logger !== undefined) {
-			this.deviceDetector.addLogger(this.logger)
-		}
 		this.deviceDetector.subscribe(this.id)
-		if (this.deviceDetector) {
-			;(this.deviceDetector as any).on?.('no-device-detected', () => {
-				this.logger?.warn(
-					'The device detector was not able to detect a console on the network. This behavior is normal when multiple network interfaces are active. The module is still functional.',
-				)
-			})
-		}
+		this.deviceDetector.off('no-device-detected', this.onNoDeviceDetected)
+		this.deviceDetector.on('no-device-detected', this.onNoDeviceDetected)
 	}
 
-	private setupConnectionHandler(): void {
-		this.connection = new ConnectionHandler(this.logger)
+	private releaseDeviceDetector(): void {
+		if (!this.deviceDetector) return
+		this.deviceDetector.off('no-device-detected', this.onNoDeviceDetected)
+		this.deviceDetector.unsubscribe(this.id)
+		this.deviceDetector = undefined
+	}
+
+	private setupSession(): void {
+		const session = new ConsoleSession({
+			model: this.model,
+			config: this.config,
+			hooks: {
+				status: (status) => this.showStatus(status),
+				messages: (batch) => {
+					for (const msg of batch) {
+						const identity = (msg.args as { value?: unknown }[] | undefined)?.[0]?.value
+						if (IDENTITY_ADDRESSES.has(msg.address) && typeof identity === 'string') {
+							this.connectionStatus.reportIdentity(identity)
+						}
+						this.oscForwarder?.send(msg)
+					}
+					this.stateHandler?.processMessage(batch)
+					this.variableHandler?.processMessage(batch)
+				},
+				refetch: () => {
+					// An answering console is the earliest sign that a lost Meter Stream can connect again
+					this.meterHandler?.retryNow()
+					this.subscribeActions()
+					this.stateHandler?.requestUpdate()
+				},
+			},
+			osc: this.desk.osc,
+			recheck: this.desk.recheck,
+		})
+		this.session = session
+		this.connectionStatus.reset(this.model.id)
 
 		if (!isValidHost(this.config.host)) {
 			this.updateStatus(InstanceStatus.BadConfig, 'No host configured')
+			return
 		}
 
-		this.connection.open('0.0.0.0', 0, this.config.host!, consolePort(this.config))
-		this.connection.setSubscriptionInterval(this.config.subscriptionInterval ?? 9000)
-		this.connection.startSubscription()
-
-		this.connection?.on('ready', () => {
-			this.updateStatus(InstanceStatus.Connecting, 'Waiting for answer from console...')
-			this.runStartupSteps()
-		})
-
-		this.connection?.on('alive', (recovered: boolean) => {
-			this.updateStatus(InstanceStatus.Ok)
-			this.logger?.info(`Console at ${this.config.host} is answering`)
-			if (recovered) {
-				this.meterHandler?.retryNow()
-				this.connection?.resubscribe()
-				this.runStartupSteps()
-			}
-		})
-
-		this.connection?.on('timeout', () => {
-			this.updateStatus(InstanceStatus.Disconnected, `No answer from console at ${this.config.host}`)
-			this.logger?.warn(`No answer from console at ${this.config.host}`)
-		})
-
-		this.connection?.on('error', (err: Error) => {
-			this.logger?.error(JSON.stringify(err))
-			this.updateStatus(InstanceStatus.ConnectionFailure, err.message)
-		})
-
-		this.connection?.on('close', () => {
-			this.updateStatus(InstanceStatus.Disconnected, 'OSC connection closed')
-			this.stateHandler?.clearState()
-		})
-
-		this.connection?.on('message', (msg: OscMessage) => {
-			this.messages.add(msg)
-			this.oscForwarder?.send(msg)
-			this.debounceHandleMessages()
-		})
+		session.open(this.config.host, consolePort(this.config))
 	}
 
-	/**
-	 * Request the data the module needs from the console.
-	 */
-	private runStartupSteps(): void {
-		this.feedbackHandler?.startPolling()
-		this.stateHandler?.state?.requestNames(this)
-		if (this.config.prefetchVariablesOnStartup) {
-			void this.stateHandler?.state?.requestAllVariables(this)
+	private showStatus(status: SessionStatus): void {
+		const host = this.config.host
+		this.connectionStatus.setAnswering(status.state === 'ok')
+		switch (status.state) {
+			case 'connecting':
+				this.updateStatus(InstanceStatus.Connecting, 'Waiting for answer from console...')
+				break
+			case 'ok':
+				this.updateStatus(InstanceStatus.Ok)
+				logger.info(`Console at ${host} is answering`)
+				break
+			case 'no-answer':
+				this.updateStatus(InstanceStatus.Disconnected, `No answer from console at ${host}`)
+				logger.warn(`No answer from console at ${host}`)
+				break
+			case 'failed':
+				this.updateStatus(InstanceStatus.ConnectionFailure, status.message)
+				break
+			case 'closed':
+				this.updateStatus(InstanceStatus.Disconnected, 'OSC connection closed')
+				this.stateHandler?.clearState()
+				break
 		}
-		this.stateHandler?.requestUpdate()
-	}
-
-	private handleMessages(): void {
-		this.stateHandler?.processMessage(this.messages)
-		this.feedbackHandler?.processMessage(this.messages)
-		this.variableHandler?.processMessage(this.messages)
 	}
 
 	private setupStateHandler(): void {
-		this.stateHandler = new StateHandler(this.model, this.logger)
+		this.stateHandler = new StateHandler(this.model, this.wire)
 		this.stateHandler.setTimeout(this.config.requestTimeout ?? 200)
-
-		this.stateHandler.on('request', (path: string, arg?: string | number) => {
-			this.connection?.sendCommand(path, arg).catch(() => {})
-		})
 
 		this.stateHandler.on('request-failed', (path: string) => {
 			if (this.config.panicOnLostRequest) {
@@ -235,29 +216,12 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 			this.updateActions()
 			this.updateFeedbacks()
 			this.updatePresets()
-			this.setActionDefinitions(createActions(this))
-			this.setFeedbackDefinitions(GetFeedbacksList(this))
 			this.checkAllFeedbacks()
 		})
 	}
 
-	private setupFeedbackHandler(): void {
-		this.feedbackHandler = new FeedbackHandler(this.logger)
-
-		this.feedbackHandler.on('check-feedbacks', (feedbacks: string[]) => {
-			if (feedbacks.length > 0) this.checkFeedbacks(...(feedbacks as [string, ...string[]]))
-		})
-
-		this.feedbackHandler.on('poll-request', (paths: string[]) => {
-			paths.forEach((path) => {
-				this.logger?.info(path)
-				this.stateHandler?.ensureLoaded(path)
-			})
-		})
-	}
-
 	private setupVariableHandler(): void {
-		this.variableHandler = new VariableHandler(this.model, this.config.variableUpdateRate, this.logger)
+		this.variableHandler = new VariableHandler(this.model, this.wire, this.config.variableUpdateRate)
 
 		this.variableHandler.on('create-variables', (variables) => {
 			this.setVariableDefinitions(variables)
@@ -265,10 +229,6 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 
 		this.variableHandler.on('update-variables', (updates: CompanionVariableValues) => {
 			this.setVariableValues(updates)
-		})
-
-		this.variableHandler.on('send', (cmd: string, arg?: number | string) => {
-			this.connection?.sendCommand(cmd, arg).catch(() => {})
 		})
 
 		this.variableHandler?.setupVariables(loadedVariableGroups(this.config))
@@ -289,7 +249,6 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 			port: meterPort(this.config),
 			plan,
 			updateRate: this.config.meterUpdateRate ?? meterUpdateRateDefault,
-			logger: this.logger,
 		})
 		this.meterHandler.on('update-variables', (updates: CompanionVariableValues) => {
 			this.setVariableValues(updates)
@@ -299,7 +258,7 @@ export default class WingInstance extends InstanceBase<WingTypes> implements Ins
 
 	private setupOscForwarder(): void {
 		if (!this.oscForwarder) {
-			this.oscForwarder = new OscForwarder(this.logger)
+			this.oscForwarder = new OscForwarder()
 		}
 		this.oscForwarder?.setup(
 			this.config.enableOscForwarding,

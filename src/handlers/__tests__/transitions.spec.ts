@@ -11,8 +11,7 @@ describe('WingTransitions', () => {
 	beforeEach(() => {
 		vi.useFakeTimers()
 		fake = createFakeInstance()
-		fake.self.config.host = '192.168.1.10'
-		transitions = fake.self.transitions
+		transitions = fake.desk.transitions
 	})
 
 	afterEach(() => {
@@ -37,7 +36,7 @@ describe('WingTransitions', () => {
 	it('sends fade steps as floats', async () => {
 		transitions.run('/ch/1/fdr', -30, 0, 200)
 		await vi.advanceTimersByTimeAsync(50)
-		expect(fake.sendCommand).toHaveBeenCalledWith('/ch/1/fdr', expect.any(Number), true)
+		expect(fake.osc.set).toHaveBeenCalledWith('/ch/1/fdr', expect.any(Number), { float: true })
 	})
 
 	it('sends the target once for a zero duration', async () => {
@@ -58,14 +57,6 @@ describe('WingTransitions', () => {
 		transitions.run('/ch/1/fdr', undefined, -5, 1000)
 		await vi.advanceTimersByTimeAsync(2000)
 		expect(fake.sent).toEqual([{ path: '/ch/1/fdr', value: -5 }])
-	})
-
-	it('sends nothing while no host is configured', async () => {
-		fake.self.config.host = ''
-		transitions.run('/ch/1/fdr', -30, 0, 0)
-		transitions.run('/ch/2/fdr', -30, 0, 500)
-		await vi.advanceTimersByTimeAsync(1000)
-		expect(fake.sent).toEqual([])
 	})
 
 	it('replaces a running fade on the same path', async () => {

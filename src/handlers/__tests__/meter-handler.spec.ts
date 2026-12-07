@@ -8,7 +8,7 @@ import { buildMeterPlan } from '../../meters/plan.js'
 import { METER_REPORT_ID } from '../../meters/protocol.js'
 import { getDeskModel } from '../../models/index.js'
 import { WingModel } from '../../models/types.js'
-import { createLogger, type FakeLogger } from './helpers.js'
+import { captureLogs } from '../../__tests__/log-capture.js'
 
 const plan = buildMeterPlan(['ch'], { ...getDeskModel(WingModel.Full), channels: 2 })
 const RENEWAL = 'dfd3d457494e47dfd1'
@@ -111,7 +111,7 @@ const levels = (db: number): number[] => Array<number>(plan.variableIds.length).
 describe('MeterHandler', () => {
 	let testConsole: TestConsole
 	let handler: MeterHandler
-	let logger: FakeLogger
+	const logger = captureLogs()
 	let emits: CompanionVariableValues[]
 	const latest = (): CompanionVariableValues => Object.assign({}, ...emits)
 
@@ -121,7 +121,6 @@ describe('MeterHandler', () => {
 			port: testConsole.port,
 			plan,
 			updateRate: options.updateRate ?? 100,
-			logger,
 		})
 		handler.on('update-variables', (values: CompanionVariableValues) => emits.push(values))
 		handler.start()
@@ -141,7 +140,6 @@ describe('MeterHandler', () => {
 	beforeEach(async () => {
 		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
 		testConsole = await startTestConsole()
-		logger = createLogger()
 		emits = []
 	})
 

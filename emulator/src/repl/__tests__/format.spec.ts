@@ -117,6 +117,13 @@ describe('formatStatus', () => {
 		])
 	})
 
+	test('counts the open native connections', () => {
+		const status = { model: 'full' as const, host: '127.0.0.1', port: 2223, nativePort: 2222, meters: [] }
+
+		expect(formatStatus({ ...status, nativeClients: 2 }, 0)[3]).toBe('Native port   127.0.0.1:2222, 2 clients')
+		expect(formatStatus({ ...status, nativeClients: 1 }, 0)[3]).toBe('Native port   127.0.0.1:2222, 1 client')
+	})
+
 	test('says when nobody holds the Subscription', () => {
 		expect(formatStatus({ model: 'full', host: '0.0.0.0', port: 3000, nativePort: 3001, meters: [] }, 0)[2]).toBe(
 			'Subscription  none',

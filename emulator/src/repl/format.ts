@@ -66,11 +66,13 @@ export function formatStatus(status: EmulatorStatus, now: number): string[] {
 		(report) =>
 			`${report.peer} id ${report.id}, ${report.meters} meter${report.meters === 1 ? '' : 's'} to UDP ${report.udpPort ?? '(no port yet)'}, renewed ${((now - report.renewedAt) / 1000).toFixed(1)} s ago`,
 	)
+	const count = status.nativeClients ?? 0
+	const clients = count === 0 ? '' : `, ${count} client${count === 1 ? '' : 's'}`
 	return [
 		`Model         ${status.model}`,
 		`Bind address  ${status.host}:${status.port}`,
 		`Subscription  ${holder}`,
-		`Native port   ${status.host}:${status.nativePort}`,
+		`Native port   ${status.host}:${status.nativePort}${clients}`,
 		...(meters.length === 0
 			? ['Meters        none']
 			: meters.map((line, i) => `${i === 0 ? 'Meters' : ''}`.padEnd(14) + line)),

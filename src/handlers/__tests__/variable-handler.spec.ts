@@ -3,33 +3,17 @@ import type { CompanionVariableDefinitions, CompanionVariableValues } from '@com
 import { VariableHandler } from '../variable-handler.js'
 import { getDeskModel } from '../../models/index.js'
 import { oscMsg } from './helpers.js'
-import { readFileSync } from 'node:fs'
-import { getAllVariables } from '../../variables/index.js'
-
-const SCHEMA_FILE = new URL('../../../schema/wing-definitions.json', import.meta.url)
-
-interface SchemaEntry {
-	path: string
-	type: string
-	min?: number
-	items?: (string | number)[]
-}
-
-/** A change event for a console parameter, with an argument of the parameter's native type */
-function eventFor({ path, type, min, items }: SchemaEntry): ReturnType<typeof oscMsg> {
-	if (type === 'integer') return oscMsg(path, min ?? 0)
-	if (type === 'enum' || type === 'string') return oscMsg(path, String(items?.[0] ?? 'x'))
-	return { address: path, args: [{ type: 'f', value: min ?? 0 }] }
-}
 
 describe('VariableHandler', () => {
 	let handler: VariableHandler
 	let updates: CompanionVariableValues[]
+	let sent: string[]
 
 	const receive = (...msgs: ReturnType<typeof oscMsg>[]) => handler.processMessage(new Set(msgs))
 
 	function create(updateRate?: number): void {
-		handler = new VariableHandler(getDeskModel(), updateRate)
+		sent = []
+		handler = new VariableHandler(getDeskModel(), { get: (path) => sent.push(path) }, updateRate)
 		updates = []
 		handler.on('update-variables', (values: CompanionVariableValues) => updates.push(values))
 	}
@@ -81,8 +65,6 @@ describe('VariableHandler', () => {
 		})
 
 		it('neither updates nor sends for messages still pending when it is destroyed', async () => {
-			const sent: string[] = []
-			handler.on('send', (cmd: string) => sent.push(cmd))
 			receive(oscMsg('/ch/1/fdr', -10), oscMsg('/ch/2/name', 'Kick'))
 
 			handler.destroy()
@@ -92,14 +74,44 @@ describe('VariableHandler', () => {
 			expect(sent).toHaveLength(0)
 		})
 
-		// without a maxWait the debounce postpones every update while messages keep arriving
-		it.fails('updates at least once per interval during continuous traffic', async () => {
+		it('updates at least once per interval during continuous traffic', async () => {
 			for (let t = 0; t < 1000; t += 50) {
 				receive(oscMsg('/rec/$time', t))
 				await vi.advanceTimersByTimeAsync(50)
 			}
 			expect(updates.length).toBeGreaterThanOrEqual(5)
 		})
+
+		it('updates with a rate above the probe interval while probe replies keep arriving', async () => {
+			create(5000)
+			receive(oscMsg('/ch/1/fdr', -10))
+			for (let t = 0; t < 6000; t += 2000) {
+				await vi.advanceTimersByTimeAsync(2000)
+				receive(oscMsg('/*', 'WING,192.168.1.10,PGM,ngc-full,1,3.0.5'))
+			}
+			expect(updates).toHaveLength(1)
+			expect(updates[0]).toMatchObject({ ch1_level: -10 })
+		})
+
+		it('sends nothing after destroy while traffic was holding an update back', async () => {
+			for (let t = 0; t < 80; t += 20) {
+				receive(oscMsg('/ch/1/fdr', -t))
+				await vi.advanceTimersByTimeAsync(20)
+			}
+			handler.destroy()
+			await vi.advanceTimersByTimeAsync(1000)
+			expect(updates).toHaveLength(0)
+		})
+	})
+
+	it('leaves the status variables alone for liveness probe replies', async () => {
+		const probeReply = oscMsg('/*', 'WING,192.168.1.10,PGM,ngc-full,1,3.0.5')
+		const values = await valuesFor(oscMsg('/ch/3/$name', 'Vox'), probeReply)
+		expect(values).toMatchObject({ last_msg_path: '/ch/3/$name', last_msg_value: 'Vox', desk_name: 'PGM' })
+
+		receive(probeReply)
+		await vi.advanceTimersByTimeAsync(100)
+		expect(updates[1]).toEqual({ desk_ip: '192.168.1.10', desk_name: 'PGM' })
 	})
 
 	it('reports the last received message in the status variables', async () => {
@@ -137,6 +149,15 @@ describe('VariableHandler', () => {
 			expect(values).toMatchObject({ ch1_bus3_mute: 0, aux2_mtx1_mute: 1 })
 		})
 
+		it('reports send pan link and pre always on as the console value', async () => {
+			const values = await valuesFor(
+				oscMsg('/ch/1/send/3/plink', 2),
+				oscMsg('/aux/2/send/MX1/plink', 0),
+				oscMsg('/ch/5/send/MX8/pon', 1),
+			)
+			expect(values).toMatchObject({ ch1_bus3_pan_link: 2, aux2_mtx1_pan_link: 0, ch5_mtx8_pre_always_on: 1 })
+		})
+
 		it('reports phantom power as 1 when on and 0 when off', async () => {
 			const values = await valuesFor(oscMsg('/ch/40/in/set/$vph', 1), oscMsg('/aux/3/in/set/$vph', 0))
 			expect(values).toMatchObject({ ch40_phantom: 1, aux3_phantom: 0 })
@@ -155,13 +176,6 @@ describe('VariableHandler', () => {
 
 	// A strip without its own name shows its input source's name, which only the console's $name reports
 	describe('shown names', () => {
-		let sent: string[]
-
-		beforeEach(() => {
-			sent = []
-			handler.on('send', (cmd: string) => sent.push(cmd))
-		})
-
 		it.each(['/ch/2', '/aux/3', '/mtx/4', '/main/1'])(
 			'an empty %s/name does not blank the shown name',
 			async (node) => {
@@ -192,13 +206,6 @@ describe('VariableHandler', () => {
 
 	// Like the name, a strip linked to an input source shows the source's colour, which only $col reports
 	describe('shown colours', () => {
-		let sent: string[]
-
-		beforeEach(() => {
-			sent = []
-			handler.on('send', (cmd: string) => sent.push(cmd))
-		})
-
 		it.each(['/ch/2', '/aux/3', '/mtx/4', '/main/1'])(
 			'%s/col asks for the shown colour instead of overwriting it',
 			async (node) => {
@@ -310,6 +317,30 @@ describe('VariableHandler', () => {
 			expect(values).toMatchObject({ sel_index: 1, sof_mode_index: -1 })
 		})
 
+		// Events carry the int, which is one below the 1..76 strip index for selidx and one above it for sof
+		it.each([
+			[0, '/ch/1'],
+			[32, '/ch/33'],
+			[39, '/ch/40'],
+			[47, '/aux/8'],
+			[63, '/bus/16'],
+			[67, '/main/4'],
+			[75, '/mtx/8'],
+		])('names the strip of selidx event %i as %s', async (value, sel) => {
+			expect(await valuesFor(oscMsg('/$ctl/$stat/selidx', value))).toMatchObject({ sel_string: sel })
+		})
+
+		it.each([
+			[0, 'current'],
+			[1, 'off'],
+			[2, '/ch/1'],
+			[41, '/ch/40'],
+			[49, '/aux/8'],
+			[77, '/mtx/8'],
+		])('names the strip of sof event %i as %s', async (value, sel) => {
+			expect(await valuesFor(oscMsg('/$ctl/$stat/sof', value))).toMatchObject({ sof_mode_string: sel })
+		})
+
 		it('reports the main/alt switch', async () => {
 			expect(await valuesFor(oscMsg('/io/altsw', 1))).toMatchObject({ main_alt_status: 'Alt' })
 		})
@@ -337,18 +368,6 @@ describe('VariableHandler', () => {
 			expect(values).not.toHaveProperty('desk_ip')
 			expect(values).not.toHaveProperty('desk_name')
 		})
-	})
-
-	// Companion drops values of undefined variables, so an id without a definition never reaches the user
-	it('only sets variables that are defined, for every console parameter', async () => {
-		const schema = JSON.parse(readFileSync(SCHEMA_FILE, 'utf8')) as { definitions: SchemaEntry[] }
-		const messages = schema.definitions.filter((d) => d.type !== 'node').map(eventFor)
-		messages.push(oscMsg('/*', 'WING,192.168.1.10,WING-1,wing,0,3.1.1'))
-
-		const defined = new Set(getAllVariables(getDeskModel()).map((v) => v.variableId))
-		const values = await valuesFor(...messages)
-
-		expect(Object.keys(values).filter((id) => !defined.has(id))).toEqual([])
 	})
 
 	it('defines a variable for every variable the model provides', () => {

@@ -1,32 +1,35 @@
 import type { CompanionFeedbackDefinitions } from '@companion-module/base'
 import { combineRgb } from '@companion-module/base'
-import type { InstanceBaseExt } from '../types.js'
-import type { WingConfig } from '../config.js'
+import type { FeedbackSchema } from '../types.js'
+import type { DeskContext } from '../desk-context.js'
 import { GetDropdown } from '../choices/common.js'
 import { getIdLabelPair } from '../choices/utils.js'
-import { IoCommands } from '../commands/io.js'
 import { StatusCommands } from '../commands/status.js'
 import * as ActionUtil from '../actions/utils.js'
 import { StateUtil } from '../state/index.js'
-import { createFeedback, FeedbackId, getFeedbackContext } from './utils.js'
+import { atPath, createFeedback, FeedbackId, getFeedbackContext } from './utils.js'
+import { IO } from '../commands/io.js'
 
-export function createIoFeedbacks(self: InstanceBaseExt<WingConfig>): CompanionFeedbackDefinitions {
-	const ctx = getFeedbackContext(self)
-	const { state } = ctx
+export type IoFeedbackSchemas = {
+	[FeedbackId.MainAltSwitch]: FeedbackSchema<'boolean', { sel: string }>
+	[FeedbackId.AesStatus]: FeedbackSchema<'boolean', { aes: string; status: string }>
+}
+
+export function createIoFeedbacks(desk: DeskContext): CompanionFeedbackDefinitions<IoFeedbackSchemas> {
+	const ctx = getFeedbackContext(desk)
 
 	return {
 		[FeedbackId.MainAltSwitch]: createFeedback(ctx, {
 			type: 'boolean',
-			name: 'Main/Alt Input Source',
-			description: 'React to the selected input source group (Main or Alt).',
-			options: [GetDropdown('Selected', 'sel', [getIdLabelPair('1', 'Main'), getIdLabelPair('0', 'Alt')])],
+			name: 'Global Main/Alt',
+			description: 'React to the console-wide switch between the main and alt inputs.',
+			options: [GetDropdown('Selected', 'sel', [getIdLabelPair('0', 'Main'), getIdLabelPair('1', 'Alt')])],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: () => [IoCommands.MainAltSwitch()],
-			callback: (event, [cmd]) => {
+			resolve: () => atPath(IO.altSwitch),
+			callback: (event, cmd) => {
 				const sel = ActionUtil.getStringWithVariables(event, 'sel')
-				const currentValue = StateUtil.getNumberFromState(cmd, state)
-				// Wing reports 0 for Main, 1 for Alt; invert to match UI labels
-				return typeof currentValue === 'number' && `${Number(!currentValue)}` === sel
+				const currentValue = StateUtil.getNumberFromState(cmd, ctx.state)
+				return typeof currentValue === 'number' && `${currentValue}` === sel
 			},
 		}),
 		[FeedbackId.AesStatus]: createFeedback(ctx, {
@@ -47,10 +50,10 @@ export function createIoFeedbacks(self: InstanceBaseExt<WingConfig>): CompanionF
 				]),
 			],
 			defaultStyle: { bgcolor: combineRgb(0, 255, 0), color: combineRgb(0, 0, 0) },
-			paths: (event) => [StatusCommands.AesStatus(ActionUtil.getStringWithVariables(event, 'aes'))],
-			callback: (event, [cmd]) => {
+			resolve: (event) => atPath(StatusCommands.AesStatus(ActionUtil.getStringWithVariables(event, 'aes'))),
+			callback: (event, cmd) => {
 				const status = ActionUtil.getStringWithVariables(event, 'status')
-				return StateUtil.getStringFromState(cmd, state) === status
+				return StateUtil.getStringFromState(cmd, ctx.state) === status
 			},
 		}),
 	}

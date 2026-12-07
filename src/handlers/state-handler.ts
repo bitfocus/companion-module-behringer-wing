@@ -4,10 +4,14 @@ import { WingState } from '../state/index.js'
 import PQueue from 'p-queue'
 import type { OscMessage } from 'osc'
 import type osc from 'osc'
-import debounceFn from 'debounce-fn'
-import type { ModuleLogger } from '@companion-module/base'
+import debounceFn, { type DebouncedFunction } from 'debounce-fn'
+import { createModuleLogger } from '@companion-module/base'
+import { match, resolve, type StripParam } from '../paths/index.js'
+import type { ConsoleWire } from './console-session.js'
 
-const RE_EFFECTIVE_TWIN = /^(\/(?:ch|aux|bus|mtx|main)\/\d+)\/\$(fdr|mute)$/
+const logger = createModuleLogger('State')
+
+const PLAIN_TWIN: Partial<Record<StripParam, StripParam>> = { effectiveFader: 'fader', effectiveMute: 'mute' }
 
 /**
  * Shortest time between two Gets of the same plain value prompted by its `$` twin, in ms.
@@ -16,24 +20,31 @@ const RE_EFFECTIVE_TWIN = /^(\/(?:ch|aux|bus|mtx|main)\/\d+)\/\$(fdr|mute)$/
  */
 export const STATE_REGET_INTERVAL = 500
 
+interface InFlightRequest {
+	settle: (answered: boolean) => void
+	answered: Promise<boolean>
+}
+
 /**
  * Manages the internal state of the Behringer Wing, processes OSC messages, and emits state updates.
  * Handles request queueing and state synchronization.
  */
 export class StateHandler extends EventEmitter {
 	private model: ModelSpec
-	private logger: ModuleLogger | undefined
+	private readonly wire: ConsoleWire
 	state?: WingState
 
-	private inFlightRequests: { [path: string]: () => void } = {}
+	private inFlightRequests = new Map<string, InFlightRequest>()
+	private readonly waiters = new Set<(answered: boolean) => void>()
 	private readonly regets = new Map<string, { timer: NodeJS.Timeout; pending: boolean }>()
+	private readonly nodeDataWaiters = new Map<string, Set<(data: string | undefined) => void>>()
 	private readonly requestQueue: PQueue = new PQueue({
 		concurrency: 100,
 		timeout: 200,
 		throwOnTimeout: true,
 	})
 
-	private readonly debounceUpdateCompanion: () => void
+	private readonly debounceUpdateCompanion: DebouncedFunction<[], void>
 
 	private readonly reCtlLib = /\/\$ctl\/lib/
 	private readonly reScenes = /\$scenes\s+list\s+\[([^\]]+)\]/
@@ -41,12 +52,11 @@ export class StateHandler extends EventEmitter {
 	/**
 	 * Create a new StateHandler.
 	 * @param model Model specification for the device.
-	 * @param logger Optional logger for debug output.
 	 */
-	constructor(model: ModelSpec, logger?: ModuleLogger) {
+	constructor(model: ModelSpec, wire: ConsoleWire) {
 		super()
 		this.model = model
-		this.logger = logger
+		this.wire = wire
 		this.state = new WingState(model)
 
 		this.debounceUpdateCompanion = debounceFn(this.updateCompanionWithState.bind(this), {
@@ -58,7 +68,7 @@ export class StateHandler extends EventEmitter {
 	}
 
 	private updateCompanionWithState(): void {
-		this.logger?.debug('Triggering Companion update from changed state')
+		logger.debug('Triggering Companion update from changed state')
 		this.state?.updateNames(this.model)
 		this.emit('update')
 	}
@@ -96,7 +106,7 @@ export class StateHandler extends EventEmitter {
 				}
 
 				if (!mapsEqual(this.state!.sceneNameToIdMap, newSceneNameToIdMap)) {
-					this.logger?.info('Updating scene map')
+					logger.info('Updating scene map')
 					this.state!.namedChoices.scenes = newScenes
 					this.state!.sceneNameToIdMap = newSceneNameToIdMap
 					return true
@@ -110,25 +120,27 @@ export class StateHandler extends EventEmitter {
 	 * Process an OSC message, update state, and emit events as needed.
 	 * @param msg OSC message to process.
 	 */
-	processMessage(msgs: Set<OscMessage>): void {
+	processMessage(msgs: ReadonlySet<OscMessage>): void {
 		for (const msg of msgs) {
 			const { address, args } = msg
 
-			const wasExpected = !!this.inFlightRequests[msg.address]
-			if (this.inFlightRequests[msg.address]) {
-				this.logger?.debug(`Received answer for request ${msg.address}`)
-				this.inFlightRequests[msg.address]()
-				delete this.inFlightRequests[msg.address]
+			const inFlight = this.inFlightRequests.get(address)
+			const value = args as osc.MetaArgument[]
+			const nodeData = value.length === 1 && value[0].type === 's' ? value[0].value : undefined
+			// A plain Get on a node also answers on its address, with the child names, which are no node data
+			if (nodeData?.includes('=')) this.nodeDataWaiters.get(address)?.forEach((settle) => settle(nodeData))
+			this.state?.set(address, value)
+			if (inFlight) {
+				logger.debug(`Received answer for request ${address}`)
+				this.inFlightRequests.delete(address)
+				inFlight.settle(true)
 			}
 
-			const value = args as osc.MetaArgument[]
-			this.state?.set(address, value)
-
 			const stringValue = value[0].value
-			this.logger?.debug(`State updated for ${address}: ${stringValue}`)
+			logger.debug(`State updated for ${address}: ${stringValue}`)
 
 			const hadStructuralChange = this.updateLists(msg)
-			if (!wasExpected && hadStructuralChange) {
+			if (!inFlight && hadStructuralChange) {
 				this.requestUpdate()
 			}
 		}
@@ -142,16 +154,18 @@ export class StateHandler extends EventEmitter {
 	 * Gets at most once per path and STATE_REGET_INTERVAL, with one trailing Get for events that arrived meanwhile.
 	 * @param msgs One processed batch of messages, in arrival order.
 	 */
-	private regetPlainTwins(msgs: Set<OscMessage>): void {
+	private regetPlainTwins(msgs: ReadonlySet<OscMessage>): void {
 		const addresses = [...msgs].map((msg) => msg.address)
 		const lastIndex = new Map(addresses.map((address, i) => [address, i]))
 		addresses.forEach((address, i) => {
 			const reget = this.regets.get(address)
 			if (reget) reget.pending = false
 
-			const match = address.match(RE_EFFECTIVE_TWIN)
-			if (!match) return
-			const plain = `${match[1]}/${match[2]}`
+			const hit = match(address)
+			if (hit?.type !== 'strip') return
+			const twin = PLAIN_TWIN[hit.param]
+			const plain = twin && resolve(hit.strip, twin)
+			if (plain === undefined) return
 			if (addresses[i - 1] === plain || (lastIndex.get(plain) ?? -1) > i) return
 
 			const running = this.regets.get(plain)
@@ -164,7 +178,7 @@ export class StateHandler extends EventEmitter {
 	}
 
 	private startReget(path: string): void {
-		this.ensureLoaded(path)
+		void this.request(path)
 		const reget = {
 			pending: false,
 			timer: setTimeout(() => {
@@ -176,47 +190,89 @@ export class StateHandler extends EventEmitter {
 	}
 
 	/**
-	 * Ensure a value is loaded by sending a request and waiting for a response.
-	 * @param path OSC address to request.
-	 * @param arg Optional argument for the request.
+	 * Get the value at `path` from the console and wait for the reply, joining a request already in flight.
+	 * @returns true once the reply is in the state; false when no reply arrived within the request timeout,
+	 * or when the state was cleared meanwhile.
 	 */
-	ensureLoaded(path: string, arg?: string | number): void {
-		this.requestQueue
-			.add(async () => {
-				if (this.inFlightRequests[path]) {
-					this.logger?.debug(`Request already in flight for ${path}, skipping`)
-					return
-				}
+	async read(path: string): Promise<boolean> {
+		return new Promise<boolean>((resolve) => {
+			const settle = (answered: boolean): void => {
+				this.waiters.delete(settle)
+				resolve(answered)
+			}
+			this.waiters.add(settle)
+			void this.request(path).then(settle)
+		})
+	}
 
-				this.logger?.debug(`Requesting ${path}`)
-
-				const p = new Promise<void>((resolve) => {
-					this.inFlightRequests[path] = resolve
-				})
-
-				this.emit('request', path, arg)
-				await p
-			})
-			.catch((_e: unknown) => {
-				delete this.inFlightRequests[path]
-				this.emit('request-failed', path)
-				this.logger?.warn(`Request failed for ${path} after timeout (${_e})`)
-			})
+	list(path: string): void {
+		void this.request(path, '?')
 	}
 
 	/**
-	 * Reset the internal state to initial values and stop the re-gets, variable prefetch and requests still pending.
+	 * @returns the data, or undefined when no answer arrived within the request timeout or the state was cleared
+	 */
+	async readNode(path: string): Promise<string | undefined> {
+		return new Promise((resolve) => {
+			const waiters = this.nodeDataWaiters.get(path) ?? new Set()
+			const settle = (data: string | undefined): void => {
+				clearTimeout(timer)
+				waiters.delete(settle)
+				if (waiters.size === 0) this.nodeDataWaiters.delete(path)
+				resolve(data)
+			}
+			const timer = setTimeout(() => settle(undefined), this.requestQueue.timeout ?? 200)
+			waiters.add(settle)
+			this.nodeDataWaiters.set(path, waiters)
+			this.wire.get(path, { node: '*' })
+		})
+	}
+
+	private async request(path: string, node?: '?'): Promise<boolean> {
+		try {
+			const request = await this.requestQueue.add(async () => {
+				const inFlight = this.inFlightRequests.get(path)
+				if (inFlight) {
+					logger.debug(`Request already in flight for ${path}, skipping`)
+					// Waiting outside the queue keeps a duplicate from holding a slot or timing out on its own
+					return inFlight
+				}
+
+				logger.debug(`Requesting ${path}`)
+				let settle: (answered: boolean) => void = () => {}
+				const answered = new Promise<boolean>((resolve) => (settle = resolve))
+				const ownRequest = { settle, answered }
+				this.inFlightRequests.set(path, ownRequest)
+
+				this.wire.get(path, { node })
+				await answered
+				return ownRequest
+			})
+			return (await request?.answered) ?? false
+		} catch (e: unknown) {
+			this.inFlightRequests.get(path)?.settle(false)
+			this.inFlightRequests.delete(path)
+			this.emit('request-failed', path)
+			logger.warn(`Request failed for ${path} after timeout (${e})`)
+			return false
+		}
+	}
+
+	/**
+	 * Reset the internal state to initial values and stop the re-gets and requests still pending.
 	 * Requests in flight settle as answered, so none of them is reported as failed.
 	 */
 	clearState(): void {
-		this.state?.cancelVariableRequests()
 		this.requestQueue.clear()
-		Object.values(this.inFlightRequests).forEach((settle) => settle())
-		this.inFlightRequests = {}
+		// Cleared queue tasks never run, so their waiters would wait forever
+		this.waiters.forEach((settle) => settle(false))
+		this.nodeDataWaiters.forEach((waiters) => waiters.forEach((settle) => settle(undefined)))
+		this.inFlightRequests.forEach((request) => request.settle(true))
+		this.inFlightRequests.clear()
 		this.regets.forEach((reget) => clearTimeout(reget.timer))
 		this.regets.clear()
 		this.state = new WingState(this.model)
-		this.logger?.debug('State cleared')
+		logger.debug('State cleared')
 	}
 
 	/**
@@ -224,5 +280,10 @@ export class StateHandler extends EventEmitter {
 	 */
 	requestUpdate(): void {
 		this.debounceUpdateCompanion()
+	}
+
+	destroy(): void {
+		this.debounceUpdateCompanion.cancel()
+		this.clearState()
 	}
 }

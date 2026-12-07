@@ -1,8 +1,12 @@
+import type { DeskContext } from '../desk-context.js'
+
 const MAX_INTERVALS = 4
 // The longest delay time any FX model accepts; a longer pause means the user started over
 const RESET_GAP_MS = 3000
 // Short enough to read as a beat at any tempo, long enough for a surface to show it
 const FLASH_MS = 120
+// Faster beats would re-check feedbacks every few ms, and no surface could show them anyway
+const MIN_BLINK_PERIOD_MS = 100
 
 /** Range in milliseconds of the TIME parameter, for each FX model that has one */
 export const DELAY_TIME_RANGES: ReadonlyMap<string, { min: number; max: number }> = new Map([
@@ -29,10 +33,7 @@ export class TapTempo {
 	private readonly lastTapBySlot = new Map<number, number>()
 	private readonly beats = new Map<number, Beat>()
 
-	/**
-	 * @param recheck Called with the ids of the feedbacks whose value just changed.
-	 */
-	constructor(private readonly recheck: (feedbackIds: string[]) => void) {}
+	constructor(private readonly desk: Pick<DeskContext, 'recheckById'>) {}
 
 	/**
 	 * Record a tap on an FX slot and move that slot's beat to it.
@@ -51,7 +52,7 @@ export class TapTempo {
 		if (beat) {
 			beat.anchor = now
 			this.schedule(beat, now)
-			this.recheck([...beat.feedbackIds])
+			this.desk.recheckById(...beat.feedbackIds)
 		}
 		return taps.length < 2 ? undefined : (taps[taps.length - 1] - taps[0]) / (taps.length - 1)
 	}
@@ -60,13 +61,18 @@ export class TapTempo {
 	 * Tell whether a feedback on an FX slot is in its flash, and keep the slot's timer running for it.
 	 *
 	 * @param periodMs The slot's delay time; undefined when it has none or it is unknown, which stops the feedback.
-	 * @returns True during the first {@link FLASH_MS} ms of each beat, capped to half the beat.
-	 * Side effect: starts the slot's timer, which calls `recheck` at every switch, or stops it when nothing is left on the slot.
+	 * @returns True during the first {@link FLASH_MS} ms of each beat, capped to half the beat; always true for a beat
+	 * shorter than {@link MIN_BLINK_PERIOD_MS} ms.
+	 * Side effect: starts the slot's timer, which rechecks the slot's feedbacks at every switch, or stops it when nothing is left on the slot.
 	 */
 	isOn(fx: number, feedbackId: string, periodMs: number | undefined, now = Date.now()): boolean {
 		if (periodMs === undefined || periodMs <= 0) {
 			this.release(fx, feedbackId)
 			return false
+		}
+		if (periodMs < MIN_BLINK_PERIOD_MS) {
+			this.release(fx, feedbackId)
+			return true
 		}
 		let beat = this.beats.get(fx)
 		if (!beat) {
@@ -111,7 +117,7 @@ export class TapTempo {
 		beat.timer = setTimeout(() => {
 			const at = Date.now()
 			this.schedule(beat, at)
-			this.recheck([...beat.feedbackIds])
+			this.desk.recheckById(...beat.feedbackIds)
 		}, delay)
 	}
 }

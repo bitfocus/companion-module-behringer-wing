@@ -27,4 +27,44 @@ describe('connection', () => {
 		await host.advance(2500)
 		await expect(probe).resolves.toMatchObject({ address: '/?' })
 	})
+
+	it('reports a socket error in the status without logging it as {}', async () => {
+		await host.until(() => host.status.status === InstanceStatus.Ok)
+
+		host.socket.emit('error', new Error('EHOSTUNREACH'))
+
+		expect(host.status).toEqual({ status: InstanceStatus.ConnectionFailure, message: 'EHOSTUNREACH' })
+		expect(host.logs.map((line) => line.message)).not.toContain('{}')
+	})
+
+	it('sends the definitions once per state update', async () => {
+		await host.until(() => host.status.status === InstanceStatus.Ok)
+		const actions = vi.spyOn(host.instance, 'setActionDefinitions')
+		const feedbacks = vi.spyOn(host.instance, 'setFeedbackDefinitions')
+		const presets = vi.spyOn(host.instance, 'setPresetDefinitions')
+
+		host.instance.stateHandler!.emit('update')
+
+		expect([actions, feedbacks, presets].map((spy) => spy.mock.calls.length)).toEqual([1, 1, 1])
+	})
+})
+
+describe.each(['', 'not-an-ip'])('connection with the host %j', (badHost) => {
+	afterEach(() => {
+		vi.useRealTimers()
+	})
+
+	it('stays at Bad Config and sends nothing, also when an action is pressed', async () => {
+		useIntegrationTimers()
+		const emulator = await startEmulator()
+		const host = await startFakeHost({ consolePort: emulator.port, config: { host: badHost } })
+		await host.placeAction('set-mute', { sel: '/ch/1', mute: 1 }).press()
+		await host.advance(6000)
+
+		expect(host.status).toEqual({ status: InstanceStatus.BadConfig, message: 'No host configured' })
+		expect(emulator.log).toEqual([])
+
+		await host.stop()
+		await emulator.stop()
+	})
 })

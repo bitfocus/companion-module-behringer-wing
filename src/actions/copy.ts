@@ -1,0 +1,108 @@
+import { createModuleLogger } from '@companion-module/base'
+import type { CompanionActionDefinitions, DropdownChoice } from '@companion-module/base'
+import type { ActionSchema } from '../types.js'
+import type { DeskContext } from '../desk-context.js'
+import { GetDropdown } from '../choices/common.js'
+import { getStringWithVariables } from './utils.js'
+import { parseStrip, sectionPath, type StripSection } from '../paths/index.js'
+
+const logger = createModuleLogger('Actions')
+
+export enum CopyActions {
+	CopyStripSettings = 'copy-strip-settings',
+}
+
+const SECTION_LABELS: Record<StripSection, string> = { eq: 'EQ', dyn: 'Dynamics', gate: 'Gate', flt: 'Filter' }
+const sectionChoices = (sections: StripSection[]): DropdownChoice[] =>
+	sections.map((id) => ({ id, label: SECTION_LABELS[id] }))
+
+export type CopyActionSchemas = {
+	[CopyActions.CopyStripSettings]: ActionSchema<{ sections: string[]; src: string; dest: string[] }>
+}
+
+export function createCopyActions(desk: DeskContext): CompanionActionDefinitions<CopyActionSchemas> {
+	const osc = desk.osc
+	const namedChoices = desk.state.namedChoices
+
+	const strips = [
+		...namedChoices.channels,
+		...namedChoices.auxes,
+		...namedChoices.busses,
+		...namedChoices.matrices,
+		...namedChoices.mains,
+	]
+
+	const actions: CompanionActionDefinitions<CopyActionSchemas> = {
+		[CopyActions.CopyStripSettings]: {
+			name: 'Copy Strip Settings',
+			description: 'Copy processing sections of a strip to strips of the same type.',
+			options: [
+				{
+					type: 'multidropdown',
+					label: 'Sections',
+					id: 'sections',
+					choices: sectionChoices(['eq', 'dyn', 'gate', 'flt']),
+					default: ['eq'],
+				},
+				{
+					type: 'static-text',
+					id: 'kind_note',
+					label: '',
+					value: 'Copying between different strip types, such as a channel to a bus, is not supported yet.',
+				},
+				GetDropdown('Copy From', 'src', strips),
+				{ type: 'multidropdown', label: 'Copy To', id: 'dest', choices: strips, default: [] },
+			],
+			callback: async (event) => {
+				const sections = (event.options.sections ?? []).filter((id): id is StripSection =>
+					Object.hasOwn(SECTION_LABELS, id),
+				)
+				const srcSel = getStringWithVariables(event, 'src')
+				const src = parseStrip(srcSel)
+				if (!src) {
+					logger.warn(`Copy Strip Settings skipped: ${srcSel} is not a strip`)
+					return
+				}
+				const lacking = sections.filter((section) => sectionPath(src, section) === undefined)
+				if (lacking.length > 0) {
+					const names = lacking.map((section) => SECTION_LABELS[section]).join(', ')
+					logger.warn(`Copy Strip Settings: ${srcSel} has no ${names}, copying the rest`)
+				}
+
+				const dumps = await Promise.all(
+					sections
+						.filter((section) => !lacking.includes(section))
+						.map(async (section) => ({ section, data: await desk.osc.readNode(sectionPath(src, section)!) })),
+				)
+				const missing = dumps.filter(({ data }) => data === undefined)
+				if (missing.length > 0) {
+					const nodes = missing.map(({ section }) => sectionPath(src, section)).join(', ')
+					logger.warn(`Copy Strip Settings skipped: no answer for ${nodes}`)
+					return
+				}
+
+				for (const destSel of event.options.dest ?? []) {
+					const dest = parseStrip(destSel)
+					if (!dest || (dest.index === src.index && dest.kind === src.kind)) continue
+					if (dest.kind !== src.kind) {
+						logger.warn(`Copy Strip Settings skipped ${destSel}: copying from ${srcSel} needs the same strip type`)
+						continue
+					}
+					for (const { section, data } of dumps) {
+						// The protocol document only shows node Sets without a trailing comma, which a dump has
+						const settings = data!.replace(/,+$/, '')
+						const destNode = sectionPath(dest, section)!
+						osc.set(destNode, settings)
+						// A client's Set reaches the module only through `$` twins, which these leaves lack
+						for (const leaf of settings.split(',').map((entry) => entry.slice(0, entry.indexOf('=')))) {
+							const path = `${destNode}/${leaf}`
+							if (desk.state.get(path) !== undefined) void desk.osc.read(path)
+						}
+					}
+				}
+			},
+		},
+	}
+
+	return actions
+}

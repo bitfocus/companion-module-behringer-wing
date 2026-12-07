@@ -1,10 +1,5 @@
-// eslint-disable-next-line @typescript-eslint/no-namespace
-export namespace IoCommands {
-	export function Node(): string {
-		return `/io`
-	}
-
-	export function MainAltSwitch(): string {
-		return `${Node()}/altsw`
-	}
-}
+export const IO = {
+	altSwitch: '/io/altsw',
+	sourceParam: (group: string, index: number, param: string) => `/io/in/${group}/${index}/${param}`,
+	outputParam: (group: string, index: number, param: string) => `/io/out/${group}/${index}/${param}`,
+} as const

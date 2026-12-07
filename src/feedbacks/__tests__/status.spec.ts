@@ -10,22 +10,22 @@ describe('status feedbacks', () => {
 		fake = createFakeInstance()
 	})
 
-	describe('Main/Alt Input Source', () => {
-		it('treats a desk value of 0 as Main and 1 as Alt', async () => {
+	describe('Global Main/Alt', () => {
+		it('matches the console value, 0 Main and 1 Alt', async () => {
 			const fb = getFeedback(fake, FeedbackId.MainAltSwitch)
 			fake.state.set('/io/altsw', [{ type: 'i', value: 0 }])
-			expect(await fb.run({ sel: '1' })).toBe(true)
-			expect(await fb.run({ sel: '0' })).toBe(false)
-
-			fake.state.set('/io/altsw', [{ type: 'i', value: 1 }])
 			expect(await fb.run({ sel: '0' })).toBe(true)
 			expect(await fb.run({ sel: '1' })).toBe(false)
+
+			fake.state.set('/io/altsw', [{ type: 'i', value: 1 }])
+			expect(await fb.run({ sel: '1' })).toBe(true)
+			expect(await fb.run({ sel: '0' })).toBe(false)
 		})
 
 		it('is false for both choices while unknown', async () => {
 			const fb = getFeedback(fake, FeedbackId.MainAltSwitch)
-			expect(await fb.run({ sel: '1' })).toBe(false)
 			expect(await fb.run({ sel: '0' })).toBe(false)
+			expect(await fb.run({ sel: '1' })).toBe(false)
 		})
 	})
 
@@ -36,7 +36,7 @@ describe('status feedbacks', () => {
 			expect(await fb.run({ aes: 'B', status: 'ERR' })).toBe(true)
 			expect(await fb.run({ aes: 'B', status: 'OK' })).toBe(false)
 			expect(await fb.run({ aes: 'A', status: 'ERR' })).toBe(false)
-			expect(fake.subscriptions.getFeedbacks('/$stat/A/stat')).toEqual([FeedbackId.AesStatus])
+			expect(fake.feedbackPaths.getFeedbacks('/$stat/A/stat')).toEqual([FeedbackId.AesStatus])
 		})
 
 		it('matches the "Not Connected" status', async () => {
@@ -55,7 +55,7 @@ describe('status feedbacks', () => {
 		fake.setDesk(path, active)
 		expect(await fb.run({ state: active })).toBe(true)
 		expect(await fb.run({ state: other })).toBe(false)
-		expect(fake.ensureLoaded).toHaveBeenCalledWith(path)
+		expect(fake.osc.read).toHaveBeenCalledWith(path)
 	})
 
 	describe('WLive', () => {
@@ -78,8 +78,8 @@ describe('status feedbacks', () => {
 			const fb = getFeedback(fake, FeedbackId.WLiveSDState)
 			await fb.run({ card: 1, state: 'READY' })
 			await fb.run({ card: 2, state: 'READY' }, { card: 1, state: 'READY' })
-			expect(fake.subscriptions.getFeedbacks('/cards/wlive/1/$stat/sdstate')).toEqual([])
-			expect(fake.subscriptions.getFeedbacks('/cards/wlive/2/$stat/sdstate')).toEqual([FeedbackId.WLiveSDState])
+			expect(fake.feedbackPaths.getFeedbacks('/cards/wlive/1/$stat/sdstate')).toEqual([])
+			expect(fake.feedbackPaths.getFeedbacks('/cards/wlive/2/$stat/sdstate')).toEqual([FeedbackId.WLiveSDState])
 		})
 	})
 })
