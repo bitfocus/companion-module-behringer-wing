@@ -16,7 +16,7 @@ import { createMessageLog, type LogEntry, type LogMatch, type Problem, type Wait
 import { delayAmountPath, definitionInMode } from './delay.ts'
 import { respondToNode } from './nodes.ts'
 import { applyConsoleValue, applySet, isToggle } from './set-rules.ts'
-import { createNativeTree, definitionDefault, valueDefinition } from './native-tree.ts'
+import { createNativeTree, definitionDefault, SCENES_PATH, sceneNames, valueDefinition } from './native-tree.ts'
 import { loadTree } from './schema-tree.ts'
 import { resolveState, type StartupState } from './state.ts'
 import { createSubscription, SUBSCRIBE_ADDRESSES } from './subscription.ts'
@@ -196,8 +196,10 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 		return { definition, value: nativeOnly.get(path) ?? definitionDefault(definition), shared: false }
 	}
 
-	const nativeArg = (captured: NativeDefinition, definition: Definition, value: Value): osc.MetaArgument =>
-		captured.type === 'fenum' ? { type: 'f', value: Number(value) } : eventArgs(definition, value)[0]
+	const nativeArg = (captured: NativeDefinition, definition: Definition, value: Value): osc.MetaArgument => {
+		if (captured.path === SCENES_PATH) return { type: 's', value: sceneNames(value)[0] ?? '' }
+		return captured.type === 'fenum' ? { type: 'f', value: Number(value) } : eventArgs(definition, value)[0]
+	}
 
 	const pushModelBurst = (path: string, setter: NativeSetter | undefined): void => {
 		for (const slot of nativeTree.modelBurst(path)) {

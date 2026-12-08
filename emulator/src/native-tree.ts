@@ -24,6 +24,13 @@ const INPUT_SET = /^\/(?:ch|aux)\/\d+\/in\/set$/
 // The capture lacks them on inputs that were OFF then; a WING Compact hid them with grp OFF, not with A or USB.
 const HEADAMP = /^(\/(?:ch|aux)\/\d+)\/in\/set\/\$(?:g|vph)$/
 const USER_BUTTON = /^\/\$ctl\/user\/[^/]+\/\d+\/bu$/
+export const SCENES_PATH = '/$ctl/lib/$scenes'
+
+export const sceneNames = (list: Value | undefined): string[] =>
+	String(list ?? '')
+		.split(',')
+		.map((name) => name.trim())
+		.filter((name) => name !== '')
 
 function blockKind(path: string): string {
 	if (USER_BUTTON.test(path)) return 'ctl.user.bu'
@@ -45,7 +52,10 @@ const parentOf = (path: string): string => path.slice(0, path.lastIndexOf('/')) 
 
 let cached: NativeSchema | undefined
 
-/** `valueOf` reads the current value of a block's `mdl`, a button's `mode` or an input's `grp`, given its captured definition. */
+/**
+ * `valueOf` reads the current value of a block's `mdl`, a button's `mode`, an input's `grp` or the scene list, given its
+ * captured definition.
+ */
 export function createNativeTree(
 	valueOf: (path: string, definition: NativeDefinition) => Value | undefined,
 	schema: NativeSchema = (cached ??= loadNativeSchema()),
@@ -153,17 +163,24 @@ export function createNativeTree(
 		})
 	}
 
+	const captured = (path: string): NativeDefinition | undefined => {
+		const definition = byPath.get(path)
+		if (path !== SCENES_PATH || !definition) return definition
+		const items = sceneNames(valueOf(path, definition)).map((item) => ({ item, longitem: 'SNAP' }))
+		return { ...definition, items }
+	}
+
 	const children = (path: string): NativeDefinition[] | undefined =>
 		currentSlots(path) ??
 		childPaths
 			.get(path)
 			?.filter((child) => !hidden(child))
-			.map((child) => byPath.get(child)!)
+			.map((child) => captured(child)!)
 
 	const lookup = (path: string): NativeDefinition | undefined => {
 		if (hidden(path)) return undefined
 		const slots = currentSlots(parentOf(path))
-		return slots ? slots.find((slot) => slot.path === path) : byPath.get(path)
+		return slots ? slots.find((slot) => slot.path === path) : captured(path)
 	}
 
 	const modelBurst = (mdlPath: string): NativeDefinition[] => {
