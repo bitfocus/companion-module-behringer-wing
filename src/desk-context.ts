@@ -29,7 +29,7 @@ export interface DeskOsc {
 	/** Over OSC followed by a get, so the state learns the value the console took. */
 	set(path: string, value: number | string, opts?: { float?: boolean }): void
 	/**
-	 * In native mode answers from the Console Mirror at once.
+	 * In native mode answers from the Console Mirror once the replies to the requests already sent are in.
 	 * @returns false when the console did not answer in time or the state was cleared meanwhile; never rejects
 	 */
 	read(path: string): Promise<boolean>
@@ -61,6 +61,7 @@ export function createDeskOsc(source: ConnectionSource): DeskOsc {
 		set: (path, value, opts) => source.session?.set(path, value, opts),
 		read: async (path) => {
 			if (!native()) return (await source.stateHandler?.read(path)) ?? false
+			await source.session?.whenAnswered()
 			return source.session?.mirrored(path) !== undefined
 		},
 		readNode: async (path) => (native() ? undefined : source.stateHandler?.readNode(path)),
