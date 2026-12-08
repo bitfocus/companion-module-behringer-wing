@@ -6,8 +6,10 @@ import type { SessionPort } from '../handlers/console-session.js'
 import type { MeterLink } from '../handlers/meter-handler.js'
 import { ConsoleMirror } from './console-mirror.js'
 import { toNativeValue, toOscArg } from './convert.js'
+import { hex } from './node-definition.js'
 import { NodeMap, walkNodeMap } from './node-map.js'
 import {
+	ROOT_ID,
 	createEngineReader,
 	encodeDefinitionRequest,
 	encodeNameRead,
@@ -18,6 +20,7 @@ import {
 	type EngineMessage,
 	type EngineReader,
 	type NodeDefinition,
+	type NodeType,
 } from './protocol.js'
 import { PROBE_PATH, TRIAL_PATHS } from './trial-paths.js'
 
@@ -52,6 +55,26 @@ interface Pending {
 	sets?: (() => void)[]
 }
 
+const ARG_TYPE: Record<NodeType, MetaArgument['type'] | undefined> = {
+	node: undefined,
+	linf: 'f',
+	logf: 'f',
+	fdr: 'f',
+	fenum: 'f',
+	int: 'i',
+	enum: 's',
+	string: 's',
+}
+
+const MODEL_SELECTOR = /\/(?:mdl|bu\/mode)$/
+const INPUT_GROUP = /^(.*\/in)\/conn\/grp$/
+
+function nodeFollowing(path: string): string | undefined {
+	if (MODEL_SELECTOR.test(path)) return path.slice(0, path.lastIndexOf('/'))
+	const input = INPUT_GROUP.exec(path)
+	return input ? `${input[1]}/set` : undefined
+}
+
 /**
  * Speaks the native protocol behind the OSC port interface. On every connect it builds the Node Map, or takes it from
  * the in-memory cache when the console reports the same firmware and serial as one seen before, fills a new
@@ -78,6 +101,9 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 	private lost = false
 	private readonly warned = new Set<string>()
 	private connected = false
+	private refreshing = new Map<number, number>()
+	private walking = false
+	private settled = new Set<number>()
 
 	constructor(
 		private readonly host: string,
@@ -159,6 +185,9 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 		this.consoleMirror = undefined
 		this.filled = false
 		this.pending = []
+		this.refreshing = new Map()
+		this.walking = false
+		this.settled = new Set()
 		const socket = net.createConnection({ host: this.host, port: this.port })
 		this.socket = socket
 		socket.setNoDelay(true)
@@ -285,9 +314,11 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 
 	private update(id: number, value: MetaArgument): void {
 		if (!this.consoleMirror) return
+		const previous = this.consoleMirror.valueOf(id)
 		const path = this.consoleMirror.apply(id, value)
 		if (path === undefined) this.strays++
 		if (!this.filled) return
+		this.checkTree(id, path, value, previous)
 		const address = path === PROBE_PATH ? PROBE_ADDRESS : path
 		const definition = path === undefined ? undefined : this.nodeMap?.definition(path)
 		if (definition && address && (address === PROBE_ADDRESS || isNativePath(address))) {
@@ -299,6 +330,63 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 		if (this.warned.has(path)) return
 		this.warned.add(path)
 		logger.warn(message)
+	}
+
+	private checkTree(
+		id: number,
+		path: string | undefined,
+		value: MetaArgument,
+		previous: MetaArgument | undefined,
+	): void {
+		const map = this.nodeMap
+		if (!map) return
+		// A slot burst follows a model change before the new definitions are in.
+		const settling = this.walking || this.refreshing.size > 0
+		if (path === undefined) {
+			if (settling || this.settled.has(id)) return
+			this.settled.add(id)
+			void this.walk(`unknown id ${hex(id)}`)
+			return
+		}
+		const definition = map.definitionOf(id)
+		if (definition && ARG_TYPE[definition.type] !== value.type) {
+			if (settling || this.settled.has(id)) return
+			this.settled.add(id)
+			this.refresh(definition.parent, `${path} came as '${value.type}', defined as ${definition.type}`)
+			return
+		}
+		if (previous?.value === value.value) return
+		const target = nodeFollowing(path)
+		const targetId = target === undefined ? undefined : map.idOf(target)
+		if (targetId !== undefined) this.refresh(targetId, `${path} changed`)
+	}
+
+	private refresh(node: number, reason: string): void {
+		logger.info(`Re-reading ${this.nodeMap?.pathOf(node) ?? '/'}: ${reason}`)
+		this.refreshing.set(node, (this.refreshing.get(node) ?? 0) + 1)
+		this.request(encodeDefinitionRequest(node), {
+			definitions: [],
+			done: (definitions) => this.consoleMirror?.forget(this.nodeMap?.replaceChildren(node, definitions) ?? []),
+		})
+		this.request(node === ROOT_ID ? encodeRootRead() : encodeNodeRead(node), {
+			done: () => {
+				const left = (this.refreshing.get(node) ?? 1) - 1
+				if (left > 0) this.refreshing.set(node, left)
+				else this.refreshing.delete(node)
+			},
+		})
+	}
+
+	private async walk(reason: string): Promise<void> {
+		const socket = this.socket
+		logger.info(`Re-reading the whole tree: ${reason}`)
+		this.walking = true
+		const map = await walkNodeMap(async (id) => this.define(id))
+		if (this.socket !== socket) return
+		for (const [key, cached] of cachedMaps) if (cached === this.nodeMap) cachedMaps.set(key, map)
+		this.nodeMap = map
+		this.consoleMirror?.remap(map)
+		this.request(encodeRootRead(), { done: () => (this.walking = false) })
 	}
 
 	private drop(): void {
