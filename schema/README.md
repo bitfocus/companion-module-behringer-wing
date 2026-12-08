@@ -2,16 +2,21 @@
 
 The WING parameter tree as data: every path with its type, range, steps, enum items and read-only flag. No values. The Emulator reads it, and the module schema will read it later. Nothing in `src/` imports it, and it is not part of the module build or the Companion package.
 
-| File                     | Kept by                                      |
-| ------------------------ | -------------------------------------------- |
-| `wing-definitions.jsonl` | `generate.ts`. Don't edit by hand.           |
-| `overlay.json`           | Hand. Corrections to the dump.               |
-| `definitions.ts`         | `loadSchema()`, which reads both files.      |
-| `generate.ts`            | Writes `wing-definitions.jsonl` from libwing |
+| File                      | Kept by                                         |
+| ------------------------- | ----------------------------------------------- |
+| `wing-definitions.jsonl`  | `generate.ts`. Don't edit by hand.              |
+| `overlay.json`            | Hand. Corrections to the dump.                  |
+| `definitions.ts`          | `loadSchema()`, which reads both files.         |
+| `generate.ts`             | Writes `wing-definitions.jsonl` from libwing    |
+| `wing-native-3.1.1.jsonl` | `generate-native.ts`. Don't edit by hand.       |
+| `native-definitions.ts`   | `loadNativeSchema()`, which reads it            |
+| `generate-native.ts`      | Writes `wing-native-3.1.1.jsonl` from a capture |
 
 ## Attribution
 
 `wing-definitions.jsonl` is derived from the parameter map (`propmap.jsonl` and `src/propmap.rs`) in [libwing](https://github.com/dannyfiresnake/libwing) 1.0.6 by dannyfiresnake. The crate ships the Apache License 2.0 as its `LICENSE` file, while its `Cargo.toml` declares MIT.
+
+`wing-native-3.1.1.jsonl` comes from a native protocol capture of a WING Compact. Its decoding of definition records follows libwing's `src/node.rs` (Apache License 2.0) and "WING Remote Protocols" V3.0.5-1 by Patrick-Gilles Maillot, pp. 84–85.
 
 ## Regenerating `wing-definitions.jsonl`
 
@@ -57,6 +62,43 @@ With the same crate, the output is byte-for-byte the committed file.
 | `readOnly`  | any leaf                   | `true` when the console rejects sets. Left out otherwise.                  |
 
 `fader` has no range in the dump. That is how the console defines it. Floats are written as the shortest decimal that gives the same single-precision value (`2000.0001`, not `2000.0001220703126`).
+
+## `wing-native-3.1.1.jsonl`
+
+The parameter tree as a WING Compact on FW 3.1.1 sent it over the native protocol: every definition of a `dd` walk from the root, and the slots of every model of each block that has one. The Emulator's native tree is built from it. It holds no values.
+
+```
+{"format":1,"console":"wing-compact","firmware":"3.1.1-0-g054c7f4b:release","captured":"2026-12-08"}
+{"id":"3d84f32a","parent":"504d6d75","index":0,"name":"on","path":"/ch/40/eq/on","type":"int","longname":"EQ","min":0,"max":1}
+...
+{"block":"/ch/40/dyn","model":"COMP","slots":[{"id":"e047dfbb","parent":"b833200f","index":0,"name":"on",...},...]}
+```
+
+The header line, then one definition per line in walk order (each node before its children), then one line per block and model. A model line lists every child of the block while that model was loaded, as the console listed them. `parseNativeSchema()` in `native-definitions.ts` reads it.
+
+| Field               | Types           | Meaning                                                               |
+| ------------------- | --------------- | --------------------------------------------------------------------- |
+| `id` `parent`       | all             | Node ids as 8 hex digits; `parent` is `00000000` under the root       |
+| `index`             | all             | 1 and up for unnamed children (`/ch/1`) and model slots, 0 otherwise  |
+| `name` `path`       | all             | `path` uses the index where the name is empty                         |
+| `type`              | all             | `node`, `linf`, `logf`, `fdr`, `int`, `enum`, `fenum`, `string`       |
+| `longname`          | all             | Left out when empty                                                   |
+| `unit`              | any leaf        | `dB`, `%`, `ms`, `Hz`, `m`, `s`, `oct`; left out for none             |
+| `min` `max` `steps` | `linf`, `logf`  | float32 values widened to double, as sent                             |
+| `min` `max`         | `int`           | Inclusive range                                                       |
+| `items`             | `enum`, `fenum` | `{item, longitem}`; `item` is a name for `enum`, a number for `fenum` |
+| `maxLength`         | `string`        | Maximum length                                                        |
+| `readOnly`          | any             | `true` when set; left out otherwise                                   |
+
+The capture's own README (`.scratch/native-probe/capture-3.1.1/README.md`, kept local) lists its gaps: bus, main and matrix dynamics models were not sampled, and the Emulator gives them channel 40's slots; `/ch/N/in/set/$g` and `$vph` are missing for the channels whose input group was OFF; read-only flags of send pans and the bus delay unit follow the captured show.
+
+### Regenerating it
+
+```sh
+node schema/generate-native.ts <capture folder>
+```
+
+The folder holds the capture's `definitions.jsonl` and `models.jsonl`; the generator reads nothing else, so the show's values (`values.jsonl`) never reach it. It re-encodes every record and fails if the fields do not give the bytes the console sent. It replaces the two show-dependent definitions: the scene names in the items of `/$ctl/lib/$scenes` (left empty) and the scene count in the max of `/$ctl/lib/$actidx` (set to 0). With the same capture, the output is byte-for-byte the committed file.
 
 ## `overlay.json` format
 
