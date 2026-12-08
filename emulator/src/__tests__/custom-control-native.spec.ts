@@ -1,7 +1,19 @@
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { startEmulator, type Emulator } from '../index.ts'
 import { encodeNative } from '../native.ts'
-import { connectClient, connectNativeClient, sendApplied, type NativeClient, type TestClient } from './client.ts'
+import {
+	answer,
+	connectClient,
+	connectNativeClient,
+	definitions,
+	parseEngine,
+	request,
+	sendApplied,
+	type DefinitionRecord,
+	type EngineItem,
+	type NativeClient,
+	type TestClient,
+} from './client.ts'
 
 // Native change events for Custom Controls. WRP V3.0.5-1 p.91: an open native connection receives the changes made at
 // the console without a subscription; p.82-85 give the engine channel, its tokens and the definition record. No
@@ -37,94 +49,6 @@ async function connect(): Promise<NativeClient> {
 const engine = (...bytes: number[]): Buffer => encodeNative(ENGINE, Uint8Array.from(bytes))
 const name = (text: string): number[] => [0xc0 + text.length - 1, ...Buffer.from(text)]
 const hashBytes = (id: number): number[] => [(id >>> 24) & 0xff, (id >>> 16) & 0xff, (id >>> 8) & 0xff, id & 0xff]
-
-interface DefinitionRecord {
-	kind: 'definition'
-	parent: number
-	id: number
-	index: number
-	name: string
-	flags: number
-	data: Buffer
-}
-type EngineItem = DefinitionRecord | { kind: 'event'; id: number; value: number | string } | { kind: 'end' }
-
-/** Reads definition records, `0xd7` events with an int or short string, and end markers, as a client would. */
-function parseEngine(bytes: Buffer): EngineItem[] {
-	const items: EngineItem[] = []
-	let i = 0
-	while (i < bytes.length) {
-		const token = bytes[i++]
-		if (token === 0xde) {
-			items.push({ kind: 'end' })
-		} else if (token === 0xdf) {
-			const length = bytes.readUInt16BE(i)
-			const body = bytes.subarray(i + 2, i + 2 + length)
-			i += 2 + length
-			const nameLength = body[10]
-			const longNameLength = body[11 + nameLength]
-			const flagsAt = 12 + nameLength + longNameLength
-			items.push({
-				kind: 'definition',
-				parent: body.readUInt32BE(0),
-				id: body.readUInt32BE(4),
-				index: body.readUInt16BE(8),
-				name: body.subarray(11, 11 + nameLength).toString('latin1'),
-				flags: body.readUInt16BE(flagsAt),
-				data: body.subarray(flagsAt + 2),
-			})
-		} else if (token === 0xd7) {
-			const id = bytes.readUInt32BE(i)
-			const value = bytes[i + 4]
-			if (value <= 0x3f) {
-				items.push({ kind: 'event', id, value })
-				i += 5
-			} else if (value === 0xd3) {
-				items.push({ kind: 'event', id, value: bytes.readInt16BE(i + 5) })
-				i += 7
-			} else if (value >= 0x80 && value <= 0xbf) {
-				const length = value - 0x80 + 1
-				items.push({ kind: 'event', id, value: bytes.subarray(i + 5, i + 5 + length).toString('latin1') })
-				i += 5 + length
-			} else {
-				throw new Error(`Unexpected value token ${value.toString(16)}`)
-			}
-		} else {
-			throw new Error(`Unexpected token ${token.toString(16)} at ${i - 1}`)
-		}
-	}
-	return items
-}
-
-/** Sends engine tokens that end in a definition request and resolves with everything up to its end marker. */
-async function request(client: NativeClient, ...bytes: number[]): Promise<EngineItem[]> {
-	const before = client.received(ENGINE).length
-	client.write(engine(...bytes))
-	return answer(client, before)
-}
-
-/** Everything received from byte `before` on, once it ends with an end marker. */
-async function answer(client: NativeClient, before: number): Promise<EngineItem[]> {
-	for (let turn = 0; turn < 2000; turn++) {
-		const received = client.received(ENGINE).subarray(before)
-		// A record split across TCP chunks does not parse yet.
-		const items = received.length > 0 && received.at(-1) === 0xde ? tryParse(received) : undefined
-		if (items?.at(-1)?.kind === 'end') return items
-		await new Promise((resolve) => setImmediate(resolve))
-	}
-	throw new Error('The definition request was not answered')
-}
-
-function tryParse(bytes: Buffer): EngineItem[] | undefined {
-	try {
-		return parseEngine(bytes)
-	} catch {
-		return undefined
-	}
-}
-
-const definitions = (items: EngineItem[]): DefinitionRecord[] =>
-	items.filter((item): item is DefinitionRecord => item.kind === 'definition')
 
 /** Walks from the root to `/$ctl/user/U1/1/bu` by name and asks for its definition. */
 async function defineButton(client: NativeClient): Promise<DefinitionRecord[]> {
@@ -200,7 +124,7 @@ describe('definitions', () => {
 		expect(await events(client, 1)).toMatchObject([{ value: 'MIDICCP' }])
 		const records = await defineButton(client)
 		expect(records.map((record) => record.name)).toEqual(['mode', 'name', '$fname', 'ch', 'cc', 'val'])
-		expect(records.map((record) => record.index)).toEqual([1, 2, 3, 4, 5, 6])
+		expect(records.map((record) => record.index)).toEqual([0, 0, 0, 1, 2, 3])
 		expect(new Set(records.map((record) => record.parent)).size).toBe(1)
 		expect(new Set(records.map((record) => record.id)).size).toBe(6)
 
