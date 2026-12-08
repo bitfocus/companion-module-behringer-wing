@@ -20,8 +20,13 @@ const TOKEN = {
 	root: 0xda,
 	up: 0xdb,
 	data: 0xdc,
+	define: 0xdd,
+	end: 0xde,
 	definition: 0xdf,
 } as const
+
+/** Stands for the root in a definition request; the console gives the root's children this parent id. */
+export const ROOT_ID = 0
 
 /** Escapes data bytes: the console reads a lone 0xdf as the start of a channel switch. */
 export function escape(bytes: readonly number[]): number[] {
@@ -81,17 +86,91 @@ export function encodeNodeRead(id: number): Buffer {
 	return engineFrame([...hashToken(id), TOKEN.data])
 }
 
-export interface NodeValue {
-	id: number
-	value: MetaArgument
+/** The console answers with the definitions of the node's direct children and an end token. */
+export function encodeDefinitionRequest(id: number): Buffer {
+	return engineFrame(id === ROOT_ID ? [TOKEN.root, TOKEN.define] : [...hashToken(id), TOKEN.define])
 }
+
+export type NodeType = 'node' | 'linf' | 'logf' | 'fdr' | 'int' | 'enum' | 'fenum' | 'string'
+
+const NODE_TYPES: readonly NodeType[] = ['node', 'linf', 'logf', 'fdr', 'int', 'enum', 'fenum', 'string']
+const UNITS = ['', 'dB', '%', 'ms', 'Hz', 'm', 's', 'oct']
+const READ_ONLY_FLAG = 1 << 9
+
+export interface NodeDefinition {
+	parent: number
+	id: number
+	/** 0 for a named child; a numbered child such as `/ch/1` has an empty name and its number here. */
+	index: number
+	name: string
+	longname: string
+	type: NodeType
+	unit?: string
+	readOnly: boolean
+	min?: number
+	max?: number
+	steps?: number
+	maxLength?: number
+	/** A float enum's items are numbers. */
+	items?: { item: string | number; longitem: string }[]
+}
+
+/** @returns undefined for a record shorter than its type's fields */
+export function decodeDefinition(raw: Buffer): NodeDefinition | undefined {
+	let at = 0
+	const int32 = (): number => ((at += 4), raw.readInt32BE(at - 4))
+	const float = (): number => ((at += 4), raw.readFloatBE(at - 4))
+	const word = (): number => ((at += 2), raw.readUInt16BE(at - 2))
+	const text = (): string => {
+		const length = raw.readUInt8(at)
+		if (at + 1 + length > raw.length) throw new RangeError('string past the end of the record')
+		at += 1 + length
+		return raw.toString('latin1', at - length, at)
+	}
+	try {
+		const head = { parent: int32(), id: int32(), index: word(), name: text(), longname: text() }
+		const flags = word()
+		const type = NODE_TYPES[(flags >> 4) & 0xf] ?? 'node'
+		const definition: NodeDefinition = { ...head, type, readOnly: (flags & READ_ONLY_FLAG) !== 0 }
+		const unit = UNITS[flags & 0xf]
+		if (unit) definition.unit = unit
+		switch (type) {
+			case 'linf':
+			case 'logf':
+				Object.assign(definition, { min: float(), max: float(), steps: int32() })
+				break
+			case 'int':
+				Object.assign(definition, { min: int32(), max: int32() })
+				break
+			case 'string':
+				definition.maxLength = word()
+				break
+			case 'enum':
+			case 'fenum':
+				definition.items = Array.from({ length: word() }, () => ({
+					item: type === 'enum' ? text() : float(),
+					longitem: text(),
+				}))
+				break
+		}
+		return definition
+	} catch {
+		return undefined
+	}
+}
+
+export type EngineMessage =
+	| { kind: 'value'; id: number; value: MetaArgument }
+	| { kind: 'definition'; definition: NodeDefinition }
+	/** Closes the reply to one read or definition request. */
+	| { kind: 'end' }
 
 export interface EngineReader {
 	/** A token or escape split across chunks completes on a later push. */
-	push(chunk: Uint8Array): NodeValue[]
+	push(chunk: Uint8Array): EngineMessage[]
 }
 
-/** Reads the values on the engine channel and the node each belongs to; other channels and tokens are skipped. */
+/** Skips other channels and the tokens that carry no value, definition or end. */
 export function createEngineReader(): EngineReader {
 	let escaped = false
 	let channel = -1
@@ -138,19 +217,32 @@ export function createEngineReader(): EngineReader {
 			case TOKEN.root:
 			case TOKEN.up:
 				return navigate(1)
+			case TOKEN.end:
+				found.push({ kind: 'end' })
+				return 1
 			case TOKEN.definition: {
 				if (!has(3)) return 0
-				const n = Buffer.from(bytes.slice(1, 3)).readUInt16BE(0)
-				return has(3 + n) ? 3 + n : 0
+				let start = 3
+				let n = buf(2).readUInt16BE(0)
+				// WRP: a length word of 0 announces a 32-bit length
+				if (n === 0) {
+					if (!has(7)) return 0
+					n = buf(6).readUInt32BE(2)
+					start = 7
+				}
+				if (!has(start + n)) return 0
+				const definition = decodeDefinition(Buffer.from(bytes.slice(start, start + n)))
+				if (definition) found.push({ kind: 'definition', definition })
+				return start + n
 			}
 			default:
 				return 1
 		}
 	}
 
-	let found: NodeValue[] = []
+	let found: EngineMessage[] = []
 	const value = (arg: MetaArgument, length: number): number => {
-		if (node !== undefined) found.push({ id: node, value: arg })
+		if (node !== undefined) found.push({ kind: 'value', id: node, value: arg })
 		return length
 	}
 	const navigate = (length: number): number => {

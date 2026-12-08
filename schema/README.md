@@ -8,13 +8,10 @@ The WING parameter tree as data: every path with its type, range, steps, enum it
 | `overlay.json`           | Hand. Corrections to the dump.               |
 | `definitions.ts`         | `loadSchema()`, which reads both files.      |
 | `generate.ts`            | Writes `wing-definitions.jsonl` from libwing |
-| `native-node-ids.ts`     | Writes `src/native/node-ids.ts` from libwing |
 
 ## Attribution
 
 `wing-definitions.jsonl` is derived from the parameter map (`propmap.jsonl` and `src/propmap.rs`) in [libwing](https://github.com/dannyfiresnake/libwing) 1.0.6 by dannyfiresnake. The crate ships the Apache License 2.0 as its `LICENSE` file, while its `Cargo.toml` declares MIT.
-
-`src/native/node-ids.ts`, the node ids of the native protocol trial, comes from the same `propmap.jsonl`. Write it with `node schema/native-node-ids.ts libwing-1.0.6/propmap.jsonl`, using the crate from step 1 below.
 
 ## Regenerating `wing-definitions.jsonl`
 
