@@ -148,13 +148,15 @@ describe('the overlay', () => {
 		)
 	})
 
-	it('lets every channel and aux send pan link take 2 and widens no other dump path', () => {
+	it('lets every channel and aux send pan link take 2 and widens no other dump path but the active scene', () => {
 		const dump = parseDefinitions(readFileSync(DEFINITIONS_PATH, 'utf8')).definitions
 		const { definitions } = loadSchema()
 		const widened = dump.filter((d) => definitions.get(d.path)?.max !== d.max).map((d) => d.path)
 
-		expect(widened).toHaveLength((40 + 8) * (16 + 8))
-		expect(widened.every((path) => /^\/(ch|aux)\/\d+\/send\/(MX)?\d+\/plink$/.test(path))).toBe(true)
+		expect(widened).toHaveLength((40 + 8) * (16 + 8) + 1)
+		expect(widened.filter((path) => !/^\/(ch|aux)\/\d+\/send\/(MX)?\d+\/plink$/.test(path))).toEqual([
+			'/$ctl/lib/$actidx',
+		])
 		expect(definitions.get('/aux/8/send/MX8/plink')).toEqual({
 			path: '/aux/8/send/MX8/plink',
 			type: 'integer',

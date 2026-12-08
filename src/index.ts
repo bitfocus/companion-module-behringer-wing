@@ -171,6 +171,11 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 					this.meterHandler?.retryNow()
 					this.subscribeActions()
 					this.stateHandler?.requestUpdate()
+					const state = this.stateHandler?.state
+					const port = this.session?.port
+					if (state?.mirrored && port instanceof NativePort) {
+						this.variableHandler?.loadAll((path) => state.get(path)?.[0], port.remoteAddress ?? this.config.host ?? '')
+					}
 				},
 			},
 			osc: this.desk.osc,
