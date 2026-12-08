@@ -89,6 +89,11 @@ export function encodeNodeRead(id: number): Buffer {
 	return engineFrame([...hashToken(id), TOKEN.data])
 }
 
+/** The console answers with every leaf of the tree as hash and value, then one end token. */
+export function encodeRootRead(): Buffer {
+	return engineFrame([TOKEN.root, TOKEN.data])
+}
+
 /** The console answers with the definitions of the node's direct children and an end token. */
 export function encodeDefinitionRequest(id: number): Buffer {
 	return engineFrame(id === ROOT_ID ? [TOKEN.root, TOKEN.define] : [...hashToken(id), TOKEN.define])
@@ -156,10 +161,13 @@ export function createEngineReader(): EngineReader {
 	let pending: number[] = []
 	let node: number | undefined
 
-	const take = (bytes: number[]): number => {
-		const b = bytes[0]
+	let at = 0
+	const take = (all: number[]): number => {
+		const bytes = { length: all.length - at, get: (i: number): number => all[at + i] }
+		const b = bytes.get(0)
 		const has = (n: number): boolean => bytes.length >= n
-		const buf = (n: number): Buffer => Buffer.from(bytes.slice(1, 1 + n))
+		const slice = (from: number, to: number): number[] => all.slice(at + from, at + to)
+		const buf = (n: number): Buffer => Buffer.from(slice(1, 1 + n))
 		if (b <= 0x3f) return value({ type: 'i', value: b }, 1)
 		if (b <= 0x7f) return navigate(1)
 		if (b <= 0xbf) {
@@ -172,10 +180,8 @@ export function createEngineReader(): EngineReader {
 				return value({ type: 's', value: '' }, 1)
 			case TOKEN.longString: {
 				if (!has(2)) return 0
-				const n = bytes[1] + 1
-				return has(2 + n)
-					? value({ type: 's', value: Buffer.from(bytes.slice(2, 2 + n)).toString('latin1') }, 2 + n)
-					: 0
+				const n = bytes.get(1) + 1
+				return has(2 + n) ? value({ type: 's', value: Buffer.from(slice(2, 2 + n)).toString('latin1') }, 2 + n) : 0
 			}
 			case TOKEN.wordIndex:
 				return has(3) ? navigate(3) : 0
@@ -210,7 +216,7 @@ export function createEngineReader(): EngineReader {
 					start = 7
 				}
 				if (!has(start + n)) return 0
-				const definition = decodeDefinition(Buffer.from(bytes.slice(start, start + n)))
+				const definition = decodeDefinition(Buffer.from(slice(start, start + n)))
 				if (definition) found.push({ kind: 'definition', definition })
 				return start + n
 			}
@@ -231,7 +237,9 @@ export function createEngineReader(): EngineReader {
 
 	const parse = (): void => {
 		let length: number
-		while (pending.length > 0 && (length = take(pending)) > 0) pending = pending.slice(length)
+		at = 0
+		while (at < pending.length && (length = take(pending)) > 0) at += length
+		pending = pending.slice(at)
 	}
 
 	return {

@@ -154,14 +154,30 @@ export interface EngineSession {
 /** One connection's place in the tree, which navigation tokens move and a definition request describes. */
 export function createEngineSession(tree: NativeTree, values: EngineValues): EngineSession {
 	let current = '/'
+	// Set after an unknown id: the console answers the next read with a bare end token.
+	let lost = false
 	const join = (parent: string, name: string): string => (parent === '/' ? `/${name}` : `${parent}/${name}`)
 	const exists = (path: string): boolean => path === '/' || tree.lookup(path) !== undefined
 	const select = (path: string | undefined, label: string): { note?: EngineNote } => {
 		if (path !== undefined && exists(path)) {
 			current = path
+			lost = false
 			return {}
 		}
+		lost = true
 		return { note: { address: 'native:select', args: [{ type: 's', value: label }], problem: 'unknown' } }
+	}
+	/** The console sends a set's side effect on the `$` twin to the setter too, though not the set node itself. */
+	const twinEvent = (path: string): Buffer[] => {
+		const slash = path.lastIndexOf('/')
+		if (path[slash + 1] === '$') return []
+		const twin = `${path.slice(0, slash)}/$${path.slice(slash + 1)}`
+		const value = tree.lookup(twin) && values.read(twin)
+		return value ? [changeEvent(tree.idOf(twin), value)] : []
+	}
+	const leavesBelow = (path: string): string[] => {
+		const children = tree.children(path)
+		return children === undefined ? [path] : children.flatMap((child) => leavesBelow(child.path))
 	}
 
 	return {
@@ -169,6 +185,7 @@ export function createEngineSession(tree: NativeTree, values: EngineValues): Eng
 			switch (token.kind) {
 				case 'root':
 					current = '/'
+					lost = false
 					return {}
 				case 'up':
 					current = current.lastIndexOf('/') > 0 ? current.slice(0, current.lastIndexOf('/')) : '/'
@@ -197,17 +214,24 @@ export function createEngineSession(tree: NativeTree, values: EngineValues): Eng
 					}
 				}
 				case 'read': {
-					const value = values.read(current)
-					if (!value) return ignoredToken(token.byte)
+					const end = Buffer.of(TOKEN.end)
+					if (lost) return { reply: end, note: { address: 'native:read', args: [{ type: 's', value: '' }] } }
+					const events = leavesBelow(current).flatMap((path) => {
+						const value = values.read(path)
+						return value ? [changeEvent(tree.idOf(path), value)] : []
+					})
+					const value = tree.children(current) === undefined ? values.read(current) : undefined
 					return {
-						reply: Buffer.concat([changeEvent(tree.idOf(current), value), Buffer.of(TOKEN.end)]),
-						note: { address: 'native:read', args: [{ type: 's', value: current }, value] },
+						reply: Buffer.concat([...events, end]),
+						note: { address: 'native:read', args: [{ type: 's', value: current }, ...(value ? [value] : [])] },
 					}
 				}
 				case 'value': {
 					if (!values.read(current)) return ignoredToken(token.byte)
 					const problem = values.set(current, token.value)
+					const echo = problem ? [] : twinEvent(current)
 					return {
+						...(echo.length > 0 && { reply: Buffer.concat(echo) }),
 						note: {
 							address: 'native:set',
 							args: [{ type: 's', value: current }, token.value],
@@ -222,7 +246,9 @@ export function createEngineSession(tree: NativeTree, values: EngineValues): Eng
 					const problem = values.set(current, toggled)
 					return {
 						// A WING Compact sent a click's change back to the setter too, unlike a plain set's.
-						...(!problem && { reply: changeEvent(tree.idOf(current), toggled) }),
+						...(!problem && {
+							reply: Buffer.concat([changeEvent(tree.idOf(current), toggled), ...twinEvent(current)]),
+						}),
 						note: {
 							address: 'native:set',
 							args: [{ type: 's', value: current }, toggled],
