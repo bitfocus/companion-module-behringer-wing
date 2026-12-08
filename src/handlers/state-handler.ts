@@ -21,6 +21,16 @@ const PLAIN_TWIN: Partial<Record<StripParam, StripParam>> = { effectiveFader: 'f
  */
 export const STATE_REGET_INTERVAL = 500
 
+const RE_CTL_LIB = /\/\$ctl\/lib/
+const RE_SCENES = /\$scenes\s+list\s+\[([^\]]+)\]/
+
+/** @returns undefined for a message that is no `?` reply of the library */
+export function sceneListOf(msg: OscMessage): string[] | undefined {
+	if (!RE_CTL_LIB.test(msg.address)) return undefined
+	const scenes = String((msg.args as osc.MetaArgument[] | undefined)?.[0]?.value ?? '').match(RE_SCENES)
+	return scenes?.[1].split(',').map((s) => s.trim())
+}
+
 interface InFlightRequest {
 	settle: (answered: boolean) => void
 	answered: Promise<boolean>
@@ -46,9 +56,6 @@ export class StateHandler extends EventEmitter {
 	})
 
 	private readonly debounceUpdateCompanion: DebouncedFunction<[], void>
-
-	private readonly reCtlLib = /\/\$ctl\/lib/
-	private readonly reScenes = /\$scenes\s+list\s+\[([^\]]+)\]/
 
 	/**
 	 * Create a new StateHandler.
@@ -92,31 +99,24 @@ export class StateHandler extends EventEmitter {
 	 * @returns true if a structural change occurred that requires updating Companion, false otherwise
 	 */
 	private updateLists(msg: osc.OscMessage): boolean {
-		const args = msg.args as osc.MetaArgument[]
+		const sceneList = sceneListOf(msg)
+		if (!sceneList) return false
+		const newScenes = sceneList.map((s) => ({ id: s, label: s }))
+		const newSceneNameToIdMap = new Map(sceneList.map((s, i) => [s, i + 1]))
 
-		if (this.reCtlLib.test(msg.address)) {
-			const content = String(args[0]?.value ?? '')
-			const scenes = content.match(this.reScenes)
-			if (scenes) {
-				const sceneList = scenes[1].split(',').map((s) => s.trim())
-				const newScenes = sceneList.map((s) => ({ id: s, label: s }))
-				const newSceneNameToIdMap = new Map(sceneList.map((s, i) => [s, i + 1]))
-
-				const mapsEqual = (a: Map<string, number>, b: Map<string, number>): boolean => {
-					if (a.size !== b.size) return false
-					for (const [k, v] of a.entries()) {
-						if (b.get(k) !== v) return false
-					}
-					return true
-				}
-
-				if (!mapsEqual(this.state!.sceneNameToIdMap, newSceneNameToIdMap)) {
-					logger.info('Updating scene map')
-					this.state!.namedChoices.scenes = newScenes
-					this.state!.sceneNameToIdMap = newSceneNameToIdMap
-					return true
-				}
+		const mapsEqual = (a: Map<string, number>, b: Map<string, number>): boolean => {
+			if (a.size !== b.size) return false
+			for (const [k, v] of a.entries()) {
+				if (b.get(k) !== v) return false
 			}
+			return true
+		}
+
+		if (!mapsEqual(this.state!.sceneNameToIdMap, newSceneNameToIdMap)) {
+			logger.info('Updating scene map')
+			this.state!.namedChoices.scenes = newScenes
+			this.state!.sceneNameToIdMap = newSceneNameToIdMap
+			return true
 		}
 		return false
 	}

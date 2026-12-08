@@ -339,6 +339,11 @@
 	],
 	"ranges": [
 		{
+			"path": "/$ctl/lib/$actidx",
+			"max": 16384,
+			"source": "The scene count of the loaded show: 21 in the FW 3.1.1 native capture's show, 0 in the dump; 16384 is Recall Scene by Number's limit"
+		},
+		{
 			"path": "/ch/{1..40}/send/{1..16}/plink",
 			"max": 2,
 			"source": "WRP V3.0.5-1 p.44 and p.48 and the schema list plink as 0..1, but the console shows a third state, LINK REVERSED, assumed to be 2 (open console check in docs/console-verification.md)"

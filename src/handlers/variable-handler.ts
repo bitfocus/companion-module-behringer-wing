@@ -8,12 +8,16 @@ import { createModuleLogger } from '@companion-module/base'
 import { DefaultVariableGroups, getAllVariables, variablesByPath, type TabledVariable } from '../variables/index.js'
 import { match, resolve } from '../paths/index.js'
 import { IDENTITY_ADDRESSES, type ConsoleWire } from './console-session.js'
+import { sceneListOf } from './state-handler.js'
+import { Library } from '../commands/control.js'
 
 // Buses have $name and $col on the console, outside the paths table since they are unchecked there. Their values
 // count as the bus name and colour.
 const logger = createModuleLogger('Variables')
 
 const RE_BUS_SHOWN = /^(\/bus\/\d+\/)\$(name|col)$/
+const RE_BUS_NAME = /^(\/bus\/\d+\/)(name|col)$/
+const CONSOLE_NAME_PATH = '/$syscfg/consolename'
 
 export type VariableUpdate = { name: string; value: string | number }
 export class VariableHandler extends EventEmitter {
@@ -25,6 +29,8 @@ export class VariableHandler extends EventEmitter {
 	private readonly byPath: Map<string, TabledVariable[]>
 	/** Variables of the groups left out, whose values are never set */
 	private leftOut = new Set<string>()
+	private scenes: string[] = []
+	private activeScene = 0
 
 	constructor(
 		model: ModelSpec,
@@ -69,6 +75,27 @@ export class VariableHandler extends EventEmitter {
 		this.emit('create-variables', this.variables)
 	}
 
+	loadAll(read: (path: string) => osc.MetaArgument | undefined, deskIp: string): void {
+		const variables: CompanionVariableValues = {}
+		for (const [path, tabled] of this.byPath) {
+			const arg = read(path.replace(RE_BUS_NAME, '$1$$$2')) ?? read(path)
+			if (arg === undefined) continue
+			for (const { variableId, format } of tabled) {
+				if (variableId in this.variables) variables[variableId] = format(arg.value as number | string, arg.type)
+			}
+		}
+		this.activeScene = Number(read(Library.activeSceneIndex)?.value ?? 0)
+		const name = read(CONSOLE_NAME_PATH)?.value
+		for (const { name: id, value } of [
+			{ name: 'desk_ip', value: deskIp },
+			...(typeof name === 'string' ? [{ name: 'desk_name', value: name }] : []),
+			...this.sceneNameUpdates(),
+		]) {
+			if (id in this.variables) variables[id] = value
+		}
+		this.emit('update-variables', variables)
+	}
+
 	updateVariables(): void {
 		const messages = [...this.messages]
 		if (messages.length === 0) {
@@ -90,6 +117,11 @@ export class VariableHandler extends EventEmitter {
 			if (result) {
 				updates.push(...result)
 			}
+
+			const scenes = sceneListOf(message)
+			if (scenes) this.scenes = scenes
+			if (path === Library.activeSceneIndex) this.activeScene = Number(value)
+			if (scenes || path === Library.activeSceneIndex) updates.push(...this.sceneNameUpdates())
 		}
 		const lastMessage = messages.findLast((message) => !IDENTITY_ADDRESSES.has(message.address))
 		if (lastMessage) {
@@ -123,7 +155,15 @@ export class VariableHandler extends EventEmitter {
 		return true
 	}
 
+	private sceneNameUpdates(): VariableUpdate[] {
+		return [
+			{ name: 'previous_scene_name', value: this.scenes[this.activeScene - 2] ?? '' },
+			{ name: 'next_scene_name', value: this.scenes[this.activeScene] ?? '' },
+		]
+	}
+
 	private updateDeskVariables(path: string, value: unknown): VariableUpdate[] | undefined {
+		if (path === CONSOLE_NAME_PATH && typeof value === 'string') return [{ name: 'desk_name', value }]
 		if (!IDENTITY_ADDRESSES.has(path) || typeof value !== 'string' || !value.startsWith('WING,')) return
 		const [, ip, name] = value.split(',')
 		return [

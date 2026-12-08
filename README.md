@@ -21,7 +21,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 
 ### Added
 
-- "Native protocol (trial)" advanced option talks to the console over its native protocol instead of OSC, for the mute and fader of every strip only, with meters on the same connection (#394)
+- "Native protocol (trial)" advanced option talks to the console over its native protocol instead of OSC, for the mute and fader of every strip and most variables, with meters on the same connection (#394)
 - "Fader Level" and "Send Level" feedbacks compare a fader or send to a level in dB (#205)
 - "Fade Running" feedback is true while a fade started by this module is running (#341)
 - "Fader Level" and "Send Level" feedbacks can test "At unity (0 dB)" and "At -oo" (#336)
@@ -79,6 +79,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 
 ### Fixed
 
+- `previous_scene_name` and `next_scene_name` variables show the scenes around the active one (#399)
 - Strip name variables are no longer blank after startup for strips that show their input source's name (#267)
 - Fader level variables no longer jump between the fader position and the effective level (#274)
 - Bus variables are filled on startup (#202)
