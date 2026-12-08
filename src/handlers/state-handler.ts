@@ -155,6 +155,7 @@ export class StateHandler extends EventEmitter {
 	 * @param msgs One processed batch of messages, in arrival order.
 	 */
 	private regetPlainTwins(msgs: ReadonlySet<OscMessage>): void {
+		if (this.wire.reportsPlainChanges) return
 		const addresses = [...msgs].map((msg) => msg.address)
 		const lastIndex = new Map(addresses.map((address, i) => [address, i]))
 		addresses.forEach((address, i) => {

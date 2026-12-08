@@ -315,17 +315,21 @@ describe('ConsoleSession', () => {
 			port.emit('ready')
 		})
 
-		it('reads every strip mute and fader once on ready, and neither subscribes, prefetches nor asks for names', async () => {
+		it('reads every strip mute and fader and their $ twins once on ready, and neither subscribes, prefetches nor asks for names', async () => {
 			await vi.advanceTimersByTimeAsync(10_000)
-			expect(requested).toHaveLength(184)
-			expect(new Set(requested).size).toBe(184)
+			expect(requested).toHaveLength(336)
+			expect(new Set(requested).size).toBe(336)
 			expect(requested).toEqual(
 				expect.arrayContaining([
 					'/ch/1/mute',
+					'/ch/40/$mute',
 					'/aux/8/fdr',
+					'/aux/8/$fdr',
 					'/bus/16/mute',
 					'/main/4/fdr',
+					'/main/4/$mute',
 					'/mtx/8/mute',
+					'/mtx/8/$fdr',
 					'/dca/16/fdr',
 				]),
 			)
@@ -337,10 +341,33 @@ describe('ConsoleSession', () => {
 			session.set('/dca/2/fdr', -6, { float: true })
 			session.set('/ch/2/pan', 10)
 			session.get('/mgrp/1/mute')
-			session.get('/ch/2/$mute')
+			session.get('/ch/2/$solo')
 			session.get('/ch/2/mute', { node: '?' })
 			expect(sentPaths()).toEqual(['/dca/2/fdr', '/dca/2/fdr'])
 			expect(session.carries('/ch/2/pan')).toBe(false)
+		})
+
+		it('reads the $ twins but never sets one', () => {
+			port.sent.length = 0
+			session.get('/ch/2/$mute')
+			session.set('/ch/2/$mute', 1)
+			session.set('/bus/3/$fdr', -6, { float: true })
+			expect(sentPaths()).toEqual(['/ch/2/$mute'])
+			expect(session.carries('/ch/2/$fdr')).toBe(true)
+		})
+
+		it('reads a set node and its $ twin back, since the console echoes neither to the setter', () => {
+			port.sent.length = 0
+			session.set('/ch/2/mute', 1)
+			session.set('/mtx/8/fdr', -6, { float: true })
+			expect(sentPaths()).toEqual([
+				'/ch/2/mute',
+				'/ch/2/mute',
+				'/ch/2/$mute',
+				'/mtx/8/fdr',
+				'/mtx/8/fdr',
+				'/mtx/8/$fdr',
+			])
 		})
 	})
 })

@@ -9,7 +9,7 @@ import type { DeskContext, DeskOsc } from '../desk-context.js'
 import { FeedbackPaths } from '../state/index.js'
 import { Liveness } from './liveness.js'
 import { StartupRequests, type PrefetchConfig } from './startup-requests.js'
-import { NativePort, isNativePath } from '../native/native-port.js'
+import { NativePort, isDollarNode, isNativePath, nativeTwin } from '../native/native-port.js'
 import { NATIVE_NODE_IDS } from '../native/node-ids.js'
 
 const logger = createModuleLogger('Connection')
@@ -59,7 +59,7 @@ export interface GetOptions {
 }
 
 /** Plain gets that bypass the request queue. */
-export type ConsoleWire = Pick<ConsoleSession, 'get'>
+export type ConsoleWire = Pick<ConsoleSession, 'get'> & Partial<Pick<ConsoleSession, 'reportsPlainChanges'>>
 
 export function openUdpPort(remoteAddress: string, remotePort: number): SessionPort {
 	const port = new osc.UDPPort({
@@ -176,6 +176,14 @@ export class ConsoleSession {
 		this.openedPort?.close()
 	}
 
+	/**
+	 * Whether every change of a plain value such as `/ch/1/fdr` arrives on its own path. Over OSC another client's Set
+	 * arrives only on the `$` twin; over the native protocol it arrives on both.
+	 */
+	get reportsPlainChanges(): boolean {
+		return this.config.nativeTrial === true
+	}
+
 	/** Whether the connection reaches `path`; the native trial reaches only the nodes in its table. */
 	carries(path: string): boolean {
 		return !this.config.nativeTrial || isNativePath(path)
@@ -183,7 +191,7 @@ export class ConsoleSession {
 
 	/** Sends nothing before `open()` or after `close()`. */
 	set(path: string, value: number | string, opts?: { float?: boolean }): void {
-		if (!this.carries(path)) return
+		if (!this.carries(path) || (this.config.nativeTrial && isDollarNode(path))) return
 		const args: OscMessage['args'] =
 			typeof value === 'string'
 				? { type: 's', value }
@@ -191,6 +199,8 @@ export class ConsoleSession {
 		if (!this.transmit({ address: path, args }, `${path} ${value}`)) return
 		// the console reports a client's own set on the `$` twin at most (natively not at all), never on the set path, so ask for the value it took
 		this.transmit({ address: path, args: [] })
+		const twin = this.config.nativeTrial ? nativeTwin(path) : undefined
+		if (twin) this.transmit({ address: twin, args: [] })
 	}
 
 	/** Sends nothing before `open()` or after `close()`. */
