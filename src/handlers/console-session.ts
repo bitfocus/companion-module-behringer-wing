@@ -10,7 +10,7 @@ import { FeedbackPaths } from '../state/index.js'
 import { Liveness } from './liveness.js'
 import { StartupRequests, type PrefetchConfig } from './startup-requests.js'
 import { NativePort, isDollarNode, isNativePath, nativeTwin } from '../native/native-port.js'
-import { NATIVE_NODE_IDS } from '../native/node-ids.js'
+import { TRIAL_PATHS } from '../native/trial-paths.js'
 
 const logger = createModuleLogger('Connection')
 
@@ -234,7 +234,7 @@ export class ConsoleSession {
 
 	private refetch(): void {
 		if (this.config.nativeTrial) {
-			for (const path of NATIVE_NODE_IDS.keys()) void this.osc.read(path)
+			for (const path of TRIAL_PATHS) void this.osc.read(path)
 			this.hooks.refetch()
 			return
 		}

@@ -20,7 +20,6 @@ import {
 	type EngineTree,
 } from './native-engine.ts'
 import { createNativeDecoder, encodeNative, METER_CHANNEL } from './native.ts'
-import { NATIVE_NODE_IDS, NATIVE_PROBE } from '../../src/native/node-ids.ts'
 import { peerLabel, type Peer } from './transport.ts'
 
 /** WRP's value; a WING Compact on FW 3.1.1 kept sending for about 7 s. */
@@ -110,7 +109,7 @@ interface Connection {
 export async function openNativeServer(options: NativeServerOptions): Promise<NativeServer> {
 	const { host, meters, log } = options
 	const connections = new Set<Connection>()
-	const ids = createNodeIds(new Map([...NATIVE_NODE_IDS, [NATIVE_PROBE.path, NATIVE_PROBE.id]]))
+	const ids = createNodeIds()
 	let ticker: ReturnType<typeof setInterval> | undefined
 	let fault: MeterFault = 'none'
 	let isBooting = false
