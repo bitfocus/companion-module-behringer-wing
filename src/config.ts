@@ -25,9 +25,12 @@ export const DeskTypes = [
 	{ id: 'rack', label: 'Wing Rack' },
 ]
 
+export type Protocol = 'osc' | 'native'
+
 export type WingConfig = {
 	host?: string
 	model?: WingModel
+	protocol?: Protocol
 	fadeUpdateRate?: number
 	variableUpdateRate?: number
 	/** When enabled, the module will request values for all variables on startup */
@@ -47,7 +50,6 @@ export type WingConfig = {
 	subscriptionInterval?: number
 	consolePort?: number
 	meterPort?: number
-	nativeTrial?: boolean
 
 	enableOscForwarding?: boolean
 	oscForwardingHost?: string
@@ -146,6 +148,19 @@ export function GetConfigFields(config: Partial<WingConfig> | undefined): SomeCo
 			choices: ModelChoices,
 			default: WingModel.Full.toString(),
 		},
+		{
+			type: 'dropdown',
+			id: 'protocol',
+			label: 'Protocol',
+			tooltip:
+				'How the module talks to the console. Native holds no OSC subscription, so another OSC application can subscribe, and uses one connection on the Console Meter Port for everything, meters included.',
+			width: 6,
+			choices: [
+				{ id: 'osc', label: 'OSC' },
+				{ id: 'native', label: 'Native' },
+			],
+			default: 'osc',
+		},
 		spacer(2),
 		{
 			type: 'static-text',
@@ -197,6 +212,7 @@ export function GetConfigFields(config: Partial<WingConfig> | undefined): SomeCo
 			tooltip: 'Request values for all variables when establishing a connection to a desk.',
 			width: 6,
 			default: true,
+			isVisibleExpression: `$(options:protocol) != 'native'`,
 		},
 		{
 			type: 'checkbox',
@@ -236,7 +252,7 @@ export function GetConfigFields(config: Partial<WingConfig> | undefined): SomeCo
 			tooltip: 'When are requested in chunks on startup, waiting between each chunk',
 			width: 6,
 			...variableRequestChunkSize,
-			isVisibleExpression: `$(options:show-advanced-options) == true`,
+			isVisibleExpression: `$(options:show-advanced-options) == true && $(options:protocol) != 'native'`,
 		},
 		{
 			type: 'number',
@@ -245,7 +261,7 @@ export function GetConfigFields(config: Partial<WingConfig> | undefined): SomeCo
 			tooltip: 'When are requested in chunks on startup, waiting between each chunk',
 			width: 6,
 			...variableRequestChunkWait,
-			isVisibleExpression: `$(options:show-advanced-options) == true`,
+			isVisibleExpression: `$(options:show-advanced-options) == true && $(options:protocol) != 'native'`,
 		},
 		{
 			type: 'multidropdown',
@@ -287,7 +303,7 @@ export function GetConfigFields(config: Partial<WingConfig> | undefined): SomeCo
 			min: 100,
 			max: 9999,
 			default: 9000,
-			isVisibleExpression: `$(options:show-advanced-options) == true`,
+			isVisibleExpression: `$(options:show-advanced-options) == true && $(options:protocol) != 'native'`,
 		},
 		{
 			type: 'number',
@@ -305,21 +321,12 @@ export function GetConfigFields(config: Partial<WingConfig> | undefined): SomeCo
 			type: 'number',
 			id: 'meterPort',
 			label: 'Console Meter Port',
-			tooltip: 'The WING always serves meters on port 2222. Only change this to connect to the WING Emulator.',
+			tooltip:
+				'The WING always serves meters and the native protocol on port 2222. Only change this to connect to the WING Emulator.',
 			width: 6,
 			min: 1,
 			max: 65535,
 			default: meterPortDefault,
-			isVisibleExpression: `$(options:show-advanced-options) == true`,
-		},
-		{
-			type: 'checkbox',
-			id: 'nativeTrial',
-			label: 'Native protocol (trial)',
-			tooltip:
-				'Talks to the console over its native protocol on the Console Meter Port instead of OSC. Only the mute and fader of every strip work.',
-			width: 6,
-			default: false,
 			isVisibleExpression: `$(options:show-advanced-options) == true`,
 		},
 		{

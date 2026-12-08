@@ -40,7 +40,7 @@ export interface SessionHooks {
 	refetch(): void
 }
 
-export type SessionConfig = Pick<WingConfig, 'subscriptionInterval' | 'prefetchVariablesOnStartup' | 'nativeTrial'> &
+export type SessionConfig = Pick<WingConfig, 'subscriptionInterval' | 'prefetchVariablesOnStartup' | 'protocol'> &
 	PrefetchConfig
 
 export interface SessionOptions {
@@ -111,7 +111,7 @@ export class ConsoleSession {
 		this.hooks = options.hooks
 		this.osc = options.osc
 		this.recheck = options.recheck
-		this.openPort = options.openPort ?? (this.config.nativeTrial ? openNativePort : openUdpPort)
+		this.openPort = options.openPort ?? (this.native ? openNativePort : openUdpPort)
 		this.startupRequests = new StartupRequests(this)
 		this.debounceBatch = debounceFn(() => this.handOnBatch(), { wait: 20, maxWait: 100, before: false, after: true })
 		this.debounceFeedbackCheck = debounceFn(
@@ -129,8 +129,8 @@ export class ConsoleSession {
 	}
 
 	open(remoteAddress: string, remotePort: number): void {
-		if (this.config.nativeTrial) {
-			logger.info(`Native protocol trial is on: opening a native connection to ${remoteAddress}:${remotePort}`)
+		if (this.native) {
+			logger.info(`Opening native connection to ${remoteAddress}:${remotePort}`)
 		} else {
 			logger.info(`Opening OSC connection to ${remoteAddress}:${remotePort}`)
 		}
@@ -140,13 +140,13 @@ export class ConsoleSession {
 		port.on('ready', () => {
 			if (this.closed) return
 			this.hooks.status({ state: 'connecting' })
-			if (!this.config.nativeTrial) this.startRenewal()
+			if (!this.native) this.startRenewal()
 			this.refetch()
 			this.liveness.start()
 		})
 		port.on('error', (err: Error) => {
 			if (this.closed) return
-			logger.error(`${this.config.nativeTrial ? 'Native' : 'OSC'} error: ${err.message}`)
+			logger.error(`${this.native ? 'Native' : 'OSC'} error: ${err.message}`)
 			this.liveness.forgetAnswer()
 			this.hooks.status({ state: 'failed', message: err.message })
 		})
@@ -179,11 +179,11 @@ export class ConsoleSession {
 	 * arrives only on the `$` twin; over the native protocol it arrives on both.
 	 */
 	get reportsPlainChanges(): boolean {
-		return this.config.nativeTrial === true
+		return this.native
 	}
 
 	get native(): boolean {
-		return this.config.nativeTrial === true
+		return this.config.protocol === 'native'
 	}
 
 	/** In native mode the Console Mirror's value in OSC shape, without a request; undefined in OSC mode. */
@@ -215,7 +215,7 @@ export class ConsoleSession {
 	private transmit(msg: OscMessage, logText?: string): boolean {
 		const port = this.openedPort
 		if (!port || this.closed) return false
-		if (logText !== undefined) logger.debug(`Sending ${this.config.nativeTrial ? 'native' : 'OSC'} command: ${logText}`)
+		if (logText !== undefined) logger.debug(`Sending ${this.native ? 'native' : 'OSC'} command: ${logText}`)
 		try {
 			port.send(msg)
 			return true
@@ -234,7 +234,7 @@ export class ConsoleSession {
 	}
 
 	private refetch(): void {
-		if (this.config.nativeTrial) {
+		if (this.native) {
 			this.get(Library.node, { node: '?' })
 			this.hooks.refetch()
 			return
@@ -264,7 +264,7 @@ export class ConsoleSession {
 	}
 
 	private renew(): void {
-		if (this.config.nativeTrial) return
+		if (this.native) return
 		this.transmit({ address: '/*S', args: [] })
 	}
 

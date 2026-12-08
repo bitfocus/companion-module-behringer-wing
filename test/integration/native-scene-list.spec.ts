@@ -11,7 +11,7 @@ beforeEach(async () => {
 	emulator = await startEmulator({ state: { '/$ctl/lib/$scenes': 'Intro, Verse, Chorus' } })
 	host = await startFakeHost({
 		consolePort: emulator.port,
-		config: { nativeTrial: true, meterPort: emulator.nativePort, prefetchVariablesOnStartup: false },
+		config: { protocol: 'native', meterPort: emulator.nativePort, prefetchVariablesOnStartup: false },
 	})
 	await host.until(() => host.status.status === InstanceStatus.Ok)
 })
