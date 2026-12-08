@@ -1,4 +1,4 @@
-import type { OscMessage } from 'osc'
+import type { MetaArgument, OscMessage } from 'osc'
 import osc from 'osc'
 import debounceFn, { type DebouncedFunction } from 'debounce-fn'
 import { createModuleLogger } from '@companion-module/base'
@@ -9,7 +9,7 @@ import type { DeskContext, DeskOsc } from '../desk-context.js'
 import { FeedbackPaths } from '../state/index.js'
 import { Liveness } from './liveness.js'
 import { StartupRequests, type PrefetchConfig } from './startup-requests.js'
-import { NativePort, isDollarNode, isNativePath } from '../native/native-port.js'
+import { NativePort } from '../native/native-port.js'
 import { Library } from '../commands/control.js'
 
 const logger = createModuleLogger('Connection')
@@ -130,9 +130,7 @@ export class ConsoleSession {
 
 	open(remoteAddress: string, remotePort: number): void {
 		if (this.config.nativeTrial) {
-			logger.info(
-				`Native protocol trial is on: opening a native connection to ${remoteAddress}:${remotePort}, which carries the mute and fader of every strip only`,
-			)
+			logger.info(`Native protocol trial is on: opening a native connection to ${remoteAddress}:${remotePort}`)
 		} else {
 			logger.info(`Opening OSC connection to ${remoteAddress}:${remotePort}`)
 		}
@@ -184,19 +182,23 @@ export class ConsoleSession {
 		return this.config.nativeTrial === true
 	}
 
-	/** Whether the connection reaches `path`; the native trial reaches only the nodes in its table. */
-	carries(path: string): boolean {
-		return !this.config.nativeTrial || isNativePath(path)
+	get native(): boolean {
+		return this.config.nativeTrial === true
+	}
+
+	/** In native mode the Console Mirror's value in OSC shape, without a request; undefined in OSC mode. */
+	mirrored(path: string): MetaArgument | undefined {
+		const port = this.openedPort
+		return port instanceof NativePort && !this.closed ? port.read(path) : undefined
 	}
 
 	/** Sends nothing before `open()` or after `close()`. */
 	set(path: string, value: number | string, opts?: { float?: boolean }): void {
-		if (!this.carries(path) || (this.config.nativeTrial && isDollarNode(path))) return
 		const args: OscMessage['args'] =
 			typeof value === 'string'
 				? { type: 's', value }
 				: { type: opts?.float || !Number.isInteger(value) ? 'f' : 'i', value }
-		if (!this.transmit({ address: path, args }, `${path} ${value}`) || this.config.nativeTrial) return
+		if (!this.transmit({ address: path, args }, `${path} ${value}`) || this.native) return
 		// the console reports a client's own OSC set on the `$` twin at most, never on the set path, so ask for the value it took
 		this.transmit({ address: path, args: [] })
 	}
@@ -204,7 +206,7 @@ export class ConsoleSession {
 	/** Sends nothing before `open()` or after `close()`. */
 	get(path: string, opts?: GetOptions): void {
 		const nativeList = opts?.node === '?' && path === Library.node
-		if (!this.carries(path) || (this.config.nativeTrial && opts?.node && !nativeList)) return
+		if (this.native && opts?.node && !nativeList) return
 		const args: OscMessage['args'] = opts?.node ? { type: 's', value: opts.node } : []
 		this.transmit({ address: path, args }, opts?.quiet ? undefined : `${path}${opts?.node ? ` ${opts.node}` : ''}`)
 	}

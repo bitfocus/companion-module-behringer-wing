@@ -26,9 +26,12 @@ export interface DeskContext {
 }
 
 export interface DeskOsc {
-	/** Followed by a get, so the state learns the value the console took. */
+	/** Over OSC followed by a get, so the state learns the value the console took. */
 	set(path: string, value: number | string, opts?: { float?: boolean }): void
-	/** @returns false when the console did not answer in time or the state was cleared meanwhile; never rejects */
+	/**
+	 * In native mode answers from the Console Mirror at once.
+	 * @returns false when the console did not answer in time or the state was cleared meanwhile; never rejects
+	 */
 	read(path: string): Promise<boolean>
 	/** @returns the node data, or undefined when the console did not answer in time */
 	readNode(path: string): Promise<string | undefined>
@@ -53,14 +56,15 @@ interface DeskSource extends ConnectionSource {
 
 /** Looks up the session and state handler on every call, so neither holds the other and a reconnect leaves no stale one. */
 export function createDeskOsc(source: ConnectionSource): DeskOsc {
-	const carried = (path: string): boolean => source.session?.carries(path) ?? true
+	const native = (): boolean => source.session?.native === true
 	return {
 		set: (path, value, opts) => source.session?.set(path, value, opts),
-		read: async (path) => (carried(path) && (await source.stateHandler?.read(path))) ?? false,
-		readNode: async (path) => (carried(path) ? source.stateHandler?.readNode(path) : undefined),
-		list: (path) => {
-			if (carried(path)) source.stateHandler?.list(path)
+		read: async (path) => {
+			if (!native()) return (await source.stateHandler?.read(path)) ?? false
+			return source.session?.mirrored(path) !== undefined
 		},
+		readNode: async (path) => (native() ? undefined : source.stateHandler?.readNode(path)),
+		list: (path) => source.stateHandler?.list(path),
 	}
 }
 

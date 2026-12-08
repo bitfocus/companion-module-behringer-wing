@@ -321,24 +321,13 @@ describe('ConsoleSession', () => {
 			expect(new Set(sentPaths())).toEqual(new Set(['/?', '/$ctl/lib']))
 		})
 
-		it('carries only the strip mutes and faders', () => {
+		it('hands every set and plain get to the port, but no node request', () => {
 			port.sent.length = 0
-			session.set('/dca/2/fdr', -6, { float: true })
 			session.set('/ch/2/pan', 10)
-			session.get('/mgrp/1/mute')
+			session.set('/ch/2/$mute', 1)
 			session.get('/ch/2/$solo')
 			session.get('/ch/2/mute', { node: '?' })
-			expect(sentPaths()).toEqual(['/dca/2/fdr'])
-			expect(session.carries('/ch/2/pan')).toBe(false)
-		})
-
-		it('reads the $ twins but never sets one', () => {
-			port.sent.length = 0
-			session.get('/ch/2/$mute')
-			session.set('/ch/2/$mute', 1)
-			session.set('/bus/3/$fdr', -6, { float: true })
-			expect(sentPaths()).toEqual(['/ch/2/$mute'])
-			expect(session.carries('/ch/2/$fdr')).toBe(true)
+			expect(sentPaths()).toEqual(['/ch/2/pan', '/ch/2/$mute', '/ch/2/$solo'])
 		})
 
 		it('sends a set without reading it back', () => {
