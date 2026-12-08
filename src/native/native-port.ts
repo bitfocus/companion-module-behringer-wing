@@ -5,7 +5,7 @@ import { createModuleLogger } from '@companion-module/base'
 import type { SessionPort } from '../handlers/console-session.js'
 import type { MeterLink } from '../handlers/meter-handler.js'
 import { ConsoleMirror } from './console-mirror.js'
-import { toNativeValue, toOscArg } from './convert.js'
+import { toNativeValue, toOscArg, type NativeValue } from './convert.js'
 import { hex } from './node-definition.js'
 import { NodeMap, walkNodeMap } from './node-map.js'
 import {
@@ -28,6 +28,7 @@ const logger = createModuleLogger('Native')
 const CONNECT_TIMEOUT_MS = 3_000
 const WALK_TIMEOUT_MS = 30_000
 const FILL_TIMEOUT_MS = 10_000
+const COPY_TIMEOUT_MS = 2_000
 const FIRST_BACKOFF_MS = 1_000
 const MAX_BACKOFF_MS = 10_000
 
@@ -46,6 +47,7 @@ interface Pending {
 	definitions?: NodeDefinition[]
 	done?: (definitions: NodeDefinition[], value?: MetaArgument) => void
 	value?: MetaArgument
+	values?: [number, MetaArgument][]
 	/** Own sets sent while this request was pending: its reply holds the values from before them. */
 	sets?: (() => void)[]
 	waiters?: (() => void)[]
@@ -70,6 +72,28 @@ function nodeFollowing(path: string): string | undefined {
 	const input = INPUT_GROUP.exec(path)
 	return input ? `${input[1]}/set` : undefined
 }
+
+/** A Model Slot is matched by its index, since its name follows the model. */
+export interface CopiedLeaf {
+	name: string
+	index: number
+	value: NativeValue
+}
+
+type LeafSet = CopiedLeaf | { name: string; index: 0; text: string }
+
+const leavesOfText = (text: string): LeafSet[] =>
+	text
+		.split(',')
+		.filter((entry) => entry.includes('='))
+		.map((entry) => ({
+			name: entry.slice(0, entry.indexOf('=')).trim(),
+			index: 0,
+			text: entry.slice(entry.indexOf('=') + 1),
+		}))
+
+const isSetValue = (value: MetaArgument): value is MetaArgument & NativeValue =>
+	value.type === 'i' || value.type === 'f' || value.type === 's'
 
 /**
  * The console does not echo a plain set, so an int, enum or string set updates the Console Mirror at once and a float
@@ -148,7 +172,7 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 		}
 		if (definition.type === 'node') {
 			if (arg.type === 's' && arg.value === '?') this.list(path, id)
-			else if (arg.type === 's' && arg.value.includes('=')) this.setLeaves(path, arg.value)
+			else if (arg.type === 's' && arg.value.includes('=')) this.paste(path, leavesOfText(arg.value))
 			return
 		}
 		if (definition.readOnly) {
@@ -166,10 +190,7 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 			this.request(encodeNodeRead(id), {})
 			return
 		}
-		const set = (): void => this.update(id, value)
-		const last = this.pending.at(-1)
-		if (last) (last.sets ??= []).push(set)
-		else set()
+		this.applyOwnSet(id, value)
 	}
 
 	/** Like `oscValue`, and warns once for a path the console does not have. */
@@ -178,6 +199,47 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 			this.warnOnce(path, `Not reading ${path}: the console has no such node`)
 		}
 		return this.oscValue(path)
+	}
+
+	/** @returns undefined for a node the console lacks, or when it does not answer in time */
+	async copy(path: string): Promise<CopiedLeaf[] | undefined> {
+		const node = this.filled ? this.nodeMap?.idOf(path) : undefined
+		if (node === undefined) {
+			if (this.filled) this.warnOnce(path, `Not copying ${path}: the console has no such node`)
+			return undefined
+		}
+		return new Promise((resolve) => {
+			const timer = setTimeout(() => resolve(undefined), COPY_TIMEOUT_MS)
+			const pending: Pending = { values: [] }
+			pending.done = () => {
+				clearTimeout(timer)
+				resolve(this.copiedLeaves(node, pending.values ?? []))
+			}
+			this.request(encodeNodeRead(node), pending)
+		})
+	}
+
+	/**
+	 * Sets every leaf of `path` in one write, the model first, as the console applies them in order. Slots the
+	 * node's current model lacks follow in a second write once the new model's definitions are in.
+	 */
+	paste(path: string, leaves: readonly LeafSet[]): void {
+		const node = this.nodeMap?.idOf(path)
+		if (node === undefined) {
+			this.warnOnce(path, `Not pasting to ${path}: the console has no such node`)
+			return
+		}
+		const ordered = [...leaves].sort((a, b) => Number(b.name === 'mdl') - Number(a.name === 'mdl'))
+		const missing = this.setLeaves(node, ordered)
+		if (missing.length === 0) return
+		this.request(encodeDefinitionRequest(node), {
+			definitions: [],
+			done: (definitions) => {
+				this.consoleMirror?.forget(this.nodeMap?.replaceChildren(node, definitions) ?? [])
+				const left = this.setLeaves(node, missing)
+				if (left.length > 0) logger.warn(`Pasting to ${path}: the console has no ${left.map((l) => l.name).join(', ')}`)
+			},
+		})
 	}
 
 	/** Resolves once the replies to every request sent so far are in, or at once when the connection drops. */
@@ -195,14 +257,58 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 		this.emit('close')
 	}
 
-	// `mdl` goes first so the slots after it belong to the new model.
-	private setLeaves(node: string, text: string): void {
-		const entries = text
-			.split(',')
-			.filter((entry) => entry.includes('='))
-			.map((entry) => [entry.slice(0, entry.indexOf('=')).trim(), entry.slice(entry.indexOf('=') + 1)])
-		entries.sort(([a], [b]) => Number(b === 'mdl') - Number(a === 'mdl'))
-		for (const [name, value] of entries) this.send({ address: `${node}/${name}`, args: [{ type: 's', value }] })
+	private copiedLeaves(node: number, values: readonly [number, MetaArgument][]): CopiedLeaf[] {
+		return values.flatMap(([id, value]) => {
+			const definition = this.nodeMap?.definitionOf(id)
+			if (!definition || definition.parent !== node || definition.readOnly || !isSetValue(value)) return []
+			// `$` leaves such as `$solo` are the console's own state, and it ignores sets on them.
+			if (definition.name.startsWith('$')) return []
+			return [
+				{
+					name: definition.name,
+					index: definition.index,
+					value: { type: value.type, value: value.value } as NativeValue,
+				},
+			]
+		})
+	}
+
+	/** @returns the leaves the node has no child for */
+	private setLeaves(node: number, leaves: readonly LeafSet[]): LeafSet[] {
+		const map = this.nodeMap
+		if (!map || !this.socket || this.socket.connecting) return []
+		const children = map.childrenOf(node).flatMap((id) => map.definitionOf(id) ?? [])
+		const missing: LeafSet[] = []
+		const sets: [number, NativeValue][] = []
+		for (const leaf of leaves) {
+			const target = children.find((child) => (leaf.index > 0 ? child.index === leaf.index : child.name === leaf.name))
+			if (!target || target.type === 'node' || target.readOnly) {
+				missing.push(leaf)
+				continue
+			}
+			// Text takes the type of the slot as it is once `mdl` has changed, so it converts only here.
+			const value = 'text' in leaf ? toNativeValue(target, { type: 's', value: leaf.text }) : leaf.value
+			if (value === undefined || value.type === 'click') {
+				this.warnOnce(
+					`${this.nodeMap?.pathOf(node)}/${leaf.name}`,
+					`Not pasting ${leaf.name}: ${JSON.stringify('text' in leaf ? leaf.text : leaf.value)} is no ${target.type} value`,
+				)
+				continue
+			}
+			sets.push([target.id, value])
+		}
+		if (sets.length === 0) return missing
+		this.socket.write(Buffer.concat(sets.map(([id, value]) => encodeNodeSet(id, value))))
+		for (const [id, value] of sets) this.applyOwnSet(id, value as MetaArgument)
+		this.request(encodeNodeRead(node), {})
+		return missing
+	}
+
+	private applyOwnSet(id: number, value: MetaArgument): void {
+		const set = (): void => this.update(id, value)
+		const last = this.pending.at(-1)
+		if (last) (last.sets ??= []).push(set)
+		else set()
 	}
 
 	private request(frame: Buffer, pending: Pending): void {
@@ -351,6 +457,7 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 			}
 			case 'value':
 				if (this.pending[0]) this.pending[0].value = message.value
+				this.pending[0]?.values?.push([message.id, message.value])
 				this.update(message.id, message.value)
 		}
 	}
