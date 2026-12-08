@@ -83,7 +83,7 @@ function nodeFollowing(path: string): string | undefined {
  * Console Mirror with one root read and only then emits `ready`, followed by the trial's values from the mirror. A Get
  * becomes a read, a Set a set, for the nodes of the trial. Every value the console reports updates the mirror and
  * comes out as an OSC message, and so does a plain set, which the console does not echo. The probe `/?` reads a
- * fixed node, whose answer comes back on `/?`, so Liveness keeps working and the connection never idles. Reconnects
+ * fixed node, whose answer also comes back on `/?`, so Liveness keeps working and the connection never idles. Reconnects
  * with backoff after a loss, reported once as an error. It also carries the Meter Stream's frames, and emits
  * `connected` and `disconnected` for it.
  */
@@ -344,11 +344,11 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 		if (path === undefined) this.strays++
 		if (!this.filled) return
 		this.checkTree(id, path, value, previous)
-		const address = path === PROBE_PATH ? PROBE_ADDRESS : path
 		const definition = path === undefined ? undefined : this.nodeMap?.definition(path)
-		if (definition && address) {
-			this.emit('message', { address, args: [toOscArg(definition, value)] } satisfies OscMessage)
-		}
+		if (!definition || !path) return
+		const args = [toOscArg(definition, value)]
+		this.emit('message', { address: path, args } satisfies OscMessage)
+		if (path === PROBE_PATH) this.emit('message', { address: PROBE_ADDRESS, args } satisfies OscMessage)
 	}
 
 	private warnOnce(path: string, message: string): void {
