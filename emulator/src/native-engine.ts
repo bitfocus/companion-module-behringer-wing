@@ -134,7 +134,7 @@ export function createEngineParser(): EngineParser {
 /**
  * Stable node ids by path. A console's ids come from a hash it does not publish, and mode children are missing from
  * every offline id list, so these are FNV-1a hashes of the path instead and match no console. Clients resolve them
- * through definition requests. The root is 0. `known` ids, such as the console's own from libwing, take precedence.
+ * through definition requests. The root is 0.
  */
 export interface NodeIds {
 	idOf(path: string): number
@@ -142,13 +142,9 @@ export interface NodeIds {
 	pathOf(id: number): string | undefined
 }
 
-export function createNodeIds(known: ReadonlyMap<string, number> = new Map()): NodeIds {
+export function createNodeIds(): NodeIds {
 	const ids = new Map<string, number>([['/', 0]])
 	const paths = new Map<number, string>([[0, '/']])
-	for (const [path, id] of known) {
-		ids.set(path, id >>> 0)
-		paths.set(id >>> 0, path)
-	}
 	return {
 		idOf: (path) => {
 			const known = ids.get(path)

@@ -1,14 +1,19 @@
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { startEmulator, type Emulator } from '../index.ts'
 import { connectClient, connectNativeClient, sendApplied, type NativeClient, type TestClient } from './client.ts'
-import { NATIVE_NODE_IDS } from '../../../src/native/node-ids.ts'
-import { createEngineReader, encodeNodeRead, encodeNodeSet, type NodeValue } from '../../../src/native/protocol.ts'
+import {
+	createEngineReader,
+	encodeNodeRead,
+	encodeNodeSet,
+	escape,
+	type EngineMessage,
+} from '../../../src/native/protocol.ts'
 
 const ENGINE = 1
-const MUTE_40 = NATIVE_NODE_IDS.get('/ch/40/mute')!
-const FADER_40 = NATIVE_NODE_IDS.get('/ch/40/fdr')!
-const EFFECTIVE_MUTE_40 = NATIVE_NODE_IDS.get('/ch/40/$mute')!
-const EFFECTIVE_FADER_40 = NATIVE_NODE_IDS.get('/ch/40/$fdr')!
+let MUTE_40: number
+let FADER_40: number
+let EFFECTIVE_MUTE_40: number
+let EFFECTIVE_FADER_40: number
 
 let emulator: Emulator
 let module: TestClient
@@ -17,6 +22,11 @@ const natives: NativeClient[] = []
 beforeEach(async () => {
 	emulator = await startEmulator()
 	module = await connectClient(emulator.port)
+	const ids = await idsUnder('/ch/40')
+	MUTE_40 = ids.get('mute')!
+	FADER_40 = ids.get('fdr')!
+	EFFECTIVE_MUTE_40 = ids.get('$mute')!
+	EFFECTIVE_FADER_40 = ids.get('$fdr')!
 })
 
 afterEach(async () => {
@@ -33,13 +43,16 @@ async function connect(): Promise<NativeClient> {
 	return client
 }
 
-/** The engine-channel bytes re-framed, since the test client hands them over unframed. */
-function values(client: NativeClient): NodeValue[] {
-	const reader = createEngineReader()
-	return reader.push(Buffer.concat([Buffer.of(0xdf, 0xd0 + ENGINE), client.received(ENGINE)]))
+/** The engine-channel bytes re-framed, since the test client hands them over unframed and unescaped. */
+function messages(client: NativeClient): EngineMessage[] {
+	return createEngineReader().push(Buffer.of(0xdf, 0xd0 + ENGINE, ...escape([...client.received(ENGINE)])))
 }
 
-async function valuesFrom(client: NativeClient, count: number): Promise<NodeValue[]> {
+function values(client: NativeClient): { id: number; value: unknown }[] {
+	return messages(client).flatMap((m) => (m.kind === 'value' ? [{ id: m.id, value: m.value }] : []))
+}
+
+async function valuesFrom(client: NativeClient, count: number): Promise<{ id: number; value: unknown }[]> {
 	for (let turn = 0; turn < 2000; turn++) {
 		const all = values(client)
 		if (all.length >= count) return all
@@ -48,7 +61,23 @@ async function valuesFrom(client: NativeClient, count: number): Promise<NodeValu
 	throw new Error(`Fewer than ${count} native values arrived`)
 }
 
-describe('native reads and sets by the console ids from libwing', () => {
+async function idsUnder(path: string): Promise<Map<string, number>> {
+	const client = await connect()
+	const names = path
+		.split('/')
+		.filter(Boolean)
+		.flatMap((name) => [0xc0 + name.length - 1, ...Buffer.from(name, 'latin1')])
+	client.write(Buffer.of(0xdf, 0xd0 + ENGINE, ...escape([0xda, ...names, 0xdd])))
+	for (let turn = 0; turn < 2000; turn++) {
+		const reply = messages(client)
+		if (reply.some((m) => m.kind === 'end')) {
+			return new Map(reply.flatMap((m) => (m.kind === 'definition' ? [[m.definition.name, m.definition.id]] : [])))
+		}
+		await new Promise((resolve) => setImmediate(resolve))
+	}
+	throw new Error(`No definitions of ${path} arrived`)
+}
+describe('native reads and sets by the ids from definition requests', () => {
 	test('a read answers the value with the node id and an end token', async () => {
 		emulator.edit('/ch/40/fdr', '-12.5')
 		const client = await connect()
