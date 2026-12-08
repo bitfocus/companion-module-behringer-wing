@@ -16,7 +16,7 @@ import { createMessageLog, type LogEntry, type LogMatch, type Problem, type Wait
 import { delayAmountPath, delayInMode, definitionInMode } from './delay.ts'
 import { respondToNode } from './nodes.ts'
 import { applyConsoleValue, applySet, isToggle } from './set-rules.ts'
-import { createNativeTree, definitionDefault, valueDefinition } from './native-tree.ts'
+import { createNativeTree, definitionDefault, SCENES_PATH, sceneNames, valueDefinition } from './native-tree.ts'
 import { loadTree } from './schema-tree.ts'
 import { isLinkedSendPan } from './send-pan.ts'
 import { resolveState, type StartupState } from './state.ts'
@@ -198,7 +198,7 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 	}
 
 	const nativeArg = (captured: NativeDefinition, definition: Definition, value: Value): osc.MetaArgument =>
-		captured.type === 'fenum' ? { type: 'f', value: Number(value) } : eventArgs(definition, value)[0]
+		captured.type === 'fenum' ? { type: 'f', value: Number(value) } : nativeEventArg(captured.path, definition, value)
 
 	const pushModelBurst = (path: string, setter: NativeSetter | undefined): void => {
 		for (const slot of nativeTree.modelBurst(path)) {
@@ -230,8 +230,8 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 		const setter = typeof origin === 'object' ? origin.native : undefined
 		const twin = twinPath(path)
 		const twinDefinition = twin && tree.lookup(twin)
-		native.push(path, eventArgs(definition, value)[0], setter)
-		if (twinDefinition) native.push(twin, eventArgs(twinDefinition, value)[0], setter)
+		native.push(path, nativeEventArg(path, definition, value), setter)
+		if (twinDefinition) native.push(twin, nativeEventArg(twin, twinDefinition, value), setter)
 		pushModelBurst(path, setter)
 		const holder = subscription.holder
 		if (!holder) return
@@ -472,6 +472,12 @@ interface Response {
 	problem?: Problem
 	changed?: string[]
 	moved?: string[]
+}
+
+// The native $scenes carries only the first scene name, on a read and on every library change alike.
+function nativeEventArg(path: string, definition: Definition, value: Value): osc.MetaArgument {
+	if (path === SCENES_PATH) return { type: 's', value: sceneNames(value)[0] ?? '' }
+	return eventArgs(definition, value)[0]
 }
 
 function fenumItem(captured: NativeDefinition, definition: Definition, arg: osc.MetaArgument): osc.MetaArgument {

@@ -10,6 +10,7 @@ import { FeedbackPaths } from '../state/index.js'
 import { Liveness } from './liveness.js'
 import { StartupRequests, type PrefetchConfig } from './startup-requests.js'
 import { NativePort, isDollarNode, isNativePath } from '../native/native-port.js'
+import { Library } from '../commands/control.js'
 
 const logger = createModuleLogger('Connection')
 
@@ -202,7 +203,8 @@ export class ConsoleSession {
 
 	/** Sends nothing before `open()` or after `close()`. */
 	get(path: string, opts?: GetOptions): void {
-		if (!this.carries(path) || (this.config.nativeTrial && opts?.node)) return
+		const nativeList = opts?.node === '?' && path === Library.node
+		if (!this.carries(path) || (this.config.nativeTrial && opts?.node && !nativeList)) return
 		const args: OscMessage['args'] = opts?.node ? { type: 's', value: opts.node } : []
 		this.transmit({ address: path, args }, opts?.quiet ? undefined : `${path}${opts?.node ? ` ${opts.node}` : ''}`)
 	}
@@ -231,6 +233,7 @@ export class ConsoleSession {
 
 	private refetch(): void {
 		if (this.config.nativeTrial) {
+			this.get(Library.node, { node: '?' })
 			this.hooks.refetch()
 			return
 		}

@@ -84,3 +84,11 @@ it("another OSC client's mute reaches the mute variable and the Mute feedback", 
 		await other.close()
 	}
 })
+
+it('a library change at the console updates the scene choices', async () => {
+	await host.until(() => emulator.log.some((entry) => entry.peer === 'module'))
+	emulator.edit('/$ctl/lib/$scenes', 'Intro, Verse')
+
+	await host.until(() => host.instance.stateHandler?.state?.namedChoices.scenes.length === 2)
+	expect(host.instance.stateHandler?.state?.namedChoices.scenes.map((choice) => choice.id)).toEqual(['Intro', 'Verse'])
+})
