@@ -2,7 +2,8 @@ import dgram from 'node:dgram'
 import net from 'node:net'
 import osc from 'osc'
 import type { Emulator } from '../index.ts'
-import { createNativeDecoder } from '../native.ts'
+import { ENGINE_CHANNEL } from '../native-engine.ts'
+import { createNativeDecoder, encodeNative } from '../native.ts'
 
 export interface ReceivedMessage {
 	address: string
@@ -161,3 +162,94 @@ export async function connectNativeClient(nativePort: number): Promise<NativeCli
 		close: () => tcp.destroy(),
 	}
 }
+
+export interface DefinitionRecord {
+	kind: 'definition'
+	parent: number
+	id: number
+	index: number
+	name: string
+	flags: number
+	data: Buffer
+}
+export type EngineItem = DefinitionRecord | { kind: 'event'; id: number; value: number | string } | { kind: 'end' }
+
+export function parseEngine(bytes: Buffer): EngineItem[] {
+	const items: EngineItem[] = []
+	let i = 0
+	while (i < bytes.length) {
+		const token = bytes[i++]
+		if (token === 0xde) {
+			items.push({ kind: 'end' })
+		} else if (token === 0xdf) {
+			const length = bytes.readUInt16BE(i)
+			const body = bytes.subarray(i + 2, i + 2 + length)
+			i += 2 + length
+			const nameLength = body[10]
+			const longNameLength = body[11 + nameLength]
+			const flagsAt = 12 + nameLength + longNameLength
+			items.push({
+				kind: 'definition',
+				parent: body.readUInt32BE(0),
+				id: body.readUInt32BE(4),
+				index: body.readUInt16BE(8),
+				name: body.subarray(11, 11 + nameLength).toString('latin1'),
+				flags: body.readUInt16BE(flagsAt),
+				data: body.subarray(flagsAt + 2),
+			})
+		} else if (token === 0xd7) {
+			const id = bytes.readUInt32BE(i)
+			const value = bytes[i + 4]
+			if (value <= 0x3f) {
+				items.push({ kind: 'event', id, value })
+				i += 5
+			} else if (value === 0xd3) {
+				items.push({ kind: 'event', id, value: bytes.readInt16BE(i + 5) })
+				i += 7
+			} else if (value === 0xd5) {
+				items.push({ kind: 'event', id, value: bytes.readFloatBE(i + 5) })
+				i += 9
+			} else if (value === 0xd0) {
+				items.push({ kind: 'event', id, value: '' })
+				i += 5
+			} else if (value >= 0x80 && value <= 0xbf) {
+				const length = value - 0x80 + 1
+				items.push({ kind: 'event', id, value: bytes.subarray(i + 5, i + 5 + length).toString('latin1') })
+				i += 5 + length
+			} else {
+				throw new Error(`Unexpected value token ${value.toString(16)}`)
+			}
+		} else {
+			throw new Error(`Unexpected token ${token.toString(16)} at ${i - 1}`)
+		}
+	}
+	return items
+}
+
+export async function request(client: NativeClient, ...bytes: number[]): Promise<EngineItem[]> {
+	const before = client.received(ENGINE_CHANNEL).length
+	client.write(encodeNative(ENGINE_CHANNEL, Uint8Array.from(bytes)))
+	return answer(client, before)
+}
+
+export async function answer(client: NativeClient, before: number): Promise<EngineItem[]> {
+	for (let turn = 0; turn < 2000; turn++) {
+		const received = client.received(ENGINE_CHANNEL).subarray(before)
+		// A record split across TCP chunks does not parse yet.
+		const items = received.length > 0 && received.at(-1) === 0xde ? tryParse(received) : undefined
+		if (items?.at(-1)?.kind === 'end') return items
+		await new Promise((resolve) => setImmediate(resolve))
+	}
+	throw new Error('The definition request was not answered')
+}
+
+export function tryParse(bytes: Buffer): EngineItem[] | undefined {
+	try {
+		return parseEngine(bytes)
+	} catch {
+		return undefined
+	}
+}
+
+export const definitions = (items: EngineItem[]): DefinitionRecord[] =>
+	items.filter((item): item is DefinitionRecord => item.kind === 'definition')

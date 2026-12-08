@@ -1,4 +1,7 @@
 import type { MetaArgument } from 'osc'
+import { NODE_TYPES, READ_ONLY_FLAG, UNITS, type NodeDefinition } from './node-definition.js'
+
+export type { NodeDefinition, NodeType } from './node-definition.js'
 
 export const ESCAPE = 0xdf
 const ESCAPED = 0xde
@@ -89,30 +92,6 @@ export function encodeNodeRead(id: number): Buffer {
 /** The console answers with the definitions of the node's direct children and an end token. */
 export function encodeDefinitionRequest(id: number): Buffer {
 	return engineFrame(id === ROOT_ID ? [TOKEN.root, TOKEN.define] : [...hashToken(id), TOKEN.define])
-}
-
-export type NodeType = 'node' | 'linf' | 'logf' | 'fdr' | 'int' | 'enum' | 'fenum' | 'string'
-
-const NODE_TYPES: readonly NodeType[] = ['node', 'linf', 'logf', 'fdr', 'int', 'enum', 'fenum', 'string']
-const UNITS = ['', 'dB', '%', 'ms', 'Hz', 'm', 's', 'oct']
-const READ_ONLY_FLAG = 1 << 9
-
-export interface NodeDefinition {
-	parent: number
-	id: number
-	/** 0 for a named child; a numbered child such as `/ch/1` has an empty name and its number here. */
-	index: number
-	name: string
-	longname: string
-	type: NodeType
-	unit?: string
-	readOnly: boolean
-	min?: number
-	max?: number
-	steps?: number
-	maxLength?: number
-	/** A float enum's items are numbers. */
-	items?: { item: string | number; longitem: string }[]
 }
 
 /** @returns undefined for a record shorter than its type's fields */

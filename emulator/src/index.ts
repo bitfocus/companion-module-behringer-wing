@@ -16,6 +16,7 @@ import { createMessageLog, type LogEntry, type LogMatch, type Problem, type Wait
 import { delayAmountPath, definitionInMode } from './delay.ts'
 import { respondToNode } from './nodes.ts'
 import { applyConsoleValue, applySet, isToggle } from './set-rules.ts'
+import { createNativeTree, definitionDefault, valueDefinition } from './native-tree.ts'
 import { loadTree } from './schema-tree.ts'
 import { resolveState, type StartupState } from './state.ts'
 import { createSubscription, SUBSCRIBE_ADDRESSES } from './subscription.ts'
@@ -174,6 +175,26 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 		return found
 	}
 
+	let nativeOnly = new Map<string, Value>()
+	const nativeTree = createNativeTree((path, captured) => {
+		if (tree.lookup(path)) return values.get(path)
+		const definition = valueDefinition(captured)
+		return nativeOnly.get(path) ?? (definition && definitionDefault(definition))
+	})
+
+	/** A leaf the native tree shows: from the OSC tree when it has the path, else held apart with the capture's default. */
+	const nativeLeaf = (path: string): { definition: Definition; value: Value; shared: boolean } | undefined => {
+		const captured = nativeTree.lookup(path)
+		if (!captured) return undefined
+		if (tree.lookup(path)) {
+			const found = find(path)
+			return found && { ...found, shared: true }
+		}
+		const definition = valueDefinition(captured)
+		if (!definition) return undefined
+		return { definition, value: nativeOnly.get(path) ?? definitionDefault(definition), shared: false }
+	}
+
 	const childrenOf = (path: string): string[] | undefined =>
 		tree.children(path)?.filter((name) => present(`${path}/${name}`))
 
@@ -277,25 +298,29 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 		native = await openNativeServer({
 			host,
 			port: options.nativePort ?? 0,
-			tree: {
-				children: (path) => (path === '/' ? topLevelNames(tree) : childrenOf(path)),
-				lookup: (path) => find(path)?.definition,
-			},
+			tree: nativeTree,
 			values: {
 				read: (path) => {
-					const found = find(path)
+					const found = nativeLeaf(path)
 					return found && eventArgs(found.definition, found.value)[0]
 				},
 				set: (path, arg, setter) => {
-					const { definition, value } = leaf(path)
+					const found = nativeLeaf(path)
+					if (!found) return 'unknown'
+					const { definition, value, shared } = found
 					if (definition.readOnly) return 'read-only'
 					// Over the native protocol a WING Compact ignored `-1`; the click token toggles instead.
 					if (isToggle(definition, arg)) return 'ignored'
 					const outcome = applySet(definition, arg, value)
 					if (outcome.value === undefined) return outcome.problem
-					values.set(path, outcome.value)
-					notify(path, { native: setter })
-					fitDelayToMode(path)
+					if (shared) {
+						values.set(path, outcome.value)
+						notify(path, { native: setter })
+						fitDelayToMode(path)
+					} else {
+						nativeOnly.set(path, outcome.value)
+						native.push(path, eventArgs(definition, outcome.value)[0], setter)
+					}
 					return outcome.problem
 				},
 			},
@@ -390,6 +415,7 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 		children: (path) => (path === '/' ? topLevelNames(tree) : childrenOf(path)),
 		reset: () => {
 			values.reset()
+			nativeOnly = new Map()
 			meters.reset()
 			meters.noise(false)
 		},

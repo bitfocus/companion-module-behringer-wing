@@ -13,12 +13,11 @@ import {
 	changeEvent,
 	createEngineParser,
 	createEngineSession,
-	createNodeIds,
 	ENGINE_CHANNEL,
 	type EngineParser,
 	type EngineSession,
-	type EngineTree,
 } from './native-engine.ts'
+import type { NativeTree } from './native-tree.ts'
 import { createNativeDecoder, encodeNative, METER_CHANNEL } from './native.ts'
 import { peerLabel, type Peer } from './transport.ts'
 
@@ -74,8 +73,7 @@ export interface NativeServerOptions {
 	/** 0 picks a free port. */
 	port: number
 	meters: MeterStore
-	/** The tree that engine-channel navigation and definition requests see. */
-	tree: EngineTree
+	tree: NativeTree
 	values: {
 		read(path: string): osc.MetaArgument | undefined
 		set(path: string, value: osc.MetaArgument, setter: NativeSetter): Problem | undefined
@@ -109,7 +107,6 @@ interface Connection {
 export async function openNativeServer(options: NativeServerOptions): Promise<NativeServer> {
 	const { host, meters, log } = options
 	const connections = new Set<Connection>()
-	const ids = createNodeIds()
 	let ticker: ReturnType<typeof setInterval> | undefined
 	let fault: MeterFault = 'none'
 	let isBooting = false
@@ -250,7 +247,7 @@ export async function openNativeServer(options: NativeServerOptions): Promise<Na
 		const decoder = createNativeDecoder()
 		const parser = createMeterRequestParser()
 		const engineParser = createEngineParser()
-		const engine = createEngineSession(options.tree, ids, {
+		const engine = createEngineSession(options.tree, {
 			read: (path) => options.values.read(path),
 			set: (path, value) => options.values.set(path, value, connection),
 		})
@@ -331,7 +328,7 @@ export async function openNativeServer(options: NativeServerOptions): Promise<Na
 		clients: () => connections.size,
 		push: (path, value, setter) => {
 			if (options.silenced() || connections.size === 0) return
-			const data = encodeNative(ENGINE_CHANNEL, changeEvent(ids.idOf(path), value))
+			const data = encodeNative(ENGINE_CHANNEL, changeEvent(options.tree.idOf(path), value))
 			for (const connection of connections) {
 				if (connection === setter) continue
 				connection.socket.write(data)
