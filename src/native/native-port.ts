@@ -79,11 +79,11 @@ function nodeFollowing(path: string): string | undefined {
  * Speaks the native protocol behind the OSC port interface. On every connect it builds the Node Map, or takes it from
  * the in-memory cache when the console reports the same firmware and serial as one seen before, fills a new
  * Console Mirror with one root read and only then emits `ready`, followed by the trial's values from the mirror. A Get
- * becomes a read, a Set a set, for the nodes of the trial. Every value the console reports updates the mirror; those
- * of the trial's nodes come out as OSC messages, and so does a plain set, which the console does not echo. Everything
- * else is dropped. The probe `/?` reads a fixed node, whose answer comes back on `/?`,
- * so Liveness keeps working and the connection never idles. Reconnects with backoff after a loss, reported once as
- * an error. It also carries the Meter Stream's frames, and emits `connected` and `disconnected` for it.
+ * becomes a read, a Set a set, for the nodes of the trial. Every value the console reports updates the mirror and
+ * comes out as an OSC message, and so does a plain set, which the console does not echo. The probe `/?` reads a
+ * fixed node, whose answer comes back on `/?`, so Liveness keeps working and the connection never idles. Reconnects
+ * with backoff after a loss, reported once as an error. It also carries the Meter Stream's frames, and emits
+ * `connected` and `disconnected` for it.
  */
 export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 	private socket: net.Socket | undefined
@@ -118,6 +118,12 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 
 	get mirror(): ConsoleMirror | undefined {
 		return this.consoleMirror
+	}
+
+	oscValue(path: string): MetaArgument | undefined {
+		const value = this.filled ? this.consoleMirror?.get(path) : undefined
+		const definition = this.nodeMap?.definition(path)
+		return value && definition ? toOscArg(definition, value) : undefined
 	}
 
 	get remoteAddress(): string | undefined {
@@ -321,7 +327,7 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 		this.checkTree(id, path, value, previous)
 		const address = path === PROBE_PATH ? PROBE_ADDRESS : path
 		const definition = path === undefined ? undefined : this.nodeMap?.definition(path)
-		if (definition && address && (address === PROBE_ADDRESS || isNativePath(address))) {
+		if (definition && address) {
 			this.emit('message', { address, args: [toOscArg(definition, value)] } satisfies OscMessage)
 		}
 	}

@@ -213,7 +213,12 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 	}
 
 	private setupStateHandler(): void {
-		this.stateHandler = new StateHandler(this.model, this.wire)
+		const port = this.session?.port
+		this.stateHandler = new StateHandler(
+			this.model,
+			this.wire,
+			port instanceof NativePort ? (path) => port.oscValue(path) : undefined,
+		)
 		this.stateHandler.setTimeout(this.config.requestTimeout ?? 200)
 
 		this.stateHandler.on('request-failed', (path: string) => {
