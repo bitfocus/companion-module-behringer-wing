@@ -108,7 +108,7 @@ describe('native reads and sets by the ids from definition requests', () => {
 		await module.quiet()
 
 		const set = emulator.waitFor({ address: 'native:set' }, { newOnly: true })
-		setter.write(encodeNodeSet(MUTE_40, { type: 'i', value: 1 })!)
+		setter.write(encodeNodeSet(MUTE_40, { type: 'i', value: 1 }))
 		await set
 
 		expect(emulator.get('/ch/40/mute').value).toBe(1)
@@ -125,7 +125,7 @@ describe('native reads and sets by the ids from definition requests', () => {
 		const other = await connect()
 
 		const set = emulator.waitFor({ address: 'native:set' }, { newOnly: true })
-		setter.write(encodeNodeSet(MUTE_40, { type: 'i', value: -1 })!)
+		setter.write(encodeNodeSet(MUTE_40, { type: 'click' }))
 		await set
 
 		expect(emulator.get('/ch/40/mute').value).toBe(1)
@@ -139,7 +139,7 @@ describe('native reads and sets by the ids from definition requests', () => {
 		])
 
 		const again = emulator.waitFor({ address: 'native:set' }, { newOnly: true })
-		setter.write(encodeNodeSet(MUTE_40, { type: 'i', value: -1 })!)
+		setter.write(encodeNodeSet(MUTE_40, { type: 'click' }))
 		await again
 		expect(emulator.get('/ch/40/mute').value).toBe(0)
 	})
@@ -170,7 +170,7 @@ describe('native reads and sets by the ids from definition requests', () => {
 	test('a set of a $ twin is refused as read-only', async () => {
 		const client = await connect()
 		const set = emulator.waitFor({ address: 'native:set' }, { newOnly: true })
-		client.write(encodeNodeSet(EFFECTIVE_MUTE_40, { type: 'i', value: 1 })!)
+		client.write(encodeNodeSet(EFFECTIVE_MUTE_40, { type: 'i', value: 1 }))
 
 		expect((await set).problem).toBe('read-only')
 		expect(emulator.get('/ch/40/$mute').value).toBe(0)
@@ -179,7 +179,7 @@ describe('native reads and sets by the ids from definition requests', () => {
 	test('a fader set takes dB', async () => {
 		const client = await connect()
 		const set = emulator.waitFor({ address: 'native:set' }, { newOnly: true })
-		client.write(encodeNodeSet(FADER_40, { type: 'f', value: -6 })!)
+		client.write(encodeNodeSet(FADER_40, { type: 'f', value: -6 }))
 		await set
 		expect(emulator.get('/ch/40/fdr').ascii).toBe('-6.0')
 	})

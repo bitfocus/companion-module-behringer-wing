@@ -1,4 +1,5 @@
 import type { MetaArgument } from 'osc'
+import type { NativeValue } from './convert.js'
 import { NODE_TYPES, READ_ONLY_FLAG, UNITS, type NodeDefinition } from './node-definition.js'
 
 export type { NodeDefinition, NodeType } from './node-definition.js'
@@ -49,18 +50,18 @@ function hashToken(id: number): number[] {
 	return [...bytes]
 }
 
-function valueToken(arg: MetaArgument): number[] | undefined {
-	switch (arg.type) {
+function valueToken(value: NativeValue): number[] {
+	switch (value.type) {
+		case 'click':
+			return [TOKEN.click]
 		case 'f': {
 			const bytes = Buffer.alloc(5)
 			bytes[0] = TOKEN.float
-			bytes.writeFloatBE(arg.value, 1)
+			bytes.writeFloatBE(value.value, 1)
 			return [...bytes]
 		}
 		case 'i': {
-			const n = arg.value
-			// The OSC toggle value `-1` is ignored by the console over the native protocol, where a click toggles.
-			if (n === -1) return [TOKEN.click]
+			const n = value.value
 			if (n >= 0 && n <= 0x3f) return [n]
 			const bytes = Buffer.alloc(5)
 			bytes[0] = TOKEN.int32
@@ -68,20 +69,16 @@ function valueToken(arg: MetaArgument): number[] | undefined {
 			return [...bytes]
 		}
 		case 's': {
-			const text = [...Buffer.from(arg.value, 'latin1')].slice(0, 256)
+			const text = [...Buffer.from(value.value, 'latin1')].slice(0, 256)
 			if (text.length === 0) return [TOKEN.emptyString]
 			if (text.length <= 64) return [0x80 + text.length - 1, ...text]
 			return [TOKEN.longString, text.length - 1, ...text]
 		}
-		default:
-			return undefined
 	}
 }
 
-/** @returns undefined for an argument type the native protocol has no token for */
-export function encodeNodeSet(id: number, arg: MetaArgument): Buffer | undefined {
-	const value = valueToken(arg)
-	return value && engineFrame([...hashToken(id), ...value])
+export function encodeNodeSet(id: number, value: NativeValue): Buffer {
+	return engineFrame([...hashToken(id), ...valueToken(value)])
 }
 
 /** The console answers with the node's hash, its value and an end token. */

@@ -195,3 +195,29 @@ it('reconnects after the console drops the connection and rebuilds the Console M
 	expect(port().mirror?.get('/ch/40/mute')).toEqual({ type: 'i', value: 0 })
 	expect(nativeReads().filter((path) => path === '/')).toHaveLength(2)
 })
+
+describe('sets through the Native Port', () => {
+	const send = (address: string, arg: { type: 'i'; value: number } | { type: 's'; value: string }): void =>
+		port().send({ address, args: [arg] })
+
+	it('sends a string enum index as its item and a pan int as a float', async () => {
+		send('/ch/40/eq/leq', { type: 'i', value: 1 })
+		send('/ch/40/pan', { type: 'i', value: 50 })
+
+		await host.until(() => emulator.get('/ch/40/pan').value === 50)
+		const leq = log.find((entry) => entry.address === 'native:set' && entry.args[0].value === '/ch/40/eq/leq')
+		expect(leq?.args[1]).toEqual({ type: 's', value: 'SHV' })
+		expect(leq?.problem).toBeUndefined()
+		expect(port().mirror?.get('/ch/40/eq/leq')).toEqual({ type: 's', value: 'SHV' })
+		expect(port().mirror?.get('/ch/40/pan')).toEqual({ type: 'f', value: 50 })
+	})
+
+	it('does not send a set on a read-only node and warns once for its path', async () => {
+		send('/ch/40/$mute', { type: 'i', value: 1 })
+		send('/ch/40/$mute', { type: 'i', value: 0 })
+		await host.advance(100)
+
+		expect(log.filter((entry) => entry.address === 'native:set')).toEqual([])
+		expect(host.logs.filter((line) => line.level === 'warn' && line.message.includes('/ch/40/$mute'))).toHaveLength(1)
+	})
+})
