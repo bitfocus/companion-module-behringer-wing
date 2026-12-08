@@ -1,9 +1,10 @@
 import dgram from 'node:dgram'
+import { EventEmitter } from 'node:events'
 import net from 'node:net'
 import { networkInterfaces } from 'node:os'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CompanionVariableValues } from '@companion-module/base'
-import { MeterHandler, REPLAN_DELAY_MS } from '../meter-handler.js'
+import { MeterHandler, REPLAN_DELAY_MS, type MeterLink } from '../meter-handler.js'
 import { buildMeterPlan } from '../../meters/plan.js'
 import { METER_REPORT_ID } from '../../meters/protocol.js'
 import { getDeskModel } from '../../models/index.js'
@@ -82,15 +83,45 @@ async function startTestConsole(): Promise<TestConsole> {
 		socket.on('data', (data: Buffer) => {
 			connection.bytes = Buffer.concat([connection.bytes, data])
 			const unescaped = Buffer.from(connection.bytes.toString('hex').replaceAll('dfde', 'df'), 'hex')
-			const at = unescaped.indexOf(Buffer.from([0xdf, 0xd3, 0xd3]))
+			const at = unescaped.lastIndexOf(Buffer.from([0xdf, 0xd3, 0xd3]))
 			if (at >= 0 && unescaped.length >= at + 5) connection.udpPort = unescaped.readUInt16BE(at + 3)
-			const request = unescaped.indexOf(Buffer.from([0xdf, 0xd3, 0xd4]))
-			connection.requested = request >= 0 && unescaped.indexOf(Buffer.from([0xde, 0xdf, 0xd1]), request) >= 0
+			const request = unescaped.lastIndexOf(Buffer.from([0xdf, 0xd3, 0xd4, 0x57, 0x49, 0x4e, 0x47, 0xdc]))
+			connection.requested = request > at && unescaped.indexOf(Buffer.from([0xde, 0xdf, 0xd1]), request) >= 0
 		})
 	})
 	await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()))
 	testConsole.port = (server.address() as net.AddressInfo).port
 	return testConsole
+}
+
+class TestLink extends EventEmitter implements MeterLink {
+	private socket: net.Socket | undefined
+
+	get remoteAddress(): string | undefined {
+		return this.socket && !this.socket.connecting ? this.socket.remoteAddress : undefined
+	}
+
+	connect(port: number): void {
+		const socket = net.createConnection({ host: '127.0.0.1', port })
+		this.socket = socket
+		socket.on('error', () => undefined)
+		socket.on('connect', () => this.emit('connected'))
+		socket.on('close', () => {
+			if (this.socket !== socket) return
+			this.socket = undefined
+			this.emit('disconnected')
+		})
+	}
+
+	write(frame: Buffer): boolean {
+		if (!this.remoteAddress) return false
+		this.socket?.write(frame)
+		return true
+	}
+
+	close(): void {
+		this.socket?.destroy()
+	}
 }
 
 /** Socket callbacks only run on a real turn of the event loop. */
@@ -564,6 +595,101 @@ describe('MeterHandler', () => {
 			await advance(5_000)
 			expect(testConsole.connections).toHaveLength(2)
 			expect(open()).toEqual([])
+		})
+	})
+
+	describe('on a shared connection', () => {
+		let link: TestLink
+
+		function startShared(): void {
+			handler = new MeterHandler({ host: '127.0.0.1', link, updateRate: 100 })
+			handler.on('levels', (values: CompanionVariableValues) => emits.push(values))
+			handler.request('variables', plan.strips)
+			vi.advanceTimersByTime(REPLAN_DELAY_MS)
+		}
+
+		beforeEach(() => {
+			link = new TestLink()
+		})
+
+		afterEach(() => {
+			link.close()
+		})
+
+		it('declares its UDP port and requests the plan meters over it, back on channel 1 after each', async () => {
+			link.connect(testConsole.port)
+			await settle(() => link.remoteAddress !== undefined)
+			startShared()
+			await settle(declared)
+			expect(testConsole.connections).toHaveLength(1)
+			const hex = testConsole.connections[0].bytes.toString('hex')
+			expect(hex).toMatch(/^dfd3d3[0-9a-f]+dfd1dfd3d457494e47dcab00ab01dedfd1$/)
+			await testConsole.send(levels(-20))
+			await until(() => latest().ch1_meter_in_l === -20)
+		})
+
+		async function sharedStreaming(): Promise<void> {
+			link.connect(testConsole.port)
+			await settle(() => link.remoteAddress !== undefined)
+			startShared()
+			await settle(declared)
+			await testConsole.send(levels(-20))
+			await until(() => latest().ch1_meter_in_l === -20)
+		}
+
+		it('asks for changed strips on the same connection, on a new UDP port', async () => {
+			await sharedStreaming()
+			const firstPort = testConsole.connections[0].udpPort
+			handler.request('feedbacks', [{ kind: 'bus', index: 3 }])
+			vi.advanceTimersByTime(REPLAN_DELAY_MS)
+			await settle(() => declared() && testConsole.connections[0].udpPort !== firstPort)
+			expect(testConsole.connections).toHaveLength(1)
+			expect(testConsole.connections[0].closed).toBe(false)
+			expect(testConsole.connections[0].bytes.toString('hex')).toMatch(/dfd3d457494e47dcab00ab01ad02dedfd1$/)
+		})
+
+		it('sets every meter to the floor when the connection drops and asks again as soon as it is back', async () => {
+			await sharedStreaming()
+			testConsole.connections[0].socket.destroy()
+			await until(() => latest().ch1_meter_in_l === -90)
+			expect(logger.warn).toHaveBeenCalledOnce()
+			await advance(5_000)
+			expect(testConsole.connections).toHaveLength(1)
+			link.connect(testConsole.port)
+			await settle(() => testConsole.connections.length === 2 && declared())
+			await testConsole.send(levels(-30))
+			await until(() => latest().ch1_meter_in_l === -30)
+			expect(logger.warn).toHaveBeenCalledOnce()
+		})
+
+		it('waits for the connection to open before it asks', async () => {
+			startShared()
+			await advance(5_000)
+			expect(testConsole.connections).toEqual([])
+			expect(logger.warn).not.toHaveBeenCalled()
+			link.connect(testConsole.port)
+			await settle(declared)
+			await testConsole.send(levels(-20))
+			await until(() => latest().ch1_meter_in_l === -20)
+		})
+
+		it('leaves the connection open when the last request is withdrawn, and stops renewing', async () => {
+			await sharedStreaming()
+			handler.request('variables', [])
+			vi.advanceTimersByTime(REPLAN_DELAY_MS)
+			const sent = testConsole.connections[0].bytes.length
+			await advance(10_000)
+			expect(testConsole.connections[0].closed).toBe(false)
+			expect(testConsole.connections[0].bytes.length).toBe(sent)
+			expect(vi.getTimerCount()).toBe(0)
+		})
+
+		it('destroy leaves the connection open and stops listening to it', async () => {
+			await sharedStreaming()
+			handler.destroy()
+			expect(link.listenerCount('connected') + link.listenerCount('disconnected')).toBe(0)
+			await advance(1_000)
+			expect(testConsole.connections[0].closed).toBe(false)
 		})
 	})
 })

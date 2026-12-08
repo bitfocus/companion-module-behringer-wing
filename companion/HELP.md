@@ -45,7 +45,7 @@ These fields are shown when **Show advanced options** is enabled. There is no gu
 - **Subscription Interval (ms)**: How often the module renews its subscription. The console drops a subscription that is not renewed within 10 seconds.
 - **Console Port**: The UDP port the module sends to. A WING always uses 2223, so only change this to connect to the WING Emulator. Console discovery always uses 2223.
 - **Console Meter Port**: The TCP port the module asks for meters on. A WING always uses 2222, so only change this to connect to the WING Emulator.
-- **Native protocol (trial)**: A trial that talks to the console over its native protocol instead of OSC and covers only the mute and fader of every strip (channels, auxes, busses, mains, matrices and DCAs); everything else does nothing while it is on.
+- **Native protocol (trial)**: A trial that talks to the console over its native protocol instead of OSC and covers only the mute and fader of every strip (channels, auxes, busses, mains, matrices and DCAs); everything else does nothing while it is on. Meters use the same connection.
 - **Enable OSC Forwarding**, **OSC Forwarding Host** and **OSC Forwarding Port**: Forward every OSC message received from the console to another host and port, for example to another application that needs the subscription data.
 
 ## Subscription
