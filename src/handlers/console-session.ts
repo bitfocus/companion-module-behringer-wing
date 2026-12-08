@@ -14,6 +14,8 @@ import { Library } from '../commands/control.js'
 
 const logger = createModuleLogger('Connection')
 
+const SETTLE_TIMEOUT_MS = 1_000
+
 // The console answers the liveness probe on /*; /? is accepted too in case a firmware echoes the query's address
 export const IDENTITY_ADDRESSES: ReadonlySet<string> = new Set(['/*', '/?'])
 
@@ -190,6 +192,15 @@ export class ConsoleSession {
 	mirrored(path: string): MetaArgument | undefined {
 		const port = this.openedPort
 		return port instanceof NativePort && !this.closed ? port.read(path) : undefined
+	}
+
+	/** Resolves at once in OSC mode, and after `timeoutMs` at the latest. */
+	async whenAnswered(timeoutMs = SETTLE_TIMEOUT_MS): Promise<void> {
+		const port = this.openedPort
+		if (!(port instanceof NativePort) || this.closed) return
+		let timer: NodeJS.Timeout | undefined
+		await Promise.race([port.whenAnswered(), new Promise<void>((resolve) => (timer = setTimeout(resolve, timeoutMs)))])
+		clearTimeout(timer)
 	}
 
 	/** Sends nothing before `open()` or after `close()`. */

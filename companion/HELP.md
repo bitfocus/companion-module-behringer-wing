@@ -61,7 +61,7 @@ With **Protocol** set to **Native**, the module talks to the console over the WI
 
 ## OSC
 
-The actions and feedbacks in the OSC category reach any console parameter by its OSC path, including those without a dedicated action or feedback. A path must start with `/`, e.g. `/ch/1/fdr`; the hash form (e.g. `/#f50f69f8`) works too. Paths and values can contain variables. A path that is empty or does not start with `/` does nothing and logs a warning.
+The actions and feedbacks in the OSC category reach any console parameter by its OSC path, including those without a dedicated action or feedback. A path must start with `/`, e.g. `/ch/1/fdr`; the hash form (e.g. `/#f50f69f8`) works too. Paths and values can contain variables. A path that is empty or does not start with `/` does nothing and logs a warning. With the native protocol, a path the console lacks, such as `/*S` or a hash path, sends nothing and logs a warning once.
 
 ### Send OSC
 
