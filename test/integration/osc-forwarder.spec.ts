@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import dgram from 'node:dgram'
 import { InstanceStatus } from '@companion-module/base'
-import { startEmulator, type Emulator } from '../../emulator/src/index.ts'
+import { startEmulator, type Emulator } from 'behringer-wing-emulator'
 import { startFakeHost, useIntegrationTimers, type FakeHost } from './fake-host.ts'
 import type { Protocol } from '../../src/config.ts'
 

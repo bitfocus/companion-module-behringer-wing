@@ -44,8 +44,8 @@ These fields are shown when **Show advanced options** is enabled. There is no gu
 - **Turn off meter variables**: Creates no meter variables, so the module opens no meter connection to the console unless a meter feedback is in use. Off by default. See [Meters](#meters).
 - **Meter Groups**: The strip types to create meter variables for. All of them by default. Hidden while **Turn off meter variables** is on.
 - **Subscription Interval (ms)**: How often the module renews its subscription. The console drops a subscription that is not renewed within 10 seconds. OSC only.
-- **Console Port**: The UDP port the module sends to. A WING always uses 2223, so only change this to connect to the WING Emulator. Console discovery always uses 2223.
-- **Console Meter Port**: The TCP port the module asks for meters on, and talks the native protocol on. A WING always uses 2222, so only change this to connect to the WING Emulator.
+- **Console Port**: The UDP port the module sends to. A WING always uses 2223, so only change this to connect to the [WING Emulator](https://github.com/janikwitzig/Behringer-Wing-Emulator). Console discovery always uses 2223.
+- **Console Meter Port**: The TCP port the module asks for meters on, and talks the native protocol on. A WING always uses 2222, so only change this to connect to the [WING Emulator](https://github.com/janikwitzig/Behringer-Wing-Emulator).
 - **Enable OSC Forwarding**, **OSC Forwarding Host** and **OSC Forwarding Port**: Forward every OSC message received from the console to another host and port, for example to another application that needs the subscription data. OSC only.
 
 ## Subscription
