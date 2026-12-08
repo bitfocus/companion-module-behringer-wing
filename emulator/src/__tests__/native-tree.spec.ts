@@ -1,6 +1,6 @@
-import type osc from 'osc'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { encodeNodeRead, encodeNodeSet } from '../../../src/native/protocol.ts'
+import type { NativeValue } from '../../../src/native/convert.ts'
 import { hex } from '../../../src/native/node-definition.ts'
 import { startEmulator, type Emulator } from '../index.ts'
 import { ENGINE_CHANNEL } from '../native-engine.ts'
@@ -82,7 +82,7 @@ describe('the captured FW 3.1.1 tree', () => {
 
 	test('/aux/1/dyn/thr under CMB has the console id', async () => {
 		const set = emulator.waitFor({ address: 'native:set' }, { newOnly: true })
-		client.write(encodeNodeSet(AUX1_DYN_MDL | 0, { type: 's', value: 'CMB' })!)
+		client.write(encodeNodeSet(AUX1_DYN_MDL | 0, { type: 's', value: 'CMB' }))
 		expect((await set).problem).toBeUndefined()
 
 		expect(idsByName(await define(AUX1_DYN)).thr).toBe('b1800353')
@@ -146,9 +146,9 @@ describe('tree changes, as a WING Compact on FW 3.1.1 sent them [TC]', () => {
 		listener.close()
 	})
 
-	async function setNative(id: number, arg: osc.MetaArgument): Promise<void> {
+	async function setNative(id: number, arg: NativeValue): Promise<void> {
 		const set = emulator.waitFor({ address: 'native:set' }, { newOnly: true })
-		client.write(encodeNodeSet(id | 0, arg)!)
+		client.write(encodeNodeSet(id | 0, arg))
 		expect((await set).problem).toBeUndefined()
 	}
 
@@ -199,7 +199,7 @@ describe('tree changes, as a WING Compact on FW 3.1.1 sent them [TC]', () => {
 		await setNative(AUX1_DYN_MDL, { type: 's', value: 'CMB' })
 		await setNative(0xb1800353, { type: 'f', value: -10 })
 
-		const burst = await heard(() => client.write(encodeNodeSet(AUX1_DYN_MDL | 0, { type: 's', value: 'COMP' })!), 20)
+		const burst = await heard(() => client.write(encodeNodeSet(AUX1_DYN_MDL | 0, { type: 's', value: 'COMP' })), 20)
 
 		expect(burst.startsWith('d745bbb1c983434f4d50d7b1800353d5c1200000')).toBe(true)
 	})
