@@ -248,3 +248,44 @@ describe('tree changes, as a WING Compact on FW 3.1.1 sent them [TC]', () => {
 		expect(idsByName(again)).toEqual(first)
 	})
 })
+
+describe('the scene list [CAP]', () => {
+	const CTL_LIB = 0xf902ba16
+	const SCENES = 0xebd73de7
+
+	const enumItems = (record: DefinitionRecord): { item: string; longitem: string }[] => {
+		const { data } = record
+		let at = 2
+		const text = (): string => {
+			const length = data[at]
+			at += 1 + length
+			return data.subarray(at - length, at).toString('utf8')
+		}
+		return Array.from({ length: data.readUInt16BE(0) }, () => ({ item: text(), longitem: text() }))
+	}
+
+	beforeEach(async () => {
+		client.close()
+		await emulator.stop()
+		emulator = await startEmulator({ state: { '/$ctl/lib/$scenes': 'Intro, Verse, Chorus' } })
+		client = await connectNativeClient(emulator.nativePort)
+	})
+
+	test('a dd on /$ctl/lib lists the scenes as the enum items of $scenes, each a SNAP', async () => {
+		const scenes = (await define(CTL_LIB)).find((record) => record.name === '$scenes')!
+
+		expect(enumItems(scenes)).toEqual([
+			{ item: 'Intro', longitem: 'SNAP' },
+			{ item: 'Verse', longitem: 'SNAP' },
+			{ item: 'Chorus', longitem: 'SNAP' },
+		])
+	})
+
+	test('a native read of $scenes gives the first scene name only', async () => {
+		client.write(encodeNodeRead(SCENES | 0))
+
+		await expect
+			.poll(() => parseEngine(client.received(ENGINE_CHANNEL)).filter((item) => 'id' in item && item.id === SCENES))
+			.toEqual([{ kind: 'event', id: SCENES, value: 'Intro' }])
+	})
+})
