@@ -9,6 +9,8 @@ import type { DeskContext, DeskOsc } from '../desk-context.js'
 import { FeedbackPaths } from '../state/index.js'
 import { Liveness } from './liveness.js'
 import { StartupRequests, type PrefetchConfig } from './startup-requests.js'
+import { NativePort, isNativePath } from '../native/native-port.js'
+import { NATIVE_NODE_IDS } from '../native/node-ids.js'
 
 const logger = createModuleLogger('Connection')
 
@@ -38,7 +40,8 @@ export interface SessionHooks {
 	refetch(): void
 }
 
-export type SessionConfig = Pick<WingConfig, 'subscriptionInterval' | 'prefetchVariablesOnStartup'> & PrefetchConfig
+export type SessionConfig = Pick<WingConfig, 'subscriptionInterval' | 'prefetchVariablesOnStartup' | 'nativeTrial'> &
+	PrefetchConfig
 
 export interface SessionOptions {
 	model: ModelSpec
@@ -67,6 +70,12 @@ export function openUdpPort(remoteAddress: string, remotePort: number): SessionP
 		broadcast: true,
 		metadata: true,
 	})
+	port.open()
+	return port
+}
+
+export function openNativePort(remoteAddress: string, remotePort: number): SessionPort {
+	const port = new NativePort(remoteAddress, remotePort)
 	port.open()
 	return port
 }
@@ -102,7 +111,7 @@ export class ConsoleSession {
 		this.hooks = options.hooks
 		this.osc = options.osc
 		this.recheck = options.recheck
-		this.openPort = options.openPort ?? openUdpPort
+		this.openPort = options.openPort ?? (this.config.nativeTrial ? openNativePort : openUdpPort)
 		this.startupRequests = new StartupRequests(this)
 		this.debounceBatch = debounceFn(() => this.handOnBatch(), { wait: 20, maxWait: 100, before: false, after: true })
 		this.debounceFeedbackCheck = debounceFn(
@@ -120,20 +129,26 @@ export class ConsoleSession {
 	}
 
 	open(remoteAddress: string, remotePort: number): void {
-		logger.info(`Opening OSC connection to ${remoteAddress}:${remotePort}`)
+		if (this.config.nativeTrial) {
+			logger.info(
+				`Native protocol trial is on: opening a native connection to ${remoteAddress}:${remotePort}, which carries channel mute and fader only`,
+			)
+		} else {
+			logger.info(`Opening OSC connection to ${remoteAddress}:${remotePort}`)
+		}
 		const port = this.openPort(remoteAddress, remotePort)
 		this.openedPort = port
 		// Node delivers the old socket's close after a new session has started, so a closed session ignores its port
 		port.on('ready', () => {
 			if (this.closed) return
 			this.hooks.status({ state: 'connecting' })
-			this.startRenewal()
+			if (!this.config.nativeTrial) this.startRenewal()
 			this.refetch()
 			this.liveness.start()
 		})
 		port.on('error', (err: Error) => {
 			if (this.closed) return
-			logger.error(`OSC error: ${err.message}`)
+			logger.error(`${this.config.nativeTrial ? 'Native' : 'OSC'} error: ${err.message}`)
 			this.liveness.forgetAnswer()
 			this.hooks.status({ state: 'failed', message: err.message })
 		})
@@ -161,19 +176,26 @@ export class ConsoleSession {
 		this.openedPort?.close()
 	}
 
+	/** Whether the connection reaches `path`; the native trial reaches only the nodes in its table. */
+	carries(path: string): boolean {
+		return !this.config.nativeTrial || isNativePath(path)
+	}
+
 	/** Sends nothing before `open()` or after `close()`. */
 	set(path: string, value: number | string, opts?: { float?: boolean }): void {
+		if (!this.carries(path)) return
 		const args: OscMessage['args'] =
 			typeof value === 'string'
 				? { type: 's', value }
 				: { type: opts?.float || !Number.isInteger(value) ? 'f' : 'i', value }
 		if (!this.transmit({ address: path, args }, `${path} ${value}`)) return
-		// the console reports a client's own set on the `$` twin at most, never on the set path, so ask for the value it took
+		// the console reports a client's own set on the `$` twin at most (natively not at all), never on the set path, so ask for the value it took
 		this.transmit({ address: path, args: [] })
 	}
 
 	/** Sends nothing before `open()` or after `close()`. */
 	get(path: string, opts?: GetOptions): void {
+		if (!this.carries(path) || (this.config.nativeTrial && opts?.node)) return
 		const args: OscMessage['args'] = opts?.node ? { type: 's', value: opts.node } : []
 		this.transmit({ address: path, args }, opts?.quiet ? undefined : `${path}${opts?.node ? ` ${opts.node}` : ''}`)
 	}
@@ -182,7 +204,7 @@ export class ConsoleSession {
 	private transmit(msg: OscMessage, logText?: string): boolean {
 		const port = this.openedPort
 		if (!port || this.closed) return false
-		if (logText !== undefined) logger.debug(`Sending OSC command: ${logText}`)
+		if (logText !== undefined) logger.debug(`Sending ${this.config.nativeTrial ? 'native' : 'OSC'} command: ${logText}`)
 		try {
 			port.send(msg)
 			return true
@@ -201,6 +223,11 @@ export class ConsoleSession {
 	}
 
 	private refetch(): void {
+		if (this.config.nativeTrial) {
+			for (const path of NATIVE_NODE_IDS.keys()) void this.osc.read(path)
+			this.hooks.refetch()
+			return
+		}
 		for (const path of this.feedbackPaths.getNeededPaths()) void this.osc.read(path)
 		this.startupRequests.requestNames(this.model)
 		if (this.config.prefetchVariablesOnStartup) this.startupRequests.prefetchVariables(this.model, this.config)
@@ -226,6 +253,7 @@ export class ConsoleSession {
 	}
 
 	private renew(): void {
+		if (this.config.nativeTrial) return
 		this.transmit({ address: '/*S', args: [] })
 	}
 
