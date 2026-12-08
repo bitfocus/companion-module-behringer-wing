@@ -14,10 +14,15 @@ export interface NativeTree {
 	/** A path outside the capture gets a stable id of its own. */
 	idOf(path: string): number
 	pathOf(id: number): string | undefined
+	/** Empty unless the path is the `mdl` of a block with model slots. */
+	modelBurst(mdlPath: string): NativeDefinition[]
 }
 
 // Their model lists equal /ch/40/dyn's, so the capture did not sample them; their slots are assumed equal too.
 const SAMPLED_AS: Readonly<Record<string, string>> = { 'bus.dyn': 'ch.dyn', 'main.dyn': 'ch.dyn', 'mtx.dyn': 'ch.dyn' }
+const INPUT_SET = /^\/(?:ch|aux)\/\d+\/in\/set$/
+// The capture lacks them on inputs that were OFF then; a WING Compact hid them with grp OFF, not with A or USB.
+const HEADAMP = /^(\/(?:ch|aux)\/\d+)\/in\/set\/\$(?:g|vph)$/
 const USER_BUTTON = /^\/\$ctl\/user\/[^/]+\/\d+\/bu$/
 
 function blockKind(path: string): string {
@@ -40,9 +45,9 @@ const parentOf = (path: string): string => path.slice(0, path.lastIndexOf('/')) 
 
 let cached: NativeSchema | undefined
 
-/** `selected` reads the current value of a block's `mdl` or a button's `mode`, whose captured definition it gets. */
+/** `valueOf` reads the current value of a block's `mdl`, a button's `mode` or an input's `grp`, given its captured definition. */
 export function createNativeTree(
-	selected: (path: string, definition: NativeDefinition) => Value | undefined,
+	valueOf: (path: string, definition: NativeDefinition) => Value | undefined,
 	schema: NativeSchema = (cached ??= loadNativeSchema()),
 ): NativeTree {
 	const byPath = new Map<string, NativeDefinition>()
@@ -80,6 +85,32 @@ export function createNativeTree(
 		return id
 	}
 
+	const headampTemplates = new Map<string, Map<string, NativeDefinition>>()
+	for (const definition of schema.definitions) {
+		if (!HEADAMP.test(definition.path)) continue
+		const kind = definition.path.split('/')[1]
+		const byName = headampTemplates.get(kind) ?? new Map<string, NativeDefinition>()
+		if (!byName.has(definition.name)) byName.set(definition.name, definition)
+		headampTemplates.set(kind, byName)
+	}
+	for (const definition of schema.definitions) {
+		if (!INPUT_SET.test(definition.path) || byPath.has(`${definition.path}/$g`)) continue
+		const siblings = childPaths.get(definition.path) ?? []
+		const added = [...(headampTemplates.get(definition.path.split('/')[1])?.values() ?? [])].map((template) => {
+			const path = `${definition.path}/${template.name}`
+			const id = synthetic(path)
+			byPath.set(path, { ...template, path, id, parent: definition.id })
+			return path
+		})
+		siblings.splice(siblings.indexOf(`${definition.path}/bal`) + 1, 0, ...added)
+	}
+	const hidden = (path: string): boolean => {
+		const match = HEADAMP.exec(path)
+		if (!match) return false
+		const grp = `${match[1]}/in/conn/grp`
+		return valueOf(grp, byPath.get(grp)!) === 'OFF'
+	}
+
 	const blocks = new Map<string, Block>()
 	const slotOwner = new Map<number, { block: string; index: number }>()
 	for (const definition of schema.definitions) {
@@ -114,7 +145,7 @@ export function createNativeTree(
 		const block = blocks.get(path)
 		if (!block) return undefined
 		const selectorPath = `${path}/${block.selector}`
-		const rows = models.get(block.kind)?.get(String(selected(selectorPath, byPath.get(selectorPath)!)))
+		const rows = models.get(block.kind)?.get(String(valueOf(selectorPath, byPath.get(selectorPath)!)))
 		return rows?.map((row) => {
 			const slotPath = `${path}/${row.name}`
 			const id = row.index === 0 ? (byPath.get(slotPath)?.id ?? synthetic(slotPath)) : slotId(path, block, row.index)
@@ -123,16 +154,28 @@ export function createNativeTree(
 	}
 
 	const children = (path: string): NativeDefinition[] | undefined =>
-		currentSlots(path) ?? childPaths.get(path)?.map((child) => byPath.get(child)!)
+		currentSlots(path) ??
+		childPaths
+			.get(path)
+			?.filter((child) => !hidden(child))
+			.map((child) => byPath.get(child)!)
 
 	const lookup = (path: string): NativeDefinition | undefined => {
+		if (hidden(path)) return undefined
 		const slots = currentSlots(parentOf(path))
 		return slots ? slots.find((slot) => slot.path === path) : byPath.get(path)
+	}
+
+	const modelBurst = (mdlPath: string): NativeDefinition[] => {
+		if (!mdlPath.endsWith('/mdl')) return []
+		const slots = (currentSlots(parentOf(mdlPath)) ?? []).filter((slot) => slot.index > 0)
+		return [...slots.filter(carriesFloat), ...slots.filter((slot) => !carriesFloat(slot))]
 	}
 
 	return {
 		children,
 		lookup,
+		modelBurst,
 		idOf: (path) => (path === '/' ? 0 : (lookup(path)?.id ?? synthetic(path))),
 		pathOf: (id) => {
 			const owner = slotOwner.get(id)
@@ -141,6 +184,10 @@ export function createNativeTree(
 		},
 	}
 }
+
+// A WING Compact sent a COMP burst as thr, ratio, att, hld, rel, then knee, det, env, auto: float slots first.
+const carriesFloat = (definition: NativeDefinition): boolean =>
+	['linf', 'logf', 'fdr', 'fenum'].includes(definition.type)
 
 function fnv1a(text: string): number {
 	let hash = 0x811c9dc5
