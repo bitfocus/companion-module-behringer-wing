@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { captureLogs } from '../../__tests__/log-capture.js'
-import { STATE_REGET_INTERVAL, StateHandler } from '../state-handler.js'
+import { SCENE_RELIST_WAIT, STATE_REGET_INTERVAL, StateHandler } from '../state-handler.js'
 import { getDeskModel } from '../../models/index.js'
 import { oscMsg } from './helpers.js'
 
@@ -79,6 +79,30 @@ describe('StateHandler', () => {
 			receive(sceneList('A,B,C'))
 			await vi.advanceTimersByTimeAsync(250)
 			expect(updates).toBe(2)
+		})
+
+		it('lists the library once after a run of scene name events, and fills the choices from the reply', async () => {
+			receive(sceneList('A,B'))
+			for (let i = 0; i < 20; i++) {
+				receive(oscMsg('/$ctl/lib/$scenes', 'A'))
+				await vi.advanceTimersByTimeAsync(20)
+			}
+			await vi.advanceTimersByTimeAsync(SCENE_RELIST_WAIT)
+			receive(sceneList('B,A'))
+			await vi.advanceTimersByTimeAsync(1000)
+
+			expect(requests).toEqual([['/$ctl/lib', '?']])
+			expect(failed).toEqual([])
+			expect(handler.state?.namedChoices.scenes.map((choice) => choice.id)).toEqual(['B', 'A'])
+		})
+
+		it('does not list the library for the reply to its own read of the scene names', async () => {
+			void handler.read('/$ctl/lib/$scenes')
+			await vi.advanceTimersByTimeAsync(0)
+			receive(oscMsg('/$ctl/lib/$scenes', 'A'))
+			await vi.advanceTimersByTimeAsync(1000)
+
+			expect(requests).toEqual([['/$ctl/lib/$scenes', undefined]])
 		})
 
 		it('ignores library messages without a scene list', async () => {

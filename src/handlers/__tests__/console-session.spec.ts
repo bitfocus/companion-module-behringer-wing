@@ -315,10 +315,10 @@ describe('ConsoleSession', () => {
 			port.emit('ready')
 		})
 
-		it('reads nothing on ready, and neither subscribes, prefetches nor asks for names', async () => {
+		it('lists the library on ready, and otherwise reads nothing, neither subscribes, prefetches nor asks for names', async () => {
 			await vi.advanceTimersByTimeAsync(10_000)
 			expect(requested).toEqual([])
-			expect(new Set(sentPaths())).toEqual(new Set(['/?']))
+			expect(new Set(sentPaths())).toEqual(new Set(['/?', '/$ctl/lib']))
 		})
 
 		it('carries only the strip mutes and faders', () => {

@@ -9,6 +9,7 @@ import debounceFn, { type DebouncedFunction } from 'debounce-fn'
 import { createModuleLogger } from '@companion-module/base'
 import { match, resolve, type StripParam } from '../paths/index.js'
 import type { ConsoleWire } from './console-session.js'
+import { Library } from '../commands/control.js'
 
 const logger = createModuleLogger('State')
 
@@ -20,6 +21,9 @@ const PLAIN_TWIN: Partial<Record<StripParam, StripParam>> = { effectiveFader: 'f
  * while a DCA move, which sends `$fdr` for every member strip, costs at most two Gets per strip and second.
  */
 export const STATE_REGET_INTERVAL = 500
+
+/** Quiet time after the last `$scenes` event before the library is listed again, in ms. */
+export const SCENE_RELIST_WAIT = 100
 
 interface InFlightRequest {
 	settle: (answered: boolean) => void
@@ -46,6 +50,7 @@ export class StateHandler extends EventEmitter {
 	})
 
 	private readonly debounceUpdateCompanion: DebouncedFunction<[], void>
+	private readonly debounceSceneRelist = debounceFn(() => this.list(Library.node), { wait: SCENE_RELIST_WAIT })
 
 	private readonly reCtlLib = /\/\$ctl\/lib/
 	private readonly reScenes = /\$scenes\s+list\s+\[([^\]]+)\]/
@@ -143,6 +148,9 @@ export class StateHandler extends EventEmitter {
 
 			const stringValue = value[0].value
 			logger.debug(`State updated for ${address}: ${stringValue}`)
+
+			// A library change sends only the first scene name on $scenes, so the list comes from a fresh `?` reply
+			if (address === Library.scenes && !inFlight) this.debounceSceneRelist()
 
 			const hadStructuralChange = this.updateLists(msg)
 			if (!inFlight && hadStructuralChange) {
@@ -277,6 +285,7 @@ export class StateHandler extends EventEmitter {
 		this.inFlightRequests.clear()
 		this.regets.forEach((reget) => clearTimeout(reget.timer))
 		this.regets.clear()
+		this.debounceSceneRelist.cancel()
 		this.state = new WingState(this.model, this.mirror)
 		logger.debug('State cleared')
 	}

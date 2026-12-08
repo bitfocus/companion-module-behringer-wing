@@ -36,10 +36,12 @@ const PROBE_ADDRESS = '/?'
 const FIRMWARE_PATH = '/$syscfg/$firmware'
 const SERIAL_PATH = '/$syscfg/$serial'
 
+const LIBRARY_PATH = '/$ctl/lib'
+
 const cachedMaps = new Map<string, NodeMap>()
 
 export function isNativePath(path: string): boolean {
-	return TRIAL_PATHS.has(path)
+	return TRIAL_PATHS.has(path) || path === LIBRARY_PATH
 }
 
 export function isDollarNode(path: string): boolean {
@@ -151,6 +153,10 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 			this.request(encodeNodeRead(id), {})
 			return
 		}
+		if (definition.type === 'node') {
+			if (arg.type === 's' && arg.value === '?') this.list(path, id)
+			return
+		}
 		if (definition.readOnly) {
 			this.warnOnce(path, `Not sending a set on ${path}: the console's node is read-only`)
 			return
@@ -179,6 +185,19 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 	private request(frame: Buffer, pending: Pending): void {
 		this.pending.push(pending)
 		this.socket?.write(frame)
+	}
+
+	/** Answers in the shape of the OSC `?` reply, one `name  list [item,…]` line per enum child, so the OSC scene list parsing serves both. */
+	private list(path: string, id: number): void {
+		this.request(encodeDefinitionRequest(id), {
+			definitions: [],
+			done: (children) => {
+				const lines = children
+					.filter((child) => child.type === 'enum')
+					.map((child) => `${child.name}  list [${(child.items ?? []).map(({ item }) => item).join(',')}]`)
+				this.emit('message', { address: path, args: [{ type: 's', value: lines.join('\n') }] } satisfies OscMessage)
+			},
+		})
 	}
 
 	private async define(id: number): Promise<NodeDefinition[]> {
