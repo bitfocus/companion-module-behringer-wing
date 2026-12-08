@@ -27,6 +27,7 @@ import { StateHandler } from './handlers/state-handler.js'
 import { VariableHandler } from './handlers/variable-handler.js'
 import { OscForwarder } from './handlers/osc-forwarder.js'
 import { MeterHandler } from './handlers/meter-handler.js'
+import { NativePort } from './native/native-port.js'
 import { buildMeterPlan } from './meters/plan.js'
 import { meterFloorValues } from './meters/protocol.js'
 import { MeterWatchers } from './meters/watchers.js'
@@ -252,10 +253,11 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 			this.setVariableValues(meterFloorValues(plan))
 			return
 		}
+		const port = this.session?.port
 		this.meterHandler = new MeterHandler({
 			host: this.config.host,
-			port: meterPort(this.config),
 			updateRate: this.config.meterUpdateRate ?? meterUpdateRateDefault,
+			...(port instanceof NativePort ? { link: port } : { port: meterPort(this.config) }),
 		})
 		const variableIds = new Set(plan.variableIds)
 		this.meterHandler.on('levels', (levels: CompanionVariableValues) => {
