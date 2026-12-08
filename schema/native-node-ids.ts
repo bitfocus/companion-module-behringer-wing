@@ -6,10 +6,11 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const TRIAL_PATHS: readonly string[] = Array.from({ length: 40 }, (_, i) => [
-	`/ch/${i + 1}/mute`,
-	`/ch/${i + 1}/fdr`,
-]).flat()
+const STRIP_COUNTS = { ch: 40, aux: 8, bus: 16, main: 4, mtx: 8, dca: 16 } as const
+
+export const TRIAL_PATHS: readonly string[] = Object.entries(STRIP_COUNTS).flatMap(([kind, count]) =>
+	Array.from({ length: count }, (_, i) => [`/${kind}/${i + 1}/mute`, `/${kind}/${i + 1}/fdr`]).flat(),
+)
 
 export const PROBE_PATH = '/$ctl/$stat/selidx'
 

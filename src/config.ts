@@ -317,7 +317,7 @@ export function GetConfigFields(config: Partial<WingConfig> | undefined): SomeCo
 			id: 'nativeTrial',
 			label: 'Native protocol (trial)',
 			tooltip:
-				'Talks to the console over its native protocol on the Console Meter Port instead of OSC. Only channel mute and fader work.',
+				'Talks to the console over its native protocol on the Console Meter Port instead of OSC. Only the mute and fader of every strip work.',
 			width: 6,
 			default: false,
 			isVisibleExpression: `$(options:show-advanced-options) == true`,

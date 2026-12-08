@@ -1,7 +1,21 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { InstanceStatus } from '@companion-module/base'
 import { startEmulator, type Emulator, type LogEntry } from '../../emulator/src/index.ts'
 import { startFakeHost, useIntegrationTimers, type FakeHost } from './fake-host.ts'
+
+const OTHER_STRIPS = [
+	{ kind: 'aux', last: 8 },
+	{ kind: 'bus', last: 16 },
+	{ kind: 'main', last: 4 },
+	{ kind: 'mtx', last: 8 },
+	{ kind: 'dca', last: 16 },
+]
+const otherStripsAtStart = Object.fromEntries(
+	OTHER_STRIPS.flatMap(({ kind, last }) => [
+		[`/${kind}/${last}/mute`, 1],
+		[`/${kind}/${last}/fdr`, -20],
+	]),
+)
 
 let emulator: Emulator
 let host: FakeHost
@@ -9,7 +23,7 @@ let log: LogEntry[]
 
 beforeEach(async () => {
 	useIntegrationTimers()
-	emulator = await startEmulator({ state: { '/ch/1/fdr': -12, '/ch/40/mute': 1 } })
+	emulator = await startEmulator({ state: { '/ch/1/fdr': -12, '/ch/40/mute': 1, ...otherStripsAtStart } })
 	log = []
 	emulator.onLog((entry) => log.push(entry))
 	host = await startFakeHost({
@@ -28,12 +42,53 @@ afterEach(async () => {
 const oscTraffic = (): LogEntry[] =>
 	log.filter((entry) => !entry.address.startsWith('native:') && !entry.address.startsWith('meters:'))
 
-it('reads every channel mute and fader at startup', async () => {
+it('reads every strip mute and fader once at startup', async () => {
 	await host.until(() => host.variables.ch40_mute === 1 && host.variables.ch1_level !== undefined)
 	expect(host.variables.ch1_level).toBe(-12)
 	expect(host.variables.ch2_mute).toBe(0)
+	for (const { kind, last } of OTHER_STRIPS) {
+		await host.until(() => host.variables[`${kind}${last}_mute`] === 1)
+		expect(host.variables[`${kind}${last}_level`]).toBe(-20)
+		expect(host.variables[`${kind}1_mute`]).toBe(0)
+	}
 	const reads = log.filter((entry) => entry.address === 'native:read').map((entry) => entry.args[0].value)
-	expect(new Set(reads.filter((path) => path !== '/$ctl/$stat/selidx')).size).toBe(80)
+	const nodeReads = reads.filter((path) => path !== '/$ctl/$stat/selidx')
+	expect(nodeReads).toHaveLength(184)
+	expect(new Set(nodeReads).size).toBe(184)
+})
+
+describe.each(OTHER_STRIPS)('on $kind strips', ({ kind, last }) => {
+	it('Set Mute with Toggle flips the mute at the console', async () => {
+		await host.until(() => host.variables[`${kind}${last}_mute`] === 1)
+		const toggle = host.placeAction('set-mute', { sel: `/${kind}/${last}`, mute: '-1' })
+
+		await toggle.press()
+		await host.until(
+			() => emulator.get(`/${kind}/${last}/mute`).value === 0 && host.variables[`${kind}${last}_mute`] === 0,
+		)
+		await toggle.press()
+		await host.until(
+			() => emulator.get(`/${kind}/${last}/mute`).value === 1 && host.variables[`${kind}${last}_mute`] === 1,
+		)
+	})
+
+	it('Set Level reaches the console and the module follows from its read', async () => {
+		await host.placeAction('set-fader', { sel: `/${kind}/2`, level: -6 }).press()
+
+		await host.until(() => emulator.get(`/${kind}/2/fdr`).value === -6 && host.variables[`${kind}2_level`] === -6)
+	})
+
+	it('a change at the console turns the placed feedbacks on', async () => {
+		const muted = host.placeFeedback('mute', { sel: `/${kind}/1`, mute: '1' })
+		const atUnity = host.placeFeedback('fader-level', { sel: `/${kind}/1`, comparison: 'unity' })
+		await host.until(() => muted.value === false && atUnity.value === false)
+
+		emulator.edit(`/${kind}/1/mute`, '1')
+		emulator.edit(`/${kind}/1/fdr`, '0')
+
+		await host.until(() => muted.value === true && atUnity.value === true)
+		expect(host.variables[`${kind}1_mute`]).toBe(1)
+	})
 })
 
 it('Set Mute and Set Level reach the console and the module follows from its read', async () => {
