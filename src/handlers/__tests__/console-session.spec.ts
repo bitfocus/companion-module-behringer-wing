@@ -309,9 +309,9 @@ describe('ConsoleSession', () => {
 		})
 	})
 
-	describe('with the native trial', () => {
+	describe('with the native protocol', () => {
 		beforeEach(() => {
-			start({ prefetchVariablesOnStartup: true, nativeTrial: true })
+			start({ prefetchVariablesOnStartup: true, protocol: 'native' })
 			port.emit('ready')
 		})
 

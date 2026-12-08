@@ -29,7 +29,7 @@ beforeEach(async () => {
 	emulator.onLog((entry) => log.push(entry))
 	host = await startFakeHost({
 		consolePort: emulator.port,
-		config: { nativeTrial: true, meterPort: emulator.nativePort, prefetchVariablesOnStartup: false },
+		config: { protocol: 'native', meterPort: emulator.nativePort, prefetchVariablesOnStartup: false },
 	})
 	await host.until(() => host.status.status === InstanceStatus.Ok)
 })
@@ -179,7 +179,7 @@ it('sends nothing over OSC and keeps the connection open while idle', async () =
 	expect(host.status.status).toBe(InstanceStatus.Ok)
 	const problems = host.logs.filter((line) => line.level === 'warn' || line.level === 'error')
 	expect(problems.filter((line) => !line.message.startsWith('The device detector'))).toEqual([])
-	expect(host.logs.filter((line) => line.message.includes('Native protocol trial is on'))).toHaveLength(1)
+	expect(host.logs.filter((line) => line.message.includes('Opening native connection'))).toHaveLength(1)
 })
 
 describe('actions over the Console Mirror', () => {
@@ -310,7 +310,7 @@ describe('with meter variables on', () => {
 		host = await startFakeHost({
 			consolePort: emulator.port,
 			config: {
-				nativeTrial: true,
+				protocol: 'native',
 				meterPort: emulator.nativePort,
 				prefetchVariablesOnStartup: false,
 				disableMeterVariables: false,

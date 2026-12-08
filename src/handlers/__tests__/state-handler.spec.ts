@@ -255,7 +255,7 @@ describe('StateHandler', () => {
 			},
 		)
 
-		it('gets nothing when the connection reports every plain change itself, as the native trial does', async () => {
+		it('gets nothing when the connection reports every plain change itself, as the native protocol does', async () => {
 			handler = new StateHandler(getDeskModel(), {
 				get: (path, opts) => requests.push([path, opts?.node]),
 				reportsPlainChanges: true,

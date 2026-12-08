@@ -27,10 +27,11 @@ If you find any missing features that you would like to see implemented, please 
 
 - **Desk IP**: The IP address of the desk to connect to. Auto-detects any WING type console in the same network.
 - **Desk Type**: Specifies the type of desk that is connected.
+- **Protocol**: How the module talks to the console: **OSC** (the default) or **Native**, the console's own protocol. See [Native protocol](#native-protocol).
 - **Fader Update Rate**: Specifies how often the module sends fader level updates to the console when using smooth fader movements. Lower values result in smoother fades but increase network traffic.
 - **Variable Update Rate**: Specifies the rate at which received console information is processed and variables are updated. Higher values reduce CPU usage but may result in slower variable updates.
 - **Meter Update Rate**: The shortest time between two updates of the meter variables. Lower values make meters smoother but increase CPU usage in Companion. Hidden while **Turn off meter variables** is on. See [Meters](#meters).
-- **Fetch variables on startup**: Requests the values of all variables when the module connects to the console. If disabled, variables fill in as the console reports changes.
+- **Fetch variables on startup**: Requests the values of all variables when the module connects to the console. If disabled, variables fill in as the console reports changes. Hidden with the native protocol, which always reads every value at connect.
 
 ### Advanced options
 
@@ -38,14 +39,13 @@ These fields are shown when **Show advanced options** is enabled. There is no gu
 
 - **Request Timeout (ms)**: How long the module waits for the answer to a request before the request counts as lost.
 - **Panic on lost request**: If enabled, a lost request sets the connection status to Connection Failure.
-- **Variable Request Chunk** and **Variable Request Wait Time (ms)**: When the module fetches all variables on startup, it requests them in chunks of this size and waits this long between chunks.
+- **Variable Request Chunk** and **Variable Request Wait Time (ms)**: When the module fetches all variables on startup, it requests them in chunks of this size and waits this long between chunks. OSC only.
 - **Variable groups to skip**: The groups of variables the module does not create, fetch or update: choose from channel, aux, bus and main sends, talkback assigns, USB player and recorder, WING Live cards, show control and GPIO. No group is skipped by default. Skip groups you do not use to make the variable list faster and to reduce traffic with the console. Variables for names, levels, mutes, pan, gain, colors and other basic strip settings, and the status variables, are always created. Changes apply without a restart.
 - **Turn off meter variables**: Creates no meter variables, so the module opens no meter connection to the console unless a meter feedback is in use. Off by default. See [Meters](#meters).
 - **Meter Groups**: The strip types to create meter variables for. All of them by default. Hidden while **Turn off meter variables** is on.
-- **Subscription Interval (ms)**: How often the module renews its subscription. The console drops a subscription that is not renewed within 10 seconds.
+- **Subscription Interval (ms)**: How often the module renews its subscription. The console drops a subscription that is not renewed within 10 seconds. OSC only.
 - **Console Port**: The UDP port the module sends to. A WING always uses 2223, so only change this to connect to the WING Emulator. Console discovery always uses 2223.
-- **Console Meter Port**: The TCP port the module asks for meters on. A WING always uses 2222, so only change this to connect to the WING Emulator.
-- **Native protocol (trial)**: A trial that talks to the console over its native protocol instead of OSC. Feedbacks, actions and most variables reach every console value; Copy Strip Settings does nothing while it is on. Meters use the same connection, and the scene list fills from it.
+- **Console Meter Port**: The TCP port the module asks for meters on, and talks the native protocol on. A WING always uses 2222, so only change this to connect to the WING Emulator.
 - **Enable OSC Forwarding**, **OSC Forwarding Host** and **OSC Forwarding Port**: Forward every OSC message received from the console to another host and port, for example to another application that needs the subscription data.
 
 ## Subscription
@@ -54,6 +54,10 @@ This module uses a subscription to receive updates from the console. When any ch
 Unlike other Behringer consoles, the WING series only supports one active subscription at a time, with the most recent one being the **only** receiver.
 
 Don't point two subscribing clients (for example two Companion connections, or Companion and another OSC application) at the same desk, or some of the data will not be coherent. To give another application the same data, use OSC Forwarding (see Advanced options).
+
+## Native protocol
+
+With **Protocol** set to **Native**, the module talks to the console over the WING's own protocol instead of OSC. It reads every console value when it connects and then follows each change, so it holds no OSC subscription and leaves OSC free for another application. It uses one connection for everything, meters included.
 
 ## OSC
 
