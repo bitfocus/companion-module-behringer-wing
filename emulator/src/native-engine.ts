@@ -4,7 +4,7 @@ import type { Definition } from './tree.ts'
 
 /**
  * The native protocol's audio engine channel ("WING Remote Protocols" V3.0.5-1, pp. 82–85): node navigation, node
- * definitions and change events. Values cannot be read or set here; clients use OSC for that.
+ * definitions, change events, and reads and sets of the selected leaf.
  */
 
 /** The channel that carries engine tokens and change events; `0xdf 0xd1` selects it. */
@@ -35,7 +35,10 @@ export type EngineToken =
 	| { kind: 'index'; index: number }
 	| { kind: 'name'; name: string }
 	| { kind: 'hash'; id: number }
-	/** A value to set, a click, a step or a data request: tokens this Emulator does not act on. */
+	| { kind: 'value'; byte: number; value: osc.MetaArgument }
+	| { kind: 'read'; byte: number }
+	| { kind: 'click'; byte: number }
+	/** A step, a raw float or an end: tokens this Emulator does not act on. */
 	| { kind: 'ignored'; byte: number }
 	| { kind: 'unknown'; byte: number }
 
@@ -61,22 +64,28 @@ export function createEngineParser(): EngineParser {
 
 	const start = (byte: number): EngineToken | Pending => {
 		const ignored: EngineToken = { kind: 'ignored', byte }
-		if (byte <= 0x3f) return ignored
+		const value = (arg: osc.MetaArgument): EngineToken => ({ kind: 'value', byte, value: arg })
+		if (byte <= 0x3f) return value({ type: 'i', value: byte })
 		if (byte <= 0x7f) return { kind: 'index', index: byte - 0x40 + 1 }
-		if (byte <= 0xbf) return argument(byte - 0x80 + 1, () => ignored)
+		if (byte <= 0xbf) return argument(byte - 0x80 + 1, (bytes) => value({ type: 's', value: bytes.toString('latin1') }))
 		if (byte <= 0xcf) return argument(byte - 0xc0 + 1, (bytes) => ({ kind: 'name', name: bytes.toString('latin1') }))
 		switch (byte) {
 			case TOKEN.emptyString:
+				return value({ type: 's', value: '' })
 			case TOKEN.click:
-				return ignored
+				return { kind: 'click', byte }
 			case TOKEN.longString:
-				return argument(1, (length) => argument(length[0] + 1, () => ignored))
+				return argument(1, (length) =>
+					argument(length[0] + 1, (bytes) => value({ type: 's', value: bytes.toString('latin1') })),
+				)
 			case TOKEN.wordIndex:
 				return argument(2, (bytes) => ({ kind: 'index', index: bytes.readUInt16BE(0) + 1 }))
 			case TOKEN.int16:
-				return argument(2, () => ignored)
+				return argument(2, (bytes) => value({ type: 'i', value: bytes.readInt16BE(0) }))
 			case TOKEN.int32:
+				return argument(4, (bytes) => value({ type: 'i', value: bytes.readInt32BE(0) }))
 			case TOKEN.float:
+				return argument(4, (bytes) => value({ type: 'f', value: bytes.readFloatBE(0) }))
 			case TOKEN.rawFloat:
 				return argument(4, () => ignored)
 			case TOKEN.hash:
@@ -88,6 +97,7 @@ export function createEngineParser(): EngineParser {
 			case TOKEN.up:
 				return { kind: 'up' }
 			case TOKEN.data:
+				return { kind: 'read', byte }
 			case TOKEN.end:
 				return ignored
 			case TOKEN.define:
@@ -124,7 +134,7 @@ export function createEngineParser(): EngineParser {
 /**
  * Stable node ids by path. A console's ids come from a hash it does not publish, and mode children are missing from
  * every offline id list, so these are FNV-1a hashes of the path instead and match no console. Clients resolve them
- * through definition requests. The root is 0.
+ * through definition requests. The root is 0. `known` ids, such as the console's own from libwing, take precedence.
  */
 export interface NodeIds {
 	idOf(path: string): number
@@ -132,9 +142,13 @@ export interface NodeIds {
 	pathOf(id: number): string | undefined
 }
 
-export function createNodeIds(): NodeIds {
+export function createNodeIds(known: ReadonlyMap<string, number> = new Map()): NodeIds {
 	const ids = new Map<string, number>([['/', 0]])
 	const paths = new Map<number, string>([[0, '/']])
+	for (const [path, id] of known) {
+		ids.set(path, id >>> 0)
+		paths.set(id >>> 0, path)
+	}
 	return {
 		idOf: (path) => {
 			const known = ids.get(path)
@@ -166,6 +180,13 @@ export interface EngineTree {
 	lookup(path: string): Definition | undefined
 }
 
+export interface EngineValues {
+	/** The value of a leaf as a change event carries it; undefined for a node or an unknown path. */
+	read(path: string): osc.MetaArgument | undefined
+	/** Sets a leaf, as a native client's set; returns what went wrong, if anything. */
+	set(path: string, value: osc.MetaArgument): Problem | undefined
+}
+
 export interface EngineNote {
 	address: string
 	args: osc.MetaArgument[]
@@ -178,7 +199,7 @@ export interface EngineSession {
 }
 
 /** One connection's place in the tree, which navigation tokens move and a definition request describes. */
-export function createEngineSession(tree: EngineTree, ids: NodeIds): EngineSession {
+export function createEngineSession(tree: EngineTree, ids: NodeIds, values: EngineValues): EngineSession {
 	let current = '/'
 	const join = (parent: string, name: string): string => (parent === '/' ? `/${name}` : `${parent}/${name}`)
 	const exists = (path: string): boolean => tree.children(path) !== undefined || tree.lookup(path) !== undefined
@@ -228,6 +249,40 @@ export function createEngineSession(tree: EngineTree, ids: NodeIds): EngineSessi
 						},
 					}
 				}
+				case 'read': {
+					const value = values.read(current)
+					if (!value) return ignoredToken(token.byte)
+					return {
+						reply: Buffer.concat([changeEvent(ids.idOf(current), value), Buffer.of(TOKEN.end)]),
+						note: { address: 'native:read', args: [{ type: 's', value: current }, value] },
+					}
+				}
+				case 'value': {
+					if (!values.read(current)) return ignoredToken(token.byte)
+					const problem = values.set(current, token.value)
+					return {
+						note: {
+							address: 'native:set',
+							args: [{ type: 's', value: current }, token.value],
+							...(problem && { problem }),
+						},
+					}
+				}
+				case 'click': {
+					const value = values.read(current)
+					if (tree.lookup(current)?.type !== 'int' || value?.type !== 'i') return ignoredToken(token.byte)
+					const toggled: osc.MetaArgument = { type: 'i', value: value.value === 0 ? 1 : 0 }
+					const problem = values.set(current, toggled)
+					return {
+						// A WING Compact sent a click's change back to the setter too, unlike a plain set's.
+						...(!problem && { reply: changeEvent(ids.idOf(current), toggled) }),
+						note: {
+							address: 'native:set',
+							args: [{ type: 's', value: current }, toggled],
+							...(problem && { problem }),
+						},
+					}
+				}
 				case 'ignored':
 				case 'unknown':
 					return {
@@ -240,6 +295,10 @@ export function createEngineSession(tree: EngineTree, ids: NodeIds): EngineSessi
 			}
 		},
 	}
+}
+
+function ignoredToken(byte: number): { note: EngineNote } {
+	return { note: { address: 'native:token', args: [{ type: 'i', value: byte }], problem: 'ignored' } }
 }
 
 const UNITS: Record<string, number> = { dB: 1, '%': 2, ms: 3, Hz: 4, meters: 5, s: 6, oct: 7 }

@@ -47,6 +47,7 @@ export type WingConfig = {
 	subscriptionInterval?: number
 	consolePort?: number
 	meterPort?: number
+	nativeTrial?: boolean
 
 	enableOscForwarding?: boolean
 	oscForwardingHost?: string
@@ -309,6 +310,16 @@ export function GetConfigFields(config: Partial<WingConfig> | undefined): SomeCo
 			min: 1,
 			max: 65535,
 			default: meterPortDefault,
+			isVisibleExpression: `$(options:show-advanced-options) == true`,
+		},
+		{
+			type: 'checkbox',
+			id: 'nativeTrial',
+			label: 'Native protocol (trial)',
+			tooltip:
+				'Talks to the console over its native protocol on the Console Meter Port instead of OSC. Only channel mute and fader work.',
+			width: 6,
+			default: false,
 			isVisibleExpression: `$(options:show-advanced-options) == true`,
 		},
 		{

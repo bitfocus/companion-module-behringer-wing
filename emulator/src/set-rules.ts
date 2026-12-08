@@ -71,7 +71,7 @@ function parseNumber(definition: Definition & { min: number }, arg: osc.MetaArgu
 	return text === '' || Number.isNaN(parsed) ? undefined : parsed
 }
 
-function isToggle(definition: Definition, arg: osc.MetaArgument): boolean {
+export function isToggle(definition: Definition, arg: osc.MetaArgument): boolean {
 	return (
 		definition.type === 'int' && definition.min === 0 && definition.max === 1 && arg.type === 'i' && arg.value === -1
 	)

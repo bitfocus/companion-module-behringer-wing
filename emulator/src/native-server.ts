@@ -20,6 +20,7 @@ import {
 	type EngineTree,
 } from './native-engine.ts'
 import { createNativeDecoder, encodeNative, METER_CHANNEL } from './native.ts'
+import { NATIVE_NODE_IDS, NATIVE_PROBE } from '../../src/native/node-ids.ts'
 import { peerLabel, type Peer } from './transport.ts'
 
 /** WRP's value; a WING Compact on FW 3.1.1 kept sending for about 7 s. */
@@ -57,11 +58,17 @@ export interface NativeServer {
 	/** Closes every open connection, which drops their reports. */
 	disconnectAll(): void
 	clients(): number
-	/** Sends a change made at the console to every open connection, as the console does without any subscription. */
-	push(path: string, value: osc.MetaArgument): void
+	/**
+	 * Sends a change to every open connection, as the console does without any subscription, except to `setter`, the
+	 * connection whose own set made the change.
+	 */
+	push(path: string, value: osc.MetaArgument, setter?: NativeSetter): void
 	fault(fault: MeterFault): Promise<void>
 	close(): Promise<void>
 }
+
+/** The connection a native set came from. */
+export type NativeSetter = object
 
 export interface NativeServerOptions {
 	host: string
@@ -70,6 +77,10 @@ export interface NativeServerOptions {
 	meters: MeterStore
 	/** The tree that engine-channel navigation and definition requests see. */
 	tree: EngineTree
+	values: {
+		read(path: string): osc.MetaArgument | undefined
+		set(path: string, value: osc.MetaArgument, setter: NativeSetter): Problem | undefined
+	}
 	log: MessageLog
 	/** True while the Emulator sends nothing at all. */
 	silenced(): boolean
@@ -99,7 +110,7 @@ interface Connection {
 export async function openNativeServer(options: NativeServerOptions): Promise<NativeServer> {
 	const { host, meters, log } = options
 	const connections = new Set<Connection>()
-	const ids = createNodeIds()
+	const ids = createNodeIds(new Map([...NATIVE_NODE_IDS, [NATIVE_PROBE.path, NATIVE_PROBE.id]]))
 	let ticker: ReturnType<typeof setInterval> | undefined
 	let fault: MeterFault = 'none'
 	let isBooting = false
@@ -240,7 +251,10 @@ export async function openNativeServer(options: NativeServerOptions): Promise<Na
 		const decoder = createNativeDecoder()
 		const parser = createMeterRequestParser()
 		const engineParser = createEngineParser()
-		const engine = createEngineSession(options.tree, ids)
+		const engine = createEngineSession(options.tree, ids, {
+			read: (path) => options.values.read(path),
+			set: (path, value) => options.values.set(path, value, connection),
+		})
 		const resetIdle = (): void => {
 			clearTimeout(connection.idle)
 			connection.idle = setTimeout(() => socket.destroy(), NATIVE_IDLE_MS)
@@ -316,10 +330,11 @@ export async function openNativeServer(options: NativeServerOptions): Promise<Na
 		},
 		disconnectAll,
 		clients: () => connections.size,
-		push: (path, value) => {
+		push: (path, value, setter) => {
 			if (options.silenced() || connections.size === 0) return
 			const data = encodeNative(ENGINE_CHANNEL, changeEvent(ids.idOf(path), value))
 			for (const connection of connections) {
+				if (connection === setter) continue
 				connection.socket.write(data)
 				note('out', connection, 'native:event', [{ type: 's', value: path }, value])
 			}
