@@ -27,7 +27,7 @@ export interface LogLine {
 }
 
 export interface UntilOptions {
-	/** Fake time allowed before giving up, in ms. */
+	/** Time allowed before giving up, in ms; fake time when fake timers are on. */
 	timeout?: number
 }
 
@@ -60,14 +60,16 @@ export interface FakeHost {
 	readonly statusHistory: readonly HostStatus[]
 	readonly variables: CompanionVariableValues
 	readonly variableDefinitions: CompanionVariableDefinitions
+	readonly actionDefinitions: CompanionActionDefinitions
+	readonly feedbackDefinitions: CompanionFeedbackDefinitions
 	readonly logs: readonly LogLine[]
 	/** Options left out fall back to the definition's defaults. Runs the action's subscribe hook. */
 	placeAction(actionId: string, options?: CompanionOptionValues): PlacedAction
 	/** Options left out fall back to the definition's defaults. Runs the feedback once, as Companion does on placement. */
 	placeFeedback(feedbackId: string, options?: CompanionOptionValues): PlacedFeedback
-	/** Advances fake time in small steps, letting socket traffic through between steps, until `predicate` holds. */
+	/** Advances time in small steps, letting socket traffic through between steps, until `predicate` holds. */
 	until(predicate: () => boolean, options?: UntilOptions): Promise<void>
-	/** Advances fake time by `ms`, letting socket traffic through between steps. */
+	/** Advances time by `ms`, letting socket traffic through between steps. */
 	advance(ms: number): Promise<void>
 	/** Destroys the module instance. The Emulator is the test's to stop. */
 	stop(): Promise<void>
@@ -96,6 +98,12 @@ async function letTrafficThrough(): Promise<void> {
 	for (let i = 0; i < 3; i++) {
 		await new Promise<void>((resolve) => setImmediate(resolve))
 	}
+}
+
+// Against a real console the module runs on real timers, so time passes by itself.
+async function passTime(ms: number): Promise<void> {
+	if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(ms)
+	else await new Promise<void>((resolve) => setTimeout(resolve, ms))
 }
 
 function withDefaults(
@@ -309,7 +317,7 @@ export async function startFakeHost(options: FakeHostOptions): Promise<FakeHost>
 	const advance = async (ms: number): Promise<void> => {
 		for (let elapsed = 0; elapsed < ms; elapsed += STEP_MS) {
 			await letTrafficThrough()
-			await vi.advanceTimersByTimeAsync(Math.min(STEP_MS, ms - elapsed))
+			await passTime(Math.min(STEP_MS, ms - elapsed))
 		}
 		await letTrafficThrough()
 	}
@@ -319,8 +327,8 @@ export async function startFakeHost(options: FakeHostOptions): Promise<FakeHost>
 		for (let elapsed = 0; ; elapsed += STEP_MS) {
 			await letTrafficThrough()
 			if (predicate()) return
-			if (elapsed >= timeout) throw new Error(`Condition not met within ${timeout} ms of fake time`)
-			await vi.advanceTimersByTimeAsync(STEP_MS)
+			if (elapsed >= timeout) throw new Error(`Condition not met within ${timeout} ms`)
+			await passTime(STEP_MS)
 		}
 	}
 
@@ -338,6 +346,12 @@ export async function startFakeHost(options: FakeHostOptions): Promise<FakeHost>
 		variables,
 		get variableDefinitions() {
 			return variableDefinitions
+		},
+		get actionDefinitions() {
+			return actionDefinitions
+		},
+		get feedbackDefinitions() {
+			return feedbackDefinitions
 		},
 		logs,
 		placeAction,
