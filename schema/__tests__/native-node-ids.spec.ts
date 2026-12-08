@@ -12,7 +12,7 @@ it('writes the committed table from the ids in the committed table', () => {
 	const ids = new Map([...committed.matchAll(/'([^']+)', (-?\d+)\]/g)].map(([, path, id]) => [path, Number(id)]))
 	const probe = /path: '([^']+)', id: (-?\d+)/.exec(committed)!
 	ids.set(probe[1], Number(probe[2]))
-	ids.set('/ch/1/$fdr', 1)
+	ids.set('/ch/1/pan', 1)
 
 	expect(nodeIdsSource(propmap(ids), '1.0.6')).toBe(committed)
 })

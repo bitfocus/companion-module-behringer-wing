@@ -65,7 +65,12 @@ export function createDeskOsc(source: ConnectionSource): DeskOsc {
 }
 
 export function createConsoleWire(source: Pick<ConnectionSource, 'session'>): ConsoleWire {
-	return { get: (path, opts) => source.session?.get(path, opts) }
+	return {
+		get: (path, opts) => source.session?.get(path, opts),
+		get reportsPlainChanges() {
+			return source.session?.reportsPlainChanges
+		},
+	}
 }
 
 /** Throws on `state` or `feedbackPaths` before the instance has started its handlers. */

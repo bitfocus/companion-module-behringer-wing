@@ -15,6 +15,16 @@ export function isNativePath(path: string): boolean {
 	return NATIVE_NODE_IDS.has(path)
 }
 
+export function isDollarNode(path: string): boolean {
+	return path.slice(path.lastIndexOf('/') + 1).startsWith('$')
+}
+
+export function nativeTwin(path: string): string | undefined {
+	const slash = path.lastIndexOf('/')
+	const twin = `${path.slice(0, slash)}/$${path.slice(slash + 1)}`
+	return !isDollarNode(path) && isNativePath(twin) ? twin : undefined
+}
+
 /**
  * Speaks the native protocol behind the OSC port interface: a Get becomes a read, a Set a set, for the nodes of the
  * trial table, and values the console reports come out as OSC messages. Everything else is dropped. The probe `/?`
