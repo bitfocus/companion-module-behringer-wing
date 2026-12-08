@@ -6,6 +6,7 @@ import { startEmulator, type Emulator } from '../index.ts'
 import { ENGINE_CHANNEL } from '../native-engine.ts'
 import {
 	connectNativeClient,
+	greet,
 	definitions,
 	parseEngine,
 	request,
@@ -138,6 +139,7 @@ describe('tree changes, as a WING Compact on FW 3.1.1 sent them [TC]', () => {
 
 	beforeEach(async () => {
 		listener = await connectNativeClient(emulator.nativePort)
+		await greet(emulator, listener)
 	})
 
 	afterEach(() => {

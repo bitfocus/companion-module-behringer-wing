@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { InstanceStatus } from '@companion-module/base'
 import { startEmulator, type Emulator, type LogEntry } from '../../emulator/src/index.ts'
 import { startFakeHost, useIntegrationTimers, type FakeHost } from './fake-host.ts'
+import type { NativePort } from '../../src/native/native-port.ts'
 
 const OTHER_STRIPS = [
 	{ kind: 'aux', last: 8 },
@@ -39,10 +40,15 @@ afterEach(async () => {
 	vi.useRealTimers()
 })
 
+const port = (): NativePort => host.instance.session?.port as NativePort
+
+const nativeReads = (): string[] =>
+	log.filter((entry) => entry.address === 'native:read').map((entry) => entry.args[0].value as string)
+
 const oscTraffic = (): LogEntry[] =>
 	log.filter((entry) => !entry.address.startsWith('native:') && !entry.address.startsWith('meters:'))
 
-it('reads every strip mute and fader and their $ twins once at startup', async () => {
+it('fills the Console Mirror with one root read and no other reads at startup', async () => {
 	await host.until(() => host.variables.ch40_mute === 1 && host.variables.ch1_effective_level !== undefined)
 	expect(host.variables.ch1_level).toBe(-12)
 	expect(host.variables.ch1_effective_level).toBe(-12)
@@ -52,10 +58,17 @@ it('reads every strip mute and fader and their $ twins once at startup', async (
 		expect(host.variables[`${kind}${last}_level`]).toBe(-20)
 		expect(host.variables[`${kind}1_mute`]).toBe(0)
 	}
-	const reads = log.filter((entry) => entry.address === 'native:read').map((entry) => entry.args[0].value)
-	const nodeReads = reads.filter((path) => path !== '/$ctl/$stat/selidx')
-	expect(nodeReads).toHaveLength(336)
-	expect(new Set(nodeReads).size).toBe(336)
+	const mirror = port().mirror!
+	expect(mirror.size).toBe(port().map!.leaves)
+	expect(mirror.get('/ch/1/fdr')).toEqual({ type: 'f', value: -12 })
+	expect(mirror.get('/ch/40/mute')).toEqual({ type: 'i', value: 1 })
+	expect(nativeReads().filter((path) => path !== '/$ctl/$stat/selidx')).toEqual(['/'])
+})
+
+it('a change at the console shows in the Console Mirror', async () => {
+	emulator.edit('/ch/7/eq/on', '1')
+
+	await host.until(() => port().mirror?.get('/ch/7/eq/on')?.value === 1)
 })
 
 it('an effective level variable follows a fader change at the console', async () => {
@@ -76,13 +89,12 @@ it('the Mute feedback with DCA and mute group mutes lights from a $mute event', 
 	expect(host.variables.ch39_mute).toBe(0)
 })
 
-it('Set Level reads the $ twin back, so the effective level follows the module own set', async () => {
+it('Set Level updates the Console Mirror without a read-back, and the effective level follows', async () => {
 	await host.placeAction('set-fader', { sel: '/ch/4', level: -9 }).press()
 
-	await host.until(() => host.variables.ch4_effective_level === -9)
-	expect(
-		log.filter((entry) => entry.address === 'native:read' && entry.args[0].value === '/ch/4/$fdr').length,
-	).toBeGreaterThanOrEqual(2)
+	await host.until(() => host.variables.ch4_effective_level === -9 && host.variables.ch4_level === -9)
+	expect(port().mirror?.get('/ch/4/fdr')).toEqual({ type: 'f', value: -9 })
+	expect(nativeReads().filter((path) => path.startsWith('/ch/4'))).toEqual(['/ch/4/fdr'])
 })
 
 describe.each(OTHER_STRIPS)('on $kind strips', ({ kind, last }) => {
@@ -166,12 +178,16 @@ it('sends nothing over OSC, keeps the connection open while idle, and leaves oth
 	expect(host.logs.filter((line) => line.message.includes('Native protocol trial is on'))).toHaveLength(1)
 })
 
-it('reconnects after the console drops the connection and reads the values again', async () => {
+it('reconnects after the console drops the connection and rebuilds the Console Mirror', async () => {
 	await host.until(() => host.variables.ch40_mute === 1)
+	const before = port().mirror
 	emulator.restart(2_000)
 	await host.until(() => host.status.status !== InstanceStatus.Ok)
 	emulator.edit('/ch/40/mute', '0')
 
 	await host.until(() => host.status.status === InstanceStatus.Ok, { timeout: 20_000 })
 	await host.until(() => host.variables.ch40_mute === 0)
+	expect(port().mirror).not.toBe(before)
+	expect(port().mirror?.get('/ch/40/mute')).toEqual({ type: 'i', value: 0 })
+	expect(nativeReads().filter((path) => path === '/')).toHaveLength(2)
 })

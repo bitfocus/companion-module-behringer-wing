@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { startEmulator, type Emulator } from '../index.ts'
-import { connectClient, connectNativeClient, sendApplied, type NativeClient, type TestClient } from './client.ts'
+import { connectClient, connectNativeClient, greet, sendApplied, type NativeClient, type TestClient } from './client.ts'
 import {
 	createEngineReader,
 	encodeNodeRead,
@@ -35,17 +35,20 @@ afterEach(async () => {
 	await emulator.stop()
 })
 
-async function connect(): Promise<NativeClient> {
+async function connect({ silent = false } = {}): Promise<NativeClient> {
 	const accepted = emulator.waitFor({ address: 'meters:connect' }, { newOnly: true })
 	const client = await connectNativeClient(emulator.nativePort)
 	natives.push(client)
 	await accepted
+	if (!silent) await greet(emulator, client)
 	return client
 }
 
 /** The engine-channel bytes re-framed, since the test client hands them over unframed and unescaped. */
 function messages(client: NativeClient): EngineMessage[] {
-	return createEngineReader().push(Buffer.of(0xdf, 0xd0 + ENGINE, ...escape([...client.received(ENGINE)])))
+	return createEngineReader().push(
+		Buffer.concat([Buffer.of(0xdf, 0xd0 + ENGINE), Buffer.from(escape([...client.received(ENGINE)]))]),
+	)
 }
 
 function values(client: NativeClient): { id: number; value: unknown }[] {
@@ -59,6 +62,15 @@ async function valuesFrom(client: NativeClient, count: number): Promise<{ id: nu
 		await new Promise((resolve) => setImmediate(resolve))
 	}
 	throw new Error(`Fewer than ${count} native values arrived`)
+}
+
+async function replyFrom(client: NativeClient): Promise<EngineMessage[]> {
+	for (let turn = 0; turn < 2000; turn++) {
+		const reply = messages(client)
+		if (reply.some((m) => m.kind === 'end')) return reply
+		await new Promise((resolve) => setImmediate(resolve))
+	}
+	throw new Error('No end token arrived')
 }
 
 async function idsUnder(path: string): Promise<Map<string, number>> {
@@ -88,7 +100,7 @@ describe('native reads and sets by the ids from definition requests', () => {
 		expect(client.received(ENGINE).at(-1)).toBe(0xde)
 	})
 
-	test('a set changes the value, reaches the OSC holder on the path and its twin, and is not echoed', async () => {
+	test('a set changes the value, reaches the OSC holder on the path and its twin, and echoes only the twin', async () => {
 		const setter = await connect()
 		const other = await connect()
 		module.send('/*S')
@@ -105,7 +117,7 @@ describe('native reads and sets by the ids from definition requests', () => {
 			{ id: EFFECTIVE_MUTE_40, value: { type: 'i', value: 1 } },
 		])
 		expect((await module.quiet()).map((message) => message.address)).toEqual(['/ch/40/mute', '/ch/40/$mute'])
-		expect(values(setter)).toEqual([])
+		expect(values(setter)).toEqual([{ id: EFFECTIVE_MUTE_40, value: { type: 'i', value: 1 } }])
 	})
 
 	test('a click toggles an int and is echoed to the setter', async () => {
@@ -117,7 +129,10 @@ describe('native reads and sets by the ids from definition requests', () => {
 		await set
 
 		expect(emulator.get('/ch/40/mute').value).toBe(1)
-		expect(await valuesFrom(setter, 1)).toEqual([{ id: MUTE_40, value: { type: 'i', value: 1 } }])
+		expect(await valuesFrom(setter, 2)).toEqual([
+			{ id: MUTE_40, value: { type: 'i', value: 1 } },
+			{ id: EFFECTIVE_MUTE_40, value: { type: 'i', value: 1 } },
+		])
 		expect(await valuesFrom(other, 2)).toEqual([
 			{ id: MUTE_40, value: { type: 'i', value: 1 } },
 			{ id: EFFECTIVE_MUTE_40, value: { type: 'i', value: 1 } },
@@ -167,5 +182,52 @@ describe('native reads and sets by the ids from definition requests', () => {
 		client.write(encodeNodeSet(FADER_40, { type: 'f', value: -6 })!)
 		await set
 		expect(emulator.get('/ch/40/fdr').ascii).toBe('-6.0')
+	})
+})
+
+describe('native reads of nodes and unknown ids', () => {
+	test('a read of an unknown id answers a bare end token', async () => {
+		const client = await connect()
+
+		client.write(encodeNodeRead(0x12345678))
+
+		expect(await replyFrom(client)).toEqual([{ kind: 'end' }])
+	})
+
+	test('a read of a node answers every leaf below it and one end token', async () => {
+		emulator.edit('/ch/40/fdr', '-12.5')
+		const strip = (await idsUnder('/ch')).get('40')!
+		const client = await connect()
+
+		client.write(encodeNodeRead(strip))
+
+		const reply = await replyFrom(client)
+		expect(reply.filter((m) => m.kind === 'end')).toHaveLength(1)
+		expect(reply.at(-1)).toEqual({ kind: 'end' })
+		expect(reply).toContainEqual({ kind: 'value', id: FADER_40, value: { type: 'f', value: -12.5 } })
+		expect(reply).toContainEqual({ kind: 'value', id: MUTE_40, value: { type: 'i', value: 0 } })
+		expect(reply.filter((m) => m.kind === 'value').length).toBeGreaterThan(100)
+	})
+
+	test('a read of the root answers every leaf of the tree and one end token', async () => {
+		emulator.edit('/ch/40/mute', '1')
+		const client = await connect()
+
+		client.write(Buffer.of(0xdf, 0xd0 + ENGINE, 0xda, 0xdc))
+
+		const reply = await replyFrom(client)
+		expect(reply.filter((m) => m.kind === 'end')).toHaveLength(1)
+		expect(reply).toContainEqual({ kind: 'value', id: MUTE_40, value: { type: 'i', value: 1 } })
+		expect(reply.filter((m) => m.kind === 'value').length).toBeGreaterThan(10_000)
+	})
+
+	test('a connection that has sent nothing gets no change events', async () => {
+		const silent = await connect({ silent: true })
+		const other = await connect()
+
+		emulator.edit('/ch/40/fdr', '-3')
+
+		await valuesFrom(other, 2)
+		expect(values(silent)).toEqual([])
 	})
 })
