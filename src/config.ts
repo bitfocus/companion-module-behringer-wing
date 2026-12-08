@@ -337,7 +337,7 @@ export function GetConfigFields(config: Partial<WingConfig> | undefined): SomeCo
 			value:
 				'Allows forwarding all received OSC messages to another OSC endpoint. </br>' +
 				'This can be useful if you want to use multiple OSC clients that rely on subscription data.',
-			isVisibleExpression: `$(options:show-advanced-options) == true`,
+			isVisibleExpression: `$(options:show-advanced-options) == true && $(options:protocol) != 'native'`,
 		},
 		{
 			type: 'checkbox',
@@ -346,7 +346,7 @@ export function GetConfigFields(config: Partial<WingConfig> | undefined): SomeCo
 			tooltip: 'Forward all received OSC messages to another OSC endpoint',
 			width: 12,
 			default: false,
-			isVisibleExpression: `$(options:show-advanced-options) == true`,
+			isVisibleExpression: `$(options:show-advanced-options) == true && $(options:protocol) != 'native'`,
 		},
 		{
 			type: 'textinput',
@@ -355,7 +355,7 @@ export function GetConfigFields(config: Partial<WingConfig> | undefined): SomeCo
 			tooltip: 'IP address or hostname to forward OSC messages to',
 			width: 6,
 			default: '',
-			isVisibleExpression: `$(options:enableOscForwarding) == true && $(options:show-advanced-options) == true`,
+			isVisibleExpression: `$(options:enableOscForwarding) == true && $(options:show-advanced-options) == true && $(options:protocol) != 'native'`,
 		},
 		{
 			type: 'number',
@@ -366,7 +366,7 @@ export function GetConfigFields(config: Partial<WingConfig> | undefined): SomeCo
 			min: 1,
 			max: 65535,
 			default: 2223,
-			isVisibleExpression: `$(options:enableOscForwarding) == true && $(options:show-advanced-options) == true`,
+			isVisibleExpression: `$(options:enableOscForwarding) == true && $(options:show-advanced-options) == true && $(options:protocol) != 'native'`,
 		},
 	]
 }
