@@ -183,7 +183,7 @@ export function createOscActions(desk: DeskContext): CompanionActionDefinitions<
 					logger.warn(warning)
 					return null
 				}
-				if (!(await desk.osc.read(path))) {
+				if (!(await desk.osc.read(path)) && !desk.state.mirrored) {
 					logger.warn(`Read OSC Value: no answer for ${path}, returning the stored value`)
 				}
 				const value = StateUtil.getOscValue(path, desk.state)
