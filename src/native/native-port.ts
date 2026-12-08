@@ -48,6 +48,7 @@ interface Pending {
 	value?: MetaArgument
 	/** Own sets sent while this request was pending: its reply holds the values from before them. */
 	sets?: (() => void)[]
+	waiters?: (() => void)[]
 }
 
 const ARG_TYPE: Record<NodeType, MetaArgument['type'] | undefined> = {
@@ -132,7 +133,7 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 
 	send(msg: OscMessage): void {
 		const args = msg.args === undefined ? [] : Array.isArray(msg.args) ? msg.args : [msg.args]
-		const path = msg.address === PROBE_ADDRESS ? PROBE_PATH : msg.address
+		const path = msg.address === PROBE_ADDRESS && args.length === 0 ? PROBE_PATH : msg.address
 		if (!this.nodeMap || !this.socket || this.socket.connecting) return
 		const definition = this.nodeMap.definition(path)
 		if (definition === undefined) {
@@ -147,6 +148,7 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 		}
 		if (definition.type === 'node') {
 			if (arg.type === 's' && arg.value === '?') this.list(path, id)
+			else if (arg.type === 's' && arg.value.includes('=')) this.setLeaves(path, arg.value)
 			return
 		}
 		if (definition.readOnly) {
@@ -178,12 +180,29 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 		return this.oscValue(path)
 	}
 
+	/** Resolves once the replies to every request sent so far are in, or at once when the connection drops. */
+	async whenAnswered(): Promise<void> {
+		const last = this.pending.at(-1)
+		if (!last) return
+		return new Promise((resolve) => (last.waiters ??= []).push(resolve))
+	}
+
 	close(): void {
 		this.closed = true
 		this.connected = false
 		clearTimeout(this.retryTimer)
 		this.drop()
 		this.emit('close')
+	}
+
+	// `mdl` goes first so the slots after it belong to the new model.
+	private setLeaves(node: string, text: string): void {
+		const entries = text
+			.split(',')
+			.filter((entry) => entry.includes('='))
+			.map((entry) => [entry.slice(0, entry.indexOf('=')).trim(), entry.slice(entry.indexOf('=') + 1)])
+		entries.sort(([a], [b]) => Number(b === 'mdl') - Number(a === 'mdl'))
+		for (const [name, value] of entries) this.send({ address: `${node}/${name}`, args: [{ type: 's', value }] })
 	}
 
 	private request(frame: Buffer, pending: Pending): void {
@@ -209,6 +228,7 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 	}
 
 	private connect(): void {
+		this.release()
 		this.reader = createEngineReader()
 		this.nodeMap = undefined
 		this.consoleMirror = undefined
@@ -326,6 +346,7 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 				const pending = this.pending.shift()
 				pending?.done?.(pending.definitions ?? [], pending.value)
 				pending?.sets?.forEach((set) => set())
+				pending?.waiters?.forEach((waiter) => waiter())
 				return
 			}
 			case 'value':
@@ -411,8 +432,14 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 		this.request(encodeRootRead(), { done: () => (this.walking = false) })
 	}
 
+	private release(): void {
+		for (const pending of this.pending) pending.waiters?.forEach((waiter) => waiter())
+		this.pending = []
+	}
+
 	private drop(): void {
 		clearTimeout(this.connectTimer)
+		this.release()
 		const socket = this.socket
 		this.socket = undefined
 		if (!socket) return
