@@ -48,7 +48,7 @@ const nativeReads = (): string[] =>
 const oscTraffic = (): LogEntry[] =>
 	log.filter((entry) => !entry.address.startsWith('native:') && !entry.address.startsWith('meters:'))
 
-it('fills the Console Mirror with one root read and no other reads at startup', async () => {
+it('reads the firmware and serial, then fills the Console Mirror with one root read and no other reads at startup', async () => {
 	await host.until(() => host.variables.ch40_mute === 1 && host.variables.ch1_effective_level !== undefined)
 	expect(host.variables.ch1_level).toBe(-12)
 	expect(host.variables.ch1_effective_level).toBe(-12)
@@ -62,7 +62,11 @@ it('fills the Console Mirror with one root read and no other reads at startup', 
 	expect(mirror.size).toBe(port().map!.leaves)
 	expect(mirror.get('/ch/1/fdr')).toEqual({ type: 'f', value: -12 })
 	expect(mirror.get('/ch/40/mute')).toEqual({ type: 'i', value: 1 })
-	expect(nativeReads().filter((path) => path !== '/$ctl/$stat/selidx')).toEqual(['/'])
+	expect(nativeReads().filter((path) => path !== '/$ctl/$stat/selidx')).toEqual([
+		'/$syscfg/$firmware',
+		'/$syscfg/$serial',
+		'/',
+	])
 })
 
 it('a change at the console shows in the Console Mirror', async () => {
