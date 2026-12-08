@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
 	createEngineReader,
 	encodeDefinitionRequest,
+	encodeNameRead,
 	encodeNodeRead,
 	encodeNodeSet,
 	encodeRootRead,
@@ -41,6 +42,18 @@ describe('encoding', () => {
 
 	it('writes a read of the whole tree', () => {
 		expect(encodeRootRead().toString('hex')).toBe('dfd1dadc')
+	})
+
+	it('writes a read of a node by its path', () => {
+		const expected = [
+			'dfd1da',
+			'c6',
+			Buffer.from('$syscfg').toString('hex'),
+			'c8',
+			Buffer.from('$firmware').toString('hex'),
+			'dc',
+		]
+		expect(encodeNameRead('/$syscfg/$firmware').toString('hex')).toBe(expected.join(''))
 	})
 })
 

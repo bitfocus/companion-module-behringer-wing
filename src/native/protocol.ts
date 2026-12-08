@@ -94,6 +94,17 @@ export function encodeRootRead(): Buffer {
 	return engineFrame([TOKEN.root, TOKEN.data])
 }
 
+const NAME_BASE = 0xc0
+
+/** Names up to 16 bytes. The console answers like a read by id. */
+export function encodeNameRead(path: string): Buffer {
+	const names = path
+		.split('/')
+		.filter(Boolean)
+		.map((name) => Buffer.from(name, 'latin1'))
+	return engineFrame([TOKEN.root, ...names.flatMap((name) => [NAME_BASE + name.length - 1, ...name]), TOKEN.data])
+}
+
 /** The console answers with the definitions of the node's direct children and an end token. */
 export function encodeDefinitionRequest(id: number): Buffer {
 	return engineFrame(id === ROOT_ID ? [TOKEN.root, TOKEN.define] : [...hashToken(id), TOKEN.define])

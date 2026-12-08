@@ -8,6 +8,7 @@ import { NodeMap, walkNodeMap } from './node-map.js'
 import {
 	createEngineReader,
 	encodeDefinitionRequest,
+	encodeNameRead,
 	encodeNodeRead,
 	encodeNodeSet,
 	encodeRootRead,
@@ -27,6 +28,10 @@ const FIRST_BACKOFF_MS = 1_000
 const MAX_BACKOFF_MS = 10_000
 
 const PROBE_ADDRESS = '/?'
+const FIRMWARE_PATH = '/$syscfg/$firmware'
+const SERIAL_PATH = '/$syscfg/$serial'
+
+const cachedMaps = new Map<string, NodeMap>()
 
 export function isNativePath(path: string): boolean {
 	return TRIAL_PATHS.has(path)
@@ -39,7 +44,8 @@ export function isDollarNode(path: string): boolean {
 /** Replies come in request order, so the oldest pending request owns the next end token. */
 interface Pending {
 	definitions?: NodeDefinition[]
-	done?: (definitions: NodeDefinition[]) => void
+	done?: (definitions: NodeDefinition[], value?: MetaArgument) => void
+	value?: MetaArgument
 	/** Own sets sent while this request was pending: its reply holds the values from before them. */
 	sets?: (() => void)[]
 }
@@ -47,7 +53,8 @@ interface Pending {
 const isClick = (value: MetaArgument): boolean => value.type === 'i' && value.value === -1
 
 /**
- * Speaks the native protocol behind the OSC port interface. On every connect it builds the Node Map, fills a new
+ * Speaks the native protocol behind the OSC port interface. On every connect it builds the Node Map, or takes it from
+ * the in-memory cache when the console reports the same firmware and serial as one seen before, fills a new
  * Console Mirror with one root read and only then emits `ready`, followed by the trial's values from the mirror. A Get
  * becomes a read, a Set a set, for the nodes of the trial. Every value the console reports updates the mirror; those
  * of the trial's nodes come out as OSC messages, and so does a plain set, which the console does not echo. Everything
@@ -61,6 +68,7 @@ export class NativePort extends EventEmitter implements SessionPort {
 	private nodeMap: NodeMap | undefined
 	private consoleMirror: ConsoleMirror | undefined
 	private filled = false
+	private strays = 0
 	private lastError: string | undefined
 	private pending: Pending[] = []
 	private connectTimer: NodeJS.Timeout | undefined
@@ -133,19 +141,12 @@ export class NativePort extends EventEmitter implements SessionPort {
 		this.socket = socket
 		socket.setNoDelay(true)
 		this.lastError = undefined
-		this.connectTimer = setTimeout(() => {
-			this.lastError = `no connection to ${this.host}:${this.port} within ${CONNECT_TIMEOUT_MS / 1000} s`
-			socket.destroy()
-		}, CONNECT_TIMEOUT_MS)
+		this.deadline(socket, CONNECT_TIMEOUT_MS, `no connection to ${this.host}:${this.port}`)
 		socket.on('connect', () => {
-			clearTimeout(this.connectTimer)
-			this.connectTimer = setTimeout(() => {
-				this.lastError = `the console did not describe its nodes within ${WALK_TIMEOUT_MS / 1000} s`
-				socket.destroy()
-			}, WALK_TIMEOUT_MS)
+			this.deadline(socket, WALK_TIMEOUT_MS, 'the console did not describe its nodes')
 			// A new connection gets no change events until it has sent a frame.
 			socket.write(Buffer.from(ENGINE_SELECT))
-			void this.buildMap(socket)
+			void this.start(socket)
 		})
 		socket.on('data', (chunk: Buffer) => this.receive(chunk))
 		socket.on('error', (error) => (this.lastError = error.message))
@@ -159,29 +160,56 @@ export class NativePort extends EventEmitter implements SessionPort {
 		})
 	}
 
-	private async buildMap(socket: net.Socket): Promise<void> {
+	private async readText(path: string): Promise<string | undefined> {
+		return new Promise((resolve) =>
+			this.request(encodeNameRead(path), {
+				done: (_, value) => resolve(value?.type === 's' && value.value !== '' ? value.value : undefined),
+			}),
+		)
+	}
+
+	private async start(socket: net.Socket): Promise<void> {
+		const [firmware, serial] = await Promise.all([this.readText(FIRMWARE_PATH), this.readText(SERIAL_PATH)])
+		if (this.socket !== socket) return
+		const key = firmware && serial ? `${firmware} ${serial}` : undefined
+		const cached = key === undefined ? undefined : cachedMaps.get(key)
+		if (!cached) return this.buildMap(socket, key)
+		this.nodeMap = cached
+		logger.info(`Node Map: ${cached.size} definitions from the cache for firmware ${firmware}`)
+		this.fillMirror(socket, cached, key)
+	}
+
+	private async buildMap(socket: net.Socket, key: string | undefined): Promise<void> {
 		const started = Date.now()
 		const map = await walkNodeMap(async (id) => this.define(id))
 		if (this.socket !== socket) return
-		clearTimeout(this.connectTimer)
 		this.nodeMap = map
+		if (key) cachedMaps.set(key, map)
 		logger.info(`Node Map: ${map.size} definitions, ${map.leaves} leaves, built in ${Date.now() - started} ms`)
 		if (map.idOf(PROBE_PATH) === undefined) logger.warn(`The console has no ${PROBE_PATH}; Liveness cannot probe`)
 		this.fillMirror(socket, map)
 	}
 
-	private fillMirror(socket: net.Socket, map: NodeMap): void {
+	/** With `cacheKey`, a root read that does not match the map drops it from the cache and walks again. */
+	private fillMirror(socket: net.Socket, map: NodeMap, cacheKey?: string): void {
 		const started = Date.now()
 		const mirror = new ConsoleMirror(map)
 		this.consoleMirror = mirror
-		this.connectTimer = setTimeout(() => {
-			this.lastError = `the console did not send its values within ${FILL_TIMEOUT_MS / 1000} s`
-			socket.destroy()
-		}, FILL_TIMEOUT_MS)
+		this.strays = 0
+		this.deadline(socket, FILL_TIMEOUT_MS, 'the console did not send its values')
 		this.request(encodeRootRead(), {
 			done: () => {
 				if (this.socket !== socket) return
 				clearTimeout(this.connectTimer)
+				if (cacheKey && (this.strays > 0 || mirror.size !== map.leaves)) {
+					logger.info(`The cached Node Map does not match the console's values; walking the tree again`)
+					cachedMaps.delete(cacheKey)
+					this.consoleMirror = undefined
+					this.nodeMap = undefined
+					this.deadline(socket, WALK_TIMEOUT_MS, 'the console did not describe its nodes')
+					void this.buildMap(socket, cacheKey)
+					return
+				}
 				this.filled = true
 				logger.info(`Console Mirror: ${mirror.size} values, read in ${Date.now() - started} ms`)
 				this.backoff = FIRST_BACKOFF_MS
@@ -195,6 +223,14 @@ export class NativePort extends EventEmitter implements SessionPort {
 		})
 	}
 
+	private deadline(socket: net.Socket, ms: number, failure: string): void {
+		clearTimeout(this.connectTimer)
+		this.connectTimer = setTimeout(() => {
+			this.lastError = `${failure} within ${ms / 1000} s`
+			socket.destroy()
+		}, ms)
+	}
+
 	private receive(chunk: Buffer): void {
 		for (const message of this.reader.push(chunk)) this.handle(message)
 	}
@@ -206,17 +242,20 @@ export class NativePort extends EventEmitter implements SessionPort {
 				return
 			case 'end': {
 				const pending = this.pending.shift()
-				pending?.done?.(pending.definitions ?? [])
+				pending?.done?.(pending.definitions ?? [], pending.value)
 				pending?.sets?.forEach((set) => set())
 				return
 			}
 			case 'value':
+				if (this.pending[0]) this.pending[0].value = message.value
 				this.update(message.id, message.value)
 		}
 	}
 
 	private update(id: number, value: MetaArgument): void {
-		const path = this.consoleMirror?.apply(id, value)
+		if (!this.consoleMirror) return
+		const path = this.consoleMirror.apply(id, value)
+		if (path === undefined) this.strays++
 		if (!this.filled) return
 		const address = path === PROBE_PATH ? PROBE_ADDRESS : path
 		if (address && (address === PROBE_ADDRESS || isNativePath(address))) {
