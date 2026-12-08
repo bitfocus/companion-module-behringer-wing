@@ -20,15 +20,15 @@ const values = (messages: EngineMessage[]) =>
 describe('encoding', () => {
 	it('writes a read and a set as the probe that a WING Compact answered', () => {
 		expect(encodeNodeRead(MUTE_40).toString('hex')).toBe('dfd1d7eb67f524dc')
-		expect(encodeNodeSet(MUTE_40, { type: 'i', value: 1 })?.toString('hex')).toBe('dfd1d7eb67f52401')
+		expect(encodeNodeSet(MUTE_40, { type: 'i', value: 1 }).toString('hex')).toBe('dfd1d7eb67f52401')
 	})
 
 	it('writes a fader level as a float in dB', () => {
-		expect(encodeNodeSet(1364432462, { type: 'f', value: -6 })?.toString('hex')).toBe('dfd1d75153964ed5c0c00000')
+		expect(encodeNodeSet(1364432462, { type: 'f', value: -6 }).toString('hex')).toBe('dfd1d75153964ed5c0c00000')
 	})
 
 	it('writes a toggle as the click token that a WING Compact answered', () => {
-		expect(encodeNodeSet(MUTE_40, { type: 'i', value: -1 })?.toString('hex')).toBe('dfd1d7eb67f524d8')
+		expect(encodeNodeSet(MUTE_40, { type: 'click' }).toString('hex')).toBe('dfd1d7eb67f524d8')
 	})
 
 	it('escapes 0xdf in the data', () => {

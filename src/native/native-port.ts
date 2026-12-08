@@ -4,6 +4,7 @@ import type { MetaArgument, OscMessage } from 'osc'
 import { createModuleLogger } from '@companion-module/base'
 import type { SessionPort } from '../handlers/console-session.js'
 import { ConsoleMirror } from './console-mirror.js'
+import { toNativeValue, toOscArg } from './convert.js'
 import { NodeMap, walkNodeMap } from './node-map.js'
 import {
 	createEngineReader,
@@ -50,8 +51,6 @@ interface Pending {
 	sets?: (() => void)[]
 }
 
-const isClick = (value: MetaArgument): boolean => value.type === 'i' && value.value === -1
-
 /**
  * Speaks the native protocol behind the OSC port interface. On every connect it builds the Node Map, or takes it from
  * the in-memory cache when the console reports the same firmware and serial as one seen before, fills a new
@@ -76,6 +75,7 @@ export class NativePort extends EventEmitter implements SessionPort {
 	private backoff = FIRST_BACKOFF_MS
 	private closed = false
 	private lost = false
+	private readonly warned = new Set<string>()
 
 	constructor(
 		private readonly host: string,
@@ -98,17 +98,26 @@ export class NativePort extends EventEmitter implements SessionPort {
 
 	send(msg: OscMessage): void {
 		const args = msg.args === undefined ? [] : Array.isArray(msg.args) ? msg.args : [msg.args]
-		const id = this.nodeMap?.idOf(msg.address === PROBE_ADDRESS ? PROBE_PATH : msg.address)
-		if (id === undefined || !this.socket || this.socket.connecting) return
-		const value = (args as MetaArgument[])[0]
-		if (value === undefined) {
+		const path = msg.address === PROBE_ADDRESS ? PROBE_PATH : msg.address
+		const definition = this.nodeMap?.definition(path)
+		if (definition === undefined || !this.socket || this.socket.connecting) return
+		const { id } = definition
+		const arg = (args as MetaArgument[])[0]
+		if (arg === undefined) {
 			this.request(encodeNodeRead(id), {})
 			return
 		}
-		const frame = encodeNodeSet(id, value)
-		if (!frame) return
-		this.socket.write(frame)
-		if (isClick(value)) return
+		if (definition.readOnly) {
+			this.warnOnce(path, `Not sending a set on ${path}: the console's node is read-only`)
+			return
+		}
+		const value = toNativeValue(definition, arg)
+		if (value === undefined) {
+			this.warnOnce(path, `Not sending a set on ${path}: ${JSON.stringify(arg.value)} is no ${definition.type} value`)
+			return
+		}
+		this.socket.write(encodeNodeSet(id, value))
+		if (value.type === 'click') return
 		const set = (): void => this.update(id, value)
 		const last = this.pending.at(-1)
 		if (last) (last.sets ??= []).push(set)
@@ -217,7 +226,10 @@ export class NativePort extends EventEmitter implements SessionPort {
 				this.emit('ready')
 				for (const path of TRIAL_PATHS) {
 					const value = mirror.get(path)
-					if (value) this.emit('message', { address: path, args: [value] } satisfies OscMessage)
+					const definition = map.definition(path)
+					if (value && definition) {
+						this.emit('message', { address: path, args: [toOscArg(definition, value)] } satisfies OscMessage)
+					}
 				}
 			},
 		})
@@ -258,9 +270,16 @@ export class NativePort extends EventEmitter implements SessionPort {
 		if (path === undefined) this.strays++
 		if (!this.filled) return
 		const address = path === PROBE_PATH ? PROBE_ADDRESS : path
-		if (address && (address === PROBE_ADDRESS || isNativePath(address))) {
-			this.emit('message', { address, args: [value] } satisfies OscMessage)
+		const definition = path === undefined ? undefined : this.nodeMap?.definition(path)
+		if (definition && address && (address === PROBE_ADDRESS || isNativePath(address))) {
+			this.emit('message', { address, args: [toOscArg(definition, value)] } satisfies OscMessage)
 		}
+	}
+
+	private warnOnce(path: string, message: string): void {
+		if (this.warned.has(path)) return
+		this.warned.add(path)
+		logger.warn(message)
 	}
 
 	private drop(): void {
