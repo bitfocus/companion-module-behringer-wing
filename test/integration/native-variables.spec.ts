@@ -35,7 +35,7 @@ beforeEach(async () => {
 	host = await startFakeHost({
 		consolePort: emulator.port,
 		config: {
-			nativeTrial: true,
+			protocol: 'native',
 			meterPort: emulator.nativePort,
 			prefetchVariablesOnStartup: true,
 			variableUpdateRate: UPDATE_RATE_MS,

@@ -318,4 +318,17 @@ export const UpgradeScripts: CompanionStaticUpgradeScript<WingConfig>[] = [
 			updatedFeedbacks: [],
 		}
 	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
+	// The "Native protocol (trial)" checkbox became the Protocol option (v3.0.0)
+	((_context, props): CompanionStaticUpgradeResult<WingConfig, undefined> => {
+		const config: (WingConfig & { nativeTrial?: boolean }) | null = props.config
+		if (!config || config.nativeTrial === undefined) {
+			return { updatedConfig: null, updatedActions: [], updatedFeedbacks: [] }
+		}
+		const { nativeTrial, ...rest } = config
+		return {
+			updatedConfig: nativeTrial ? { ...rest, protocol: 'native' } : rest,
+			updatedActions: [],
+			updatedFeedbacks: [],
+		}
+	}) satisfies CompanionStaticUpgradeScript<WingConfig>,
 ]

@@ -20,6 +20,7 @@ const [
 	sendSourcesScript,
 	globalMainAltScript,
 	requestLimitsScript,
+	protocolScript,
 ] = UpgradeScripts
 
 const context = { currentConfig: {} as WingConfig }
@@ -44,7 +45,7 @@ function props(
 
 describe('upgrade scripts', () => {
 	it('keeps every script in place, since Companion tracks them by index', () => {
-		expect(UpgradeScripts).toHaveLength(11)
+		expect(UpgradeScripts).toHaveLength(12)
 	})
 
 	describe('v2.2.0 recorder state', () => {
@@ -551,6 +552,23 @@ describe('upgrade scripts', () => {
 		it('leaves unset values and a missing config alone', () => {
 			expect(requestLimitsScript(context, props({ config: { host: '10.0.0.5' } })).updatedConfig).toBeNull()
 			expect(requestLimitsScript(context, props({})).updatedConfig).toBeNull()
+		})
+	})
+
+	describe('protocol option', () => {
+		it('turns the native trial into the native protocol', () => {
+			const result = protocolScript(context, props({ config: { host: '10.0.0.5', nativeTrial: true } as WingConfig }))
+			expect(result.updatedConfig).toEqual({ host: '10.0.0.5', protocol: 'native' })
+		})
+
+		it('drops a trial that was off, leaving the protocol unset', () => {
+			const result = protocolScript(context, props({ config: { host: '10.0.0.5', nativeTrial: false } as WingConfig }))
+			expect(result.updatedConfig).toEqual({ host: '10.0.0.5' })
+		})
+
+		it('leaves configs without the trial and a missing config alone', () => {
+			expect(protocolScript(context, props({ config: { host: '10.0.0.5' } })).updatedConfig).toBeNull()
+			expect(protocolScript(context, props({})).updatedConfig).toBeNull()
 		})
 	})
 })

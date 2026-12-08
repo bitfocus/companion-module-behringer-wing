@@ -21,7 +21,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 
 ### Added
 
-- "Native protocol (trial)" advanced option talks to the console over its native protocol instead of OSC, for the mute and fader of every strip and most variables, with meters on the same connection (#394)
+- "Protocol" option talks to the console over its native protocol instead of OSC, with no OSC subscription and meters on the same connection (#394)
 - "Fader Level" and "Send Level" feedbacks compare a fader or send to a level in dB (#205)
 - "Fade Running" feedback is true while a fade started by this module is running (#341)
 - "Fader Level" and "Send Level" feedbacks can test "At unity (0 dB)" and "At -oo" (#336)
