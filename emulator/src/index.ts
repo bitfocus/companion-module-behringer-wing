@@ -190,16 +190,18 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 	 * Tells the holder about a change: one at the console or by a native set on the path and its `$`-twin, an OSC
 	 * client's Set on the twin only. Unlike a real console, it never drops a twin event, and a twin carries the parent's
 	 * value instead of the effective one after DCAs, mute groups and linked sources. Every change also goes to every
-	 * native client but the one that set it, on the path only, while a console also sends the twin.
+	 * native client but the one that set it, on the path and its twin.
 	 */
 	const notify = (path: string, origin: 'console' | 'osc' | { native: NativeSetter }): void => {
 		const { definition, value } = leaf(path)
-		native.push(path, eventArgs(definition, value)[0], typeof origin === 'object' ? origin.native : undefined)
+		const setter = typeof origin === 'object' ? origin.native : undefined
+		const twin = twinPath(path)
+		const twinDefinition = twin && tree.lookup(twin)
+		native.push(path, eventArgs(definition, value)[0], setter)
+		if (twinDefinition) native.push(twin, eventArgs(twinDefinition, value)[0], setter)
 		const holder = subscription.holder
 		if (!holder) return
 		if (origin !== 'osc') send(holder, { address: path, args: eventArgs(definition, value) })
-		const twin = twinPath(path)
-		const twinDefinition = twin && tree.lookup(twin)
 		if (twinDefinition) send(holder, { address: twin, args: eventArgs(twinDefinition, value) })
 	}
 

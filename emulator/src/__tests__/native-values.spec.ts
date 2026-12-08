@@ -7,6 +7,8 @@ import { createEngineReader, encodeNodeRead, encodeNodeSet, type NodeValue } fro
 const ENGINE = 1
 const MUTE_40 = NATIVE_NODE_IDS.get('/ch/40/mute')!
 const FADER_40 = NATIVE_NODE_IDS.get('/ch/40/fdr')!
+const EFFECTIVE_MUTE_40 = NATIVE_NODE_IDS.get('/ch/40/$mute')!
+const EFFECTIVE_FADER_40 = NATIVE_NODE_IDS.get('/ch/40/$fdr')!
 
 let emulator: Emulator
 let module: TestClient
@@ -69,7 +71,10 @@ describe('native reads and sets by the console ids from libwing', () => {
 		await set
 
 		expect(emulator.get('/ch/40/mute').value).toBe(1)
-		expect(await valuesFrom(other, 1)).toEqual([{ id: MUTE_40, value: { type: 'i', value: 1 } }])
+		expect(await valuesFrom(other, 2)).toEqual([
+			{ id: MUTE_40, value: { type: 'i', value: 1 } },
+			{ id: EFFECTIVE_MUTE_40, value: { type: 'i', value: 1 } },
+		])
 		expect((await module.quiet()).map((message) => message.address)).toEqual(['/ch/40/mute', '/ch/40/$mute'])
 		expect(values(setter)).toEqual([])
 	})
@@ -84,12 +89,47 @@ describe('native reads and sets by the console ids from libwing', () => {
 
 		expect(emulator.get('/ch/40/mute').value).toBe(1)
 		expect(await valuesFrom(setter, 1)).toEqual([{ id: MUTE_40, value: { type: 'i', value: 1 } }])
-		expect(await valuesFrom(other, 1)).toEqual([{ id: MUTE_40, value: { type: 'i', value: 1 } }])
+		expect(await valuesFrom(other, 2)).toEqual([
+			{ id: MUTE_40, value: { type: 'i', value: 1 } },
+			{ id: EFFECTIVE_MUTE_40, value: { type: 'i', value: 1 } },
+		])
 
 		const again = emulator.waitFor({ address: 'native:set' }, { newOnly: true })
 		setter.write(encodeNodeSet(MUTE_40, { type: 'i', value: -1 })!)
 		await again
 		expect(emulator.get('/ch/40/mute').value).toBe(0)
+	})
+
+	test('a change at the console reaches native clients on the path and its $ twin', async () => {
+		const client = await connect()
+
+		emulator.edit('/ch/40/fdr', '-3')
+
+		expect(await valuesFrom(client, 2)).toEqual([
+			{ id: FADER_40, value: { type: 'f', value: -3 } },
+			{ id: EFFECTIVE_FADER_40, value: { type: 'f', value: -3 } },
+		])
+	})
+
+	test('a read of a $ twin answers the value of its path until the twin itself is changed', async () => {
+		emulator.edit('/ch/40/fdr', '-12.5')
+		const client = await connect()
+
+		client.write(encodeNodeRead(EFFECTIVE_FADER_40))
+		expect(await valuesFrom(client, 1)).toEqual([{ id: EFFECTIVE_FADER_40, value: { type: 'f', value: -12.5 } }])
+
+		emulator.edit('/ch/40/$fdr', '-20')
+		client.write(encodeNodeRead(EFFECTIVE_FADER_40))
+		expect((await valuesFrom(client, 3)).at(-1)).toEqual({ id: EFFECTIVE_FADER_40, value: { type: 'f', value: -20 } })
+	})
+
+	test('a set of a $ twin is refused as read-only', async () => {
+		const client = await connect()
+		const set = emulator.waitFor({ address: 'native:set' }, { newOnly: true })
+		client.write(encodeNodeSet(EFFECTIVE_MUTE_40, { type: 'i', value: 1 })!)
+
+		expect((await set).problem).toBe('read-only')
+		expect(emulator.get('/ch/40/$mute').value).toBe(0)
 	})
 
 	test('a fader set takes dB', async () => {

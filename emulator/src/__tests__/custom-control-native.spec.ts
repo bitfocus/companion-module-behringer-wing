@@ -156,14 +156,14 @@ describe('change events', () => {
 		expect(await module.quiet()).toEqual([{ address: `${BU}/val`, args: [{ type: 'i', value: 127 }] }])
 	})
 
-	test('every console-side change goes to every native client, with or without an OSC holder', async () => {
+	test('every console-side change goes to every native client on the path and its twin, with or without an OSC holder', async () => {
 		const first = await connect()
 		const second = await connect()
 
 		emulator.edit('/ch/1/mute', '1')
 
-		for (const client of [first, second]) expect(await events(client, 1)).toMatchObject([{ value: 1 }])
-		expect(emulator.log.filter((entry) => entry.address === 'native:event')).toHaveLength(2)
+		for (const client of [first, second]) expect(await events(client, 2)).toMatchObject([{ value: 1 }, { value: 1 }])
+		expect(emulator.log.filter((entry) => entry.address === 'native:event')).toHaveLength(4)
 		expect(emulator.log.find((entry) => entry.address === 'native:event')).toMatchObject({
 			direction: 'out',
 			args: [
@@ -183,8 +183,8 @@ describe('change events', () => {
 			emulator.silence(false)
 			emulator.edit('/ch/2/mute', '1')
 
-			expect(await events(client, 2)).toHaveLength(2)
-			expect(emulator.log.filter((entry) => entry.address === 'native:event')).toHaveLength(2)
+			expect(await events(client, 4)).toHaveLength(4)
+			expect(emulator.log.filter((entry) => entry.address === 'native:event')).toHaveLength(4)
 		} finally {
 			await other.close()
 		}

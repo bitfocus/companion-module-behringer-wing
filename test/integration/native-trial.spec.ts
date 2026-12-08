@@ -42,9 +42,10 @@ afterEach(async () => {
 const oscTraffic = (): LogEntry[] =>
 	log.filter((entry) => !entry.address.startsWith('native:') && !entry.address.startsWith('meters:'))
 
-it('reads every strip mute and fader once at startup', async () => {
-	await host.until(() => host.variables.ch40_mute === 1 && host.variables.ch1_level !== undefined)
+it('reads every strip mute and fader and their $ twins once at startup', async () => {
+	await host.until(() => host.variables.ch40_mute === 1 && host.variables.ch1_effective_level !== undefined)
 	expect(host.variables.ch1_level).toBe(-12)
+	expect(host.variables.ch1_effective_level).toBe(-12)
 	expect(host.variables.ch2_mute).toBe(0)
 	for (const { kind, last } of OTHER_STRIPS) {
 		await host.until(() => host.variables[`${kind}${last}_mute`] === 1)
@@ -53,8 +54,35 @@ it('reads every strip mute and fader once at startup', async () => {
 	}
 	const reads = log.filter((entry) => entry.address === 'native:read').map((entry) => entry.args[0].value)
 	const nodeReads = reads.filter((path) => path !== '/$ctl/$stat/selidx')
-	expect(nodeReads).toHaveLength(184)
-	expect(new Set(nodeReads).size).toBe(184)
+	expect(nodeReads).toHaveLength(336)
+	expect(new Set(nodeReads).size).toBe(336)
+})
+
+it('an effective level variable follows a fader change at the console', async () => {
+	await host.until(() => host.variables.bus3_effective_level !== undefined)
+
+	emulator.edit('/bus/3/fdr', '-7')
+
+	await host.until(() => host.variables.bus3_effective_level === -7)
+})
+
+it('the Mute feedback with DCA and mute group mutes lights from a $mute event', async () => {
+	const effective = host.placeFeedback('mute', { sel: '/ch/39', mute: '1', include_dca_mgrp: true })
+	await host.until(() => effective.value === false && host.variables.ch39_mute === 0)
+
+	emulator.edit('/ch/39/$mute', '1')
+
+	await host.until(() => effective.value === true)
+	expect(host.variables.ch39_mute).toBe(0)
+})
+
+it('Set Level reads the $ twin back, so the effective level follows the module own set', async () => {
+	await host.placeAction('set-fader', { sel: '/ch/4', level: -9 }).press()
+
+	await host.until(() => host.variables.ch4_effective_level === -9)
+	expect(
+		log.filter((entry) => entry.address === 'native:read' && entry.args[0].value === '/ch/4/$fdr').length,
+	).toBeGreaterThanOrEqual(2)
 })
 
 describe.each(OTHER_STRIPS)('on $kind strips', ({ kind, last }) => {

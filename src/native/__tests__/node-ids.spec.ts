@@ -23,13 +23,31 @@ it.each([
 	['mtx', 8],
 	['dca', 16],
 ])('covers the mute and fader of %s 1 to %i', (kind, count) => {
-	const paths = [...NATIVE_NODE_IDS.keys()].filter((path) => path.startsWith(`/${kind}/`))
+	const paths = [...NATIVE_NODE_IDS.keys()].filter((path) => path.startsWith(`/${kind}/`) && !path.includes('$'))
 	expect(paths).toHaveLength(2 * count)
 	expect(paths).toEqual(expect.arrayContaining([`/${kind}/1/mute`, `/${kind}/${count}/fdr`]))
 })
 
-it('covers no mute group and gives each node its own id', () => {
-	expect(NATIVE_NODE_IDS.size).toBe(184)
-	expect(new Set(NATIVE_NODE_IDS.values()).size).toBe(184)
+it.each([
+	['ch', 40],
+	['aux', 8],
+	['bus', 16],
+	['main', 4],
+	['mtx', 8],
+])('covers the $mute and $fdr of %s 1 to %i', (kind, count) => {
+	const paths = [...NATIVE_NODE_IDS.keys()].filter((path) => path.startsWith(`/${kind}/`) && path.includes('$'))
+	expect(paths).toHaveLength(2 * count)
+	expect(paths).toEqual(expect.arrayContaining([`/${kind}/1/$mute`, `/${kind}/${count}/$fdr`]))
+})
+
+it('holds the libwing ids of the $ nodes', () => {
+	expect(NATIVE_NODE_IDS.get('/ch/1/$mute')).toBe(646274259)
+	expect(NATIVE_NODE_IDS.get('/ch/1/$fdr')).toBe(2118530164)
+})
+
+it('covers no mute group, no DCA $ node, and gives each node its own id', () => {
+	expect(NATIVE_NODE_IDS.size).toBe(336)
+	expect(new Set(NATIVE_NODE_IDS.values()).size).toBe(336)
 	expect([...NATIVE_NODE_IDS.keys()].some((path) => path.startsWith('/mgrp/'))).toBe(false)
+	expect([...NATIVE_NODE_IDS.keys()].some((path) => path.startsWith('/dca/') && path.includes('$'))).toBe(false)
 })
