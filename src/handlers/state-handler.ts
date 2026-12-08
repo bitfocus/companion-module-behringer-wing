@@ -1,6 +1,7 @@
 import EventEmitter from 'events'
 import type { ModelSpec } from '../models/types.js'
 import { WingState } from '../state/index.js'
+import type { MirrorRead } from '../state/state.js'
 import PQueue from 'p-queue'
 import type { OscMessage } from 'osc'
 import type osc from 'osc'
@@ -53,11 +54,15 @@ export class StateHandler extends EventEmitter {
 	 * Create a new StateHandler.
 	 * @param model Model specification for the device.
 	 */
-	constructor(model: ModelSpec, wire: ConsoleWire) {
+	constructor(
+		model: ModelSpec,
+		wire: ConsoleWire,
+		private readonly mirror?: MirrorRead,
+	) {
 		super()
 		this.model = model
 		this.wire = wire
-		this.state = new WingState(model)
+		this.state = new WingState(model, mirror)
 
 		this.debounceUpdateCompanion = debounceFn(this.updateCompanionWithState.bind(this), {
 			wait: 200,
@@ -272,7 +277,7 @@ export class StateHandler extends EventEmitter {
 		this.inFlightRequests.clear()
 		this.regets.forEach((reget) => clearTimeout(reget.timer))
 		this.regets.clear()
-		this.state = new WingState(this.model)
+		this.state = new WingState(this.model, this.mirror)
 		logger.debug('State cleared')
 	}
 

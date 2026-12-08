@@ -41,6 +41,8 @@ function withShownText(previous: osc.MetaArgument[] | undefined, data: osc.MetaA
 	return [{ type: 's', value: String(event.value + offset) }, event]
 }
 
+export type MirrorRead = (path: string) => osc.MetaArgument | undefined
+
 export class WingState {
 	private readonly data: Map<string, osc.MetaArgument[]>
 	private readonly pressStorage: Map<string, number>
@@ -69,7 +71,10 @@ export class WingState {
 
 	sceneNameToIdMap: Map<string, number>
 
-	constructor(model: ModelSpec) {
+	constructor(
+		model: ModelSpec,
+		private readonly mirror?: MirrorRead,
+	) {
 		this.data = new Map()
 		this.pressStorage = new Map()
 		this.deltaStorage = new Map()
@@ -77,8 +82,13 @@ export class WingState {
 		this.updateNames(model)
 	}
 
+	get mirrored(): boolean {
+		return this.mirror !== undefined
+	}
+
 	public get(path: string): osc.MetaArgument[] | undefined {
-		return this.data.get(path)
+		const mirrored = this.mirror?.(path)
+		return mirrored ? [mirrored] : this.data.get(path)
 	}
 	public set(path: string, data: osc.MetaArgument[]): void {
 		const key = path
