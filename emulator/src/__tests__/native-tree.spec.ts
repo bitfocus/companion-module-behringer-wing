@@ -1,3 +1,4 @@
+import type osc from 'osc'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { encodeNodeRead, encodeNodeSet } from '../../../src/native/protocol.ts'
 import { hex } from '../../../src/native/node-definition.ts'
@@ -121,7 +122,7 @@ describe('the captured FW 3.1.1 tree', () => {
 	})
 
 	test('a model slot starts at its minimum, not at a show value', async () => {
-		emulator.edit('/ch/40/dyn/mdl', 'COMP')
+		expect(emulator.get('/ch/40/dyn/mdl').value).toBe('COMP')
 		const thr = 0x54279431
 
 		client.write(encodeNodeRead(thr | 0))
@@ -129,5 +130,119 @@ describe('the captured FW 3.1.1 tree', () => {
 		await expect
 			.poll(() => parseEngine(client.received(ENGINE_CHANNEL)).filter((item) => 'id' in item && item.id === thr))
 			.toEqual([{ kind: 'event', id: thr, value: -60 }])
+	})
+})
+
+describe('tree changes, as a WING Compact on FW 3.1.1 sent them [TC]', () => {
+	let listener: NativeClient
+
+	beforeEach(async () => {
+		listener = await connectNativeClient(emulator.nativePort)
+	})
+
+	afterEach(() => {
+		listener.close()
+	})
+
+	async function setNative(id: number, arg: osc.MetaArgument): Promise<void> {
+		const set = emulator.waitFor({ address: 'native:set' }, { newOnly: true })
+		client.write(encodeNodeSet(id | 0, arg)!)
+		expect((await set).problem).toBeUndefined()
+	}
+
+	async function heard(change: () => void, bytes: number): Promise<string> {
+		await new Promise((resolve) => setTimeout(resolve, 20))
+		const before = listener.received(ENGINE_CHANNEL).length
+		change()
+		await expect.poll(() => listener.received(ENGINE_CHANNEL).length - before).toBeGreaterThanOrEqual(bytes)
+		await new Promise((resolve) => setTimeout(resolve, 20))
+		return listener.received(ENGINE_CHANNEL).subarray(before).toString('hex')
+	}
+
+	test('a model swap on /ch/40/dyn sends the new mdl and then every slot of the new model', async () => {
+		emulator.edit('/ch/40/dyn/mdl', 'LA')
+		await setNative(0x54279431, { type: 'f', value: 40 })
+		await setNative(0x1d4d3d84, { type: 'f', value: 20 })
+		await setNative(0x03efccaa, { type: 's', value: 'COMP' })
+		emulator.edit('/ch/40/dyn/mdl', 'COMP')
+		await setNative(0x54279431, { type: 'f', value: -10 })
+		await setNative(0x1d4d3d84, { type: 'f', value: 3 })
+		// The Emulator snaps att and rel to their steps, which the console did not: it sent 12.5 ms and 431655bf.
+		await setNative(0x4ae8ef5b, { type: 'f', value: 13 })
+		await setNative(0x8cf2c4d1, { type: 'f', value: 20 })
+		await setNative(0x187e6ba4, { type: 'f', value: Buffer.from('431655c1', 'hex').readFloatBE(0) })
+		await setNative(0x03efccaa, { type: 'i', value: 3 })
+		await setNative(0x86c5c5f0, { type: 's', value: 'RMS' })
+		await setNative(0xfba6fd4d, { type: 's', value: 'LOG' })
+		await setNative(0x6f86f410, { type: 'i', value: 1 })
+
+		const toLa = 'd797b873d6814c41 d754279431d542200000 d71d4d3d84d541a00000 d703efccaa83434f4d50'
+		expect(await heard(() => emulator.edit('/ch/40/dyn/mdl', 'LA'), 38)).toBe(toLa.replaceAll(' ', ''))
+		const toComp =
+			'd797b873d683434f4d50 d754279431d5c1200000 d71d4d3d84d540400000 d74ae8ef5bd541500000 d78cf2c4d1d541a00000 ' +
+			'd7187e6ba4d5431655c1 d703efccaa03 d786c5c5f082524d53 d7fba6fd4d824c4f47 d76f86f41001'
+		expect(await heard(() => emulator.edit('/ch/40/dyn/mdl', 'COMP'), 90)).toBe(toComp.replaceAll(' ', ''))
+	})
+
+	test('a model swap on /fx/16 sends the new mdl and then every slot of the new model', async () => {
+		emulator.edit('/fx/16/mdl', 'GEQ')
+
+		const toDeesser =
+			'd7171b97888444452d5332 d789a73e99d500000000 d708f73ddad500000000 d75bc6cf35d500000000 ' +
+			'd7b4930600d500000000 d710c747338066 d76ebd6cc4817374'
+		expect(await heard(() => emulator.edit('/fx/16/mdl', 'DE-S2'), 64)).toBe(toDeesser.replaceAll(' ', ''))
+	})
+
+	test('a native model swap on /aux/1/dyn, which only the native tree has, sends the same burst', async () => {
+		await setNative(AUX1_DYN_MDL, { type: 's', value: 'CMB' })
+		await setNative(0xb1800353, { type: 'f', value: -10 })
+
+		const burst = await heard(() => client.write(encodeNodeSet(AUX1_DYN_MDL | 0, { type: 's', value: 'COMP' })!), 20)
+
+		expect(burst.startsWith('d745bbb1c983434f4d50d7b1800353d5c1200000')).toBe(true)
+	})
+
+	const CH40_IN_SET = 0x34cc6a0d
+	const names = (records: DefinitionRecord[]): string[] => records.map((record) => record.name)
+
+	test('$g and $vph go away from dd and reads with grp OFF and come back with the same ids, without events', async () => {
+		emulator.edit('/ch/40/in/conn/grp', 'A')
+		const withHeadamp = await define(CH40_IN_SET)
+		const toOff = await heard(() => emulator.edit('/ch/40/in/conn/grp', 'OFF'), 9)
+		const off = await define(CH40_IN_SET)
+		const read = await request(client, 0xd7, ...hashBytes(0x105339a4), 0xdc, 0xd7, ...hashBytes(CH40_IN_SET), 0xdd)
+		const toA = await heard(() => emulator.edit('/ch/40/in/conn/grp', 'A'), 7)
+
+		expect(names(withHeadamp)).toEqual([
+			'$mode',
+			'srcauto',
+			'altsrc',
+			'inv',
+			'trim',
+			'bal',
+			'$g',
+			'$vph',
+			'dlymode',
+			'dly',
+			'dlyon',
+		])
+		expect(idsByName(withHeadamp)).toMatchObject({ $g: '105339a4', $vph: 'dc745ce8' })
+		expect(names(off)).toEqual(['$mode', 'srcauto', 'altsrc', 'inv', 'trim', 'bal', 'dlymode', 'dly', 'dlyon'])
+		expect(read.filter((item) => item.kind === 'event')).toEqual([])
+		expect(idsByName(await define(CH40_IN_SET))).toEqual(idsByName(withHeadamp))
+		expect(toOff).toBe('d7312e110e824f4646')
+		expect(toA).toBe('d7312e110e8041')
+	})
+
+	test('an input the capture saw with grp OFF gets $g and $vph too, with ids that stay', async () => {
+		const ch10InSet = 0xb874ff2b
+		emulator.edit('/ch/10/in/conn/grp', 'A')
+		const first = idsByName(await define(ch10InSet))
+		emulator.edit('/ch/10/in/conn/grp', 'OFF')
+		emulator.edit('/ch/10/in/conn/grp', 'A')
+		const again = await define(ch10InSet)
+
+		expect(names(again)).toEqual(expect.arrayContaining(['$g', '$vph']))
+		expect(idsByName(again)).toEqual(first)
 	})
 })

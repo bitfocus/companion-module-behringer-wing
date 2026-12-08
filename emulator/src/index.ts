@@ -22,6 +22,8 @@ import { resolveState, type StartupState } from './state.ts'
 import { createSubscription, SUBSCRIBE_ADDRESSES } from './subscription.ts'
 import { decodeMessage, openTransport, peerLabel, samePeer, type Message, type Peer } from './transport.ts'
 import type { Definition, Tree, Value } from './tree.ts'
+import type { NativeDefinition } from '../../schema/native-definitions.ts'
+import type osc from 'osc'
 import { createValueStore } from './values.ts'
 
 export { readStateFile, type StartupState } from './state.ts'
@@ -195,6 +197,16 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 		return { definition, value: nativeOnly.get(path) ?? definitionDefault(definition), shared: false }
 	}
 
+	const nativeArg = (captured: NativeDefinition, definition: Definition, value: Value): osc.MetaArgument =>
+		captured.type === 'fenum' ? { type: 'f', value: Number(value) } : eventArgs(definition, value)[0]
+
+	const pushModelBurst = (path: string, setter: NativeSetter | undefined): void => {
+		for (const slot of nativeTree.modelBurst(path)) {
+			const found = nativeLeaf(slot.path)
+			if (found) native.push(slot.path, nativeArg(slot, found.definition, found.value), setter)
+		}
+	}
+
 	const childrenOf = (path: string): string[] | undefined =>
 		tree.children(path)?.filter((name) => present(`${path}/${name}`))
 
@@ -220,6 +232,7 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 		const twinDefinition = twin && tree.lookup(twin)
 		native.push(path, eventArgs(definition, value)[0], setter)
 		if (twinDefinition) native.push(twin, eventArgs(twinDefinition, value)[0], setter)
+		pushModelBurst(path, setter)
 		const holder = subscription.holder
 		if (!holder) return
 		if (origin !== 'osc') send(holder, { address: path, args: eventArgs(definition, value) })
@@ -302,7 +315,7 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 			values: {
 				read: (path) => {
 					const found = nativeLeaf(path)
-					return found && eventArgs(found.definition, found.value)[0]
+					return found && nativeArg(nativeTree.lookup(path)!, found.definition, found.value)
 				},
 				set: (path, arg, setter) => {
 					const found = nativeLeaf(path)
@@ -311,7 +324,7 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 					if (definition.readOnly) return 'read-only'
 					// Over the native protocol a WING Compact ignored `-1`; the click token toggles instead.
 					if (isToggle(definition, arg)) return 'ignored'
-					const outcome = applySet(definition, arg, value)
+					const outcome = applySet(definition, fenumItem(nativeTree.lookup(path)!, definition, arg), value)
 					if (outcome.value === undefined) return outcome.problem
 					if (shared) {
 						values.set(path, outcome.value)
@@ -319,7 +332,8 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 						fitDelayToMode(path)
 					} else {
 						nativeOnly.set(path, outcome.value)
-						native.push(path, eventArgs(definition, outcome.value)[0], setter)
+						native.push(path, nativeArg(nativeTree.lookup(path)!, definition, outcome.value), setter)
+						pushModelBurst(path, setter)
 					}
 					return outcome.problem
 				},
@@ -456,6 +470,12 @@ interface Response {
 	reply?: Message
 	problem?: Problem
 	changed?: string[]
+}
+
+function fenumItem(captured: NativeDefinition, definition: Definition, arg: osc.MetaArgument): osc.MetaArgument {
+	if (captured.type !== 'fenum' || definition.type !== 'enum' || arg.type !== 'f') return arg
+	const item = definition.items.find((entry) => Math.fround(Number(entry)) === Math.fround(arg.value))
+	return item === undefined ? arg : { type: 's', value: item }
 }
 
 /** The `$` sibling whose event follows a change to `path`; none when `path` is itself a twin. */
