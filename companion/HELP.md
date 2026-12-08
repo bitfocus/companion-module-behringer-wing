@@ -46,7 +46,7 @@ These fields are shown when **Show advanced options** is enabled. There is no gu
 - **Subscription Interval (ms)**: How often the module renews its subscription. The console drops a subscription that is not renewed within 10 seconds. OSC only.
 - **Console Port**: The UDP port the module sends to. A WING always uses 2223, so only change this to connect to the WING Emulator. Console discovery always uses 2223.
 - **Console Meter Port**: The TCP port the module asks for meters on, and talks the native protocol on. A WING always uses 2222, so only change this to connect to the WING Emulator.
-- **Enable OSC Forwarding**, **OSC Forwarding Host** and **OSC Forwarding Port**: Forward every OSC message received from the console to another host and port, for example to another application that needs the subscription data.
+- **Enable OSC Forwarding**, **OSC Forwarding Host** and **OSC Forwarding Port**: Forward every OSC message received from the console to another host and port, for example to another application that needs the subscription data. OSC only.
 
 ## Subscription
 
@@ -57,7 +57,7 @@ Don't point two subscribing clients (for example two Companion connections, or C
 
 ## Native protocol
 
-With **Protocol** set to **Native**, the module talks to the console over the WING's own protocol instead of OSC. It reads every console value when it connects and then follows each change, so it holds no OSC subscription and leaves OSC free for another application. It uses one connection for everything, meters included.
+With **Protocol** set to **Native**, the module talks to the console over the WING's own protocol instead of OSC. It reads every console value when it connects and then follows each change, so it holds no OSC subscription and leaves OSC free for another application. It uses one connection for everything, meters included. OSC Forwarding forwards only what the module receives over OSC, so it forwards nothing in native mode.
 
 ## OSC
 

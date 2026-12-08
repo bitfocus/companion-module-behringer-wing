@@ -99,6 +99,10 @@ describe('config fields', () => {
 			'prefetchVariablesOnStartup',
 			'startupVariableRequestChunkSize',
 			'startupVariableRequestChunkWait',
+			'osc-forwarding-info',
+			'enableOscForwarding',
+			'oscForwardingHost',
+			'oscForwardingPort',
 		])('hides %s while the protocol is native', (id) => {
 			expect(all.find((f) => f.id === id)?.isVisibleExpression).toContain(`$(options:protocol) != 'native'`)
 		})

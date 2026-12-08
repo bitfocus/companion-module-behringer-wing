@@ -287,7 +287,7 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 			this.oscForwarder = new OscForwarder()
 		}
 		this.oscForwarder?.setup(
-			this.config.enableOscForwarding,
+			this.config.enableOscForwarding && this.config.protocol !== 'native',
 			this.config.oscForwardingHost,
 			this.config.oscForwardingPort,
 		)
