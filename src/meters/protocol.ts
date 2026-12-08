@@ -1,3 +1,4 @@
+import { ESCAPE, ENGINE_SELECT, escape } from '../native/protocol.js'
 import { METER_BLOCK_BYTES, METER_HEADER_BYTES, METER_WORDS, type MeterPlan } from './plan.js'
 
 /** Report id "WING". */
@@ -6,19 +7,11 @@ export const METER_REPORT_ID = 0x57494e47
 /** Levels at or below this are reported as this. */
 export const METER_FLOOR_DB = -90
 
-const ESCAPE = 0xdf
-const ESCAPED = 0xde
-const AUDIO_ENGINE = [ESCAPE, 0xd1]
 const METER_CHANNEL = [ESCAPE, 0xd3]
 const PORT_DECLARATION = 0xd3
 const REPORT = 0xd4
 const COLLECTION_START = 0xdc
 const COLLECTION_END = 0xde
-
-/** Escapes data bytes: the console reads a lone 0xdf as the start of a channel switch. */
-function escape(bytes: readonly number[]): number[] {
-	return bytes.flatMap((b) => (b === ESCAPE ? [ESCAPE, ESCAPED] : [b]))
-}
 
 function idBytes(id: number): number[] {
 	return escape([(id >>> 24) & 0xff, (id >>> 16) & 0xff, (id >>> 8) & 0xff, id & 0xff])
@@ -30,7 +23,7 @@ export function encodePortDeclaration(port: number): Buffer {
 		...METER_CHANNEL,
 		PORT_DECLARATION,
 		...escape([(port >> 8) & 0xff, port & 0xff]),
-		...AUDIO_ENGINE,
+		...ENGINE_SELECT,
 	])
 }
 
@@ -43,13 +36,13 @@ export function encodeMeterRequest(id: number, plan: MeterPlan): Buffer {
 		COLLECTION_START,
 		...plan.requestBody,
 		COLLECTION_END,
-		...AUDIO_ENGINE,
+		...ENGINE_SELECT,
 	])
 }
 
 /** Keeps report `id` alive; the console stops it 5 s after the last request or renewal. */
 export function encodeRenewal(id: number): Buffer {
-	return Buffer.from([...METER_CHANNEL, REPORT, ...idBytes(id), ...AUDIO_ENGINE])
+	return Buffer.from([...METER_CHANNEL, REPORT, ...idBytes(id), ...ENGINE_SELECT])
 }
 
 /**

@@ -11,11 +11,11 @@ import {
 export type { ControlOutcome } from './custom-control.ts'
 import { eventArgs, formatAscii, getReplyArgs, rawValue, reported } from './format.ts'
 import { createMeterStore, type MeterStrip } from './meters.ts'
-import { openNativeServer, type MeterFault, type MeterReport } from './native-server.ts'
+import { openNativeServer, type MeterFault, type MeterReport, type NativeSetter } from './native-server.ts'
 import { createMessageLog, type LogEntry, type LogMatch, type Problem, type WaitOptions } from './log.ts'
 import { delayAmountPath, delayInMode, definitionInMode } from './delay.ts'
 import { respondToNode } from './nodes.ts'
-import { applyConsoleValue, applySet } from './set-rules.ts'
+import { applyConsoleValue, applySet, isToggle } from './set-rules.ts'
 import { loadTree } from './schema-tree.ts'
 import { isLinkedSendPan } from './send-pan.ts'
 import { resolveState, type StartupState } from './state.ts'
@@ -188,18 +188,17 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 		subscription.is(peer) && !samePeer(peer, rival) ? 'module' : peerLabel(peer)
 
 	/**
-	 * Tells the holder about a change: one at the console on the path and its `$`-twin, a client's Set on the twin only.
-	 * Unlike a real console, it never drops a twin event, and a twin carries the parent's value instead of the effective
-	 * one after DCAs, mute groups and linked sources. A change at the console also goes to every native client.
+	 * Tells the holder about a change: one at the console or by a native set on the path and its `$`-twin, an OSC
+	 * client's Set on the twin only. Unlike a real console, it never drops a twin event, and a twin carries the parent's
+	 * value instead of the effective one after DCAs, mute groups and linked sources. Every change also goes to every
+	 * native client but the one that set it, on the path only, while a console also sends the twin.
 	 */
-	const notify = (path: string, fromClient: boolean): void => {
-		const holder = subscription.holder
-		// Unverified whether the console also pushes client Sets natively; the Emulator does not.
-		if (!holder && fromClient) return
+	const notify = (path: string, origin: 'console' | 'osc' | { native: NativeSetter }): void => {
 		const { definition, value } = leaf(path)
-		if (!fromClient) native.push(path, eventArgs(definition, value)[0])
+		native.push(path, eventArgs(definition, value)[0], typeof origin === 'object' ? origin.native : undefined)
+		const holder = subscription.holder
 		if (!holder) return
-		if (!fromClient) send(holder, { address: path, args: eventArgs(definition, value) })
+		if (origin !== 'osc') send(holder, { address: path, args: eventArgs(definition, value) })
 		const twin = twinPath(path)
 		const twinDefinition = twin && tree.lookup(twin)
 		if (twinDefinition) send(holder, { address: twin, args: eventArgs(twinDefinition, value) })
@@ -263,8 +262,8 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 			...(problem && { problem }),
 		})
 		if (reply) send(peer, reply)
-		changed?.forEach((path) => notify(path, true))
-		moved?.forEach((path) => notify(path, false))
+		changed?.forEach((path) => notify(path, 'osc'))
+		moved?.forEach((path) => notify(path, 'console'))
 	}
 
 	const transport = await openTransport(host, options.port ?? 0, (data, peer) => {
@@ -281,6 +280,24 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 			tree: {
 				children: (path) => (path === '/' ? topLevelNames(tree) : childrenOf(path)),
 				lookup: (path) => find(path)?.definition,
+			},
+			values: {
+				read: (path) => {
+					const found = find(path)
+					return found && eventArgs(found.definition, found.value)[0]
+				},
+				set: (path, arg, setter) => {
+					const { definition, value } = leaf(path)
+					if (definition.readOnly) return 'read-only'
+					// Over the native protocol a WING Compact ignored `-1`; the click token toggles instead.
+					if (isToggle(definition, arg)) return 'ignored'
+					const outcome = applySet(definition, arg, value)
+					if (outcome.value === undefined) return outcome.problem
+					const moved = store(path, outcome.value)
+					notify(path, { native: setter })
+					moved.forEach((amount) => notify(amount, 'console'))
+					return outcome.problem
+				},
 			},
 			meters,
 			log,
@@ -305,7 +322,7 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 		const step = controlStep(parsed.kind, mode, action, stored)
 		if (step.value === undefined) return step
 		values.set(valPath, step.value)
-		notify(valPath, false)
+		notify(valPath, 'console')
 		return step
 	}
 
@@ -331,8 +348,8 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 			const outcome = applyConsoleValue(definition, { type: 's', value: ascii })
 			if (outcome.value === undefined) throw new Error(`${path} does not accept ${JSON.stringify(ascii)}`)
 			const moved = store(path, outcome.value)
-			notify(path, false)
-			moved.forEach((amount) => notify(amount, false))
+			notify(path, 'console')
+			moved.forEach((amount) => notify(amount, 'console'))
 			const stored = formatAscii(definition, outcome.value)
 			return outcome.problem === 'clamped' ? { ascii: stored, problem: 'clamped' } : { ascii: stored }
 		},

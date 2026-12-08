@@ -53,11 +53,14 @@ interface DeskSource extends ConnectionSource {
 
 /** Looks up the session and state handler on every call, so neither holds the other and a reconnect leaves no stale one. */
 export function createDeskOsc(source: ConnectionSource): DeskOsc {
+	const carried = (path: string): boolean => source.session?.carries(path) ?? true
 	return {
 		set: (path, value, opts) => source.session?.set(path, value, opts),
-		read: async (path) => (await source.stateHandler?.read(path)) ?? false,
-		readNode: async (path) => source.stateHandler?.readNode(path),
-		list: (path) => source.stateHandler?.list(path),
+		read: async (path) => (carried(path) && (await source.stateHandler?.read(path))) ?? false,
+		readNode: async (path) => (carried(path) ? source.stateHandler?.readNode(path) : undefined),
+		list: (path) => {
+			if (carried(path)) source.stateHandler?.list(path)
+		},
 	}
 }
 

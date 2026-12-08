@@ -308,6 +308,30 @@ describe('ConsoleSession', () => {
 			expect(checked()).toEqual([])
 		})
 	})
+
+	describe('with the native trial', () => {
+		beforeEach(() => {
+			start({ prefetchVariablesOnStartup: true, nativeTrial: true })
+			port.emit('ready')
+		})
+
+		it('reads the channel mutes and faders on ready, and neither subscribes, prefetches nor asks for names', async () => {
+			await vi.advanceTimersByTimeAsync(10_000)
+			expect(new Set(requested).size).toBe(80)
+			expect(requested).toEqual(expect.arrayContaining(['/ch/1/mute', '/ch/40/fdr']))
+			expect(new Set(sentPaths())).toEqual(new Set(['/?']))
+		})
+
+		it('carries only the channel mutes and faders', () => {
+			port.sent.length = 0
+			session.set('/ch/2/fdr', -6, { float: true })
+			session.set('/ch/2/pan', 10)
+			session.get('/bus/1/mute')
+			session.get('/ch/2/mute', { node: '?' })
+			expect(sentPaths()).toEqual(['/ch/2/fdr', '/ch/2/fdr'])
+			expect(session.carries('/ch/2/pan')).toBe(false)
+		})
+	})
 })
 
 it('opens a UDP port to the console with typed arguments', () => {

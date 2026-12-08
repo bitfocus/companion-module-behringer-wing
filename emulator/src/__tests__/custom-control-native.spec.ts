@@ -173,7 +173,7 @@ describe('change events', () => {
 		})
 	})
 
-	test('a client Set and a silenced Emulator push nothing natively', async () => {
+	test('an OSC client Set is pushed natively, a silenced Emulator pushes nothing', async () => {
 		const client = await connect()
 		const other = await connectClient(emulator.port)
 		try {
@@ -183,8 +183,8 @@ describe('change events', () => {
 			emulator.silence(false)
 			emulator.edit('/ch/2/mute', '1')
 
-			expect(await events(client, 1)).toHaveLength(1)
-			expect(emulator.log.filter((entry) => entry.address === 'native:event')).toHaveLength(1)
+			expect(await events(client, 2)).toHaveLength(2)
+			expect(emulator.log.filter((entry) => entry.address === 'native:event')).toHaveLength(2)
 		} finally {
 			await other.close()
 		}
