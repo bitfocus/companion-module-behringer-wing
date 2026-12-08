@@ -124,13 +124,13 @@ describe.each(OTHER_STRIPS)('on $kind strips', ({ kind, last }) => {
 
 	it('a change at the console turns the placed feedbacks on', async () => {
 		const muted = host.placeFeedback('mute', { sel: `/${kind}/1`, mute: '1' })
-		const atUnity = host.placeFeedback('fader-level', { sel: `/${kind}/1`, comparison: 'unity' })
-		await host.until(() => muted.value === false && atUnity.value === false)
+		const belowMinus30 = host.placeFeedback('fader-level', { sel: `/${kind}/1`, comparison: 'lt', level: -30 })
+		await host.until(() => muted.value === false && belowMinus30.value === false)
 
 		emulator.edit(`/${kind}/1/mute`, '1')
-		emulator.edit(`/${kind}/1/fdr`, '0')
+		emulator.edit(`/${kind}/1/fdr`, '-40')
 
-		await host.until(() => muted.value === true && atUnity.value === true)
+		await host.until(() => muted.value === true && belowMinus30.value === true)
 		expect(host.variables[`${kind}1_mute`]).toBe(1)
 	})
 })
@@ -158,13 +158,13 @@ it('Set Mute with Toggle flips the mute at the console', async () => {
 
 it('a change at the console turns the placed feedbacks on', async () => {
 	const muted = host.placeFeedback('mute', { sel: '/ch/5', mute: '1' })
-	const atUnity = host.placeFeedback('fader-level', { sel: '/ch/5', comparison: 'unity' })
-	await host.until(() => muted.value === false && atUnity.value === false)
+	const belowMinus30 = host.placeFeedback('fader-level', { sel: '/ch/5', comparison: 'lt', level: -30 })
+	await host.until(() => muted.value === false && belowMinus30.value === false)
 
 	emulator.edit('/ch/5/mute', '1')
-	emulator.edit('/ch/5/fdr', '0')
+	emulator.edit('/ch/5/fdr', '-40')
 
-	await host.until(() => muted.value === true && atUnity.value === true)
+	await host.until(() => muted.value === true && belowMinus30.value === true)
 	expect(host.variables.ch5_mute).toBe(1)
 })
 
