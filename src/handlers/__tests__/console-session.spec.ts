@@ -315,20 +315,31 @@ describe('ConsoleSession', () => {
 			port.emit('ready')
 		})
 
-		it('reads the channel mutes and faders on ready, and neither subscribes, prefetches nor asks for names', async () => {
+		it('reads every strip mute and fader once on ready, and neither subscribes, prefetches nor asks for names', async () => {
 			await vi.advanceTimersByTimeAsync(10_000)
-			expect(new Set(requested).size).toBe(80)
-			expect(requested).toEqual(expect.arrayContaining(['/ch/1/mute', '/ch/40/fdr']))
+			expect(requested).toHaveLength(184)
+			expect(new Set(requested).size).toBe(184)
+			expect(requested).toEqual(
+				expect.arrayContaining([
+					'/ch/1/mute',
+					'/aux/8/fdr',
+					'/bus/16/mute',
+					'/main/4/fdr',
+					'/mtx/8/mute',
+					'/dca/16/fdr',
+				]),
+			)
 			expect(new Set(sentPaths())).toEqual(new Set(['/?']))
 		})
 
-		it('carries only the channel mutes and faders', () => {
+		it('carries only the strip mutes and faders', () => {
 			port.sent.length = 0
-			session.set('/ch/2/fdr', -6, { float: true })
+			session.set('/dca/2/fdr', -6, { float: true })
 			session.set('/ch/2/pan', 10)
-			session.get('/bus/1/mute')
+			session.get('/mgrp/1/mute')
+			session.get('/ch/2/$mute')
 			session.get('/ch/2/mute', { node: '?' })
-			expect(sentPaths()).toEqual(['/ch/2/fdr', '/ch/2/fdr'])
+			expect(sentPaths()).toEqual(['/dca/2/fdr', '/dca/2/fdr'])
 			expect(session.carries('/ch/2/pan')).toBe(false)
 		})
 	})

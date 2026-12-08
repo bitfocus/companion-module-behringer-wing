@@ -131,7 +131,7 @@ export class ConsoleSession {
 	open(remoteAddress: string, remotePort: number): void {
 		if (this.config.nativeTrial) {
 			logger.info(
-				`Native protocol trial is on: opening a native connection to ${remoteAddress}:${remotePort}, which carries channel mute and fader only`,
+				`Native protocol trial is on: opening a native connection to ${remoteAddress}:${remotePort}, which carries the mute and fader of every strip only`,
 			)
 		} else {
 			logger.info(`Opening OSC connection to ${remoteAddress}:${remotePort}`)
