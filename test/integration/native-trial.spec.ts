@@ -221,3 +221,41 @@ describe('sets through the Native Port', () => {
 		expect(host.logs.filter((line) => line.level === 'warn' && line.message.includes('/ch/40/$mute'))).toHaveLength(1)
 	})
 })
+
+describe('with meter variables on', () => {
+	beforeEach(async () => {
+		await host.stop()
+		host = await startFakeHost({
+			consolePort: emulator.port,
+			config: {
+				nativeTrial: true,
+				meterPort: emulator.nativePort,
+				prefetchVariablesOnStartup: false,
+				disableMeterVariables: false,
+				meterGroups: ['meters-ch'],
+			},
+		})
+		await host.until(() => host.status.status === InstanceStatus.Ok)
+	})
+
+	it('carries meters and engine values on one connection', async () => {
+		emulator.setMeter('ch', 1, { outputLeft: -12 })
+		emulator.edit('/ch/1/fdr', '-7')
+
+		await host.until(() => host.variables.ch1_meter_out_l === -12 && host.variables.ch1_level === -7)
+		expect(emulator.status().nativeClients).toBe(1)
+		expect(emulator.status().meters).toHaveLength(1)
+	})
+
+	it('floors the meters while the connection is down and streams again with it', async () => {
+		emulator.setMeter('ch', 1, { outputLeft: -12 })
+		await host.until(() => host.variables.ch1_meter_out_l === -12)
+
+		emulator.restart(2_000)
+		await host.until(() => host.variables.ch1_meter_out_l === -90)
+		await host.until(() => host.status.status === InstanceStatus.Ok, { timeout: 20_000 })
+
+		await host.until(() => host.variables.ch1_meter_out_l === -12, { timeout: 10_000 })
+		expect(emulator.status().nativeClients).toBe(1)
+	})
+})

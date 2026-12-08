@@ -3,6 +3,7 @@ import net from 'node:net'
 import type { MetaArgument, OscMessage } from 'osc'
 import { createModuleLogger } from '@companion-module/base'
 import type { SessionPort } from '../handlers/console-session.js'
+import type { MeterLink } from '../handlers/meter-handler.js'
 import { ConsoleMirror } from './console-mirror.js'
 import { toNativeValue, toOscArg } from './convert.js'
 import { NodeMap, walkNodeMap } from './node-map.js'
@@ -59,9 +60,9 @@ interface Pending {
  * of the trial's nodes come out as OSC messages, and so does a plain set, which the console does not echo. Everything
  * else is dropped. The probe `/?` reads a fixed node, whose answer comes back on `/?`,
  * so Liveness keeps working and the connection never idles. Reconnects with backoff after a loss, reported once as
- * an error.
+ * an error. It also carries the Meter Stream's frames, and emits `connected` and `disconnected` for it.
  */
-export class NativePort extends EventEmitter implements SessionPort {
+export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 	private socket: net.Socket | undefined
 	private reader: EngineReader = createEngineReader()
 	private nodeMap: NodeMap | undefined
@@ -76,6 +77,7 @@ export class NativePort extends EventEmitter implements SessionPort {
 	private closed = false
 	private lost = false
 	private readonly warned = new Set<string>()
+	private connected = false
 
 	constructor(
 		private readonly host: string,
@@ -90,6 +92,16 @@ export class NativePort extends EventEmitter implements SessionPort {
 
 	get mirror(): ConsoleMirror | undefined {
 		return this.consoleMirror
+	}
+
+	get remoteAddress(): string | undefined {
+		return this.connected ? this.socket?.remoteAddress : undefined
+	}
+
+	write(frame: Buffer): boolean {
+		if (!this.connected) return false
+		this.socket?.write(frame)
+		return true
 	}
 
 	open(): void {
@@ -126,6 +138,7 @@ export class NativePort extends EventEmitter implements SessionPort {
 
 	close(): void {
 		this.closed = true
+		this.connected = false
 		clearTimeout(this.retryTimer)
 		this.drop()
 		this.emit('close')
@@ -155,6 +168,8 @@ export class NativePort extends EventEmitter implements SessionPort {
 			this.deadline(socket, WALK_TIMEOUT_MS, 'the console did not describe its nodes')
 			// A new connection gets no change events until it has sent a frame.
 			socket.write(Buffer.from(ENGINE_SELECT))
+			this.connected = true
+			this.emit('connected')
 			void this.start(socket)
 		})
 		socket.on('data', (chunk: Buffer) => this.receive(chunk))
@@ -162,6 +177,10 @@ export class NativePort extends EventEmitter implements SessionPort {
 		socket.on('close', () => {
 			if (this.closed || this.socket !== socket) return
 			this.drop()
+			if (this.connected) {
+				this.connected = false
+				this.emit('disconnected')
+			}
 			if (!this.lost) this.emit('error', new Error(this.lastError ?? 'the console closed the native connection'))
 			this.lost = true
 			this.retryTimer = setTimeout(() => this.connect(), this.backoff)
