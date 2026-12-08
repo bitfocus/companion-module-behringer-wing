@@ -22,7 +22,6 @@ import {
 	type NodeDefinition,
 	type NodeType,
 } from './protocol.js'
-import { PROBE_PATH, TRIAL_PATHS } from './trial-paths.js'
 
 const logger = createModuleLogger('Native')
 
@@ -33,20 +32,14 @@ const FIRST_BACKOFF_MS = 1_000
 const MAX_BACKOFF_MS = 10_000
 
 const PROBE_ADDRESS = '/?'
+const PROBE_PATH = '/$ctl/$stat/selidx'
 const FIRMWARE_PATH = '/$syscfg/$firmware'
 const SERIAL_PATH = '/$syscfg/$serial'
 
-const LIBRARY_PATH = '/$ctl/lib'
-
 const cachedMaps = new Map<string, NodeMap>()
 
-export function isNativePath(path: string): boolean {
-	return TRIAL_PATHS.has(path) || path === LIBRARY_PATH
-}
-
-export function isDollarNode(path: string): boolean {
-	return path.slice(path.lastIndexOf('/') + 1).startsWith('$')
-}
+// The console snaps a float to its steps and tells the setter nothing, so these are read back after a plain set.
+const SNAPPED_TYPES: ReadonlySet<NodeType> = new Set(['linf', 'logf', 'fdr', 'fenum'])
 
 /** Replies come in request order, so the oldest pending request owns the next end token. */
 interface Pending {
@@ -78,14 +71,9 @@ function nodeFollowing(path: string): string | undefined {
 }
 
 /**
- * Speaks the native protocol behind the OSC port interface. On every connect it builds the Node Map, or takes it from
- * the in-memory cache when the console reports the same firmware and serial as one seen before, fills a new
- * Console Mirror with one root read and only then emits `ready`, followed by the trial's values from the mirror. A Get
- * becomes a read, a Set a set, for the nodes of the trial. Every value the console reports updates the mirror and
- * comes out as an OSC message, and so does a plain set, which the console does not echo. The probe `/?` reads a
- * fixed node, whose answer also comes back on `/?`, so Liveness keeps working and the connection never idles. Reconnects
- * with backoff after a loss, reported once as an error. It also carries the Meter Stream's frames, and emits
- * `connected` and `disconnected` for it.
+ * The console does not echo a plain set, so an int, enum or string set updates the Console Mirror at once and a float
+ * set is read back for the value the console snapped to. The probe `/?` reads a fixed node, whose answer also comes
+ * back on `/?`, so Liveness keeps working and the connection never idles.
  */
 export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 	private socket: net.Socket | undefined
@@ -145,8 +133,12 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 	send(msg: OscMessage): void {
 		const args = msg.args === undefined ? [] : Array.isArray(msg.args) ? msg.args : [msg.args]
 		const path = msg.address === PROBE_ADDRESS ? PROBE_PATH : msg.address
-		const definition = this.nodeMap?.definition(path)
-		if (definition === undefined || !this.socket || this.socket.connecting) return
+		if (!this.nodeMap || !this.socket || this.socket.connecting) return
+		const definition = this.nodeMap.definition(path)
+		if (definition === undefined) {
+			this.warnOnce(path, `Not sending ${path}: the console has no such node`)
+			return
+		}
 		const { id } = definition
 		const arg = (args as MetaArgument[])[0]
 		if (arg === undefined) {
@@ -168,10 +160,22 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 		}
 		this.socket.write(encodeNodeSet(id, value))
 		if (value.type === 'click') return
+		if (SNAPPED_TYPES.has(definition.type)) {
+			this.request(encodeNodeRead(id), {})
+			return
+		}
 		const set = (): void => this.update(id, value)
 		const last = this.pending.at(-1)
 		if (last) (last.sets ??= []).push(set)
 		else set()
+	}
+
+	/** Like `oscValue`, and warns once for a path the console does not have. */
+	read(path: string): MetaArgument | undefined {
+		if (this.filled && this.nodeMap?.definition(path) === undefined) {
+			this.warnOnce(path, `Not reading ${path}: the console has no such node`)
+		}
+		return this.oscValue(path)
 	}
 
 	close(): void {
@@ -297,13 +301,6 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 				this.backoff = FIRST_BACKOFF_MS
 				this.lost = false
 				this.emit('ready')
-				for (const path of TRIAL_PATHS) {
-					const value = mirror.get(path)
-					const definition = map.definition(path)
-					if (value && definition) {
-						this.emit('message', { address: path, args: [toOscArg(definition, value)] } satisfies OscMessage)
-					}
-				}
 			},
 		})
 	}

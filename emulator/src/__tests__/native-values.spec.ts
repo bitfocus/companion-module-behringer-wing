@@ -73,6 +73,15 @@ async function replyFrom(client: NativeClient): Promise<EngineMessage[]> {
 	throw new Error('No end token arrived')
 }
 
+function stepFrame(id: number, steps: number): Buffer {
+	const bytes = Buffer.alloc(7)
+	bytes[0] = 0xd7
+	bytes.writeInt32BE(id, 1)
+	bytes[5] = 0xd9
+	bytes.writeInt8(steps, 6)
+	return Buffer.of(0xdf, 0xd0 + ENGINE, ...escape([...bytes]))
+}
+
 async function idsUnder(path: string): Promise<Map<string, number>> {
 	const client = await connect()
 	const names = path
@@ -167,13 +176,53 @@ describe('native reads and sets by the ids from definition requests', () => {
 		expect((await valuesFrom(client, 3)).at(-1)).toEqual({ id: EFFECTIVE_FADER_40, value: { type: 'f', value: -20 } })
 	})
 
-	test('a set of a $ twin is refused as read-only', async () => {
-		const client = await connect()
+	test('a set of a $ twin is ignored and sends its current value to the setter only', async () => {
+		emulator.edit('/ch/40/fdr', '-13')
+		const setter = await connect()
+		const other = await connect()
 		const set = emulator.waitFor({ address: 'native:set' }, { newOnly: true })
-		client.write(encodeNodeSet(EFFECTIVE_MUTE_40, { type: 'i', value: 1 }))
+		setter.write(encodeNodeSet(EFFECTIVE_FADER_40, { type: 'f', value: -20 }))
 
 		expect((await set).problem).toBe('read-only')
-		expect(emulator.get('/ch/40/$mute').value).toBe(0)
+		expect(await valuesFrom(setter, 1)).toEqual([{ id: EFFECTIVE_FADER_40, value: { type: 'f', value: -13 } }])
+		expect(emulator.get('/ch/40/$fdr').value).toBe(-13)
+		expect(values(other)).toEqual([])
+	})
+
+	test('a set of a $ twin to the value it holds sends nothing', async () => {
+		const client = await connect()
+		const set = emulator.waitFor({ address: 'native:set' }, { newOnly: true })
+		client.write(encodeNodeSet(EFFECTIVE_MUTE_40, { type: 'i', value: 0 }))
+
+		expect((await set).problem).toBe('read-only')
+		client.write(encodeNodeRead(MUTE_40))
+		await replyFrom(client)
+		expect(values(client)).toEqual([{ id: MUTE_40, value: { type: 'i', value: 0 } }])
+	})
+
+	test('a step moves an int by its steps and is echoed to the setter', async () => {
+		const setter = await connect()
+		const set = emulator.waitFor({ address: 'native:set' }, { newOnly: true })
+		setter.write(stepFrame(MUTE_40, 1))
+		await set
+
+		expect(emulator.get('/ch/40/mute').value).toBe(1)
+		expect(await valuesFrom(setter, 2)).toEqual([
+			{ id: MUTE_40, value: { type: 'i', value: 1 } },
+			{ id: EFFECTIVE_MUTE_40, value: { type: 'i', value: 1 } },
+		])
+	})
+
+	test('a step moves a stepped float by whole steps, down for a negative count', async () => {
+		const mix = (await idsUnder('/ch/40/eq')).get('mix')!
+		emulator.edit('/ch/40/eq/mix', '100')
+		const client = await connect()
+		const set = emulator.waitFor({ address: 'native:set' }, { newOnly: true })
+		client.write(stepFrame(mix, -3))
+		await set
+
+		expect(emulator.get('/ch/40/eq/mix').value).toBe(97)
+		expect(await valuesFrom(client, 1)).toEqual([{ id: mix, value: { type: 'f', value: 97 } }])
 	})
 
 	test('a fader set takes dB', async () => {
