@@ -40,7 +40,8 @@ export type EngineToken =
 	| { kind: 'value'; byte: number; value: osc.MetaArgument }
 	| { kind: 'read'; byte: number }
 	| { kind: 'click'; byte: number }
-	/** A step, a raw float or an end: tokens this Emulator does not act on. */
+	| { kind: 'step'; byte: number; steps: number }
+	/** A raw float or an end: tokens this Emulator does not act on. */
 	| { kind: 'ignored'; byte: number }
 	| { kind: 'unknown'; byte: number }
 
@@ -93,7 +94,7 @@ export function createEngineParser(): EngineParser {
 			case TOKEN.hash:
 				return argument(4, (bytes) => ({ kind: 'hash', id: bytes.readUInt32BE(0) }))
 			case TOKEN.step:
-				return argument(1, () => ignored)
+				return argument(1, (bytes) => ({ kind: 'step', byte, steps: bytes.readInt8(0) }))
 			case TOKEN.root:
 				return { kind: 'root' }
 			case TOKEN.up:
@@ -227,9 +228,12 @@ export function createEngineSession(tree: NativeTree, values: EngineValues): Eng
 					}
 				}
 				case 'value': {
-					if (!values.read(current)) return ignoredToken(token.byte)
+					const held = values.read(current)
+					if (!held) return ignoredToken(token.byte)
 					const problem = values.set(current, token.value)
-					const echo = problem ? [] : twinEvent(current)
+					// The console ignores a set of a read-only `$` node and tells only the setter what it still holds.
+					const refused = sameValue(held, token.value) ? [] : [changeEvent(tree.idOf(current), held)]
+					const echo = problem === 'read-only' ? refused : problem ? [] : twinEvent(current)
 					return {
 						...(echo.length > 0 && { reply: Buffer.concat(echo) }),
 						note: {
@@ -256,6 +260,23 @@ export function createEngineSession(tree: NativeTree, values: EngineValues): Eng
 						},
 					}
 				}
+				case 'step': {
+					const definition = tree.lookup(current)
+					const held = values.read(current)
+					const stepped = definition && held && step(definition, held, token.steps)
+					if (!stepped) return ignoredToken(token.byte)
+					const problem = values.set(current, stepped)
+					const now = values.read(current)
+					return {
+						...(!problem &&
+							now && { reply: Buffer.concat([changeEvent(tree.idOf(current), now), ...twinEvent(current)]) }),
+						note: {
+							address: 'native:set',
+							args: [{ type: 's', value: current }, stepped],
+							...(problem && { problem }),
+						},
+					}
+				}
 				case 'ignored':
 				case 'unknown':
 					return {
@@ -268,6 +289,37 @@ export function createEngineSession(tree: NativeTree, values: EngineValues): Eng
 			}
 		},
 	}
+}
+
+function step(definition: NativeDefinition, held: osc.MetaArgument, steps: number): osc.MetaArgument | undefined {
+	const { min = 0, max = 0, items } = definition
+	const clamp = (n: number): number => Math.min(Math.max(n, min), max)
+	switch (definition.type) {
+		case 'int':
+			return held.type === 'i' ? { type: 'i', value: clamp(held.value + steps) } : undefined
+		case 'enum': {
+			const names = (items ?? []).map(({ item }) => String(item))
+			const at = names.indexOf(String(held.value))
+			if (at < 0) return undefined
+			return { type: 's', value: names[Math.min(Math.max(at + steps, 0), names.length - 1)] }
+		}
+		case 'linf':
+		case 'logf': {
+			if (held.type !== 'f' || !definition.steps || definition.steps < 2) return undefined
+			const ratio = Math.log(max / min) / (definition.steps - 1)
+			const value =
+				definition.type === 'logf' && min > 0
+					? held.value * Math.exp(steps * ratio)
+					: held.value + (steps * (max - min)) / (definition.steps - 1)
+			return { type: 'f', value: clamp(value) }
+		}
+		default:
+			return undefined
+	}
+}
+
+function sameValue(a: osc.MetaArgument, b: osc.MetaArgument): boolean {
+	return 'value' in a && 'value' in b && String(a.value) === String(b.value)
 }
 
 function ignoredToken(byte: number): { note: EngineNote } {

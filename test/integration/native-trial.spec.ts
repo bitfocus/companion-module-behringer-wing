@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { InstanceStatus } from '@companion-module/base'
 import { startEmulator, type Emulator, type LogEntry } from '../../emulator/src/index.ts'
-import { startFakeHost, useIntegrationTimers, type FakeHost } from './fake-host.ts'
+import { startFakeHost, useIntegrationTimers, type FakeHost, type PlacedAction } from './fake-host.ts'
 import type { NativePort } from '../../src/native/native-port.ts'
 
 const OTHER_STRIPS = [
@@ -93,7 +93,7 @@ it('the Mute feedback with DCA and mute group mutes lights from a $mute event', 
 	expect(host.variables.ch39_mute).toBe(0)
 })
 
-it('Set Level updates the Console Mirror without a read-back, and the effective level follows', async () => {
+it('Set Level reads the fader back once, and the effective level follows', async () => {
 	await host.placeAction('set-fader', { sel: '/ch/4', level: -9 }).press()
 
 	await host.until(() => host.variables.ch4_effective_level === -9 && host.variables.ch4_level === -9)
@@ -168,11 +168,11 @@ it('a change at the console turns the placed feedbacks on', async () => {
 	expect(host.variables.ch5_mute).toBe(1)
 })
 
-it('sends nothing over OSC, keeps the connection open while idle, and leaves other paths inert', async () => {
-	const panAction = host.placeAction('set-panorama', { sel: '/ch/1', pan: 50 })
-	await panAction.press()
+it('sends nothing over OSC and keeps the connection open while idle', async () => {
+	await host.placeAction('set-panorama', { sel: '/ch/1', pan: 50 }).press()
 	await host.advance(30_000)
 
+	expect(emulator.get('/ch/1/pan').value).toBe(50)
 	expect(oscTraffic()).toEqual([])
 	expect(emulator.status().holder).toBeUndefined()
 	expect(emulator.status().nativeClients).toBe(1)
@@ -180,6 +180,89 @@ it('sends nothing over OSC, keeps the connection open while idle, and leaves oth
 	const problems = host.logs.filter((line) => line.level === 'warn' || line.level === 'error')
 	expect(problems.filter((line) => !line.message.startsWith('The device detector'))).toEqual([])
 	expect(host.logs.filter((line) => line.message.includes('Native protocol trial is on'))).toHaveLength(1)
+})
+
+describe('actions over the Console Mirror', () => {
+	const fade = (ms: number) => ({ fadeDuration: ms, fadeAlgorithm: 'linear', fadeType: 'ease-in-out' })
+	const settled = async (action: PlacedAction): Promise<void> => {
+		let done = false
+		void action.press().then(() => (done = true))
+		await host.until(() => done)
+	}
+	const entriesFor = (path: string): string[] =>
+		log
+			.filter((entry) => entry.args[0]?.value === path && entry.address !== 'native:select')
+			.map((entry) => entry.address)
+
+	it('Set Mute on and off sets the console and updates the Console Mirror without a read', async () => {
+		await settled(host.placeAction('set-mute', { sel: '/ch/12', mute: '1' }))
+		await host.until(() => emulator.get('/ch/12/mute').value === 1 && host.variables.ch12_mute === 1)
+		await settled(host.placeAction('set-mute', { sel: '/ch/12', mute: '0' }))
+		await host.until(() => emulator.get('/ch/12/mute').value === 0 && host.variables.ch12_mute === 0)
+
+		expect(port().mirror?.get('/ch/12/mute')).toEqual({ type: 'i', value: 0 })
+		expect(entriesFor('/ch/12/mute')).toEqual(['native:set', 'native:set'])
+	})
+
+	it('Set Mute with Toggle sends a click and takes the value from its echo', async () => {
+		await settled(host.placeAction('set-mute', { sel: '/ch/12', mute: '-1' }))
+
+		await host.until(() => port().mirror?.get('/ch/12/mute')?.value === 1 && host.variables.ch12_mute === 1)
+		expect(emulator.get('/ch/12/mute').value).toBe(1)
+	})
+
+	it('a plain set of a stepped float reads the leaf back, so the mirror holds the value the console snapped to', async () => {
+		await settled(host.placeAction('set-osc-value', { path: '/ch/12/eq/mix', value: 100.4, ...fade(0) }))
+
+		await host.until(() => port().mirror?.get('/ch/12/eq/mix')?.value === 100)
+		expect(entriesFor('/ch/12/eq/mix')).toEqual(['native:set', 'native:read'])
+	})
+
+	it('Set Level with a fade passes through the middle and ends at the target', async () => {
+		emulator.edit('/ch/12/fdr', '-40')
+		await host.until(() => port().mirror?.get('/ch/12/fdr')?.value === -40)
+
+		await host.placeAction('set-fader', { sel: '/ch/12', level: 0, ...fade(1000) }).press()
+		await host.advance(300)
+		expect(emulator.get('/ch/12/fdr').value).toBeGreaterThan(-40)
+		expect(emulator.get('/ch/12/fdr').value).toBeLessThan(0)
+
+		await host.until(() => emulator.get('/ch/12/fdr').value === 0 && host.variables.ch12_level === 0)
+	})
+
+	it('Set Send Level reaches the console', async () => {
+		await settled(host.placeAction('set-send-fader', { src: ['/ch/12'], dest: '/bus/3', level: -10, ...fade(0) }))
+
+		await host.until(() => emulator.get('/ch/12/send/3/lvl').value === -10)
+	})
+
+	it('Set Send Tap reaches the console and the Send Tap feedback follows', async () => {
+		const group = host.placeFeedback('send-tap', { src: '/ch/12', dest: '/bus/3', tap: 'GRP' })
+
+		await settled(host.placeAction('set-send-tap', { src: '/ch/12', dest: '/bus/3', tap: 'GRP' }))
+
+		await host.until(() => emulator.get('/ch/12/send/3/mode').value === 'GRP' && group.value === true)
+	})
+
+	it('Adjust Fader Level starts from the mirror with no read before the set', async () => {
+		emulator.edit('/ch/12/fdr', '-10')
+		await host.until(() => port().mirror?.get('/ch/12/fdr')?.value === -10)
+		log.length = 0
+
+		await settled(host.placeAction('fader-delta', { sel: '/ch/12', delta: 4, ...fade(0) }))
+
+		await host.until(() => emulator.get('/ch/12/fdr').value === -6)
+		expect(entriesFor('/ch/12/fdr')[0]).toBe('native:set')
+	})
+
+	it('a path the Node Map does not know is not sent and warns once', async () => {
+		const send = host.placeAction('send-osc', { path: '/ch/12/nothing', type: 'float', value: '1' })
+		await settled(send)
+		await settled(send)
+
+		const warnings = host.logs.filter((line) => line.level === 'warn' && line.message.includes('/ch/12/nothing'))
+		expect(warnings).toHaveLength(1)
+	})
 })
 
 it('reconnects after the console drops the connection and rebuilds the Console Mirror', async () => {
@@ -204,12 +287,11 @@ describe('sets through the Native Port', () => {
 		send('/ch/40/eq/leq', { type: 'i', value: 1 })
 		send('/ch/40/pan', { type: 'i', value: 50 })
 
-		await host.until(() => emulator.get('/ch/40/pan').value === 50)
+		await host.until(() => emulator.get('/ch/40/pan').value === 50 && port().mirror?.get('/ch/40/pan')?.value === 50)
 		const leq = log.find((entry) => entry.address === 'native:set' && entry.args[0].value === '/ch/40/eq/leq')
 		expect(leq?.args[1]).toEqual({ type: 's', value: 'SHV' })
 		expect(leq?.problem).toBeUndefined()
 		expect(port().mirror?.get('/ch/40/eq/leq')).toEqual({ type: 's', value: 'SHV' })
-		expect(port().mirror?.get('/ch/40/pan')).toEqual({ type: 'f', value: 50 })
 	})
 
 	it('does not send a set on a read-only node and warns once for its path', async () => {
