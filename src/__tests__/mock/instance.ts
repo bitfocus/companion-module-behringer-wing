@@ -28,6 +28,7 @@ export interface FakeOsc {
 	read: Mock<DeskOsc['read']>
 	/** Resolves undefined, as if the console did not answer */
 	readNode: Mock<DeskOsc['readNode']>
+	pasteNode: Mock<DeskOsc['pasteNode']>
 	list: Mock<DeskOsc['list']>
 }
 
@@ -65,6 +66,7 @@ export function createFakeInstance(modelId?: WingModel): FakeInstance {
 		}),
 		read: vi.fn<DeskOsc['read']>(async () => true),
 		readNode: vi.fn<DeskOsc['readNode']>(async () => undefined),
+		pasteNode: vi.fn<DeskOsc['pasteNode']>(),
 		list: vi.fn<DeskOsc['list']>(),
 	}
 
