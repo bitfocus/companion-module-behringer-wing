@@ -80,3 +80,48 @@ it('asks for the definitions of each node once, with several requests in flight'
 	expect(new Set(fake.requested)).toEqual(new Set([ROOT_ID, CH, CH_1, CH_2, CTL, STAT]))
 	expect(fake.mostInFlight()).toBeGreaterThan(1)
 })
+
+const DYN = 0x30
+const THR = 0x31
+const KNEE = 0x32
+const DET = 0x33
+const leaf = (
+	parent: number,
+	id: number,
+	name: string,
+	index: number,
+	type: NodeDefinition['type'],
+): NodeDefinition => ({
+	...node(parent, id, name, index),
+	type,
+})
+
+it('re-reading a node replaces its children: slot paths follow the new model, the rest leave', async () => {
+	const tree = new Map(TREE)
+	tree.set(CH_1, [fader(CH_1, FDR_1), node(CH_1, DYN, 'dyn')])
+	tree.set(DYN, [leaf(DYN, THR, 'thr', 1, 'linf'), leaf(DYN, KNEE, 'knee', 2, 'int'), leaf(DYN, DET, 'det', 3, 'enum')])
+	const map = await walkNodeMap(async (id) => tree.get(id) ?? [])
+	expect(map.leaves).toBe(6)
+
+	const removed = map.replaceChildren(DYN, [leaf(DYN, THR, 'ingain', 1, 'linf'), leaf(DYN, KNEE, 'mode', 2, 'enum')])
+
+	expect(removed).toEqual([DET])
+	expect(map.idOf('/ch/1/dyn/thr')).toBeUndefined()
+	expect(map.idOf('/ch/1/dyn/det')).toBeUndefined()
+	expect(map.idOf('/ch/1/dyn/ingain')).toBe(THR)
+	expect(map.pathOf(KNEE)).toBe('/ch/1/dyn/mode')
+	expect(map.definitionOf(KNEE)).toMatchObject({ type: 'enum' })
+	expect(map.pathOf(DET)).toBeUndefined()
+	expect(map.leaves).toBe(5)
+	expect(map.size).toBe(11)
+})
+
+it('re-reading a node with fewer node children drops their subtrees', async () => {
+	const map = await walkNodeMap(fakeConsole().define)
+
+	expect(map.replaceChildren(CH, [node(CH, CH_1, '', 1)])).toEqual([CH_2, FDR_2])
+
+	expect(map.idOf('/ch/1/fdr')).toBe(FDR_1)
+	expect(map.idOf('/ch/2/fdr')).toBeUndefined()
+	expect(map.leaves).toBe(2)
+})
