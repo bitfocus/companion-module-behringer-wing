@@ -9,7 +9,7 @@ import type { DeskContext, DeskOsc } from '../desk-context.js'
 import { FeedbackPaths } from '../state/index.js'
 import { Liveness } from './liveness.js'
 import { StartupRequests, type PrefetchConfig } from './startup-requests.js'
-import { NativePort } from '../native/native-port.js'
+import { NativePort, type CopiedLeaf } from '../native/native-port.js'
 import { Library } from '../commands/control.js'
 
 const logger = createModuleLogger('Connection')
@@ -192,6 +192,17 @@ export class ConsoleSession {
 	mirrored(path: string): MetaArgument | undefined {
 		const port = this.openedPort
 		return port instanceof NativePort && !this.closed ? port.read(path) : undefined
+	}
+
+	/** Undefined in OSC mode. */
+	async copyNode(path: string): Promise<CopiedLeaf[] | undefined> {
+		const port = this.openedPort
+		return port instanceof NativePort && !this.closed ? port.copy(path) : undefined
+	}
+
+	pasteNode(path: string, leaves: readonly CopiedLeaf[]): void {
+		const port = this.openedPort
+		if (port instanceof NativePort && !this.closed) port.paste(path, leaves)
 	}
 
 	/** Resolves at once in OSC mode, and after `timeoutMs` at the latest. */

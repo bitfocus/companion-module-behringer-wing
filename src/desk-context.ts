@@ -8,6 +8,9 @@ import type { ConnectionStatus } from './handlers/connection-status.js'
 import type { FeedbackId } from './feedbacks/utils.js'
 import type { DeskMeters } from './meters/watchers.js'
 import type { ClipHolds } from './meters/clip-holds.js'
+import type { CopiedLeaf } from './native/native-port.js'
+
+export type NodeData = string | readonly CopiedLeaf[]
 
 export interface DeskContext {
 	readonly model: ModelSpec
@@ -34,7 +37,9 @@ export interface DeskOsc {
 	 */
 	read(path: string): Promise<boolean>
 	/** @returns the node data, or undefined when the console did not answer in time */
-	readNode(path: string): Promise<string | undefined>
+	readNode(path: string): Promise<NodeData | undefined>
+	/** Native mode only: OSC sets node data with `set`. */
+	pasteNode(path: string, leaves: readonly CopiedLeaf[]): void
 	list(path: string): void
 }
 
@@ -64,7 +69,8 @@ export function createDeskOsc(source: ConnectionSource): DeskOsc {
 			await source.session?.whenAnswered()
 			return source.session?.mirrored(path) !== undefined
 		},
-		readNode: async (path) => (native() ? undefined : source.stateHandler?.readNode(path)),
+		readNode: async (path) => (native() ? source.session?.copyNode(path) : source.stateHandler?.readNode(path)),
+		pasteNode: (path, leaves) => source.session?.pasteNode(path, leaves),
 		list: (path) => source.stateHandler?.list(path),
 	}
 }

@@ -179,3 +179,28 @@ it('Send OSC of name=value text to a node writes leaf by leaf, mdl first', async
 		],
 	])
 })
+
+it('Send OSC of node text that changes the model sets each slot by its name in the new model', async () => {
+	emulator.edit('/ch/40/eq/mdl', 'SOUL')
+	await host.until(() => host.instance.stateHandler?.state?.get('/ch/40/eq/mdl')?.[0]?.value === 'SOUL')
+
+	const text = 'on=1,mdl=STD,mix=100,lg=6,lf=200,lq=2,'
+	await pressAndWait(host.placeAction('send-osc', { path: '/ch/40/eq', type: 'string', value: text }))
+	await host.until(() => emulator.get('/ch/40/eq/mdl').value === 'STD')
+	await host.advance(1_000)
+
+	const written = log
+		.filter((entry) => entry.address === 'native:set')
+		.map(({ args }) => [args[0].value, args[1].value])
+	expect(written).toEqual(
+		expect.arrayContaining([
+			['/ch/40/eq/lg', 6],
+			['/ch/40/eq/lf', 200],
+			['/ch/40/eq/lq', 2],
+		]),
+	)
+	const mirror = (leaf: string) => Number(host.instance.stateHandler?.state?.get(`/ch/40/eq/${leaf}`)?.[0]?.value)
+	expect(mirror('lg')).toBeCloseTo(6, 1)
+	expect(mirror('lf')).toBeCloseTo(200, 1)
+	expect(mirror('lq')).toBeCloseTo(2, 1)
+})
