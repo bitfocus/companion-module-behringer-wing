@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { InstanceStatus } from '@companion-module/base'
-import { startEmulator, type Emulator, type LogEntry } from '../../emulator/src/index.ts'
-import { METER_INTERVAL_MS } from '../../emulator/src/native-server.ts'
+import { startEmulator, type Emulator, type LogEntry } from 'behringer-wing-emulator'
+import { METER_INTERVAL_MS } from 'behringer-wing-emulator/native-server'
 import { startFakeHost, useIntegrationTimers, type FakeHost } from './fake-host.ts'
 import type { WingConfig } from '../../src/config.ts'
 

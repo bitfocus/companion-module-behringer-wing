@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-// Lives outside src/ because the module's tsconfig keeps schema/ out of its rootDir
-import { loadSchema } from '../../schema/definitions.ts'
+import { loadSchema } from 'behringer-wing-emulator/schema'
 import { WingFull } from '../../src/models/full.ts'
 import {
 	EQ_BANDS,

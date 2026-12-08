@@ -3,7 +3,7 @@
 import { createHook } from 'node:async_hooks'
 import { afterEach, expect, it, vi } from 'vitest'
 import { InstanceStatus } from '@companion-module/base'
-import { startEmulator } from '../../emulator/src/index.ts'
+import { startEmulator } from 'behringer-wing-emulator'
 import { startFakeHost, useIntegrationTimers } from './fake-host.ts'
 import { ConsoleSession } from '../../src/handlers/console-session.ts'
 import { WingDeviceDetector, WingDeviceDetectorInstance } from '../../src/handlers/device-detector.ts'

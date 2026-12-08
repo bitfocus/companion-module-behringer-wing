@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { InstanceStatus } from '@companion-module/base'
-import { startEmulator, type Emulator } from '../../emulator/src/index.ts'
-import { connectClient } from '../../emulator/src/__tests__/client.ts'
+import { startEmulator, type Emulator } from 'behringer-wing-emulator'
+import { connectClient } from 'behringer-wing-emulator/client'
 import { startFakeHost, useIntegrationTimers, type FakeHost } from './fake-host.ts'
 
 let emulator: Emulator

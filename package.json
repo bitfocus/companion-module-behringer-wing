@@ -11,13 +11,12 @@
 		"build:main": "tsc -p tsconfig.build.json",
 		"dev": "tsc -p tsconfig.build.json --watch",
 		"docs": "node scripts/update-actions-md.js && prettier -w companion/HELP.md",
-		"emulator": "node emulator/cli.ts",
 		"lint:raw": "eslint",
 		"lint": "run lint:raw .",
 		"test": "run typecheck && vitest run",
 		"test:watch": "vitest",
 		"test:console:prefetch-grid": "run build && node test/console/prefetch-grid.ts",
-		"typecheck": "tsc --noEmit -p tsconfig.json && tsc -p emulator/tsconfig.json && tsc -p schema/tsconfig.json && tsc -p test/tsconfig.json"
+		"typecheck": "tsc --noEmit -p tsconfig.json && tsc -p test/tsconfig.json"
 	},
 	"engines": {
 		"node": "^26",
@@ -37,6 +36,7 @@
 	"devDependencies": {
 		"@companion-module/tools": "^3.1.1",
 		"@types/node": "^26.6.4",
+		"behringer-wing-emulator": "https://github.com/janikwitzig/Behringer-Wing-Emulator.git#commit=7bb44e47d19faf1774900fed154d4fc219f5fe19",
 		"eslint": "^10.12.0",
 		"husky": "^9.1.7",
 		"lint-staged": "^17.6.0",
