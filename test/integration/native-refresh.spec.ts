@@ -15,7 +15,7 @@ beforeEach(async () => {
 	emulator.onLog((entry) => log.push(entry))
 	host = await startFakeHost({
 		consolePort: emulator.port,
-		config: { nativeTrial: true, meterPort: emulator.nativePort, prefetchVariablesOnStartup: false },
+		config: { protocol: 'native', meterPort: emulator.nativePort, prefetchVariablesOnStartup: false },
 	})
 	await host.until(() => host.status.status === InstanceStatus.Ok)
 })
