@@ -163,6 +163,13 @@ export async function connectNativeClient(nativePort: number): Promise<NativeCli
 	}
 }
 
+/** Sends a first engine frame, an end token the Emulator ignores, and resolves once it arrived, so change events flow. */
+export async function greet(emulator: Emulator, client: NativeClient): Promise<void> {
+	const heard = emulator.waitFor({ address: 'native:token' }, { newOnly: true })
+	client.write(Uint8Array.of(0xdf, 0xd1, 0xde))
+	await heard
+}
+
 export interface DefinitionRecord {
 	kind: 'definition'
 	parent: number

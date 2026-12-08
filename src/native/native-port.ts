@@ -3,12 +3,14 @@ import net from 'node:net'
 import type { MetaArgument, OscMessage } from 'osc'
 import { createModuleLogger } from '@companion-module/base'
 import type { SessionPort } from '../handlers/console-session.js'
+import { ConsoleMirror } from './console-mirror.js'
 import { NodeMap, walkNodeMap } from './node-map.js'
 import {
 	createEngineReader,
 	encodeDefinitionRequest,
 	encodeNodeRead,
 	encodeNodeSet,
+	encodeRootRead,
 	ENGINE_SELECT,
 	type EngineMessage,
 	type EngineReader,
@@ -20,6 +22,7 @@ const logger = createModuleLogger('Native')
 
 const CONNECT_TIMEOUT_MS = 3_000
 const WALK_TIMEOUT_MS = 30_000
+const FILL_TIMEOUT_MS = 10_000
 const FIRST_BACKOFF_MS = 1_000
 const MAX_BACKOFF_MS = 10_000
 
@@ -33,29 +36,32 @@ export function isDollarNode(path: string): boolean {
 	return path.slice(path.lastIndexOf('/') + 1).startsWith('$')
 }
 
-export function nativeTwin(path: string): string | undefined {
-	const slash = path.lastIndexOf('/')
-	const twin = `${path.slice(0, slash)}/$${path.slice(slash + 1)}`
-	return !isDollarNode(path) && isNativePath(twin) ? twin : undefined
-}
-
 /** Replies come in request order, so the oldest pending request owns the next end token. */
 interface Pending {
 	definitions?: NodeDefinition[]
 	done?: (definitions: NodeDefinition[]) => void
+	/** Own sets sent while this request was pending: its reply holds the values from before them. */
+	sets?: (() => void)[]
 }
 
+const isClick = (value: MetaArgument): boolean => value.type === 'i' && value.value === -1
+
 /**
- * Speaks the native protocol behind the OSC port interface. On every connect it builds the Node Map and only then
- * emits `ready`. A Get becomes a read, a Set a set, for the nodes of the trial, and values the console reports come
- * out as OSC messages. Everything else is dropped. The probe `/?` reads a fixed node, whose answer comes back on `/?`,
+ * Speaks the native protocol behind the OSC port interface. On every connect it builds the Node Map, fills a new
+ * Console Mirror with one root read and only then emits `ready`, followed by the trial's values from the mirror. A Get
+ * becomes a read, a Set a set, for the nodes of the trial. Every value the console reports updates the mirror; those
+ * of the trial's nodes come out as OSC messages, and so does a plain set, which the console does not echo. Everything
+ * else is dropped. The probe `/?` reads a fixed node, whose answer comes back on `/?`,
  * so Liveness keeps working and the connection never idles. Reconnects with backoff after a loss, reported once as
  * an error.
  */
 export class NativePort extends EventEmitter implements SessionPort {
 	private socket: net.Socket | undefined
 	private reader: EngineReader = createEngineReader()
-	private map: NodeMap | undefined
+	private nodeMap: NodeMap | undefined
+	private consoleMirror: ConsoleMirror | undefined
+	private filled = false
+	private lastError: string | undefined
 	private pending: Pending[] = []
 	private connectTimer: NodeJS.Timeout | undefined
 	private retryTimer: NodeJS.Timeout | undefined
@@ -70,13 +76,21 @@ export class NativePort extends EventEmitter implements SessionPort {
 		super()
 	}
 
+	get map(): NodeMap | undefined {
+		return this.nodeMap
+	}
+
+	get mirror(): ConsoleMirror | undefined {
+		return this.consoleMirror
+	}
+
 	open(): void {
 		this.connect()
 	}
 
 	send(msg: OscMessage): void {
 		const args = msg.args === undefined ? [] : Array.isArray(msg.args) ? msg.args : [msg.args]
-		const id = this.map?.idOf(msg.address === PROBE_ADDRESS ? PROBE_PATH : msg.address)
+		const id = this.nodeMap?.idOf(msg.address === PROBE_ADDRESS ? PROBE_PATH : msg.address)
 		if (id === undefined || !this.socket || this.socket.connecting) return
 		const value = (args as MetaArgument[])[0]
 		if (value === undefined) {
@@ -84,7 +98,13 @@ export class NativePort extends EventEmitter implements SessionPort {
 			return
 		}
 		const frame = encodeNodeSet(id, value)
-		if (frame) this.socket.write(frame)
+		if (!frame) return
+		this.socket.write(frame)
+		if (isClick(value)) return
+		const set = (): void => this.update(id, value)
+		const last = this.pending.at(-1)
+		if (last) (last.sets ??= []).push(set)
+		else set()
 	}
 
 	close(): void {
@@ -105,20 +125,22 @@ export class NativePort extends EventEmitter implements SessionPort {
 
 	private connect(): void {
 		this.reader = createEngineReader()
-		this.map = undefined
+		this.nodeMap = undefined
+		this.consoleMirror = undefined
+		this.filled = false
 		this.pending = []
 		const socket = net.createConnection({ host: this.host, port: this.port })
 		this.socket = socket
 		socket.setNoDelay(true)
-		let lastError: string | undefined
+		this.lastError = undefined
 		this.connectTimer = setTimeout(() => {
-			lastError = `no connection to ${this.host}:${this.port} within ${CONNECT_TIMEOUT_MS / 1000} s`
+			this.lastError = `no connection to ${this.host}:${this.port} within ${CONNECT_TIMEOUT_MS / 1000} s`
 			socket.destroy()
 		}, CONNECT_TIMEOUT_MS)
 		socket.on('connect', () => {
 			clearTimeout(this.connectTimer)
 			this.connectTimer = setTimeout(() => {
-				lastError = `the console did not describe its nodes within ${WALK_TIMEOUT_MS / 1000} s`
+				this.lastError = `the console did not describe its nodes within ${WALK_TIMEOUT_MS / 1000} s`
 				socket.destroy()
 			}, WALK_TIMEOUT_MS)
 			// A new connection gets no change events until it has sent a frame.
@@ -126,11 +148,11 @@ export class NativePort extends EventEmitter implements SessionPort {
 			void this.buildMap(socket)
 		})
 		socket.on('data', (chunk: Buffer) => this.receive(chunk))
-		socket.on('error', (error) => (lastError = error.message))
+		socket.on('error', (error) => (this.lastError = error.message))
 		socket.on('close', () => {
 			if (this.closed || this.socket !== socket) return
 			this.drop()
-			if (!this.lost) this.emit('error', new Error(lastError ?? 'the console closed the native connection'))
+			if (!this.lost) this.emit('error', new Error(this.lastError ?? 'the console closed the native connection'))
 			this.lost = true
 			this.retryTimer = setTimeout(() => this.connect(), this.backoff)
 			this.backoff = Math.min(this.backoff * 2, MAX_BACKOFF_MS)
@@ -142,12 +164,35 @@ export class NativePort extends EventEmitter implements SessionPort {
 		const map = await walkNodeMap(async (id) => this.define(id))
 		if (this.socket !== socket) return
 		clearTimeout(this.connectTimer)
-		this.map = map
+		this.nodeMap = map
 		logger.info(`Node Map: ${map.size} definitions, ${map.leaves} leaves, built in ${Date.now() - started} ms`)
 		if (map.idOf(PROBE_PATH) === undefined) logger.warn(`The console has no ${PROBE_PATH}; Liveness cannot probe`)
-		this.backoff = FIRST_BACKOFF_MS
-		this.lost = false
-		this.emit('ready')
+		this.fillMirror(socket, map)
+	}
+
+	private fillMirror(socket: net.Socket, map: NodeMap): void {
+		const started = Date.now()
+		const mirror = new ConsoleMirror(map)
+		this.consoleMirror = mirror
+		this.connectTimer = setTimeout(() => {
+			this.lastError = `the console did not send its values within ${FILL_TIMEOUT_MS / 1000} s`
+			socket.destroy()
+		}, FILL_TIMEOUT_MS)
+		this.request(encodeRootRead(), {
+			done: () => {
+				if (this.socket !== socket) return
+				clearTimeout(this.connectTimer)
+				this.filled = true
+				logger.info(`Console Mirror: ${mirror.size} values, read in ${Date.now() - started} ms`)
+				this.backoff = FIRST_BACKOFF_MS
+				this.lost = false
+				this.emit('ready')
+				for (const path of TRIAL_PATHS) {
+					const value = mirror.get(path)
+					if (value) this.emit('message', { address: path, args: [value] } satisfies OscMessage)
+				}
+			},
+		})
 	}
 
 	private receive(chunk: Buffer): void {
@@ -162,15 +207,20 @@ export class NativePort extends EventEmitter implements SessionPort {
 			case 'end': {
 				const pending = this.pending.shift()
 				pending?.done?.(pending.definitions ?? [])
+				pending?.sets?.forEach((set) => set())
 				return
 			}
-			case 'value': {
-				const path = this.map?.pathOf(message.id)
-				const address = path === PROBE_PATH ? PROBE_ADDRESS : path
-				if (address && (address === PROBE_ADDRESS || isNativePath(address))) {
-					this.emit('message', { address, args: [message.value] } satisfies OscMessage)
-				}
-			}
+			case 'value':
+				this.update(message.id, message.value)
+		}
+	}
+
+	private update(id: number, value: MetaArgument): void {
+		const path = this.consoleMirror?.apply(id, value)
+		if (!this.filled) return
+		const address = path === PROBE_PATH ? PROBE_ADDRESS : path
+		if (address && (address === PROBE_ADDRESS || isNativePath(address))) {
+			this.emit('message', { address, args: [value] } satisfies OscMessage)
 		}
 	}
 

@@ -97,6 +97,8 @@ interface Connection {
 	id?: number
 	reports: Map<number, Report>
 	idle?: ReturnType<typeof setTimeout>
+	/** The console sends change events only to a connection that has sent a frame. */
+	heard?: boolean
 }
 
 /**
@@ -259,6 +261,7 @@ export async function openNativeServer(options: NativeServerOptions): Promise<Na
 
 		socket.on('data', (chunk: Buffer) => {
 			resetIdle()
+			connection.heard = true
 			for (const { channel, data } of decoder.push(chunk)) {
 				if (channel === METER_CHANNEL) {
 					handle(connection, data, parser)
@@ -330,7 +333,7 @@ export async function openNativeServer(options: NativeServerOptions): Promise<Na
 			if (options.silenced() || connections.size === 0) return
 			const data = encodeNative(ENGINE_CHANNEL, changeEvent(options.tree.idOf(path), value))
 			for (const connection of connections) {
-				if (connection === setter) continue
+				if (connection === setter || !connection.heard) continue
 				connection.socket.write(data)
 				note('out', connection, 'native:event', [{ type: 's', value: path }, value])
 			}

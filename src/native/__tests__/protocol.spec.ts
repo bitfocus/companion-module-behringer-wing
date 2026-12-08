@@ -4,6 +4,7 @@ import {
 	encodeDefinitionRequest,
 	encodeNodeRead,
 	encodeNodeSet,
+	encodeRootRead,
 	ROOT_ID,
 	type EngineMessage,
 } from '../protocol.js'
@@ -37,6 +38,10 @@ describe('encoding', () => {
 		expect(encodeDefinitionRequest(0x504d6d75).toString('hex')).toBe('dfd1d7504d6d75dd')
 		expect(encodeDefinitionRequest(ROOT_ID).toString('hex')).toBe('dfd1dadd')
 	})
+
+	it('writes a read of the whole tree', () => {
+		expect(encodeRootRead().toString('hex')).toBe('dfd1dadc')
+	})
 })
 
 describe('createEngineReader', () => {
@@ -60,6 +65,14 @@ describe('createEngineReader', () => {
 		expect(values(createEngineReader().push(hex('dfd1d701dfde020301')))).toEqual([
 			{ id: 0x01df0203, value: { type: 'i', value: 1 } },
 		])
+	})
+
+	it('reads a root reply of 30,640 values in one chunk', () => {
+		const pair = hex('d7eb67f52401')
+		const reply = Buffer.concat([hex('dfd1'), ...Array.from({ length: 30_640 }, () => pair), hex('de')])
+		const messages = createEngineReader().push(reply)
+		expect(messages).toHaveLength(30_641)
+		expect(messages.at(-1)).toEqual({ kind: 'end' })
 	})
 
 	it('skips other channels and values that follow no node id', () => {

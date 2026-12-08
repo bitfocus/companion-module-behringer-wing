@@ -9,8 +9,7 @@ import type { DeskContext, DeskOsc } from '../desk-context.js'
 import { FeedbackPaths } from '../state/index.js'
 import { Liveness } from './liveness.js'
 import { StartupRequests, type PrefetchConfig } from './startup-requests.js'
-import { NativePort, isDollarNode, isNativePath, nativeTwin } from '../native/native-port.js'
-import { TRIAL_PATHS } from '../native/trial-paths.js'
+import { NativePort, isDollarNode, isNativePath } from '../native/native-port.js'
 
 const logger = createModuleLogger('Connection')
 
@@ -196,11 +195,9 @@ export class ConsoleSession {
 			typeof value === 'string'
 				? { type: 's', value }
 				: { type: opts?.float || !Number.isInteger(value) ? 'f' : 'i', value }
-		if (!this.transmit({ address: path, args }, `${path} ${value}`)) return
-		// the console reports a client's own set on the `$` twin at most (natively not at all), never on the set path, so ask for the value it took
+		if (!this.transmit({ address: path, args }, `${path} ${value}`) || this.config.nativeTrial) return
+		// the console reports a client's own OSC set on the `$` twin at most, never on the set path, so ask for the value it took
 		this.transmit({ address: path, args: [] })
-		const twin = this.config.nativeTrial ? nativeTwin(path) : undefined
-		if (twin) this.transmit({ address: twin, args: [] })
 	}
 
 	/** Sends nothing before `open()` or after `close()`. */
@@ -234,7 +231,6 @@ export class ConsoleSession {
 
 	private refetch(): void {
 		if (this.config.nativeTrial) {
-			for (const path of TRIAL_PATHS) void this.osc.read(path)
 			this.hooks.refetch()
 			return
 		}

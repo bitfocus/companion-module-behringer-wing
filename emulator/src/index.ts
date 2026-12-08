@@ -188,10 +188,9 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 	const nativeLeaf = (path: string): { definition: Definition; value: Value; shared: boolean } | undefined => {
 		const captured = nativeTree.lookup(path)
 		if (!captured) return undefined
-		if (tree.lookup(path)) {
-			const found = find(path)
-			return found && { ...found, shared: true }
-		}
+		// The OSC tree hides some slots the captured tree shows, such as a user encoder's `ch`; those stay native-only.
+		const found = tree.lookup(path) && find(path)
+		if (found) return { ...found, shared: true }
 		const definition = valueDefinition(captured)
 		if (!definition) return undefined
 		return { definition, value: nativeOnly.get(path) ?? definitionDefault(definition), shared: false }

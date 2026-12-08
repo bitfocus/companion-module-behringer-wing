@@ -6,6 +6,7 @@ import {
 	connectClient,
 	connectNativeClient,
 	definitions,
+	greet,
 	parseEngine,
 	request,
 	sendApplied,
@@ -43,6 +44,7 @@ async function connect(): Promise<NativeClient> {
 	const client = await connectNativeClient(emulator.nativePort)
 	natives.push(client)
 	await accepted
+	await greet(emulator, client)
 	return client
 }
 
@@ -185,11 +187,11 @@ describe('definitions', () => {
 		expect(await unknownId).toMatchObject({ args: [{ type: 's', value: '#12345678' }], problem: 'unknown' })
 	})
 
-	test('value tokens and data requests are logged as ignored', async () => {
+	test('a value token at the root is logged as ignored', async () => {
 		const client = await connect()
 		const logged = emulator.waitFor({ address: 'native:token' }, { newOnly: true })
-		client.write(engine(0xdc))
-		expect(await logged).toMatchObject({ args: [{ type: 'i', value: 0xdc }], problem: 'ignored' })
+		client.write(engine(0x01))
+		expect(await logged).toMatchObject({ args: [{ type: 'i', value: 0x01 }], problem: 'ignored' })
 	})
 })
 
