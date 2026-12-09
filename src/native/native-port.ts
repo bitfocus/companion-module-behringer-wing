@@ -471,8 +471,12 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 		if (!this.consoleMirror) return
 		const previous = this.consoleMirror.valueOf(id)
 		const path = this.consoleMirror.apply(id, value)
-		if (path === undefined) this.strays++
-		if (!this.filled) return
+		if (!this.filled) {
+			// A model swapped for one with as many slots keeps every id, so only the value types show a stale map.
+			const definition = this.nodeMap?.definitionOf(id)
+			if (!definition || ARG_TYPE[definition.type] !== value.type) this.strays++
+			return
+		}
 		this.checkTree(id, path, value, previous)
 		const definition = path === undefined ? undefined : this.nodeMap?.definition(path)
 		if (!definition || !path) return

@@ -206,6 +206,18 @@ describe('the Node Map cache on reconnect', () => {
 		expect(walks()).toBe(2)
 		expect(infos('from the cache')).toEqual([])
 	})
+
+	it('does not keep the slots of a model swapped while away for one with as many slots', async () => {
+		emulator.edit('/ch/1/dyn/mdl', '9000C')
+		await host.until(() => port().map?.idOf('/ch/1/dyn/fast') !== undefined)
+
+		await dropAndRecover(() => emulator.edit('/ch/1/dyn/mdl', 'RED3'))
+
+		await host.until(() => port().map?.idOf('/ch/1/dyn/att') !== undefined)
+		expect(port().map?.idOf('/ch/1/dyn/fast')).toBeUndefined()
+		expect(port().mirror?.get('/ch/1/dyn/att')?.type).toBe('f')
+		expect(port().mirror?.size).toBe(port().map?.leaves)
+	})
 })
 
 describe('a drop while a tree refresh is in flight', () => {
@@ -214,22 +226,22 @@ describe('a drop while a tree refresh is in flight', () => {
 		await host.until(isOk)
 	})
 
-	it.each([['COMP', 'LA', '/ch/1/dyn/ingain', '/ch/1/dyn/knee']])(
-		'from %s to %s leaves a Node Map of the new model after the reconnect',
-		async (from, to, added, gone) => {
-			emulator.edit('/ch/1/dyn/mdl', from)
-			await host.until(() => port().map?.idOf(gone) !== undefined)
-			restartOn((entry) => entry.address === 'native:define' && entry.args[0].value === '/ch/1/dyn', 2_000)
+	it.each([
+		['COMP', 'LA', '/ch/1/dyn/ingain', '/ch/1/dyn/knee'],
+		['9000C', 'RED3', '/ch/1/dyn/att', '/ch/1/dyn/fast'],
+	])('from %s to %s leaves a Node Map of the new model after the reconnect', async (from, to, added, gone) => {
+		emulator.edit('/ch/1/dyn/mdl', from)
+		await host.until(() => port().map?.idOf(gone) !== undefined)
+		restartOn((entry) => entry.address === 'native:define' && entry.args[0].value === '/ch/1/dyn', 2_000)
 
-			emulator.edit('/ch/1/dyn/mdl', to)
-			await host.until(() => !isOk())
-			await host.until(isOk, { timeout: 20_000 })
+		emulator.edit('/ch/1/dyn/mdl', to)
+		await host.until(() => !isOk())
+		await host.until(isOk, { timeout: 20_000 })
 
-			await host.until(() => port().map?.idOf(added) !== undefined)
-			expect(port().map?.idOf(gone)).toBeUndefined()
-			expect(port().mirror?.size).toBe(port().map?.leaves)
-		},
-	)
+		await host.until(() => port().map?.idOf(added) !== undefined)
+		expect(port().map?.idOf(gone)).toBeUndefined()
+		expect(port().mirror?.size).toBe(port().map?.leaves)
+	})
 
 	it('a later model swap re-reads its node again', async () => {
 		restartOn((entry) => entry.address === 'native:define' && entry.args[0].value === '/ch/1/dyn', 2_000)
