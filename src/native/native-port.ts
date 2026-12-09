@@ -249,6 +249,11 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 		return new Promise((resolve) => (last.waiters ??= []).push(resolve))
 	}
 
+	/** Reads every value again, for the changes a silent console may not have sent. */
+	reread(): void {
+		if (this.filled && this.connected) this.request(encodeRootRead(), {})
+	}
+
 	close(): void {
 		this.closed = true
 		this.connected = false
