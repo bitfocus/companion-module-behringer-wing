@@ -255,6 +255,16 @@ describe('StateHandler', () => {
 			},
 		)
 
+		it('gets nothing when the connection reports every plain change itself, as the native protocol does', async () => {
+			handler = new StateHandler(getDeskModel(), {
+				get: (path, opts) => requests.push([path, opts?.node]),
+				reportsPlainChanges: true,
+			})
+			receive(oscMsg('/ch/1/$mute', 1), oscMsg('/ch/2/$fdr', -6))
+			await vi.advanceTimersByTimeAsync(1000)
+			expect(requested()).toEqual([])
+		})
+
 		it('gets nothing for other $ values', async () => {
 			receive(oscMsg('/ch/1/$name', 'Kick'), oscMsg('/ch/1/$col', 3), oscMsg('/ch/1/in/set/$g', 10))
 			await vi.advanceTimersByTimeAsync(1000)

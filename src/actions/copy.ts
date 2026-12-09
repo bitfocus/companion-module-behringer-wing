@@ -5,7 +5,7 @@ import type {
 	DropdownChoice,
 } from '@companion-module/base'
 import type { ActionSchema } from '../types.js'
-import type { DeskContext } from '../desk-context.js'
+import type { DeskContext, NodeData } from '../desk-context.js'
 import { GetDropdown } from '../choices/common.js'
 import { getStringFromStripIndex, getStringWithVariables, getStripIndexFromSelidx } from './utils.js'
 import { Desk } from '../commands/control.js'
@@ -39,7 +39,7 @@ export type CopyActionSchemas = {
 
 interface SectionDump {
 	section: StripSection
-	data: string
+	data: NodeData
 }
 
 const knownSections = (ids: string[] | undefined): StripSection[] =>
@@ -74,9 +74,13 @@ async function readSections(
 
 function writeSections(desk: DeskContext, dest: Strip, dumps: SectionDump[]): void {
 	for (const { section, data } of dumps) {
+		const destNode = sectionPath(dest, section)!
+		if (typeof data !== 'string') {
+			desk.osc.pasteNode(destNode, data)
+			continue
+		}
 		// The protocol document only shows node Sets without a trailing comma, which a dump has
 		const settings = data.replace(/,+$/, '')
-		const destNode = sectionPath(dest, section)!
 		desk.osc.set(destNode, settings)
 		// A client's Set reaches the module only through `$` twins, which these leaves lack
 		for (const leaf of settings.split(',').map((entry) => entry.slice(0, entry.indexOf('=')))) {

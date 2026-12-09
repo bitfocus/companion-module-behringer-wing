@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { InstanceStatus } from '@companion-module/base'
-import { startEmulator, type Emulator } from '../../emulator/src/index.ts'
-import { startFakeHost, useIntegrationTimers, type FakeHost } from './fake-host.ts'
+import { startEmulator, type Emulator } from 'behringer-wing-emulator'
+import { startFakeHost, suiteProtocol, useIntegrationTimers, type FakeHost } from './fake-host.ts'
 
 describe('connection', () => {
 	let emulator: Emulator
@@ -10,7 +10,7 @@ describe('connection', () => {
 	beforeEach(async () => {
 		useIntegrationTimers()
 		emulator = await startEmulator()
-		host = await startFakeHost({ consolePort: emulator.port })
+		host = await startFakeHost({ consolePort: emulator.port, nativePort: emulator.nativePort })
 	})
 
 	afterEach(async () => {
@@ -23,9 +23,10 @@ describe('connection', () => {
 		await host.until(() => host.status.status === InstanceStatus.Ok)
 
 		// The startup prefetch can push the first probe out of the log, so wait for a later one.
-		const probe = emulator.waitFor({ address: '/?', direction: 'in' }, { timeout: 5000, newOnly: true })
+		const address = suiteProtocol === 'native' ? 'native:read' : '/?'
+		const probe = emulator.waitFor({ address, direction: 'in' }, { timeout: 5000, newOnly: true })
 		await host.advance(2500)
-		await expect(probe).resolves.toMatchObject({ address: '/?' })
+		await expect(probe).resolves.toMatchObject({ address })
 	})
 
 	it('reports a socket error in the status without logging it as {}', async () => {
@@ -57,7 +58,11 @@ describe.each(['', 'not-an-ip'])('connection with the host %j', (badHost) => {
 	it('stays at Bad Config and sends nothing, also when an action is pressed', async () => {
 		useIntegrationTimers()
 		const emulator = await startEmulator()
-		const host = await startFakeHost({ consolePort: emulator.port, config: { host: badHost } })
+		const host = await startFakeHost({
+			consolePort: emulator.port,
+			nativePort: emulator.nativePort,
+			config: { host: badHost },
+		})
 		await host.placeAction('set-mute', { sel: '/ch/1', mute: 1 }).press()
 		await host.advance(6000)
 

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { InstanceStatus } from '@companion-module/base'
-import { startEmulator, type Emulator } from '../../emulator/src/index.ts'
-import { startFakeHost, useIntegrationTimers, type FakeHost } from './fake-host.ts'
+import { startEmulator, type Emulator } from 'behringer-wing-emulator'
+import { startFakeHost, suiteProtocol, useIntegrationTimers, type FakeHost } from './fake-host.ts'
 
 let emulator: Emulator
 let host: FakeHost
@@ -9,7 +9,7 @@ let host: FakeHost
 beforeEach(async () => {
 	useIntegrationTimers()
 	emulator = await startEmulator()
-	host = await startFakeHost({ consolePort: emulator.port })
+	host = await startFakeHost({ consolePort: emulator.port, nativePort: emulator.nativePort })
 	await host.until(() => host.status.status === InstanceStatus.Ok)
 })
 
@@ -29,6 +29,7 @@ it('pressing Set Mute mutes the channel on the console, and the module follows f
 	await host.until(() => emulator.get('/ch/1/mute').value === 1)
 	await host.until(() => muted.value === true)
 	await host.until(() => host.variables.ch1_mute === 1)
+	if (suiteProtocol === 'native') return
 	const setIndex = emulator.log.findIndex((entry) => entry.address === '/ch/1/mute' && entry.args.length === 1)
 	const followUpGet = emulator.log
 		.slice(setIndex + 1)

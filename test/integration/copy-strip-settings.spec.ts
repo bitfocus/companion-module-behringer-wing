@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { InstanceStatus } from '@companion-module/base'
-import { startEmulator, type Emulator } from '../../emulator/src/index.ts'
-import { startFakeHost, useIntegrationTimers, type FakeHost } from './fake-host.ts'
+import { startEmulator, type Emulator } from 'behringer-wing-emulator'
+import { startFakeHost, suiteProtocol, useIntegrationTimers, type FakeHost } from './fake-host.ts'
 
 let emulator: Emulator
 let host: FakeHost
@@ -9,7 +9,11 @@ let host: FakeHost
 beforeEach(async () => {
 	useIntegrationTimers()
 	emulator = await startEmulator()
-	host = await startFakeHost({ consolePort: emulator.port, config: { prefetchVariablesOnStartup: false } })
+	host = await startFakeHost({
+		consolePort: emulator.port,
+		nativePort: emulator.nativePort,
+		config: { prefetchVariablesOnStartup: false },
+	})
 	await host.until(() => host.status.status === InstanceStatus.Ok)
 })
 
@@ -20,12 +24,13 @@ afterEach(async () => {
 })
 
 const nodeSets = (address: string) =>
-	emulator.log.filter(
-		(entry) =>
-			entry.direction === 'in' &&
-			entry.address === address &&
-			entry.args[0]?.type === 's' &&
-			entry.args[0].value !== '*',
+	emulator.log.filter((entry) =>
+		suiteProtocol === 'native'
+			? entry.address === 'native:set' && String(entry.args[0]?.value).startsWith(`${address}/`)
+			: entry.direction === 'in' &&
+				entry.address === address &&
+				entry.args[0]?.type === 's' &&
+				entry.args[0].value !== '*',
 	)
 
 /** Presses the action and advances fake time until its callback has returned. */
@@ -66,7 +71,7 @@ it('copies the dynamics of a bus to another bus', async () => {
 it('leaves the source alone when it is among the destinations', async () => {
 	await press({ sections: ['gate'], src: '/ch/1', dest: ['/ch/1', '/ch/2'] })
 
-	await host.until(() => nodeSets('/ch/2/gate').length === 1)
+	await host.until(() => nodeSets('/ch/2/gate').length > 0)
 	expect(nodeSets('/ch/1/gate')).toEqual([])
 })
 

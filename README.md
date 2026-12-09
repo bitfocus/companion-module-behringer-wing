@@ -21,10 +21,11 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 
 ### Added
 
+- "Protocol" option talks to the console over its native protocol instead of OSC, with no OSC subscription and meters on the same connection (#394)
 - "Fader Level" and "Send Level" feedbacks compare a fader or send to a level in dB (#205)
 - "Fade Running" feedback is true while a fade started by this module is running (#341)
 - "Fader Level" and "Send Level" feedbacks can test "At unity (0 dB)" and "At -oo" (#336)
-- "Console Port" advanced option, to connect to the WING Emulator
+- "Console Port" advanced option, to connect to the [WING Emulator](https://github.com/janikwitzig/Behringer-Wing-Emulator)
 - Status variables for the last message received from the console
 - Effective level variables (e.g. `ch1_effective_level`) hold a strip's level after DCAs and Main Link
 - Dropdowns list their valid values in expression mode
@@ -47,7 +48,6 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - "Connection State" feedback shows whether the module is connected, and to a console of the configured model
 - "Copy Strip Settings" action copies the EQ, dynamics, gate and filter of a strip to strips of the same type
 - "Copy Selected Strip Settings" and "Paste Strip Settings to Selected" actions copy processing between strips picked on the console (#392)
-- The Emulator answers node data (`,s *` and `name=value` strings)
 - "Set Send Level", "Set Send Panorama", "Set Send Mute" and "Set Send Tap" take one or more sources. Existing buttons are upgraded (#372)
 - "Set Source Name", "Set Source Colour", "Set Source Icon" and "Set Source Tags" actions set one input source (#379)
 - "Source Setup" presets name a whole input source group in one press, e.g. A1–A48 or Dante 1–Dante 64 (#379)
@@ -78,6 +78,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 
 ### Fixed
 
+- `previous_scene_name` and `next_scene_name` variables show the scenes around the active one (#399)
 - Strip name variables are no longer blank after startup for strips that show their input source's name (#267)
 - Fader level variables no longer jump between the fader position and the effective level (#274)
 - Bus variables are filled on startup (#202)

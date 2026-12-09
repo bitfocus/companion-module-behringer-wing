@@ -8,6 +8,9 @@ import type { ConnectionStatus } from './handlers/connection-status.js'
 import type { FeedbackId } from './feedbacks/utils.js'
 import type { DeskMeters } from './meters/watchers.js'
 import type { ClipHolds } from './meters/clip-holds.js'
+import type { CopiedLeaf } from './native/native-port.js'
+
+export type NodeData = string | readonly CopiedLeaf[]
 
 export interface DeskContext {
 	readonly model: ModelSpec
@@ -26,12 +29,17 @@ export interface DeskContext {
 }
 
 export interface DeskOsc {
-	/** Followed by a get, so the state learns the value the console took. */
+	/** Over OSC followed by a get, so the state learns the value the console took. */
 	set(path: string, value: number | string, opts?: { float?: boolean }): void
-	/** @returns false when the console did not answer in time or the state was cleared meanwhile; never rejects */
+	/**
+	 * In native mode answers from the Console Mirror once the replies to the requests already sent are in.
+	 * @returns false when the console did not answer in time or the state was cleared meanwhile; never rejects
+	 */
 	read(path: string): Promise<boolean>
 	/** @returns the node data, or undefined when the console did not answer in time */
-	readNode(path: string): Promise<string | undefined>
+	readNode(path: string): Promise<NodeData | undefined>
+	/** Native mode only: OSC sets node data with `set`. */
+	pasteNode(path: string, leaves: readonly CopiedLeaf[]): void
 	list(path: string): void
 }
 
@@ -53,16 +61,27 @@ interface DeskSource extends ConnectionSource {
 
 /** Looks up the session and state handler on every call, so neither holds the other and a reconnect leaves no stale one. */
 export function createDeskOsc(source: ConnectionSource): DeskOsc {
+	const native = (): boolean => source.session?.native === true
 	return {
 		set: (path, value, opts) => source.session?.set(path, value, opts),
-		read: async (path) => (await source.stateHandler?.read(path)) ?? false,
-		readNode: async (path) => source.stateHandler?.readNode(path),
+		read: async (path) => {
+			if (!native()) return (await source.stateHandler?.read(path)) ?? false
+			await source.session?.whenAnswered()
+			return source.session?.mirrored(path) !== undefined
+		},
+		readNode: async (path) => (native() ? source.session?.copyNode(path) : source.stateHandler?.readNode(path)),
+		pasteNode: (path, leaves) => source.session?.pasteNode(path, leaves),
 		list: (path) => source.stateHandler?.list(path),
 	}
 }
 
 export function createConsoleWire(source: Pick<ConnectionSource, 'session'>): ConsoleWire {
-	return { get: (path, opts) => source.session?.get(path, opts) }
+	return {
+		get: (path, opts) => source.session?.get(path, opts),
+		get reportsPlainChanges() {
+			return source.session?.reportsPlainChanges
+		},
+	}
 }
 
 /** Throws on `state` or `feedbackPaths` before the instance has started its handlers. */

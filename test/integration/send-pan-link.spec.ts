@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { InstanceStatus } from '@companion-module/base'
-import { startEmulator, type Emulator } from '../../emulator/src/index.ts'
+import { startEmulator, type Emulator } from 'behringer-wing-emulator'
 import { startFakeHost, useIntegrationTimers, type FakeHost, type PlacedAction } from './fake-host.ts'
 
 let emulator: Emulator
@@ -9,7 +9,7 @@ let host: FakeHost
 beforeEach(async () => {
 	useIntegrationTimers()
 	emulator = await startEmulator()
-	host = await startFakeHost({ consolePort: emulator.port })
+	host = await startFakeHost({ consolePort: emulator.port, nativePort: emulator.nativePort })
 	await host.until(() => host.status.status === InstanceStatus.Ok)
 })
 

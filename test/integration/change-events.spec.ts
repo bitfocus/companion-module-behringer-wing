@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { InstanceStatus } from '@companion-module/base'
-import { startEmulator, type Emulator } from '../../emulator/src/index.ts'
-import { connectClient } from '../../emulator/src/__tests__/client.ts'
-import { startFakeHost, useIntegrationTimers, type FakeHost } from './fake-host.ts'
+import { startEmulator, type Emulator, type LogEntry } from 'behringer-wing-emulator'
+import { connectClient } from 'behringer-wing-emulator/client'
+import { startFakeHost, suiteProtocol, useIntegrationTimers, type FakeHost } from './fake-host.ts'
 
 let emulator: Emulator
 let host: FakeHost
@@ -10,7 +10,7 @@ let host: FakeHost
 beforeEach(async () => {
 	useIntegrationTimers()
 	emulator = await startEmulator()
-	host = await startFakeHost({ consolePort: emulator.port })
+	host = await startFakeHost({ consolePort: emulator.port, nativePort: emulator.nativePort })
 	await host.until(() => host.status.status === InstanceStatus.Ok)
 })
 
@@ -26,17 +26,20 @@ const eventsToModule = (address: string): number =>
 			entry.direction === 'out' && entry.peer === 'module' && entry.address === address && entry.args.length === 1,
 	).length
 
+const oscEvent = (address: string): Promise<LogEntry> | undefined =>
+	suiteProtocol === 'osc' ? emulator.waitFor({ address, direction: 'out' }, { newOnly: true }) : undefined
+
 it('a console mute turns the placed Mute feedback on', async () => {
 	const muted = host.placeFeedback('mute', { sel: '/ch/1', mute: '1' })
 	await host.until(() => muted.value === false)
 
 	// The startup prefetch can hold back the module's Subscription until after the feedback's first answer.
-	await host.until(() => emulator.log.some((entry) => entry.peer === 'module'))
-	const event = emulator.waitFor({ address: '/ch/1/mute', direction: 'out' }, { newOnly: true })
+	if (suiteProtocol === 'osc') await host.until(() => emulator.log.some((entry) => entry.peer === 'module'))
+	const event = oscEvent('/ch/1/mute')
 	emulator.edit('/ch/1/mute', '1')
 
 	await host.until(() => muted.value === true)
-	await expect(event).resolves.toMatchObject({ peer: 'module', args: [{ type: 'i', value: 1 }] })
+	if (event) await expect(event).resolves.toMatchObject({ peer: 'module', args: [{ type: 'i', value: 1 }] })
 })
 
 it('change events keep arriving after 30 s because the module renews the Subscription', async () => {
@@ -47,6 +50,7 @@ it('change events keep arriving after 30 s because the module renews the Subscri
 	emulator.edit('/ch/1/mute', '1')
 
 	await host.until(() => muted.value === true)
+	if (suiteProtocol === 'native') return
 	expect(eventsToModule('/ch/1/mute')).toBe(1)
 	expect(emulator.log.filter((entry) => entry.address === '/*S').length).toBeGreaterThanOrEqual(3)
 })
@@ -56,12 +60,12 @@ it('a DCA or mute group mute turns the Mute feedback on only when it includes th
 	const any = host.placeFeedback('mute', { sel: '/ch/1', mute: '1', include_dca_mgrp: true })
 	await host.until(() => own.value === false && any.value === false)
 
-	await host.until(() => emulator.log.some((entry) => entry.peer === 'module'))
-	const event = emulator.waitFor({ address: '/ch/1/$mute', direction: 'out' }, { newOnly: true })
+	if (suiteProtocol === 'osc') await host.until(() => emulator.log.some((entry) => entry.peer === 'module'))
+	const event = oscEvent('/ch/1/$mute')
 	emulator.edit('/ch/1/$mute', '2')
 
 	await host.until(() => any.value === true)
-	await expect(event).resolves.toMatchObject({ peer: 'module', args: [{ type: 'i', value: 2 }] })
+	if (event) await expect(event).resolves.toMatchObject({ peer: 'module', args: [{ type: 'i', value: 2 }] })
 	expect(own.value).toBe(false)
 })
 
@@ -72,12 +76,14 @@ it("another OSC client's mute reaches the mute variable and the Mute feedback", 
 	// Lets the startup prefetch finish, so that its reply to Get /ch/1/mute cannot bring the new value instead
 	await host.advance(3000)
 
-	const event = emulator.waitFor({ address: '/ch/1/$mute', direction: 'out' }, { newOnly: true })
+	const event = oscEvent('/ch/1/$mute')
 	const other = await connectClient(emulator.port)
 	try {
 		other.send('/ch/1/mute', { type: 'i', value: 1 })
-		await expect(event).resolves.toMatchObject({ peer: 'module', args: [{ type: 'i', value: 1 }] })
-		expect(eventsToModule('/ch/1/mute')).toBe(0)
+		if (event) {
+			await expect(event).resolves.toMatchObject({ peer: 'module', args: [{ type: 'i', value: 1 }] })
+			expect(eventsToModule('/ch/1/mute')).toBe(0)
+		}
 
 		await host.until(() => muted.value === true && host.variables['ch1_mute'] === 1)
 	} finally {

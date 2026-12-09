@@ -25,20 +25,33 @@ export const REPLAN_DELAY_MS = 100
 
 const logger = createModuleLogger('Meters')
 
-export interface MeterHandlerOptions {
+export interface MeterLink {
+	readonly remoteAddress: string | undefined
+	/** @returns false when the connection is not open, and nothing was sent */
+	write(frame: Buffer): boolean
+	on(event: 'connected' | 'disconnected', listener: () => void): unknown
+	off(event: 'connected' | 'disconnected', listener: () => void): unknown
+}
+
+export type MeterHandlerOptions = {
 	/** The console's address; packets from anywhere but it or the address the TCP connection reached are dropped. */
 	host: string
-	/** The console's native TCP port. */
-	port: number
 	/** The shortest time between two `levels` events, in ms. */
 	updateRate: number
-}
+} & (
+	| {
+			/** The console's native TCP port, for a connection of the handler's own. */
+			port: number
+	  }
+	| { link: MeterLink }
+)
 
 type State = 'idle' | 'connecting' | 'streaming' | 'waiting' | 'destroyed'
 
 /**
  * Keeps a Meter Stream to the console while any requester asks for meters: a TCP connection that asks for the union
  * of the requested strips and a UDP socket that receives them. Reconnects with backoff when the stream is lost.
+ * Given a link, it asks over that connection instead, and a lost link counts as a lost stream until it comes back.
  *
  * Emits `levels` with the levels of the requested strips that changed, keyed by meter variable id, at most once per
  * update interval: the loudest level of each meter since the last update, so a short peak is not lost. When the
@@ -70,10 +83,21 @@ export class MeterHandler extends EventEmitter {
 	private droppedLogged = false
 	private heldFrame: number[] | undefined
 	private readonly emitted = new Map<string, number>()
+	private readonly link: MeterLink | undefined
+	private readonly linkConnected = (): void => {
+		if (this.state === 'connecting' && this.udp) this.begin(false)
+		else this.retryNow()
+	}
+	private readonly linkLost = (): void => this.lose('the native connection was lost')
 
 	constructor(options: MeterHandlerOptions) {
 		super()
 		this.options = options
+		if ('link' in options) {
+			this.link = options.link
+			this.link.on('connected', this.linkConnected)
+			this.link.on('disconnected', this.linkLost)
+		}
 	}
 
 	/**
@@ -112,6 +136,8 @@ export class MeterHandler extends EventEmitter {
 		this.replanTimer = undefined
 		this.stop()
 		this.state = 'destroyed'
+		this.link?.off('connected', this.linkConnected)
+		this.link?.off('disconnected', this.linkLost)
 	}
 
 	private replan(): void {
@@ -140,7 +166,6 @@ export class MeterHandler extends EventEmitter {
 	 *   measuring silence from the last packet instead of giving the new connection a fresh connect timeout
 	 */
 	private connect(resume = false): void {
-		const { host, port } = this.options
 		this.state = 'connecting'
 		this.droppedLogged = false
 		if (resume) this.watch(Math.max(0, WATCHDOG_MS - (Date.now() - this.lastPacketAt)))
@@ -151,6 +176,11 @@ export class MeterHandler extends EventEmitter {
 		udp.on('message', (packet, from) => this.receive(packet, from.address))
 		udp.bind(0, '0.0.0.0', () => {
 			if (this.udp !== udp) return
+			if (this.link) {
+				if (this.link.remoteAddress !== undefined) this.begin(resume)
+				return
+			}
+			const { host, port } = this.options as { host: string; port: number }
 			const tcp = net.createConnection({ host, port })
 			this.tcp = tcp
 			if (!resume) {
@@ -159,21 +189,25 @@ export class MeterHandler extends EventEmitter {
 					CONNECT_TIMEOUT_MS,
 				)
 			}
-			tcp.on('connect', () => {
-				tcp.write(encodePortDeclaration(udp.address().port))
-				tcp.write(encodeMeterRequest(METER_REPORT_ID, this.plan))
-				this.renewTimer = setInterval(() => tcp.write(encodeRenewal(METER_REPORT_ID)), RENEW_INTERVAL_MS)
-				if (resume) return
-				clearTimeout(this.watchdog)
-				this.lastPacketAt = Date.now()
-				this.watch(WATCHDOG_MS)
-			})
+			tcp.on('connect', () => this.begin(resume, (frame) => tcp.write(frame)))
 			// The console's replies on TCP carry nothing the module needs; reading them keeps the socket from backing up.
 			tcp.on('data', () => undefined)
 			tcp.on('error', (error) => this.lose(`connection error: ${error.message}`))
 			tcp.on('end', () => this.lose('the console closed the connection'))
 			tcp.on('close', () => this.lose('the connection closed'))
 		})
+	}
+
+	private begin(resume: boolean, write = (frame: Buffer): unknown => this.link?.write(frame)): void {
+		const udp = this.udp
+		if (!udp) return
+		write(encodePortDeclaration(udp.address().port))
+		write(encodeMeterRequest(METER_REPORT_ID, this.plan))
+		this.renewTimer = setInterval(() => write(encodeRenewal(METER_REPORT_ID)), RENEW_INTERVAL_MS)
+		if (resume) return
+		clearTimeout(this.watchdog)
+		this.lastPacketAt = Date.now()
+		this.watch(WATCHDOG_MS)
 	}
 
 	/**
@@ -220,7 +254,7 @@ export class MeterHandler extends EventEmitter {
 
 	/** The host may be a name or another form of the address, so the address the TCP connection reached counts too. */
 	private fromConsole(from: string): boolean {
-		const remote = this.tcp?.remoteAddress?.replace(/^::ffff:/, '')
+		const remote = (this.link?.remoteAddress ?? this.tcp?.remoteAddress)?.replace(/^::ffff:/, '')
 		return from === this.options.host || from === remote
 	}
 

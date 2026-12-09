@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { InstanceStatus } from '@companion-module/base'
-import { startEmulator, type Emulator } from '../../emulator/src/index.ts'
-import { startFakeHost, useIntegrationTimers, type FakeHost, type PlacedAction } from './fake-host.ts'
+import { startEmulator, type Emulator } from 'behringer-wing-emulator'
+import { startFakeHost, suiteProtocol, useIntegrationTimers, type FakeHost, type PlacedAction } from './fake-host.ts'
 
 let emulator: Emulator
 let host: FakeHost
@@ -9,7 +9,11 @@ let host: FakeHost
 beforeEach(async () => {
 	useIntegrationTimers()
 	emulator = await startEmulator()
-	host = await startFakeHost({ consolePort: emulator.port, config: { prefetchVariablesOnStartup: false } })
+	host = await startFakeHost({
+		consolePort: emulator.port,
+		nativePort: emulator.nativePort,
+		config: { prefetchVariablesOnStartup: false },
+	})
 	await host.until(() => host.status.status === InstanceStatus.Ok)
 })
 
@@ -30,6 +34,7 @@ it('copies the names and colours of AES50 A 1-48 to USB and Card', async () => {
 		emulator.edit(`/io/in/A/${n}/name`, `Mic ${n}`)
 		emulator.edit(`/io/in/A/${n}/col`, String((n % 12) + 1))
 	}
+	await host.catchUp()
 
 	await pressAndWait(host.placeAction('copy-source-names', { from: 'A', fromStart: 1, to: ['USB', 'CRD'], toStart: 1 }))
 
@@ -44,7 +49,8 @@ it('copies the names and colours of AES50 A 1-48 to USB and Card', async () => {
 	expect(host.instance.stateHandler?.state?.get('/io/in/USB/7/name')?.[0]?.value).toBe('Mic 7')
 })
 
-it('sets nothing and warns when the console does not answer the reads', async () => {
+// Native mode reads the Console Mirror, which needs no answer from the console
+it.skipIf(suiteProtocol === 'native')('sets nothing and warns when the console does not answer the reads', async () => {
 	emulator.edit('/io/in/A/1/name', 'Kick')
 	emulator.edit('/io/in/USB/1/name', 'Old')
 	const copy = host.placeAction('copy-source-names', { from: 'A', fromStart: 1, to: ['USB'], toStart: 1, count: 1 })

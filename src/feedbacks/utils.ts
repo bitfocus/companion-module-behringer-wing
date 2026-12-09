@@ -76,7 +76,9 @@ export function getFeedbackContext(desk: DeskContext): FeedbackContext {
 			return desk.state
 		},
 		feedbackPaths,
-		read: (path) => void desk.osc.read(path),
+		read: (path) => {
+			if (!desk.state.mirrored) void desk.osc.read(path)
+		},
 		warn: (message) => logger.warn(message),
 		loggedWarnings,
 	}

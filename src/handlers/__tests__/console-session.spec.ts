@@ -17,6 +17,7 @@ describe('ConsoleSession', () => {
 	let batches: string[][]
 	let checks: FeedbackId[][]
 	let refetches: number
+	let removals: string[][]
 
 	const sentPaths = () => port.sent.map((m) => m.address)
 	const answer = () => port.emit('message', oscMsg('/?', 'WING,192.168.1.20,Wing,wing-compact,S1,3.1'))
@@ -30,6 +31,7 @@ describe('ConsoleSession', () => {
 				status: (status) => statuses.push(status),
 				messages: (batch) => batches.push([...batch].map((m) => m.address)),
 				refetch: () => refetches++,
+				removed: (paths) => removals.push([...paths]),
 			},
 			osc: {
 				read: async (path) => {
@@ -53,6 +55,7 @@ describe('ConsoleSession', () => {
 		batches = []
 		checks = []
 		refetches = 0
+		removals = []
 	})
 
 	afterEach(() => {
@@ -192,6 +195,7 @@ describe('ConsoleSession', () => {
 				status: () => {},
 				messages: () => {},
 				refetch: () => {},
+				removed: () => {},
 			},
 			osc: { read: async () => true },
 			recheck: () => {},
@@ -306,6 +310,51 @@ describe('ConsoleSession', () => {
 			await vi.advanceTimersByTimeAsync(3000)
 			expect(batches).toEqual([])
 			expect(checked()).toEqual([])
+		})
+	})
+
+	describe('with the native protocol', () => {
+		beforeEach(() => {
+			start({ prefetchVariablesOnStartup: true, protocol: 'native' })
+			port.emit('ready')
+		})
+
+		it('lists the library on ready, and otherwise reads nothing, neither subscribes, prefetches nor asks for names', async () => {
+			await vi.advanceTimersByTimeAsync(10_000)
+			expect(requested).toEqual([])
+			expect(new Set(sentPaths())).toEqual(new Set(['/?', '/$ctl/lib']))
+		})
+
+		it('hands every set and plain get to the port, but no node request', () => {
+			port.sent.length = 0
+			session.set('/ch/2/pan', 10)
+			session.set('/ch/2/$mute', 1)
+			session.get('/ch/2/$solo')
+			session.get('/ch/2/mute', { node: '?' })
+			expect(sentPaths()).toEqual(['/ch/2/pan', '/ch/2/$mute', '/ch/2/$solo'])
+		})
+
+		it('counts any traffic from the console as an answer, so a probe queued behind a walk cannot time out', async () => {
+			port.emit('heard')
+			for (let second = 0; second < 20; second++) {
+				await vi.advanceTimersByTimeAsync(1000)
+				port.emit('heard')
+			}
+			expect(statuses).toEqual([{ state: 'connecting' }, { state: 'ok' }])
+		})
+
+		it('hands on the paths that left the Node Map and checks their feedbacks', async () => {
+			port.emit('removed', ['/ch/1/mute', '/ch/1/dyn/thr'])
+			await vi.advanceTimersByTimeAsync(600)
+			expect(removals).toEqual([['/ch/1/mute', '/ch/1/dyn/thr']])
+			expect(checks.flat()).toEqual([FeedbackId.Mute])
+		})
+
+		it('sends a set without reading it back', () => {
+			port.sent.length = 0
+			session.set('/ch/2/mute', 1)
+			session.set('/mtx/8/fdr', -6, { float: true })
+			expect(sentPaths()).toEqual(['/ch/2/mute', '/mtx/8/fdr'])
 		})
 	})
 })

@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { InstanceStatus } from '@companion-module/base'
-import { startEmulator, type Emulator, type StartupState } from '../../emulator/src/index.ts'
-import { startFakeHost, useIntegrationTimers, type FakeHost } from './fake-host.ts'
+import { startEmulator, type Emulator, type StartupState } from 'behringer-wing-emulator'
+import { startFakeHost, suiteProtocol, useIntegrationTimers, type FakeHost } from './fake-host.ts'
 
 let emulator: Emulator
 let host: FakeHost
 
 async function start(state: StartupState = {}): Promise<void> {
 	emulator = await startEmulator({ state })
-	host = await startFakeHost({ consolePort: emulator.port })
+	host = await startFakeHost({ consolePort: emulator.port, nativePort: emulator.nativePort })
 	await host.until(() => host.status.status === InstanceStatus.Ok)
 }
 
@@ -24,13 +24,13 @@ afterEach(async () => {
 
 it("the module's scene list fills from the /$ctl/lib reply, so a scene can be recalled by name", async () => {
 	emulator = await startEmulator({ state: { '/$ctl/lib/$scenes': 'Intro, Verse, Chorus' } })
-	let listed = false
+	let listed = suiteProtocol === 'native'
 	void emulator
 		.waitFor({ address: '/$ctl/lib', direction: 'out' }, { timeout: 60_000 })
 		.then(() => (listed = true))
 		.catch(() => undefined)
-	host = await startFakeHost({ consolePort: emulator.port })
-	await host.until(() => listed)
+	host = await startFakeHost({ consolePort: emulator.port, nativePort: emulator.nativePort })
+	await host.until(() => listed && host.status.status === InstanceStatus.Ok)
 	await host.advance(200)
 
 	await host.placeAction('recall-scene-by-name', { sceneName: 'Verse' }).press()
@@ -48,6 +48,7 @@ it('a toggle Set Mute flips the channel mute on the console each press', async (
 
 	await toggle.press()
 	await host.until(() => emulator.get('/ch/1/mute').value === 0)
+	if (suiteProtocol === 'native') return
 	const sets = emulator.log.filter((entry) => entry.address === '/ch/1/mute' && entry.args.length === 1)
 	expect(sets.map((entry) => entry.args[0])).toEqual([
 		{ type: 'i', value: -1 },

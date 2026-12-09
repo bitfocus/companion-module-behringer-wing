@@ -76,6 +76,34 @@ describe('config fields', () => {
 		})
 	})
 
+	describe('protocol', () => {
+		it('is a choice of OSC or Native, defaulting to OSC', () => {
+			const field = all.find((f) => f.id === 'protocol')
+			expect(field).toMatchObject({
+				type: 'dropdown',
+				label: 'Protocol',
+				choices: [
+					{ id: 'osc', label: 'OSC' },
+					{ id: 'native', label: 'Native' },
+				],
+				default: 'osc',
+			})
+		})
+
+		it.each([
+			'subscriptionInterval',
+			'prefetchVariablesOnStartup',
+			'startupVariableRequestChunkSize',
+			'startupVariableRequestChunkWait',
+			'osc-forwarding-info',
+			'enableOscForwarding',
+			'oscForwardingHost',
+			'oscForwardingPort',
+		])('hides %s while the protocol is native', (id) => {
+			expect(all.find((f) => f.id === id)?.isVisibleExpression).toContain(`$(options:protocol) != 'native'`)
+		})
+	})
+
 	describe('variable groups to skip', () => {
 		const field = all.find((f) => f.id === 'skippedVariableGroups')
 		const allGroups = [

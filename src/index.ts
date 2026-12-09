@@ -27,6 +27,7 @@ import { StateHandler } from './handlers/state-handler.js'
 import { VariableHandler } from './handlers/variable-handler.js'
 import { OscForwarder } from './handlers/osc-forwarder.js'
 import { MeterHandler } from './handlers/meter-handler.js'
+import { NativePort } from './native/native-port.js'
 import { buildMeterPlan } from './meters/plan.js'
 import { meterFloorValues } from './meters/protocol.js'
 import { MeterWatchers } from './meters/watchers.js'
@@ -165,11 +166,20 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 					this.stateHandler?.processMessage(batch)
 					this.variableHandler?.processMessage(batch)
 				},
+				removed: (paths) => {
+					this.stateHandler?.forget(paths)
+					this.variableHandler?.clear(paths)
+				},
 				refetch: () => {
 					// An answering console is the earliest sign that a lost Meter Stream can connect again
 					this.meterHandler?.retryNow()
 					this.subscribeActions()
 					this.stateHandler?.requestUpdate()
+					const state = this.stateHandler?.state
+					const port = this.session?.port
+					if (state?.mirrored && port instanceof NativePort) {
+						this.variableHandler?.loadAll((path) => state.get(path)?.[0], port.remoteAddress ?? this.config.host ?? '')
+					}
 				},
 			},
 			osc: this.desk.osc,
@@ -183,7 +193,7 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 			return
 		}
 
-		session.open(this.config.host, consolePort(this.config))
+		session.open(this.config.host, session.native ? meterPort(this.config) : consolePort(this.config))
 	}
 
 	private showStatus(status: SessionStatus): void {
@@ -212,7 +222,12 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 	}
 
 	private setupStateHandler(): void {
-		this.stateHandler = new StateHandler(this.model, this.wire)
+		const port = this.session?.port
+		this.stateHandler = new StateHandler(
+			this.model,
+			this.wire,
+			port instanceof NativePort ? (path) => port.oscValue(path) : undefined,
+		)
 		this.stateHandler.setTimeout(this.config.requestTimeout ?? 200)
 
 		this.stateHandler.on('request-failed', (path: string) => {
@@ -252,10 +267,11 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 			this.setVariableValues(meterFloorValues(plan))
 			return
 		}
+		const port = this.session?.port
 		this.meterHandler = new MeterHandler({
 			host: this.config.host,
-			port: meterPort(this.config),
 			updateRate: this.config.meterUpdateRate ?? meterUpdateRateDefault,
+			...(port instanceof NativePort ? { link: port } : { port: meterPort(this.config) }),
 		})
 		const variableIds = new Set(plan.variableIds)
 		this.meterHandler.on('levels', (levels: CompanionVariableValues) => {
@@ -272,7 +288,7 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 			this.oscForwarder = new OscForwarder()
 		}
 		this.oscForwarder?.setup(
-			this.config.enableOscForwarding,
+			this.config.enableOscForwarding && this.config.protocol !== 'native',
 			this.config.oscForwardingHost,
 			this.config.oscForwardingPort,
 		)
