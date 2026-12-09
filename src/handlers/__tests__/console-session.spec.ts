@@ -330,6 +330,15 @@ describe('ConsoleSession', () => {
 			expect(sentPaths()).toEqual(['/ch/2/pan', '/ch/2/$mute', '/ch/2/$solo'])
 		})
 
+		it('counts any traffic from the console as an answer, so a probe queued behind a walk cannot time out', async () => {
+			port.emit('heard')
+			for (let second = 0; second < 20; second++) {
+				await vi.advanceTimersByTimeAsync(1000)
+				port.emit('heard')
+			}
+			expect(statuses).toEqual([{ state: 'connecting' }, { state: 'ok' }])
+		})
+
 		it('sends a set without reading it back', () => {
 			port.sent.length = 0
 			session.set('/ch/2/mute', 1)
