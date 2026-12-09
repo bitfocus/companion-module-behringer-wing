@@ -98,6 +98,10 @@ export class WingState {
 		this.data.set(key, withShownText(this.data.get(key), data))
 	}
 
+	public forget(path: string): void {
+		this.data.delete(path)
+	}
+
 	public setPressValue(path: string, value: number): void {
 		this.pressStorage.set(path, value)
 	}

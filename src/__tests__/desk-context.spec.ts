@@ -15,7 +15,7 @@ const createSession = () =>
 	new ConsoleSession({
 		model: getDeskModel(),
 		config: {},
-		hooks: { status: () => {}, messages: () => {}, refetch: () => {} },
+		hooks: { status: () => {}, messages: () => {}, refetch: () => {}, removed: () => {} },
 		osc: { read: async () => true },
 		recheck: () => {},
 	})
