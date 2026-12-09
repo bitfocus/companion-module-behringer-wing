@@ -251,6 +251,8 @@ export class ConsoleSession {
 		this.hooks.status({ state: 'ok' })
 		if (recovered) {
 			this.renew()
+			const port = this.openedPort
+			if (port instanceof NativePort) port.reread()
 			this.refetch()
 		}
 	}
