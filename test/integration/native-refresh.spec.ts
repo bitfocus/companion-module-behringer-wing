@@ -73,6 +73,21 @@ it('an input group of OFF removes the headamp gain, and a group back restores it
 	expect(refreshLogs()).toHaveLength(2)
 })
 
+it('a path that leaves the Node Map clears its variables and feedbacks, as at a connect without it', async () => {
+	const threshold = host.placeFeedback('osc-value', { path: '/ch/1/dyn/thr' })
+	await host.until(() => host.variables.ch1_gain === 0 && typeof threshold.value === 'number')
+
+	emulator.edit('/ch/1/in/conn/grp', 'OFF')
+	emulator.edit('/ch/1/dyn/mdl', 'LA')
+
+	await host.until(() => host.variables.ch1_gain === undefined)
+	await host.until(() => threshold.value === null)
+
+	emulator.edit('/ch/1/in/conn/grp', 'B')
+
+	await host.until(() => host.variables.ch1_gain === 0)
+})
+
 it('an event for an id the Node Map lacks walks the whole tree again', async () => {
 	const map = port().map!
 	map.replaceChildren(map.idOf('/ch/7/eq')!, [])

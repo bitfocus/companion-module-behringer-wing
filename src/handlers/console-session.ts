@@ -31,6 +31,7 @@ export interface SessionPort {
 	on(event: 'ready' | 'close' | 'heard', listener: () => void): unknown
 	on(event: 'error', listener: (err: Error) => void): unknown
 	on(event: 'message', listener: (msg: OscMessage) => void): unknown
+	on(event: 'removed', listener: (paths: readonly string[]) => void): unknown
 	send(msg: OscMessage): void
 	close(): void
 }
@@ -41,6 +42,8 @@ export interface SessionHooks {
 	messages(batch: ReadonlySet<OscMessage>): void
 	/** Runs after the session requested its paths on every ready and recovery. */
 	refetch(): void
+	/** Paths that left the native Node Map, such as the slots of a model swapped out; feedbacks are checked after this returns. */
+	removed(paths: readonly string[]): void
 }
 
 export type SessionConfig = Pick<WingConfig, 'subscriptionInterval' | 'prefetchVariablesOnStartup' | 'protocol'> &
@@ -162,6 +165,14 @@ export class ConsoleSession {
 		port.on('heard', () => {
 			if (!this.closed) this.liveness.heard()
 		})
+		port.on('removed', (paths: readonly string[]) => {
+			if (this.closed) return
+			// Values that came before the new definitions were filed under the old paths.
+			const gone = new Set(paths)
+			for (const msg of this.batch) if (gone.has(msg.address)) this.batch.delete(msg)
+			this.hooks.removed(paths)
+			this.checkFeedbacksOf(paths)
+		})
 		port.on('message', (msg: OscMessage) => {
 			if (this.closed) return
 			this.liveness.heard()
@@ -277,8 +288,12 @@ export class ConsoleSession {
 		const batch = this.batch
 		this.batch = new Set()
 		this.hooks.messages(batch)
-		for (const msg of batch) {
-			const ids = this.feedbackPaths.getFeedbacks(msg.address)
+		this.checkFeedbacksOf([...batch].map((msg) => msg.address))
+	}
+
+	private checkFeedbacksOf(paths: readonly string[]): void {
+		for (const path of paths) {
+			const ids = this.feedbackPaths.getFeedbacks(path)
 			if (ids.length === 0) continue
 			ids.forEach((id) => this.changedFeedbacks.add(id))
 			this.debounceFeedbackCheck()

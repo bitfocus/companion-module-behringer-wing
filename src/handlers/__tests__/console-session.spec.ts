@@ -17,6 +17,7 @@ describe('ConsoleSession', () => {
 	let batches: string[][]
 	let checks: FeedbackId[][]
 	let refetches: number
+	let removals: string[][]
 
 	const sentPaths = () => port.sent.map((m) => m.address)
 	const answer = () => port.emit('message', oscMsg('/?', 'WING,192.168.1.20,Wing,wing-compact,S1,3.1'))
@@ -30,6 +31,7 @@ describe('ConsoleSession', () => {
 				status: (status) => statuses.push(status),
 				messages: (batch) => batches.push([...batch].map((m) => m.address)),
 				refetch: () => refetches++,
+				removed: (paths) => removals.push([...paths]),
 			},
 			osc: {
 				read: async (path) => {
@@ -53,6 +55,7 @@ describe('ConsoleSession', () => {
 		batches = []
 		checks = []
 		refetches = 0
+		removals = []
 	})
 
 	afterEach(() => {
@@ -192,6 +195,7 @@ describe('ConsoleSession', () => {
 				status: () => {},
 				messages: () => {},
 				refetch: () => {},
+				removed: () => {},
 			},
 			osc: { read: async () => true },
 			recheck: () => {},
@@ -337,6 +341,13 @@ describe('ConsoleSession', () => {
 				port.emit('heard')
 			}
 			expect(statuses).toEqual([{ state: 'connecting' }, { state: 'ok' }])
+		})
+
+		it('hands on the paths that left the Node Map and checks their feedbacks', async () => {
+			port.emit('removed', ['/ch/1/mute', '/ch/1/dyn/thr'])
+			await vi.advanceTimersByTimeAsync(600)
+			expect(removals).toEqual([['/ch/1/mute', '/ch/1/dyn/thr']])
+			expect(checks.flat()).toEqual([FeedbackId.Mute])
 		})
 
 		it('sends a set without reading it back', () => {

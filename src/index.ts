@@ -166,6 +166,10 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 					this.stateHandler?.processMessage(batch)
 					this.variableHandler?.processMessage(batch)
 				},
+				removed: (paths) => {
+					this.stateHandler?.forget(paths)
+					this.variableHandler?.clear(paths)
+				},
 				refetch: () => {
 					// An answering console is the earliest sign that a lost Meter Stream can connect again
 					this.meterHandler?.retryNow()

@@ -281,6 +281,10 @@ export class StateHandler extends EventEmitter {
 		logger.debug('State cleared')
 	}
 
+	forget(paths: readonly string[]): void {
+		for (const path of paths) this.state?.forget(path)
+	}
+
 	/**
 	 * Request a debounced update to Companion with the current state.
 	 */

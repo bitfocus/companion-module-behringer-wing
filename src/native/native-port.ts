@@ -92,6 +92,14 @@ const leavesOfText = (text: string): LeafSet[] =>
 			text: entry.slice(entry.indexOf('=') + 1),
 		}))
 
+function leafPaths(map: NodeMap, node: number): string[] {
+	return map.childrenOf(node).flatMap((id) => {
+		if (map.definitionOf(id)?.type === 'node') return leafPaths(map, id)
+		const path = map.pathOf(id)
+		return path === undefined ? [] : [path]
+	})
+}
+
 const isSetValue = (value: MetaArgument): value is MetaArgument & NativeValue =>
 	value.type === 'i' || value.type === 'f' || value.type === 's'
 
@@ -235,7 +243,7 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 		this.request(encodeDefinitionRequest(node), {
 			definitions: [],
 			done: (definitions) => {
-				this.consoleMirror?.forget(this.nodeMap?.replaceChildren(node, definitions) ?? [])
+				this.replaceChildren(node, definitions)
 				const left = this.setLeaves(node, missing)
 				if (left.length > 0) logger.warn(`Pasting to ${path}: the console has no ${left.map((l) => l.name).join(', ')}`)
 			},
@@ -526,7 +534,7 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 		this.refreshing.set(node, (this.refreshing.get(node) ?? 0) + 1)
 		this.request(encodeDefinitionRequest(node), {
 			definitions: [],
-			done: (definitions) => this.consoleMirror?.forget(this.nodeMap?.replaceChildren(node, definitions) ?? []),
+			done: (definitions) => this.replaceChildren(node, definitions),
 		})
 		this.request(node === ROOT_ID ? encodeRootRead() : encodeNodeRead(node), {
 			done: () => {
@@ -537,6 +545,19 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 		})
 	}
 
+	private replaceChildren(node: number, definitions: readonly NodeDefinition[]): void {
+		const map = this.nodeMap
+		if (!map) return
+		const before = leafPaths(map, node)
+		this.consoleMirror?.forget(map.replaceChildren(node, definitions))
+		this.reportRemoved(before)
+	}
+
+	private reportRemoved(paths: readonly string[]): void {
+		const removed = paths.filter((path) => this.nodeMap?.definition(path) === undefined)
+		if (this.filled && removed.length > 0) this.emit('removed', removed)
+	}
+
 	private async walk(reason: string): Promise<void> {
 		const socket = this.socket
 		logger.info(`Re-reading the whole tree: ${reason}`)
@@ -544,8 +565,10 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 		const map = await walkNodeMap(async (id) => this.define(id))
 		if (this.socket !== socket) return
 		for (const [key, cached] of cachedMaps) if (cached === this.nodeMap) cachedMaps.set(key, map)
+		const before = this.nodeMap ? leafPaths(this.nodeMap, ROOT_ID) : []
 		this.nodeMap = map
 		this.consoleMirror?.remap(map)
+		this.reportRemoved(before)
 		this.request(encodeRootRead(), { done: () => (this.walking = false) })
 	}
 
