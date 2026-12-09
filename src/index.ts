@@ -193,10 +193,7 @@ export default class WingInstance extends InstanceBase<WingTypes> {
 			return
 		}
 
-		session.open(
-			this.config.host,
-			this.config.protocol === 'native' ? meterPort(this.config) : consolePort(this.config),
-		)
+		session.open(this.config.host, session.native ? meterPort(this.config) : consolePort(this.config))
 	}
 
 	private showStatus(status: SessionStatus): void {

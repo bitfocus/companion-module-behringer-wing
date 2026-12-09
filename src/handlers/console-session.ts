@@ -203,27 +203,29 @@ export class ConsoleSession {
 		return this.config.protocol === 'native'
 	}
 
+	private get nativePort(): NativePort | undefined {
+		const port = this.openedPort
+		return port instanceof NativePort && !this.closed ? port : undefined
+	}
+
 	/** In native mode the Console Mirror's value in OSC shape, without a request; undefined in OSC mode. */
 	mirrored(path: string): MetaArgument | undefined {
-		const port = this.openedPort
-		return port instanceof NativePort && !this.closed ? port.read(path) : undefined
+		return this.nativePort?.read(path)
 	}
 
 	/** Undefined in OSC mode. */
 	async copyNode(path: string): Promise<CopiedLeaf[] | undefined> {
-		const port = this.openedPort
-		return port instanceof NativePort && !this.closed ? port.copy(path) : undefined
+		return this.nativePort?.copy(path)
 	}
 
 	pasteNode(path: string, leaves: readonly CopiedLeaf[]): void {
-		const port = this.openedPort
-		if (port instanceof NativePort && !this.closed) port.paste(path, leaves)
+		this.nativePort?.paste(path, leaves)
 	}
 
 	/** Resolves at once in OSC mode, and after `timeoutMs` at the latest. */
 	async whenAnswered(timeoutMs = SETTLE_TIMEOUT_MS): Promise<void> {
-		const port = this.openedPort
-		if (!(port instanceof NativePort) || this.closed) return
+		const port = this.nativePort
+		if (!port) return
 		let timer: NodeJS.Timeout | undefined
 		await Promise.race([port.whenAnswered(), new Promise<void>((resolve) => (timer = setTimeout(resolve, timeoutMs)))])
 		clearTimeout(timer)
@@ -266,8 +268,7 @@ export class ConsoleSession {
 		this.hooks.status({ state: 'ok' })
 		if (recovered) {
 			this.renew()
-			const port = this.openedPort
-			if (port instanceof NativePort) port.reread()
+			this.nativePort?.reread()
 			this.refetch()
 		}
 	}
