@@ -39,14 +39,27 @@ const SERIAL_PATH = '/$syscfg/$serial'
 
 const cachedMaps = new Map<string, NodeMap>()
 
+interface NamedText {
+	id: number
+	text: string
+}
+
+interface CacheKey {
+	text: string
+	firmware: NamedText
+	serial: NamedText
+}
+
+const identifies = (map: NodeMap, key: CacheKey): boolean =>
+	map.idOf(FIRMWARE_PATH) === key.firmware.id && map.idOf(SERIAL_PATH) === key.serial.id
+
 // The console snaps a float to its steps and tells the setter nothing, so these are read back after a plain set.
 const SNAPPED_TYPES: ReadonlySet<NodeType> = new Set(['linf', 'logf', 'fdr', 'fenum'])
 
 /** Replies come in request order, so the oldest pending request owns the next end token. */
 interface Pending {
 	definitions?: NodeDefinition[]
-	done?: (definitions: NodeDefinition[], value?: MetaArgument) => void
-	value?: MetaArgument
+	done?: (definitions: NodeDefinition[]) => void
 	values?: [number, MetaArgument][]
 	/** Own sets sent while this request was pending: its reply holds the values from before them. */
 	sets?: (() => void)[]
@@ -385,38 +398,45 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 		})
 	}
 
-	private async readText(path: string): Promise<string | undefined> {
-		return new Promise((resolve) =>
-			this.request(encodeNameRead(path), {
-				done: (_, value) => resolve(value?.type === 's' && value.value !== '' ? value.value : undefined),
-			}),
-		)
+	/**
+	 * A change event can arrive while the read is pending, and with a bare end token for an answer its value would be
+	 * the only one, so the caller checks the id against the Node Map.
+	 */
+	private async readText(path: string): Promise<NamedText | undefined> {
+		return new Promise((resolve) => {
+			const pending: Pending = { values: [] }
+			pending.done = () => {
+				const [id, value] = pending.values?.at(-1) ?? []
+				resolve(id !== undefined && value?.type === 's' && value.value !== '' ? { id, text: value.value } : undefined)
+			}
+			this.request(encodeNameRead(path), pending)
+		})
 	}
 
 	private async start(socket: net.Socket): Promise<void> {
 		const [firmware, serial] = await Promise.all([this.readText(FIRMWARE_PATH), this.readText(SERIAL_PATH)])
 		if (this.socket !== socket) return
-		const key = firmware && serial ? `${firmware} ${serial}` : undefined
-		const cached = key === undefined ? undefined : cachedMaps.get(key)
-		if (!cached) return this.buildMap(socket, key)
+		const key = firmware && serial ? { text: `${firmware.text} ${serial.text}`, firmware, serial } : undefined
+		const cached = key === undefined ? undefined : cachedMaps.get(key.text)
+		if (!cached || !key || !identifies(cached, key)) return this.buildMap(socket, key)
 		this.nodeMap = cached
-		logger.info(`Node Map: ${cached.size} definitions from the cache for firmware ${firmware}`)
+		logger.info(`Node Map: ${cached.size} definitions from the cache for firmware ${key.firmware.text}`)
 		this.fillMirror(socket, cached, key)
 	}
 
-	private async buildMap(socket: net.Socket, key: string | undefined): Promise<void> {
+	private async buildMap(socket: net.Socket, key: CacheKey | undefined): Promise<void> {
 		const started = Date.now()
 		const map = await walkNodeMap(async (id) => this.define(id))
 		if (this.socket !== socket) return
 		this.nodeMap = map
-		if (key) cachedMaps.set(key, map)
+		if (key && identifies(map, key)) cachedMaps.set(key.text, map)
 		logger.info(`Node Map: ${map.size} definitions, ${map.leaves} leaves, built in ${Date.now() - started} ms`)
 		if (map.idOf(PROBE_PATH) === undefined) logger.warn(`The console has no ${PROBE_PATH}; Liveness cannot probe`)
 		this.fillMirror(socket, map)
 	}
 
 	/** With `cacheKey`, a root read that does not match the map drops it from the cache and walks again. */
-	private fillMirror(socket: net.Socket, map: NodeMap, cacheKey?: string): void {
+	private fillMirror(socket: net.Socket, map: NodeMap, cacheKey?: CacheKey): void {
 		const started = Date.now()
 		const mirror = new ConsoleMirror(map)
 		this.consoleMirror = mirror
@@ -428,7 +448,7 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 				clearTimeout(this.connectTimer)
 				if (cacheKey && (this.strays > 0 || mirror.size !== map.leaves)) {
 					logger.info(`The cached Node Map does not match the console's values; walking the tree again`)
-					cachedMaps.delete(cacheKey)
+					cachedMaps.delete(cacheKey.text)
 					this.consoleMirror = undefined
 					this.nodeMap = undefined
 					this.deadline(socket, WALK_TIMEOUT_MS, 'the console did not describe its nodes')
@@ -464,13 +484,12 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 				return
 			case 'end': {
 				const pending = this.pending.shift()
-				pending?.done?.(pending.definitions ?? [], pending.value)
+				pending?.done?.(pending.definitions ?? [])
 				pending?.sets?.forEach((set) => set())
 				pending?.waiters?.forEach((waiter) => waiter())
 				return
 			}
 			case 'value':
-				if (this.pending[0]) this.pending[0].value = message.value
 				this.pending[0]?.values?.push([message.id, message.value])
 				this.update(message.id, message.value)
 		}
