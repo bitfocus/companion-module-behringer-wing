@@ -445,6 +445,7 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 	}
 
 	private receive(chunk: Buffer): void {
+		if (this.filled) this.emit('heard')
 		for (const message of this.reader.push(chunk)) this.handle(message)
 	}
 

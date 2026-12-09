@@ -77,10 +77,13 @@ it('an event for an id the Node Map lacks walks the whole tree again', async () 
 	const map = port().map!
 	map.replaceChildren(map.idOf('/ch/7/eq')!, [])
 	expect(map.idOf('/ch/7/eq/on')).toBeUndefined()
+	let heard = 0
+	port().on('heard', () => heard++)
 
 	emulator.edit('/ch/7/eq/on', '1')
 
 	await host.until(() => port().mirror?.get('/ch/7/eq/on')?.value === 1)
+	expect(heard).toBeGreaterThan(1)
 	expect(port().map).not.toBe(map)
 	expect(port().mirror!.size).toBe(port().map!.leaves)
 	expect(refreshLogs()).toEqual([expect.stringMatching(/^Re-reading the whole tree: unknown id/)])
