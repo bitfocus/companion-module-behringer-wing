@@ -32,6 +32,10 @@ const refreshLogs = (): string[] =>
 	host.logs.filter((line) => line.level === 'info' && line.message.startsWith('Re-reading')).map((l) => l.message)
 
 it('a dyn model swap moves the slot paths to the new model and drops the slots it no longer has', async () => {
+	const inputGain = host.placeFeedback('osc-value', { path: '/ch/1/dyn/ingain' })
+	const knee = host.placeFeedback('osc-value', { path: '/ch/1/dyn/knee' })
+	await host.until(() => typeof knee.value === 'number')
+	expect(inputGain.value).toBeNull()
 	const map = port().map!
 	const thr = map.idOf('/ch/1/dyn/thr')
 	const det = map.idOf('/ch/1/dyn/det')
@@ -46,11 +50,13 @@ it('a dyn model swap moves the slot paths to the new model and drops the slots i
 	expect(port().map!.idOf('/ch/1/dyn/thr')).toBeUndefined()
 	expect(port().map!.idOf('/ch/1/dyn/det')).toBeUndefined()
 	expect(port().mirror!.get('/ch/1/dyn/mode')?.type).toBe('s')
+	await host.until(() => typeof inputGain.value === 'number' && knee.value === null)
 
 	emulator.edit('/ch/1/dyn/mdl', 'COMP')
 
 	await host.until(() => port().map!.idOf('/ch/1/dyn/det') === det)
 	await host.until(() => port().mirror!.get('/ch/1/dyn/knee')?.type === 'i')
+	await host.until(() => typeof knee.value === 'number' && inputGain.value === null)
 	expect(port().mirror!.size).toBe(port().map!.leaves)
 	expect(refreshLogs()).toHaveLength(2)
 })
