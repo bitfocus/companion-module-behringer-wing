@@ -27,7 +27,8 @@ export type SessionStatus =
 	| { state: 'closed' }
 
 export interface SessionPort {
-	on(event: 'ready' | 'close', listener: () => void): unknown
+	/** `heard`: any bytes from the console; the native probe's reply queues behind every request sent before it, so a walk can hold it for seconds. */
+	on(event: 'ready' | 'close' | 'heard', listener: () => void): unknown
 	on(event: 'error', listener: (err: Error) => void): unknown
 	on(event: 'message', listener: (msg: OscMessage) => void): unknown
 	send(msg: OscMessage): void
@@ -157,6 +158,9 @@ export class ConsoleSession {
 			logger.info('OSC connection closed')
 			this.stopTimers()
 			this.hooks.status({ state: 'closed' })
+		})
+		port.on('heard', () => {
+			if (!this.closed) this.liveness.heard()
 		})
 		port.on('message', (msg: OscMessage) => {
 			if (this.closed) return
