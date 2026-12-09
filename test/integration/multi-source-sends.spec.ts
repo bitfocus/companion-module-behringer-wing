@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { InstanceStatus } from '@companion-module/base'
 import { startEmulator, type Emulator } from 'behringer-wing-emulator'
-import { startFakeHost, useIntegrationTimers, type FakeHost } from './fake-host.ts'
+import { startFakeHost, suiteProtocol, useIntegrationTimers, type FakeHost } from './fake-host.ts'
 
 let emulator: Emulator
 let host: FakeHost
@@ -9,7 +9,7 @@ let host: FakeHost
 beforeEach(async () => {
 	useIntegrationTimers()
 	emulator = await startEmulator()
-	host = await startFakeHost({ consolePort: emulator.port })
+	host = await startFakeHost({ consolePort: emulator.port, nativePort: emulator.nativePort })
 	await host.until(() => host.status.status === InstanceStatus.Ok)
 })
 
@@ -32,15 +32,15 @@ it('sets the send level of every picked source to the destination in one press',
 })
 
 it('sets the sends that exist when some picked sources cannot reach the destination', async () => {
-	const before = emulator.log.length
+	const since = Date.now()
 
 	await host.placeAction('set-send-mute', { src: ['/main/1', '/bus/2', '/ch/4'], dest: '/bus/1', mute: '0' }).press()
 
 	await host.until(() => emulator.get('/bus/2/send/1/on').value === 1 && emulator.get('/ch/4/send/1/on').value === 1)
-	const sets = emulator.log
-		.slice(before)
-		.filter((e) => e.direction === 'in' && e.args.length > 0 && /\/(send|main)\//.test(e.address))
-	expect(sets.map((e) => e.address)).toEqual(['/bus/2/send/1/on', '/ch/4/send/1/on'])
+	const setPaths = emulator.log
+		.filter((e) => e.time >= since && e.direction === 'in' && e.args.length > 0)
+		.map((e) => (suiteProtocol === 'native' && e.address === 'native:set' ? String(e.args[0].value) : e.address))
+	expect(setPaths.filter((path) => /\/(send|main)\//.test(path))).toEqual(['/bus/2/send/1/on', '/ch/4/send/1/on'])
 })
 
 it('puts every picked send on the tap each send offers', async () => {
@@ -54,7 +54,8 @@ it('puts every picked send on the tap each send offers', async () => {
 	)
 })
 
-it('centres the panorama of every picked send', async () => {
+// The Emulator serves the captured show's read-only flags, where these send pans are read-only, but default values
+it.skipIf(suiteProtocol === 'native')('centres the panorama of every picked send', async () => {
 	emulator.edit('/ch/5/send/MX1/pan', '40')
 	emulator.edit('/ch/6/send/MX1/pan', '-40')
 

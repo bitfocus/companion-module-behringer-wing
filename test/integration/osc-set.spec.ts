@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { InstanceStatus } from '@companion-module/base'
 import { startEmulator, type Emulator } from 'behringer-wing-emulator'
-import { startFakeHost, useIntegrationTimers, type FakeHost, type PlacedAction } from './fake-host.ts'
+import { startFakeHost, suiteProtocol, useIntegrationTimers, type FakeHost, type PlacedAction } from './fake-host.ts'
 
 let emulator: Emulator
 let host: FakeHost
@@ -10,7 +10,11 @@ beforeEach(async () => {
 	useIntegrationTimers()
 	emulator = await startEmulator()
 	// Without the prefetch, the module knows only the paths the actions load themselves
-	host = await startFakeHost({ consolePort: emulator.port, config: { prefetchVariablesOnStartup: false } })
+	host = await startFakeHost({
+		consolePort: emulator.port,
+		nativePort: emulator.nativePort,
+		config: { prefetchVariablesOnStartup: false },
+	})
 	await host.until(() => host.status.status === InstanceStatus.Ok)
 })
 
@@ -44,7 +48,8 @@ it('Set OSC Value with a fade passes through the middle and ends at the target',
 
 it('Adjust and Undo OSC Value work on a path nothing loaded before', async () => {
 	emulator.edit('/ch/3/in/set/trim', '4')
-	expect(host.instance.stateHandler?.state?.get('/ch/3/in/set/trim')).toBeUndefined()
+	if (suiteProtocol === 'osc') expect(host.instance.stateHandler?.state?.get('/ch/3/in/set/trim')).toBeUndefined()
+	await host.catchUp()
 
 	// Pressed before the subscribe hook's Get is answered, so Adjust has to get and wait itself
 	const adjust = host.placeAction('adjust-osc-value', { path: '/ch/3/in/set/trim', delta: 2.5 })
@@ -61,7 +66,7 @@ it('Store OSC Value on /ch/1/fdr is restored by Restore Level on Ch 1', async ()
 	await host.until(() => host.instance.stateHandler?.state?.get('/ch/1/fdr')?.at(-1)?.value === -7)
 	await pressAndWait(store)
 
-	await host.until(() => emulator.status().holder !== undefined)
+	if (suiteProtocol === 'osc') await host.until(() => emulator.status().holder !== undefined)
 	emulator.edit('/ch/1/fdr', '0')
 	await host.until(() => host.instance.stateHandler?.state?.get('/ch/1/fdr')?.at(-1)?.value === 0)
 

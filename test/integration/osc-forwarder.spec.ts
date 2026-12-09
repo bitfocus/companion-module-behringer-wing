@@ -30,6 +30,7 @@ afterEach(async () => {
 async function connect(protocol: Protocol): Promise<FakeHost> {
 	host = await startFakeHost({
 		consolePort: emulator.port,
+		nativePort: emulator.nativePort,
 		config: {
 			protocol,
 			meterPort: emulator.nativePort,

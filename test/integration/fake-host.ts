@@ -15,6 +15,7 @@ import type { InstanceContext } from '@companion-module/base/host-api'
 import WingInstance from '../../src/index.ts'
 import type { WingConfig } from '../../src/config.ts'
 import type { WingTypes } from '../../src/types.ts'
+import { NativePort } from '../../src/native/native-port.ts'
 
 export interface HostStatus {
 	status: InstanceStatus | undefined
@@ -69,15 +70,24 @@ export interface FakeHost {
 	until(predicate: () => boolean, options?: UntilOptions): Promise<void>
 	/** Advances fake time by `ms`, letting socket traffic through between steps. */
 	advance(ms: number): Promise<void>
+	/**
+	 * In native mode, waits until the module has every change event the console sent so far: actions read the Console
+	 * Mirror at once, where an OSC Get would queue behind the events. Does nothing in OSC mode.
+	 */
+	catchUp(): Promise<void>
 	/** Destroys the module instance. The Emulator is the test's to stop. */
 	stop(): Promise<void>
 }
 
 export interface FakeHostOptions {
 	consolePort: number
+	/** Used only when the suite runs in native mode. */
+	nativePort?: number
 	/** Laid over the defaults of the module's config fields. */
 	config?: Partial<WingConfig>
 }
+
+export const suiteProtocol = process.env.WING_SUITE_PROTOCOL === 'native' ? 'native' : 'osc'
 
 const STEP_MS = 10
 const DEFAULT_UNTIL_TIMEOUT = 5000
@@ -255,6 +265,10 @@ export async function startFakeHost(options: FakeHostOptions): Promise<FakeHost>
 		consolePort: options.consolePort,
 		// The Emulator serves meters on its own port, which only the meter tests pass in
 		disableMeterVariables: true,
+		...(suiteProtocol === 'native' && {
+			protocol: 'native',
+			meterPort: options.nativePort,
+		}),
 		...options.config,
 	} as WingConfig
 	await instance.init(config)
@@ -324,6 +338,15 @@ export async function startFakeHost(options: FakeHostOptions): Promise<FakeHost>
 		}
 	}
 
+	const catchUp = async (): Promise<void> => {
+		const port = instance.session?.port
+		if (!(port instanceof NativePort)) return
+		let answered = false
+		port.send({ address: '/?', args: [] })
+		void port.whenAnswered().then(() => (answered = true))
+		await until(() => answered)
+	}
+
 	return {
 		instance,
 		get socket() {
@@ -344,6 +367,7 @@ export async function startFakeHost(options: FakeHostOptions): Promise<FakeHost>
 		placeFeedback,
 		until,
 		advance,
+		catchUp,
 		stop: async () => {
 			await instance.destroy()
 			globalThis.COMPANION_LOGGER = previousLogger

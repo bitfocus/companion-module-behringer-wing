@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { InstanceStatus } from '@companion-module/base'
 import { startEmulator, type Emulator } from 'behringer-wing-emulator'
-import { startFakeHost, useIntegrationTimers, type FakeHost, type PlacedAction } from './fake-host.ts'
+import { startFakeHost, suiteProtocol, useIntegrationTimers, type FakeHost, type PlacedAction } from './fake-host.ts'
 
 let emulator: Emulator
 let host: FakeHost
@@ -10,7 +10,11 @@ beforeEach(async () => {
 	useIntegrationTimers()
 	emulator = await startEmulator()
 	// Without the prefetch, every value here comes from the OSC items' own Gets
-	host = await startFakeHost({ consolePort: emulator.port, config: { prefetchVariablesOnStartup: false } })
+	host = await startFakeHost({
+		consolePort: emulator.port,
+		nativePort: emulator.nativePort,
+		config: { prefetchVariablesOnStartup: false },
+	})
 	await host.until(() => host.status.status === InstanceStatus.Ok)
 })
 
@@ -38,11 +42,11 @@ it('the OSC feedbacks follow a fader moved on the console', async () => {
 	await host.until(() => above.value === true && value.value === 0)
 	const replies = emulator.log.filter(isGetReply('/ch/1/fdr')).length
 
-	await host.until(() => emulator.status().holder !== undefined)
+	if (suiteProtocol === 'osc') await host.until(() => emulator.status().holder !== undefined)
 	emulator.edit('/ch/1/fdr', '-10')
 
 	await host.until(() => above.value === false && value.value === -10)
-	expect(emulator.log.filter(isGetReply('/ch/1/fdr'))).toHaveLength(replies)
+	if (suiteProtocol === 'osc') expect(emulator.log.filter(isGetReply('/ch/1/fdr'))).toHaveLength(replies)
 })
 
 it('Read OSC Value returns the value from the console reply', async () => {
@@ -52,17 +56,21 @@ it('Read OSC Value returns the value from the console reply', async () => {
 	const replies = emulator.log.filter(isGetReply('/ch/1/fdr')).length
 
 	await expect(pressAndWait(read)).resolves.toBe(-12)
-	expect(emulator.log.filter(isGetReply('/ch/1/fdr')).length).toBeGreaterThan(replies)
+	if (suiteProtocol === 'osc') expect(emulator.log.filter(isGetReply('/ch/1/fdr')).length).toBeGreaterThan(replies)
 })
 
 it('Read OSC Value returns the stored value when the console does not answer', async () => {
 	const read = host.placeAction('read-osc-value', { path: '/ch/1/fdr' })
 	emulator.edit('/ch/1/fdr', '-12')
+	await host.catchUp()
 	await expect(pressAndWait(read)).resolves.toBe(-12)
 
 	emulator.silence(true)
 	emulator.edit('/ch/1/fdr', '-20')
 
 	await expect(pressAndWait(read)).resolves.toBe(-12)
-	expect(host.logs.some((line) => line.level === 'warn' && line.message.includes('no answer for /ch/1/fdr'))).toBe(true)
+	if (suiteProtocol === 'osc')
+		expect(host.logs.some((line) => line.level === 'warn' && line.message.includes('no answer for /ch/1/fdr'))).toBe(
+			true,
+		)
 })
