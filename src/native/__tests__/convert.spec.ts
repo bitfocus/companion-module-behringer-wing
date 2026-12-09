@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { toNativeValue, toOscArg } from '../convert.js'
 import type { NodeDefinition } from '../protocol.js'
+import { getStripIndexFromSelidx } from '../../actions/utils.js'
 
 const node = (definition: Partial<NodeDefinition> & Pick<NodeDefinition, 'type'>): NodeDefinition => ({
 	parent: 1,
@@ -34,6 +35,7 @@ const RATIO = node({
 	],
 })
 const NAME = node({ type: 'string', maxLength: 16 })
+const SELIDX = node({ type: 'int', min: 1, max: 76 })
 
 describe('toOscArg', () => {
 	it('offsets an int with a non-zero minimum by its minimum, as the OSC int argument is', () => {
@@ -61,6 +63,12 @@ describe('toOscArg', () => {
 
 	it('gives a string as a string', () => {
 		expect(toOscArg(NAME, { type: 's', value: 'Kick' })).toEqual({ type: 's', value: 'Kick' })
+	})
+
+	it('gives selidx as the 0-based int of an OSC event, so channel 40 stays strip 40', () => {
+		const channel40 = toOscArg(SELIDX, { type: 'i', value: 40 })
+		expect(channel40).toEqual({ type: 'i', value: 39 })
+		expect(getStripIndexFromSelidx(channel40)).toBe(40)
 	})
 })
 
