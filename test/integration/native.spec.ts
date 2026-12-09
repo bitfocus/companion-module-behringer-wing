@@ -279,6 +279,18 @@ it('reconnects after the console drops the connection and rebuilds the Console M
 	expect(nativeReads().filter((path) => path === '/')).toHaveLength(2)
 })
 
+it('reads every value again when Liveness recovers, so a change the console did not send reaches the mirror', async () => {
+	await host.until(() => host.variables.ch40_mute === 1)
+	emulator.silence(true)
+	await host.until(() => host.status.status === InstanceStatus.Disconnected, { timeout: 10_000 })
+	emulator.edit('/ch/40/mute', '0')
+	emulator.silence(false)
+
+	await host.until(() => host.status.status === InstanceStatus.Ok, { timeout: 10_000 })
+	await host.until(() => host.variables.ch40_mute === 0)
+	expect(port().mirror?.get('/ch/40/mute')).toEqual({ type: 'i', value: 0 })
+})
+
 describe('sets through the Native Port', () => {
 	const send = (address: string, arg: { type: 'i'; value: number } | { type: 's'; value: string }): void =>
 		port().send({ address, args: [arg] })
