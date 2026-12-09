@@ -88,6 +88,7 @@ describe('config fields', () => {
 			'wlive',
 			'show-control',
 			'gpio',
+			'fx',
 		]
 
 		it('is an advanced multi-select of every group, none selected by default', () => {
@@ -111,7 +112,7 @@ describe('loadedVariableGroups', () => {
 	it('loads every group except the skipped ones', () => {
 		expect(
 			loadedVariableGroups({ disableMeterVariables: true, skippedVariableGroups: ['channel-sends', 'usb', 'gpio'] }),
-		).toEqual(['aux-sends', 'bus-sends', 'main-sends', 'talkback', 'wlive', 'show-control'])
+		).toEqual(['aux-sends', 'bus-sends', 'main-sends', 'talkback', 'wlive', 'show-control', 'fx'])
 	})
 
 	it('loads nothing optional when every group is skipped', () => {
@@ -128,6 +129,7 @@ describe('loadedVariableGroups', () => {
 					'wlive',
 					'show-control',
 					'gpio',
+					'fx',
 				],
 			}),
 		).toEqual([])
@@ -146,15 +148,16 @@ describe('loadedVariableGroups', () => {
 			'usb',
 			'wlive',
 			'show-control',
+			'fx',
 			'meters-ch',
 		])
 	})
 
 	it('loads every group when the values are missing, so configs need no upgrade', () => {
-		expect(loadedVariableGroups({})).toHaveLength(14)
+		expect(loadedVariableGroups({})).toHaveLength(15)
 		expect(loadedVariableGroups({})).toContain('meters-mtx')
-		expect(loadedVariableGroups({ skippedVariableGroups: [] })).toHaveLength(14)
-		expect(loadedVariableGroups({ disableMeterVariables: true })).toHaveLength(9)
+		expect(loadedVariableGroups({ skippedVariableGroups: [] })).toHaveLength(15)
+		expect(loadedVariableGroups({ disableMeterVariables: true })).toHaveLength(10)
 	})
 })
 

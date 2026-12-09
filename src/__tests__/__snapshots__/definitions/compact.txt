@@ -1,6 +1,6 @@
 actions 116 b848d3b5411bd372
 feedbacks 35 2ae2119f7f5907ac
-variables 8074 4e74616ee46492c2
+variables 8122 32014e4318cf50f3
 presetSections 7 6adafc9fbece14ab
 presets 341 200e386003965a57
 actions/set-main-connection 6dd25c8be376
@@ -289,6 +289,9 @@ variables/sof_mode_string 3ca8ead282f6
 variables/sel_index 0db6ee24e745
 variables/sel_string 03a9a9d992e9
 variables/gpio# 3dfeb9bd64f9
+variables/fx#_model 03cd468acb2a
+variables/fx#_time cc8513bad8c3
+variables/fx#_bpm c7c13ef7b269
 presetSections/mute a2c2e72c0a75
 presetSections/solo 0dd3688e894e
 presetSections/sof 9b6b7adb531c

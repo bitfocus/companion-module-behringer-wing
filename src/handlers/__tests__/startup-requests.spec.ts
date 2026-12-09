@@ -76,7 +76,7 @@ describe('startup requests', () => {
 
 		it('requests every path the loaded variables are read from, once each', async () => {
 			const paths = await prefetch(['channel-sends', 'aux-sends', 'bus-sends', 'main-sends'])
-			const defined = getAllVariables(model, ['usb', 'wlive', 'show-control', 'talkback', 'gpio']).flatMap((v) =>
+			const defined = getAllVariables(model, ['usb', 'wlive', 'show-control', 'talkback', 'gpio', 'fx']).flatMap((v) =>
 				v.path === undefined ? [] : [v.path].flat(),
 			)
 
