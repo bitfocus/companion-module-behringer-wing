@@ -96,6 +96,18 @@ export class VariableHandler extends EventEmitter {
 		this.emit('update-variables', variables)
 	}
 
+	clear(paths: readonly string[]): void {
+		const gone = new Set(paths)
+		for (const message of this.messages) if (gone.has(message.address)) this.messages.delete(message)
+		const variables: CompanionVariableValues = {}
+		for (const path of paths) {
+			for (const { variableId } of this.byPath.get(path) ?? []) {
+				if (variableId in this.variables) variables[variableId] = undefined
+			}
+		}
+		if (Object.keys(variables).length > 0) this.emit('update-variables', variables)
+	}
+
 	updateVariables(): void {
 		const messages = [...this.messages]
 		if (messages.length === 0) {
