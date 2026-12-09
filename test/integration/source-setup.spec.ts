@@ -10,7 +10,11 @@ let host: FakeHost
 beforeEach(async () => {
 	useIntegrationTimers()
 	emulator = await startEmulator()
-	host = await startFakeHost({ consolePort: emulator.port, config: { prefetchVariablesOnStartup: false } })
+	host = await startFakeHost({
+		consolePort: emulator.port,
+		nativePort: emulator.nativePort,
+		config: { prefetchVariablesOnStartup: false },
+	})
 	await host.until(() => host.status.status === InstanceStatus.Ok)
 })
 

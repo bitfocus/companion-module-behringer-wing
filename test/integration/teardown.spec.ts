@@ -54,7 +54,7 @@ it('leaves no open sockets or timers once the module and the Emulator stop', asy
 	try {
 		useIntegrationTimers()
 		const emulator = await startEmulator()
-		const host = await startFakeHost({ consolePort: emulator.port })
+		const host = await startFakeHost({ consolePort: emulator.port, nativePort: emulator.nativePort })
 		await host.until(() => host.status.status === InstanceStatus.Ok)
 
 		await host.stop()
@@ -73,7 +73,7 @@ it('leaves no open sockets or timers once the module and the Emulator stop', asy
 it('stops the FX Tempo blink timer once the module stops (#244)', async () => {
 	useIntegrationTimers()
 	const emulator = await startEmulator()
-	const host = await startFakeHost({ consolePort: emulator.port })
+	const host = await startFakeHost({ consolePort: emulator.port, nativePort: emulator.nativePort })
 	await host.until(() => host.status.status === InstanceStatus.Ok)
 	emulator.edit('/fx/1/mdl', 'ST-DL')
 	emulator.edit('/fx/1/time', '500')
@@ -96,6 +96,7 @@ it('sends nothing once the module stops in the middle of the variable prefetch',
 	const chunkWait = 1000
 	const host = await startFakeHost({
 		consolePort: emulator.port,
+		nativePort: emulator.nativePort,
 		config: { prefetchVariablesOnStartup: true, startupVariableRequestChunkWait: chunkWait },
 	})
 	await host.until(() => host.status.status === InstanceStatus.Ok)
@@ -111,7 +112,7 @@ it('sends nothing once the module stops in the middle of the variable prefetch',
 it('processes no message still waiting in the debounce once the module stops', async () => {
 	useIntegrationTimers()
 	const emulator = await startEmulator()
-	const host = await startFakeHost({ consolePort: emulator.port })
+	const host = await startFakeHost({ consolePort: emulator.port, nativePort: emulator.nativePort })
 	await host.until(() => host.status.status === InstanceStatus.Ok)
 	const process = vi.spyOn(host.instance.stateHandler!, 'processMessage')
 
@@ -128,7 +129,7 @@ it('leaves one device detector listener across config saves and none once the mo
 	useIntegrationTimers()
 	const detector = WingDeviceDetectorInstance as WingDeviceDetector
 	const emulator = await startEmulator()
-	const host = await startFakeHost({ consolePort: emulator.port })
+	const host = await startFakeHost({ consolePort: emulator.port, nativePort: emulator.nativePort })
 	await host.instance.configUpdated(host.instance.config)
 	await host.instance.configUpdated(host.instance.config)
 	expect(detector.listenerCount('no-device-detected')).toBe(1)
@@ -144,7 +145,11 @@ it('leaves one device detector listener across config saves and none once the mo
 it('sends no state update or feedback check still waiting in a debounce once the module stops', async () => {
 	useIntegrationTimers()
 	const emulator = await startEmulator()
-	const host = await startFakeHost({ consolePort: emulator.port, config: { prefetchVariablesOnStartup: false } })
+	const host = await startFakeHost({
+		consolePort: emulator.port,
+		nativePort: emulator.nativePort,
+		config: { prefetchVariablesOnStartup: false },
+	})
 	await host.until(() => host.status.status === InstanceStatus.Ok)
 	const muted = host.placeFeedback('mute', { sel: '/ch/1', mute: '1' })
 	await host.until(() => muted.value === false)

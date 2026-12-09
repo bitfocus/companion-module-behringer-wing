@@ -19,6 +19,21 @@ export default defineConfig({
 					testTimeout: 30_000,
 				},
 			},
+			{
+				extends: true,
+				test: {
+					name: 'integration-native',
+					include: ['test/integration/**/*.spec.ts'],
+					exclude: [
+						...configDefaults.exclude,
+						'.claude/**',
+						'test/integration/native*.spec.ts',
+						'test/integration/node-map-cache.spec.ts',
+					],
+					env: { WING_SUITE_PROTOCOL: 'native' },
+					testTimeout: 30_000,
+				},
+			},
 		],
 	},
 })
