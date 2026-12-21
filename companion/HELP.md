@@ -39,7 +39,7 @@ These fields are shown when **Show advanced options** is enabled. There is no gu
 - **Request Timeout (ms)**: How long the module waits for the answer to a request before the request counts as lost.
 - **Panic on lost request**: If enabled, a lost request sets the connection status to Connection Failure.
 - **Variable Request Chunk** and **Variable Request Wait Time (ms)**: When the module fetches all variables on startup, it requests them in chunks of this size and waits this long between chunks.
-- **Variable groups to skip**: The groups of variables the module does not create, fetch or update: choose from channel, aux, bus and main sends, talkback assigns, USB player and recorder, WING Live cards, show control and GPIO. No group is skipped by default. Skip groups you do not use to make the variable list faster and to reduce traffic with the console. Variables for names, levels, mutes, pan, gain, colors and other basic strip settings, and the status variables, are always created. Changes apply without a restart.
+- **Variable groups to skip**: The groups of variables the module does not create, fetch or update: choose from channel, aux, bus and main sends, talkback assigns, USB player and recorder, WING Live cards, show control, GPIO and FX. No group is skipped by default. Skip groups you do not use to make the variable list faster and to reduce traffic with the console. Variables for names, levels, mutes, pan, gain, colors and other basic strip settings, and the status variables, are always created. Changes apply without a restart.
 - **Turn off meter variables**: Creates no meter variables, so the module opens no meter connection to the console unless a meter feedback is in use. Off by default. See [Meters](#meters).
 - **Meter Groups**: The strip types to create meter variables for. All of them by default. Hidden while **Turn off meter variables** is on.
 - **Subscription Interval (ms)**: How often the module renews its subscription. The console drops a subscription that is not renewed within 10 seconds.
@@ -307,5 +307,7 @@ The name variables of channels, auxes, matrices and mains hold the name the cons
 The property names are constructed in a way that they are similar to the action names. For example, the fader level of channel 1 is available in the variable `ch1_level`.
 
 If a variable relates to a property that is specific for one strip to another, the variable name starts with the source and destination identifiers. For example, the send level from channel 1 to bus 1 is available in the variable `ch1_to_bus1_send_level`.
+
+Each FX slot has three variables, e.g. for FX 2: `fx2_model` holds the effect model, `fx2_time` the delay time in ms and `fx2_bpm` that delay time as a tempo in beats per minute, with one beat per delay (500 ms is 120 BPM). Time and tempo only have a meaning while the slot holds a delay model such as ST-DL, DEL/REV, TAP-DL or TAPE-DL. They follow the console, so they change when someone turns the delay time on the console, taps the tempo there or uses the FX Tap Tempo action.
 
 To use a variable in a text field, use the following syntax: `$(<connection_label>:<variable_name>)`. For example, to use the fader level of channel 1 when your connection is labelled `wing`, use `$(wing:ch1_level)`.

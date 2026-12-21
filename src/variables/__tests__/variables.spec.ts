@@ -95,6 +95,9 @@ describe('variable definitions', () => {
 		['mgrp8_mute', 'Mutegroup 8 Mute', '/mgrp/8/mute'],
 		['gpio4', 'GPIO 4 state (true = pressed/connected)', '/$ctl/gpio/4/$state'],
 		['wlive_2_sdstate', 'Wing Live Card 2 SD State', '/cards/wlive/2/$stat/sdstate'],
+		['fx2_model', 'FX 2 Model', '/fx/2/mdl'],
+		['fx2_time', 'FX 2 Delay Time (ms)', '/fx/2/time'],
+		['fx16_bpm', 'FX 16 Tempo (BPM)', '/fx/16/time'],
 	])('%s is named "%s" and requested from %s', (id, name, path) => {
 		expect(ids.get(id)).toMatchObject({ variableId: id, name, path })
 	})
@@ -163,7 +166,7 @@ describe('variable groups', () => {
 				),
 			),
 		)
-		expect(getAllVariables(full)).toHaveLength(8076)
+		expect(getAllVariables(full)).toHaveLength(8124)
 	})
 
 	it('leaves the opt-in meter groups out by default', () => {

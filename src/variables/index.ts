@@ -3,6 +3,7 @@ import { getAuxSendVariables, getAuxVariables } from './auxiliary.js'
 import { getBusSendVariables, getBusVariables } from './bus.js'
 import { getChannelSendVariables, getChannelVariables } from './channel.js'
 import { getDcaVariables } from './dca.js'
+import { getFxVariables } from './fx.js'
 import { getGpioVariables } from './gpio.js'
 import { getMainSendVariables, getMainVariables } from './main.js'
 import { getMatrixVariables } from './matrix.js'
@@ -63,6 +64,7 @@ export const VariableGroups = [
 	{ id: 'wlive', label: 'WING Live cards', source: getWliveVariables, optIn: false },
 	{ id: 'show-control', label: 'Show control', source: getShowControlVariables, optIn: false },
 	{ id: 'gpio', label: 'GPIO', source: getGpioVariables, optIn: false },
+	{ id: 'fx', label: 'FX models and delay tempo', source: getFxVariables, optIn: false },
 	{ id: 'meters-ch', label: 'Channel meters', source: meterVariables('ch'), optIn: true, meterKind: 'ch' },
 	{ id: 'meters-aux', label: 'Aux meters', source: meterVariables('aux'), optIn: true, meterKind: 'aux' },
 	{ id: 'meters-bus', label: 'Bus meters', source: meterVariables('bus'), optIn: true, meterKind: 'bus' },
