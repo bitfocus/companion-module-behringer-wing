@@ -7,6 +7,7 @@ import { plansPerModel } from './models.ts'
 import type { Plan } from './plan.ts'
 import {
 	deriveEntries,
+	newest,
 	notRecorded,
 	recordRun,
 	renderTable,
@@ -59,6 +60,12 @@ describe('the results record', () => {
 		expect(byRow.get('set-fader/ch')).toMatchObject({ outcome: 'pass', basis: 'direct', protocol: 'osc' })
 		expect(byRow.get('set-fader/bus')).toMatchObject({ outcome: 'pass', basis: 'class' })
 		expect(entries.every((e) => e.protocol === 'osc')).toBe(true)
+	})
+
+	test('a row is direct only when every one of its classes was pressed with its own action', () => {
+		const mixed = [pass('fader number', 'set-fader', '/ch/40/fdr'), pass('fader fade', 'set-panorama', '/ch/40/fdr')]
+		const entries = deriveEntries({ ...run(mixed), model: 'Compact' }, plans.Compact)
+		expect(entries.find((e) => e.row === 'set-fader/ch')).toMatchObject({ outcome: 'pass', basis: 'class' })
 	})
 
 	test('a row with a class that did not run gets no entry', () => {
@@ -117,6 +124,15 @@ describe('the results record', () => {
 		const row = plans.Compact.rows.find((r) => r.key === key)
 		return table.split('\n').find((l) => l.startsWith(`| ${row?.actionName} | Channel:`)) ?? ''
 	}
+
+	test('the entry of the newer run wins, whatever the ledger order', () => {
+		const ledger = [entry({ run: 'new' }), entry({ outcome: 'fail', run: 'old' })]
+		const runs = new Map([
+			['old', { date: '2026-12-01T00:00:00Z' }],
+			['new', { date: '2026-12-20T00:00:00Z' }],
+		])
+		expect(newest(ledger, runs).get('action set-fader/ch osc Compact')?.run).toBe('new')
+	})
 
 	test('a run fills only its own protocol, and a newer fault replaces an older pass', () => {
 		const table = renderTable({
