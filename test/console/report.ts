@@ -1,4 +1,5 @@
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import type { Protocol } from '../../src/config.ts'
 import type { RestoreOutcome, Snapshot } from './snapshot.ts'
 
 export type Outcome = 'pass' | 'fail' | 'skip' | 'info'
@@ -35,6 +36,7 @@ const cell = (s: string | undefined): string => (s ?? '').replace(/\|/g, '\\|').
 export function writeReport(
 	base: string,
 	snapshot: Snapshot,
+	protocol: Protocol,
 	results: CaseResult[],
 	restore: RestoreOutcome | undefined,
 	docChanges: readonly string[] = [],
@@ -47,6 +49,8 @@ export function writeReport(
 		`# Console run ${snapshot.takenAt}`,
 		'',
 		`Console: ${snapshot.identity.name} (${snapshot.identity.model}), firmware ${snapshot.identity.firmware}, at ${snapshot.host}.`,
+		'',
+		`Protocol: the module ran on ${protocol === 'native' ? 'the native protocol (TCP 2222)' : 'OSC (UDP 2223)'}; readback and the runner's own client used OSC.`,
 		'',
 		`Results: ${Object.entries(counts)
 			.map(([k, v]) => `${v} ${k}`)
@@ -79,7 +83,7 @@ export function writeReport(
 	writeFileSync(
 		`${base}.json`,
 		JSON.stringify(
-			{ console: snapshot.identity, host: snapshot.host, startedAt: snapshot.takenAt, restore, results },
+			{ console: snapshot.identity, host: snapshot.host, protocol, startedAt: snapshot.takenAt, restore, results },
 			null,
 			'\t',
 		),

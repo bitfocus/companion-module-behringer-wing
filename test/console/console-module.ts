@@ -67,18 +67,34 @@ export async function startConsoleModule(host: string, options: ConsoleModuleOpt
 	})
 	const port = fake.socket as unknown as { send: (message: OscMessage) => void }
 	const send = port.send.bind(port)
+	const guard = (address: string, args: OscArg[]): boolean => {
+		const blocked =
+			!isAllowed(address, args) ||
+			(allowSets !== undefined && isSet(args) && !address.startsWith('/*') && !allowSets.includes(address))
+		sent.push({ address, args, blocked })
+		return !blocked
+	}
+	let sending = false
 	port.send = (message: OscMessage): void => {
 		const args = (Array.isArray(message.args) ? message.args : message.args ? [message.args] : []) as OscArg[]
-		const blocked =
-			!isAllowed(message.address, args) ||
-			(allowSets !== undefined &&
-				isSet(args) &&
-				!message.address.startsWith('/*') &&
-				!allowSets.includes(message.address))
-		sent.push({ address: message.address, args, blocked })
-		if (!blocked) send(message)
+		if (!guard(message.address, args)) return
+		sending = true
+		try {
+			send(message)
+		} finally {
+			sending = false
+		}
 	}
-	await fake.until(() => fake.status.status === InstanceStatus.Ok, { timeout: 10_000 })
+	// A paste writes a node's leaves natively without a send, so the guard checks it as one node set.
+	if (port instanceof NativePort) {
+		const paste = port.paste.bind(port)
+		port.paste = (path, leaves): void => {
+			const data = leaves.map((l) => `${l.name}=${'text' in l ? l.text : 'value' in l.value ? l.value.value : ''}`)
+			if (sending || guard(path, [{ type: 's', value: data.join(',') }])) paste(path, leaves)
+		}
+	}
+	// The native walk of the console's tree comes before Ok and takes a few seconds.
+	await fake.until(() => fake.status.status === InstanceStatus.Ok, { timeout: 30_000 })
 
 	const received = new Map<string, OscArg[]>()
 	let listening: unknown

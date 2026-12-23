@@ -18,6 +18,7 @@ import {
 } from './snapshot.ts'
 import { drawsGuidedScreen } from './guided-mode.ts'
 import { openGuidedScreen } from './guided-screen.ts'
+import { consoleProtocol } from './protocol.ts'
 import { updateVerificationDoc } from './verification-doc.ts'
 import { WingClient } from './wing-client.ts'
 
@@ -38,12 +39,14 @@ const EMULATOR_NAME = 'WING-EMU'
 export default async function setup(project: TestProject): Promise<() => Promise<void>> {
 	const host = process.env.WING_HOST
 	if (!host) throw new Error('Set WING_HOST to the console address; the console checks change values on it.')
+	const protocol = consoleProtocol()
 	const pending = unrestoredSnapshot()
 	if (pending) throw new Error(`An earlier run left ${pending} unrestored. Run yarn test:console:restore first.`)
 
 	const client = await WingClient.open(host)
 	const identity = await readIdentity(client)
 	console.log(`Console at ${host}: model ${identity.model}, firmware ${identity.firmware} (${identity.name})`)
+	console.log(`The module under test runs on ${protocol === 'native' ? 'the native protocol' : 'OSC'} (WING_PROTOCOL).`)
 	if (identity.model !== REQUIRED_MODEL) {
 		await client.close()
 		throw new Error(
@@ -60,7 +63,7 @@ export default async function setup(project: TestProject): Promise<() => Promise
 	const snapshotFile = saveSnapshot(snapshot, dir)
 	markUnrestored(snapshotFile)
 	const stamp = snapshot.takenAt.replace(/[:.]/g, '-')
-	const resultsFile = join(dir, `results-${stamp}.jsonl`)
+	const resultsFile = join(dir, `results-${protocol}-${stamp}.jsonl`)
 	console.log(`Snapshot of ${snapshot.leaves.length} paths in ${snapshotFile}`)
 
 	project.provide('wingHost', host)
@@ -68,7 +71,7 @@ export default async function setup(project: TestProject): Promise<() => Promise
 	project.provide('resultsFile', resultsFile)
 	const screen = drawsGuidedScreen()
 		? await openGuidedScreen(
-				`Guided console checks on ${identity.name} (${identity.model}, ${identity.firmware}). Disable the WING connection in Companion.`,
+				`Guided console checks on ${identity.name} (${identity.model}, ${identity.firmware}) over ${protocol}. Disable the WING connection in Companion.`,
 			)
 		: undefined
 	project.provide('guidedScreen', screen?.port ?? 0)
@@ -96,8 +99,12 @@ export default async function setup(project: TestProject): Promise<() => Promise
 		await client.close()
 		const results = readResults(resultsFile)
 		const onConsole = snapshot.identity.name !== EMULATOR_NAME
-		const docChanges = onConsole && results.some((r) => r.docRows?.length) ? updateDoc(results, snapshot.identity) : []
-		writeReport(join(dir, `run-${stamp}`), snapshot, results, outcome, docChanges)
+		// The rows name no protocol, so a native-only fault would turn an OSC-verified row into a Known issue.
+		const docChanges =
+			onConsole && protocol === 'osc' && results.some((r) => r.docRows?.length)
+				? updateDoc(results, snapshot.identity)
+				: []
+		writeReport(join(dir, `run-${protocol}-${stamp}`), snapshot, protocol, results, outcome, docChanges)
 		if (outcome.ok) {
 			clearUnrestored()
 			console.log('Sandbox restored and read back.')

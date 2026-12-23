@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, inject, it } from 'vitest'
 import type { WingConfig } from '../../src/config.ts'
 import { startConsoleModule, type ConsoleModule } from './console-module.ts'
 import { guidedScreen, joinGuidedScreen } from './guided-screen.ts'
+import { consoleProtocol } from './protocol.ts'
 import { appendResult, type CaseResult, type Outcome } from './report.ts'
 import { isSet, narrowSandbox, widenSandbox } from './sandbox.ts'
 import { extendSnapshot, loadSnapshot, restoreSnapshot, type Snapshot } from './snapshot.ts'
@@ -28,6 +29,8 @@ export interface ConsoleCase {
 	tier: Tier
 	group: CaseResult['group']
 	skip?: string
+	/** Why the case cannot run when `WING_PROTOCOL=native`, such as a check of the module's OSC traffic. */
+	oscOnly?: string
 	/** Leaves outside the Sandbox nodes that the case changes; they are snapshotted before it runs. */
 	sandbox?: readonly string[]
 	/** Leaves without a value to snapshot, such as transport commands, that the runner's client may set during the case. */
@@ -116,6 +119,7 @@ function summary(rows: readonly CaseResult[], restored: boolean): { outcome: Out
 export function registerCases(cases: readonly ConsoleCase[]): void {
 	const tiers = selectedTiers()
 	const only = process.env.WING_ONLY
+	const protocol = consoleProtocol()
 	let client: WingClient
 	let snapshot: Snapshot
 	let host: string
@@ -142,8 +146,8 @@ export function registerCases(cases: readonly ConsoleCase[]): void {
 		const selected = isSelected(c)
 		const resultsFile = (): string => inject('resultsFile')
 		if (!selected) continue
-		if (c.skip) {
-			const reason = c.skip
+		const reason = c.skip ?? (protocol === 'native' && c.oscOnly ? `OSC only: ${c.oscOnly}` : undefined)
+		if (reason) {
 			it(c.name, (t) => {
 				appendResult(resultsFile(), { case: c.name, group: c.group, tier: c.tier, outcome: 'skip', note: reason })
 				t.skip(reason)
@@ -164,7 +168,7 @@ export function registerCases(cases: readonly ConsoleCase[]): void {
 					snapshot,
 					baseline: (path) => snapshot.leaves.find((l) => l.path === path)?.args,
 					startModule: async (config) => {
-						const m = await startConsoleModule(host, { config, allowSets: c.moduleSets })
+						const m = await startConsoleModule(host, { config: { protocol, ...config }, allowSets: c.moduleSets })
 						modules.push(m)
 						return m
 					},
