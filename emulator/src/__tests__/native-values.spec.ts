@@ -109,6 +109,15 @@ describe('native reads and sets by the ids from definition requests', () => {
 		expect(client.received(ENGINE).at(-1)).toBe(0xde)
 	})
 
+	test('a reply is logged as sent', async () => {
+		const client = await connect()
+
+		client.write(encodeNodeRead(FADER_40))
+		await valuesFrom(client, 1)
+
+		expect(emulator.log.findLast((entry) => entry.direction === 'out')).toMatchObject({ address: 'native:reply' })
+	})
+
 	test('a set changes the value, reaches the OSC holder on the path and its twin, and echoes only the twin', async () => {
 		const setter = await connect()
 		const other = await connect()

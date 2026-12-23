@@ -228,7 +228,9 @@ export async function openNativeServer(options: NativeServerOptions): Promise<Na
 		for (const token of parser.push(data)) {
 			const { reply, note: entry } = session.handle(token)
 			if (entry) note('in', connection, entry.address, entry.args, entry.problem)
-			if (reply && !options.silenced()) connection.socket.write(encodeNative(ENGINE_CHANNEL, reply))
+			if (!reply || options.silenced()) continue
+			connection.socket.write(encodeNative(ENGINE_CHANNEL, reply))
+			note('out', connection, 'native:reply', [{ type: 'i', value: reply.length }])
 		}
 	}
 
