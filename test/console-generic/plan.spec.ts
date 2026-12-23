@@ -37,9 +37,11 @@ describe('the generic console plan', () => {
 		}
 	})
 
-	test('DCA 16 and the shared preamp are never a representative', () => {
-		const paths = [...plan.classes, ...plan.feedbackClasses].map((c) => c.path ?? '')
-		expect(paths.filter((p) => p.startsWith('/dca/16') || p.startsWith('/ch/40/in/set/$'))).toEqual([])
+	test('DCA 16 is never a representative, and the shared preamp only with consent', () => {
+		const all = [...plan.classes, ...plan.feedbackClasses]
+		expect(all.map((c) => c.path ?? '').filter((p) => p.startsWith('/dca/16'))).toEqual([])
+		const unattended = all.filter((c) => c.tier === 'unattended').map((c) => c.path ?? '')
+		expect(unattended.filter((p) => p.startsWith('/ch/40/in/set/$'))).toEqual([])
 	})
 
 	test('a class without a representative says why', () => {

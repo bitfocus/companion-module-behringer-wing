@@ -1,9 +1,9 @@
 A1   fader number          17 actions   31 templates  /ch/40/fdr via set-fader
 A2   fader fade            16 actions   31 templates  /ch/40/fdr via set-fader
 A3   linear number         14 actions   48 templates  /ch/40/pan via set-panorama
-A4   linear number $        5 actions    3 templates  consent: /ch/40/in/set/$g: the preamp of Ch 40 is shared with AES50 A 45
+A4   linear number $        5 actions    3 templates  consent: /ch/40/in/set/$g: the preamp of Ch 40 is shared with AES50 A 45 (attended run: /ch/40/in/set/$g via set-gain)
 A5   linear fade            8 actions   16 templates  /ch/40/pan via set-panorama
-A6   linear fade $          4 actions    2 templates  consent: /ch/40/in/set/$g: the preamp of Ch 40 is shared with AES50 A 45
+A6   linear fade $          4 actions    2 templates  consent: /ch/40/in/set/$g: the preamp of Ch 40 is shared with AES50 A 45 (attended run: /ch/40/in/set/$g via set-gain)
 A7   log number             2 actions    4 templates  /ch/40/eq/lf via set-eq-band
 A8   int01 number          19 actions  100 templates  /ch/40/led via set-scribble-light
 A9   int01 number $         9 actions   14 templates  /ch/40/$solo via set-solo

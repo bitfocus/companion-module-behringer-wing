@@ -167,7 +167,7 @@ const errorText = (e: unknown): string =>
 
 const short = (v: string): string => (v.length > 12 ? `${v.slice(0, 5)}…(${v.length})` : v)
 
-async function runClassProof(ctx: AutoCtx, planned: ClassProof): Promise<CheckResult> {
+export async function runClassProof(ctx: AutoCtx, planned: ClassProof): Promise<CheckResult> {
 	const proof = await representative(ctx, planned)
 	const gap = ctx.emulator ? KNOWN_EMULATOR_GAPS[planned.key] : undefined
 	if (!proof && gap) {

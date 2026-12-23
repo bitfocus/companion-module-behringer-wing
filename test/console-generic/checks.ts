@@ -37,6 +37,8 @@ export interface AutoCtx {
 	readonly reporter: Reporter
 	/** The addresses the module may set during the current check; everything else it sends as a set is blocked. */
 	allow(paths: readonly string[]): void
+	/** Adds leaves outside the Sandbox node dumps to the snapshot, before a check sets them. */
+	remember(paths: readonly string[]): Promise<void>
 	/** Leaves whose restore failed earlier in the run; a check that would touch one is skipped. */
 	readonly quarantined: ReadonlySet<string>
 }
@@ -52,10 +54,10 @@ export type Needs = 'media' | 'cable' | 'gpio' | 'signal' | 'desk' | 'companion-
 export type Answer = 'done' | 'skip' | 'skip-group' | 'timeout'
 
 export interface PersonCtx extends AutoCtx {
-	/** Shows what to do and what the runner waits for; resolves with the person's answer or after the timeout. */
-	prompt(todo: string, waitsFor: string): Promise<Answer>
-	/** Resolves true once `predicate` holds, false on timeout; a person may also answer `s` meanwhile. */
-	waitFor(predicate: () => boolean | Promise<boolean>, timeoutMs?: number): Promise<boolean>
+	/** Shows what to do and what the step checks; resolves with the person's answer or after the timeout. */
+	prompt(todo: string, checks: string): Promise<Answer>
+	/** Resolves true once `predicate` holds, false on timeout. A long wait shows its progress with `seen`. */
+	waitFor(predicate: () => boolean | Promise<boolean>, timeoutMs?: number, seen?: () => string): Promise<boolean>
 }
 
 export interface AttendedCheck {

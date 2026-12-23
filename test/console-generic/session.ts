@@ -8,6 +8,7 @@ import { startConsoleModule, type ConsoleModule } from '../console/console-modul
 import { NativeClient } from '../console/native-client.ts'
 import {
 	clearUnrestored,
+	extendSnapshot,
 	markUnrestored,
 	readIdentity,
 	runDirectory,
@@ -51,11 +52,8 @@ export interface SessionOptions {
 	tty?: boolean
 	/** `quick` skips the module restarts and takes fewer samples. */
 	timing?: 'full' | 'quick' | 'off'
-	/** The checks after the sweep; the attended session passes its own. */
-	extra?: (protocol: Protocol) => UnattendedCheck[]
-	attended?: boolean
-	/** Wraps the context, for the attended session to add its prompt. */
-	context?: (ctx: AutoCtx) => AutoCtx
+	/** Set by the attended session: runs in place of the unattended checks, with no timing. */
+	attended?: { lines: number; run: (ctx: AutoCtx) => Promise<CheckResult[]> }
 }
 
 const SUBSCRIPTION_PROBE = '/ch/40/led'
@@ -188,7 +186,7 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 	process.once('SIGINT', onSignal)
 	process.once('SIGTERM', onSignal)
 
-	const perProtocol = countLines(plan)
+	const perProtocol = options.attended ? options.attended.lines + 2 : countLines(plan)
 	const reporter = createReporter(out, perProtocol * list.length, options.tty ?? false)
 	reporter.header([
 		`WING ${combo.console.model} "${identity.name}" ${identity.firmware} at ${target.host}:${target.oscPort}${emulator ? ' (Emulator)' : ''} · ${describeCombination(combo)}`,
@@ -234,7 +232,7 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 					'The module under test hears no change: stop every Companion connection to this console and run again.',
 				)
 			}
-			const base: AutoCtx = {
+			const ctx: AutoCtx = {
 				protocol,
 				emulator,
 				plan,
@@ -247,8 +245,16 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 					allowed.length = 0
 					allowed.push(...paths)
 				},
+				remember: async (paths) => extendSnapshot(client, snapshot, snapshotFile, paths),
 			}
-			const ctx = options.context ? options.context(base) : base
+			if (options.attended) {
+				results.push(...(await options.attended.run(ctx)))
+				await module.stop()
+				const restore = await restoreLocal(client, snapshot)
+				for (const q of restore.quarantined) quarantined.add(q.path)
+				durationMs[protocol] = Date.now() - protocolStart
+				continue
+			}
 			const [sweepCheck, classCheck, feedbackCheck, logicCheck] = unattendedChecks(plan)
 			const sections: [string, UnattendedCheck, number][] = [
 				['Sweep (Gets only)', sweepCheck, 1],
@@ -260,7 +266,6 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 				reporter.section(`${protocol.toUpperCase()} · ${title}`, size)
 				results.push(...(await check.run(ctx)))
 			}
-			for (const check of options.extra?.(protocol) ?? []) results.push(...(await check.run(ctx)))
 
 			const samplers = timingSamplers(timing === 'quick')
 			if (timing !== 'off') {
@@ -341,7 +346,7 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 		date: new Date(started).toISOString(),
 		protocols: list,
 		combination: combo,
-		attended: options.attended ?? false,
+		attended: options.attended !== undefined,
 		emulator,
 		results,
 		timings,
