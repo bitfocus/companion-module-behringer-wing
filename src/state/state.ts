@@ -248,7 +248,8 @@ export class WingState implements IStoredChannelSubject {
 				for (const v of varChunk) {
 					const p = v.path
 					if (p === undefined) continue
-					void sendCommand(p, undefined, undefined, true)
+					// The connection may have been closed since this was scheduled
+					sendCommand(p, undefined, undefined, true).catch(() => {})
 				}
 			}, wait)
 		}
