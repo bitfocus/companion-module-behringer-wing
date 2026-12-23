@@ -107,6 +107,7 @@ These defaults were chosen while you were away. Each one can change.
 4. **DCA 16 stays read-only** until you decide what to do with it. Options: move the Sandbox DCA to a DCA with no members, or empty DCA 16 on the test console. Until then, the computed `$mute` and `$fdr` of a DCA member (design F8) are not checked.
 5. **A run against the Emulator never writes to the record.** It prints what it would record, and it reports known Emulator gaps as `·` lines, not as faults. On a console the same checks fail. The gaps are text longer than the leaf takes, no low band frequency or Q in the EQ, and no `$g` gain twin (no `$vph` twin in the native tree). Some paths are in neither schema (`/$ctl/cfg/$savenow`, `/bus/#/eq/lg`).
 6. **The old doc is not migrated.** Turning today's statuses into ledger lines needs model and firmware facts per row that the doc does not always give, so it is left for you.
+7. **An int-min1 leaf passes on either reading.** Colours, connections and the selected strip read one lower as an integer than as text. A proof passes when either the text or the integer shows the value sent, and the disagreement prints as `▲`. A module that is off by one therefore still passes. Decide whether the ledger should record that as a fault.
 
 ## Built against the design
 
