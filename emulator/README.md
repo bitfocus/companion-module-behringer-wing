@@ -112,7 +112,7 @@ The native port also serves part of the audio engine channel (`df d1`, pp. 82–
 - A path the OSC tree also has shares its value with OSC. A path only the native tree has, such as a model slot, starts at its minimum, first enum item or empty string, and only native clients see it.
 - The console's behaviour here is not checked yet: whether `val` changes reach native clients, and in which form.
 
-In the live print, engine traffic shows as `native:select`, `native:define`, `native:token` and `native:event`.
+In the live print, engine traffic shows as `native:select`, `native:define`, `native:token`, `native:reply` and `native:event`.
 
 ## Tests
 
