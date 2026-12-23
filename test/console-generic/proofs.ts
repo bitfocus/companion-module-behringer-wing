@@ -65,6 +65,10 @@ async function getAll(
 	return out
 }
 
+const FADE_MIN_STEPS = 3
+const FADE_EARLY_MS = 200
+const FADE_LATE_MS = 500
+
 const EMULATOR_EQ_GAP = 'no EQ band leaves on most strips, though the capture of the current model has them'
 
 /** Paths the Emulator does not answer; on a console they stay failures. */
@@ -338,9 +342,11 @@ export async function runClassProof(ctx: AutoCtx, planned: ClassProof): Promise<
 				notes.push(`sent ${want}: text ${text(result.last)}, int ${String(result.last?.args[2]?.value)}`)
 			}
 			if (fade > 0) {
-				const steps = intermediate.size - 1
+				intermediate.delete(text(before) ?? '')
+				intermediate.delete(text(result.last) ?? '')
+				const steps = intermediate.size
 				const late = elapsed - fade
-				if (steps < 1 || late > 500)
+				if (steps < FADE_MIN_STEPS || late < -FADE_EARLY_MS || late > FADE_LATE_MS)
 					return fail(`a fade over ${fade} ms`, `${steps} steps seen, end ${Math.round(late)} ms late`, elapsed)
 				seen.push(`${want} end ${late >= 0 ? '+' : ''}${Math.round(late)} ms`)
 			} else {

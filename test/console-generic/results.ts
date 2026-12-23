@@ -80,7 +80,7 @@ export function deriveEntries(
 			const evidence: string[] = []
 			let failed: string | undefined
 			let complete = sweepRan
-			let direct = false
+			let direct = row.classes.length > 0
 			for (const key of row.classes) {
 				const results = byKey.get(key) ?? []
 				const id = proofs.find((p) => p.key === key)?.id ?? key
@@ -88,16 +88,13 @@ export function deriveEntries(
 				const fail = results.find((r) => r.outcome === 'fail')
 				if (fail) failed ??= `${id}: want ${fail.want ?? '?'} got ${fail.got ?? '?'}`
 				if (!results.some((r) => r.outcome === 'pass')) complete = false
-				if (
-					results.some(
-						(r) =>
-							r.outcome === 'pass' &&
-							(r.actionId === row.actionId || r.feedbackId === row.actionId) &&
-							r.path?.split('/')[1] === row.family,
-					)
-				) {
-					direct = true
-				}
+				const pressedHere = results.some(
+					(r) =>
+						r.outcome === 'pass' &&
+						(r.actionId === row.actionId || r.feedbackId === row.actionId) &&
+						r.path?.split('/')[1] === row.family,
+				)
+				if (!pressedHere) direct = false
 			}
 			const missing = row.paths.filter((p) => sweepFails.has(p))
 			if (missing.length)
@@ -122,10 +119,18 @@ export function deriveEntries(
 	return entries
 }
 
-/** Per row, protocol and model the newest entry wins, pass or fail, so a regression shows at once. */
-export function newest(ledger: readonly LedgerEntry[]): Map<string, LedgerEntry> {
+/**
+ * Per row, protocol and model the entry of the newest run wins, pass or fail, so a regression shows at once. Runs are
+ * ordered by date, not by ledger line, which a merge can reorder; lines of one run keep their order.
+ */
+export function newest(
+	ledger: readonly LedgerEntry[],
+	runs: ReadonlyMap<string, Pick<RunSummary, 'date'>>,
+): Map<string, LedgerEntry> {
+	const dated = ledger.map((e, line) => ({ e, line, date: runs.get(e.run)?.date ?? '' }))
+	dated.sort((a, b) => a.date.localeCompare(b.date) || a.line - b.line)
 	const out = new Map<string, LedgerEntry>()
-	for (const e of ledger) out.set(`${e.kind} ${e.row} ${e.protocol} ${e.model}`, e)
+	for (const { e } of dated) out.set(`${e.kind} ${e.row} ${e.protocol} ${e.model}`, e)
 	return out
 }
 
@@ -189,7 +194,7 @@ function variantOf(row: Row): string {
 }
 
 export function renderTable(input: TableInput): string {
-	const best = newest(input.ledger)
+	const best = newest(input.ledger, input.runs)
 	const lines: string[] = [
 		'# Console verification (generic suite)',
 		'',
