@@ -4,7 +4,9 @@ import { getDeskModel } from '../../src/models/index.ts'
 import { WingModel } from '../../src/models/types.ts'
 import { getAllVariables, variablesByPath } from '../../src/variables/index.ts'
 import type { AutoCtx, CheckResult, UnattendedCheck } from './checks.ts'
-import { definitionOf, kindOf, modelFor, templateOf } from './classify.ts'
+import { NativePort } from '../../src/native/native-port.ts'
+import type { NodeMap } from '../../src/native/node-map.ts'
+import { definitionOf, kindOf, modelFor, templateOf, type Kind } from './classify.ts'
 import { mayRunnerSet, type ClassProof, type FeedbackProof } from './plan.ts'
 import { backArg, describe, getOnce, otherValue, pollUntil, press, shows, sleep, until } from './readback.ts'
 import { ms, type Line } from './reporter.ts'
@@ -15,6 +17,27 @@ const FEEDBACK_TIMEOUT_MS = 2000
 function emit(ctx: AutoCtx, result: CheckResult, line: Omit<Line, 'outcome'>): CheckResult {
 	ctx.reporter.line({ outcome: result.outcome, ...line })
 	return result
+}
+
+const NATIVE_KINDS: Record<string, readonly Kind[]> = {
+	fdr: ['fader'],
+	linf: ['linear'],
+	logf: ['log'],
+	int: ['int01', 'int-min1', 'int'],
+	enum: ['enum'],
+	fenum: ['floatEnum'],
+	string: ['string'],
+}
+
+function nodeMapOf(ctx: AutoCtx): NodeMap | undefined {
+	const port = ctx.module.host.instance.session?.port
+	return port instanceof NativePort ? port.map : undefined
+}
+
+function nativeFits(path: string, type: string | undefined): boolean {
+	const kind = kindOf(path)
+	if (kind === 'unknown') return type !== undefined
+	return type !== undefined && (NATIVE_KINDS[type] ?? []).includes(kind)
 }
 
 function shapeFits(path: string, reply: Reply): boolean {
@@ -46,6 +69,7 @@ async function getAll(
 export const KNOWN_EMULATOR_SWEEP: Record<string, string> = {
 	'/ch/#/in/set/$g': 'no `$g` twin of the gain',
 	'/aux/#/in/set/$g': 'no `$g` twin of the gain',
+	'/ch/#/in/set/$vph': 'no `$vph` twin of the phantom power in the native tree',
 	'/$ctl/cfg/$savenow': 'not in either schema',
 	'/bus/#/eq/lg': 'not in either schema',
 }
@@ -73,6 +97,9 @@ export const sweep: UnattendedCheck = {
 		const modelDependent = unanswered.filter((p) => definitionOf(p) && modelLeafOf(p))
 		const missing = unanswered.filter((p) => !modelDependent.includes(p))
 		const misfit = paths.filter((p) => reply(p) && !shapeFits(p, reply(p) as Reply))
+		const map = nodeMapOf(ctx)
+		const unmappedAll = map ? paths.filter((p) => reply(p) && !nativeFits(p, map.definition(p)?.type)) : []
+		const unmapped = unmappedAll.filter((p) => !(ctx.emulator && KNOWN_EMULATOR_SWEEP[templateOf(p)]) && !modelFor(p))
 		const failing = missing.filter((p) => !(ctx.emulator && KNOWN_EMULATOR_SWEEP[templateOf(p)]))
 		const elapsed = performance.now() - start
 		const answered = paths.length - unanswered.length
@@ -83,10 +110,10 @@ export const sweep: UnattendedCheck = {
 					id: 'sweep',
 					section: 'sweep',
 					protocol: ctx.protocol,
-					outcome: failing.length + misfit.length ? 'fail' : 'pass',
+					outcome: failing.length + misfit.length + unmapped.length ? 'fail' : 'pass',
 					ms: elapsed,
 					note: `${answered}/${paths.length}`,
-					paths: [...failing, ...misfit],
+					paths: [...failing, ...misfit, ...unmapped],
 				},
 				{
 					cells: [
@@ -121,6 +148,31 @@ export const sweep: UnattendedCheck = {
 		}
 		for (const p of misfit.slice(0, 10)) {
 			ctx.reporter.line({ outcome: 'fail', sub: true, cells: ['answer does not fit', p], tail: `schema: ${kindOf(p)}` })
+		}
+		if (map) {
+			ctx.reporter.line({
+				outcome: unmapped.length ? 'fail' : 'pass',
+				sub: true,
+				cells: [`Node Map holds ${answered - unmappedAll.length} of ${answered} answered paths with the schema's type`],
+			})
+		}
+		const unmappedByTemplate = new Map<string, string[]>()
+		for (const p of unmappedAll)
+			unmappedByTemplate.set(templateOf(p), [...(unmappedByTemplate.get(templateOf(p)) ?? []), p])
+		for (const [template, list] of unmappedByTemplate) {
+			const type = map?.definition(list[0])?.type
+			const gap = ctx.emulator ? KNOWN_EMULATOR_SWEEP[template] : undefined
+			const model = modelFor(list[0])
+			ctx.reporter.line({
+				outcome: gap || model ? 'info' : 'fail',
+				sub: true,
+				cells: [`${list.length} ${type ? `native type ${type}` : 'not in the Node Map'}`, template],
+				tail: gap
+					? `known Emulator gap: ${gap}`
+					: model
+						? `exists only in some models of ${templateOf(model.leaf)}`
+						: `schema: ${kindOf(list[0])}`,
+			})
 		}
 		return results
 	},
