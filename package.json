@@ -22,6 +22,7 @@
 		"test:console:restore": "node test/console/restore.ts",
 		"console:run": "vitest run --config test/console-generic/vitest.config.mjs run.check",
 		"console:smoke": "WING_HOST=emulator WING_TIMING=quick WING_CONSOLE_RUNS=/tmp/wing-console-smoke vitest run --config test/console-generic/vitest.config.mjs run.check",
+		"console:attended": "vitest run --config test/console-generic/vitest.attended.config.mjs",
 		"console:record": "vitest run --config test/console-generic/vitest.config.mjs record.check",
 		"typecheck": "tsc --noEmit -p tsconfig.json && tsc -p emulator/tsconfig.json && tsc -p schema/tsconfig.json && tsc -p test/tsconfig.json"
 	},

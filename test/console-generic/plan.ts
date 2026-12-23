@@ -177,12 +177,17 @@ interface Candidate {
 }
 
 /** Presses that set only this one path, all inside what the runner may set, grouped by action and path. */
-function candidates(presses: readonly Press[], key: string): Candidate[] {
+/** A leaf a person may let the attended session set: held back for a reason they can weigh, never DCA 16. */
+export function mayConsentTo(path: string): boolean {
+	return isSandboxed(path) && !HELD_BACK[0].pattern.test(path)
+}
+
+function candidates(presses: readonly Press[], key: string, settable = mayRunnerSet): Candidate[] {
 	const groups = new Map<string, Candidate>()
 	for (const press of presses) {
 		if (press.sets.length === 0) continue
 		const paths = [...new Set(press.sets.map((s) => s.path))]
-		if (paths.length !== 1 || !paths.every(mayRunnerSet)) continue
+		if (paths.length !== 1 || !paths.every(settable)) continue
 		const last = press.sets[press.sets.length - 1]
 		if (classOf(last).key !== key) continue
 		const id = `${press.actionId} ${paths[0]}`
@@ -322,6 +327,12 @@ export function buildPlan(inventory: Inventory): Plan {
 			proof.reason = held
 				? `${held.path}: ${heldBack(held.path)}`
 				: `no Sandbox path in the class (${proof.templates.slice(0, 2).join(', ')})`
+			for (const candidate of held ? candidates(pool, lookup, mayConsentTo) : []) {
+				const steps = stepsFor(candidate, proof.kind, proof.shape, hasFade.get(candidate.actionId) ?? false)
+				if (!steps) continue
+				Object.assign(proof, { path: candidate.path, actionId: candidate.actionId, steps })
+				break
+			}
 		}
 	}
 	const sortedClasses = sortClasses([...classes.values()])
@@ -436,7 +447,10 @@ function feedbackKeyOf(path: string): string {
 export function manifest(plan: Plan): string {
 	const lines: string[] = []
 	for (const c of plan.classes) {
-		const where = c.path ? `${c.path} via ${c.actionId}` : `${c.tier}: ${c.reason}`
+		const where =
+			c.tier === 'unattended'
+				? `${c.path} via ${c.actionId}`
+				: `${c.tier}: ${c.reason}${c.path ? ` (attended run: ${c.path} via ${c.actionId})` : ''}`
 		lines.push(
 			`${c.id.padEnd(4)} ${c.key.padEnd(20)} ${String(c.actions.length).padStart(3)} actions ${String(c.templates.length).padStart(4)} templates  ${where}`,
 		)
