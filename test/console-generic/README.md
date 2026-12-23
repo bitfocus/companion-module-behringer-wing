@@ -36,7 +36,7 @@ Before a run against a console, turn off the WING connection in Companion. Compa
 Per protocol, the run starts one module instance and goes through these sections:
 
 1. **Startup**: the module reaches Ok, and it hears a probe change made over the native protocol.
-2. **Sweep**: one Get for each of about 4,340 paths. A path that does not answer is a fault, unless it exists only in another model of its block (EQ bands, FX slots). An answer whose shape does not fit the schema kind is also a fault.
+2. **Sweep**: one Get for each of about 4,340 paths. A path that does not answer is a fault, unless it exists only in another model of its block (EQ bands, FX slots). An answer whose shape does not fit the schema kind is also a fault. Over native, each answered path must also be in the module's Node Map with the native type the schema predicts.
 3. **Action classes**: one proof per class. The run presses the representative action with values picked from the kind, then polls the Get every 5 ms until the console shows the value. A toggle is pressed twice. A fade is checked for steps and for its end time. A float class also sets the end of its range. The module may set only the path of the current proof: any other set is blocked, and the proof fails.
 4. **Feedback classes**: the run places the representative feedback, then changes its path twice, once from a second OSC client and once over the native protocol. The feedback must re-run, and its value or the variable of the path must change. Over OSC a console reports another client's set only on the `$` twin, so there only the native change is required.
 5. **Module logic**: store, move and restore a fader and a pan; adjust a fader from -oo and undo it; Send OSC with a float and with a text on a fader; copy the EQ of Ch 39 (only read) to Ch 40.
@@ -100,7 +100,7 @@ These defaults were chosen while you were away. Each one can change.
 2. **No consent flag for unattended runs.** Checks that need consent run only in `yarn console:attended`.
 3. **A dirty working tree never writes to the record.** The run says so and writes nothing.
 4. **DCA 16 stays read-only** until you decide what to do with it. Options: move the Sandbox DCA to a DCA with no members, or empty DCA 16 on the test console. Until then, the computed `$mute` and `$fdr` of a DCA member (design F8) are not checked.
-5. **A run against the Emulator never writes to the record.** It prints what it would record, and it reports known Emulator gaps as `·` lines, not as faults. On a console the same checks fail. The gaps are text longer than the leaf takes, no low band frequency or Q in the EQ, and no `$g` gain twin. Some paths are in neither schema (`/$ctl/cfg/$savenow`, `/bus/#/eq/lg`).
+5. **A run against the Emulator never writes to the record.** It prints what it would record, and it reports known Emulator gaps as `·` lines, not as faults. On a console the same checks fail. The gaps are text longer than the leaf takes, no low band frequency or Q in the EQ, and no `$g` gain twin (no `$vph` twin in the native tree). Some paths are in neither schema (`/$ctl/cfg/$savenow`, `/bus/#/eq/lg`).
 6. **The old doc is not migrated.** Turning today's statuses into ledger lines needs model and firmware facts per row that the doc does not always give, so it is left for you.
 
 ## Built against the design
@@ -110,7 +110,7 @@ These defaults were chosen while you were away. Each one can change.
 | Mock recorder, classes, plan, class manifest (`classes.snap`)           | done. 23 action classes and 15 feedback classes from data                                                                                               |
 | Socket recorder of wire tags and native ids                             | partial. `yarn test` presses every representative on the Emulator in both protocols and checks that it sets only its path. Wire tags are not classified |
 | Classes A19 (wire coercion), A21 (node set / paste)                     | not done                                                                                                                                                |
-| Sweep with schema shape check                                           | done. No Node Map lookup in native mode                                                                                                                 |
+| Sweep with schema shape check                                           | done                                                                                                                                                    |
 | Class proofs, feedback proofs, one module per protocol, no fixed sleeps | done                                                                                                                                                    |
 | Module-logic list (13 cases)                                            | partial. 5 cases                                                                                                                                        |
 | Timing T1–T6, T8, history, warnings                                     | done. T7 is part of T6 over native. T9 (scene) is not done                                                                                              |
