@@ -155,10 +155,12 @@ export function attendedChecks(plan: Plan): AttendedCheck[] {
 			run: async (ctx) => {
 				const answer = await ctx.prompt(
 					`Allow sets on ${proof.path}? ${heldBack(proof.path as string) ?? ''}`,
-					'Enter to allow, s to skip',
+					'y to allow',
+					true,
 				)
 				if (!answered(answer)) return [result(check, ctx, 'skip', answer)]
 				await ctx.remember([proof.path as string])
+				ctx.consent(proof.path as string)
 				return [await runClassProof(ctx, { ...proof, tier: 'unattended' })]
 			},
 		}
@@ -177,8 +179,8 @@ export async function runAttended(ctx: PersonCtx, checks: readonly AttendedCheck
 		let skipped = false
 		const groupCtx: PersonCtx = {
 			...ctx,
-			prompt: async (todo, checks) => {
-				const answer = await ctx.prompt(todo, checks)
+			prompt: async (todo, checks, confirm) => {
+				const answer = await ctx.prompt(todo, checks, confirm)
 				if (answer === 'skip-group') skipped = true
 				return answer
 			},

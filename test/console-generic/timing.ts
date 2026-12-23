@@ -80,8 +80,8 @@ export interface Sampled {
 	samples: number[]
 }
 
-const FADER = '/ch/40/fdr'
-const MUTE = '/ch/40/mute'
+export const FADER = '/ch/40/fdr'
+export const MUTE = '/ch/40/mute'
 
 /** T1, T2/T3, T4 and T5 on the Sandbox representatives; the first sample of each is a warm-up and is dropped. */
 export function timingSamplers(quick: boolean): UnattendedCheck & { sampled: Sampled[] } {

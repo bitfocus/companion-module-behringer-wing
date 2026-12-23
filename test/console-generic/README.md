@@ -80,9 +80,12 @@ A row gets an entry only when the run covered all of its classes. No entry means
 - The run refuses any console that is not a `wing-compact`, and it does not start while an `UNRESTORED.json` marker exists.
 - It snapshots the Sandbox (`/ch/40`, `/dca/16`, `/bus/16`, `/mtx/8`, `/fx/4`, `/$ctl/$stat/selidx`) and restores it after each protocol and at the end.
 - If a leaf does not go back, it tries the integer argument and then the integer plus one. If the leaf still does not go back, it is quarantined: later checks on it are skipped, and the run goes on. The marker stays until a restore succeeds.
-- Ctrl-C starts `test/console/restore.ts` in a separate process.
-- **DCA 16 is read-only.** On the test console it is "ALL DCA" with 39 members, so no check sets anything under `/dca/16`, in either run.
-- The shared preamp of Ch 40 (`/ch/40/in/set/$…`, shared with AES50 A 45) is set only in the attended run, after a person gives consent.
+- Ctrl-C stops the module, starts `test/console/restore.ts` in a separate process and ends the run.
+- Before the first check the snapshot also takes every leaf a check sets that no node dump carries, such as `/ch/40/$solo`.
+- A native set without an answer fails after 3 s, so a lost connection stops the run and the restore runs.
+- A run that was stopped, did not restore, or saw a blocked or refused set writes nothing to the record.
+- **DCA 16 is read-only.** On the test console it is "ALL DCA" with 39 members, so no check sets anything under `/dca/16`, in either run. The runner's own clients drop any set under `/dca/16`, the restore included: a DCA 16 that differs from the snapshot is reported unrestored, and the marker stays.
+- The shared preamp of Ch 40 (`/ch/40/in/set/$…`, shared with AES50 A 45) is set only in the attended run, after a person types `y`. Any other answer skips.
 
 ## What it does not catch
 

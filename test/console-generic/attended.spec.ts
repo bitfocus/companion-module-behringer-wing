@@ -74,6 +74,23 @@ describe('the attended session', () => {
 		await server.close()
 	})
 
+	test('a consent prompt grants only on an explicit yes', async () => {
+		const input = new PassThrough()
+		const server = await openPromptServer(input, () => {})
+		const ask = async (line: string): Promise<string> => {
+			const answer = askOver(server.port, { todo: 'Allow?', checks: 'y', timeoutMs: 5000, confirm: true })
+			await new Promise((r) => setTimeout(r, 50))
+			input.write(`${line}\n`)
+			return answer
+		}
+		expect(await ask('')).toBe('skip')
+		expect(await ask('n')).toBe('skip')
+		expect(await ask('g')).toBe('skip')
+		expect(await ask('y')).toBe('done')
+		expect(await ask('YES')).toBe('done')
+		await server.close()
+	})
+
 	test('the unattended checks get no way to prompt', () => {
 		const plan = { classes: [], feedbackClasses: [] } as unknown as Plan
 		for (const c of unattendedChecks(plan)) expect(c.kind).toBe('unattended')

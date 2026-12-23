@@ -7,6 +7,7 @@ export interface PromptRequest {
 	todo: string
 	checks: string
 	timeoutMs: number
+	confirm?: boolean
 }
 
 export interface PromptServer {
@@ -14,8 +15,9 @@ export interface PromptServer {
 	close(): Promise<void>
 }
 
-function answerOf(line: string): Answer {
+function answerOf(line: string, confirm: boolean): Answer {
 	const word = line.trim().toLowerCase()
+	if (confirm) return word === 'y' || word === 'yes' ? 'done' : 'skip'
 	if (word === 's') return 'skip'
 	if (word === 'g') return 'skip-group'
 	return 'done'
@@ -31,7 +33,7 @@ export async function openPromptServer(input: Readable, write: (text: string) =>
 	lines.on('line', (line) => waiting.shift()?.(line))
 	const ask = async (request: PromptRequest): Promise<Answer> => {
 		write(
-			`\n  → ${request.todo}\n    checks: ${request.checks}\n    Enter = done · s = skip · g = skip the group · ${Math.round(request.timeoutMs / 1000)} s > `,
+			`\n  → ${request.todo}\n    checks: ${request.checks}\n    ${request.confirm ? 'y = yes · anything else = skip' : 'Enter = done · s = skip · g = skip the group'} · ${Math.round(request.timeoutMs / 1000)} s > `,
 		)
 		return new Promise((resolve) => {
 			const timer = setTimeout(() => {
@@ -41,7 +43,7 @@ export async function openPromptServer(input: Readable, write: (text: string) =>
 			}, request.timeoutMs)
 			const take = (line: string): void => {
 				clearTimeout(timer)
-				resolve(answerOf(line))
+				resolve(answerOf(line, request.confirm ?? false))
 			}
 			waiting.push(take)
 		})

@@ -23,10 +23,12 @@ test('attended console run', async () => {
 		timing: 'off',
 		attended: {
 			lines: checks.length,
-			run: async (ctx) => {
+			run: async (ctx, consent) => {
 				const person: PersonCtx = {
 					...ctx,
-					prompt: async (todo, checks) => askOver(port, { todo, checks, timeoutMs: PROMPT_TIMEOUT_MS }),
+					consent,
+					prompt: async (todo, checks, confirm) =>
+						askOver(port, { todo, checks, timeoutMs: PROMPT_TIMEOUT_MS, confirm }),
 					waitFor: waitShowing(ctx.reporter, 30_000),
 				}
 				return runAttended(person, checks)
