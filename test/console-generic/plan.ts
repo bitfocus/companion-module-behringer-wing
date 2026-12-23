@@ -95,6 +95,8 @@ export interface Plan {
 	/** Every concrete path an action sets or a feedback reads, for the read-only sweep. */
 	sweep: string[]
 	rows: Row[]
+	/** The same for feedbacks: `actionId` holds the feedback id. */
+	feedbackRows: Row[]
 	/** Action ids with neither a class nor an exemption: a gap that `yarn test` fails on. */
 	uncoveredActions: string[]
 	uncoveredFeedbacks: string[]
@@ -327,6 +329,8 @@ export function buildPlan(inventory: Inventory): Plan {
 
 	const feedbackClasses = new Map<string, FeedbackProof>()
 	const feedbackHasClass = new Set<string>()
+	const feedbackRows = new Map<string, Row>()
+	const feedbackNames = new Map(inventory.feedbacks.map((f) => [f.id, f.name]))
 	for (const read of inventory.feedbackReads) {
 		for (const path of read.paths) {
 			const kind = kindOf(path)
@@ -347,6 +351,18 @@ export function buildPlan(inventory: Inventory): Plan {
 			const template = templateOf(path)
 			if (!proof.templates.includes(template)) proof.templates.push(template)
 			feedbackHasClass.add(read.feedbackId)
+			const rowKey = `${read.feedbackId}/${familyOf(path)}`
+			const row = feedbackRows.get(rowKey) ?? {
+				key: rowKey,
+				actionId: read.feedbackId,
+				actionName: feedbackNames.get(read.feedbackId) ?? read.feedbackId,
+				family: familyOf(path),
+				classes: [],
+				paths: [],
+			}
+			if (!row.classes.includes(key)) row.classes.push(key)
+			if (!row.paths.includes(path)) row.paths.push(path)
+			feedbackRows.set(rowKey, row)
 			if (!d?.readOnly && kind !== 'unknown' && mayRunnerSet(path) && read.paths.length <= 2) {
 				if (!proof.path) Object.assign(proof, { path, feedbackId: read.feedbackId, options: read.options })
 				else if (
@@ -405,6 +421,7 @@ export function buildPlan(inventory: Inventory): Plan {
 		feedbackExemptions,
 		sweep: [...sweep].sort(),
 		rows: [...rows.values()],
+		feedbackRows: [...feedbackRows.values()],
 		uncoveredActions,
 		uncoveredFeedbacks: [],
 	}
