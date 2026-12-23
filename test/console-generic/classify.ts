@@ -27,6 +27,20 @@ export function modelFor(path: string): { leaf: string; model: string } | undefi
 	return undefined
 }
 
+/** Whether the capture of `model` holds `path`; undefined when no capture of its block holds it at all. */
+export function existsInModel(path: string, model: string): boolean | undefined {
+	const template = templateOf(path)
+	let anyModel = false
+	for (const block of nativeSchema.models) {
+		const blockTemplate = templateOf(block.block)
+		if (!template.startsWith(`${blockTemplate}/`)) continue
+		if (!block.slots.some((slot) => templateOf(slot.path) === template)) continue
+		if (block.model === model) return true
+		anyModel = true
+	}
+	return anyModel ? false : undefined
+}
+
 export function definitionOf(path: string): Definition | undefined {
 	const own = schema.get(path)
 	if (own) return own

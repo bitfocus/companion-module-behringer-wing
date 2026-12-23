@@ -6,7 +6,7 @@ import { getAllVariables, variablesByPath } from '../../src/variables/index.ts'
 import type { AutoCtx, CheckResult, UnattendedCheck } from './checks.ts'
 import { NativePort } from '../../src/native/native-port.ts'
 import type { NodeMap } from '../../src/native/node-map.ts'
-import { definitionOf, kindOf, modelFor, templateOf, type Kind } from './classify.ts'
+import { definitionOf, existsInModel, kindOf, modelFor, templateOf, type Kind } from './classify.ts'
 import { mayRunnerSet, type ClassProof, type FeedbackProof } from './plan.ts'
 import { backArg, describe, getOnce, otherValue, pollUntil, press, shows, sleep, until } from './readback.ts'
 import { ms, type Line } from './reporter.ts'
@@ -65,6 +65,8 @@ async function getAll(
 	return out
 }
 
+const EMULATOR_EQ_GAP = 'no EQ band leaves on most strips, though the capture of the current model has them'
+
 /** Paths the Emulator does not answer; on a console they stay failures. */
 export const KNOWN_EMULATOR_SWEEP: Record<string, string> = {
 	'/ch/#/in/set/$g': 'no `$g` twin of the gain',
@@ -72,11 +74,6 @@ export const KNOWN_EMULATOR_SWEEP: Record<string, string> = {
 	'/ch/#/in/set/$vph': 'no `$vph` twin of the phantom power in the native tree',
 	'/$ctl/cfg/$savenow': 'not in either schema',
 	'/bus/#/eq/lg': 'not in either schema',
-}
-
-function modelLeafOf(path: string): string | undefined {
-	const parent = path.slice(0, path.lastIndexOf('/'))
-	return ['mdl', 'mode'].map((leaf) => `${parent}/${leaf}`).find((leaf) => definitionOf(leaf) !== undefined)
 }
 
 /** Gets every path the module can set or read, never a set: the path exists and its answer fits the schema. */
@@ -94,13 +91,30 @@ export const sweep: UnattendedCheck = {
 		)
 		const reply = (p: string): Reply | undefined => first.get(p) ?? retry.get(p)
 		const unanswered = paths.filter((p) => !reply(p))
-		const modelDependent = unanswered.filter((p) => definitionOf(p) && modelLeafOf(p))
+		const modelLeaves = [...new Set(paths.flatMap((p) => modelFor(p)?.leaf ?? []))]
+		const models = await getAll(
+			ctx,
+			modelLeaves.filter((l) => !reply(l)),
+			600,
+		)
+		const notInCurrentModel = (p: string): boolean => {
+			const model = modelFor(p)
+			const current = model && text(reply(model.leaf) ?? models.get(model.leaf))
+			return current !== undefined && existsInModel(p, current) === false
+		}
+		const modelDependent = unanswered.filter(notInCurrentModel)
 		const missing = unanswered.filter((p) => !modelDependent.includes(p))
 		const misfit = paths.filter((p) => reply(p) && !shapeFits(p, reply(p) as Reply))
 		const map = nodeMapOf(ctx)
 		const unmappedAll = map ? paths.filter((p) => reply(p) && !nativeFits(p, map.definition(p)?.type)) : []
-		const unmapped = unmappedAll.filter((p) => !(ctx.emulator && KNOWN_EMULATOR_SWEEP[templateOf(p)]) && !modelFor(p))
-		const failing = missing.filter((p) => !(ctx.emulator && KNOWN_EMULATOR_SWEEP[templateOf(p)]))
+		const unmapped = unmappedAll.filter(
+			(p) => !(ctx.emulator && KNOWN_EMULATOR_SWEEP[templateOf(p)]) && !notInCurrentModel(p),
+		)
+		const emulatorGap = (p: string): string | undefined =>
+			!ctx.emulator
+				? undefined
+				: (KNOWN_EMULATOR_SWEEP[templateOf(p)] ?? (/\/eq\/[1-8lh][gfq]$/.test(p) ? EMULATOR_EQ_GAP : undefined))
+		const failing = missing.filter((p) => !emulatorGap(p))
 		const elapsed = performance.now() - start
 		const answered = paths.length - unanswered.length
 		const results: CheckResult[] = [
@@ -124,10 +138,11 @@ export const sweep: UnattendedCheck = {
 			),
 		]
 		const byTemplate = new Map<string, string[]>()
-		for (const p of missing) byTemplate.set(templateOf(p), [...(byTemplate.get(templateOf(p)) ?? []), p])
+		const groupOf = (p: string): string => (emulatorGap(p) === EMULATOR_EQ_GAP ? 'EQ band leaves' : templateOf(p))
+		for (const p of missing) byTemplate.set(groupOf(p), [...(byTemplate.get(groupOf(p)) ?? []), p])
 		for (const [template, list] of byTemplate) {
 			const schema = definitionOf(list[0])?.type
-			const gap = ctx.emulator ? KNOWN_EMULATOR_SWEEP[template] : undefined
+			const gap = emulatorGap(list[0])
 			ctx.reporter.line({
 				outcome: gap ? 'info' : 'fail',
 				sub: true,
@@ -136,8 +151,10 @@ export const sweep: UnattendedCheck = {
 			})
 		}
 		const byModel = new Map<string, number>()
-		for (const p of modelDependent)
-			byModel.set(templateOf(modelLeafOf(p) as string), (byModel.get(templateOf(modelLeafOf(p) as string)) ?? 0) + 1)
+		for (const p of modelDependent) {
+			const leaf = templateOf((modelFor(p) as { leaf: string }).leaf)
+			byModel.set(leaf, (byModel.get(leaf) ?? 0) + 1)
+		}
 		for (const [leaf, n] of byModel) {
 			ctx.reporter.line({
 				outcome: 'info',
@@ -162,7 +179,7 @@ export const sweep: UnattendedCheck = {
 		for (const [template, list] of unmappedByTemplate) {
 			const type = map?.definition(list[0])?.type
 			const gap = ctx.emulator ? KNOWN_EMULATOR_SWEEP[template] : undefined
-			const model = modelFor(list[0])
+			const model = notInCurrentModel(list[0]) ? modelFor(list[0]) : undefined
 			ctx.reporter.line({
 				outcome: gap || model ? 'info' : 'fail',
 				sub: true,
