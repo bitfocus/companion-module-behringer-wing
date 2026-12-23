@@ -274,8 +274,24 @@ export async function runClassProof(ctx: AutoCtx, planned: ClassProof): Promise<
 				{ ...base, outcome: 'info', want, got, note: `known Emulator gap: ${gap}` },
 				{ cells: proofCells(proof), tail: `known Emulator gap: ${gap}` },
 			)
-		return emit(ctx, { ...base, outcome: 'fail', want, got, ms: elapsed }, { cells: proofCells(proof), want, got })
+		const failed = emit(
+			ctx,
+			{ ...base, outcome: 'fail', want, got, ms: elapsed },
+			{ cells: proofCells(proof), want, got },
+		)
+		if (process.env.WING_VERBOSE) {
+			for (const m of ctx.module.sent.slice(sentBefore)) {
+				const args = m.args.map((a) => `${a.type} ${JSON.stringify(a.value)}`).join(', ')
+				ctx.reporter.line({
+					outcome: 'info',
+					sub: true,
+					cells: [`${m.blocked ? 'blocked ' : 'sent '}${m.address} ${args}`],
+				})
+			}
+		}
+		return failed
 	}
+	const sentBefore = ctx.module.sent.length
 	const blockedBefore = ctx.module.blocked.length
 	ctx.allow([path])
 	const seen: string[] = []

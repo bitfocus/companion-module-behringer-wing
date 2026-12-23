@@ -29,6 +29,7 @@ Before a run against a console, turn off the WING connection in Companion. Compa
 | `WING_PROTOCOL`          | `osc`, `native`, `both`   | `both` (`osc` for the attended run)          | The protocol of the module under test. The runner's own reads stay on OSC                   |
 | `WING_TIMING`            | `full`, `quick`, `off`    | `full`                                       | `quick` takes fewer samples and does not restart the module. `off` skips the timing section |
 | `WING_CONSOLE_RUNS`      | a folder                  | `.scratch/console-runs` of the main checkout | Where snapshots, run files and `timings.jsonl` go                                           |
+| `WING_VERBOSE`           | `1`                       | unset                                        | Lists what the module sent under a failed action proof                                      |
 | `WING_PROMPT_TIMEOUT_MS` | ms                        | 120000                                       | How long the attended run waits for an answer before it skips the check                     |
 
 ## What a run does
@@ -116,4 +117,4 @@ These defaults were chosen while you were away. Each one can change.
 | Timing T1–T6, T8, history, warnings                                     | done. T7 is part of T6 over native. T9 (scene) is not done                                                                                              |
 | Results record: run files, ledger, derivation, table, CI check          | done. `--manual` entries and the migration are not done                                                                                                 |
 | Attended session: types, grouping, prompts, timeout                     | done for cable and consent. Media, GPIO and Companion UI are not done                                                                                   |
-| Terminal output as in the mock-up                                       | done. No `--verbose` with the module's messages                                                                                                         |
+| Terminal output as in the mock-up                                       | done. `WING_VERBOSE=1` in place of `--verbose`                                                                                                          |
