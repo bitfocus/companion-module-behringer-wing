@@ -4,7 +4,7 @@
 	"id": "behringer-wing",
 	"name": "behringer-wing",
 	"shortname": "wing",
-	"description": "Control Behringer WING, WING Compact and WING Rack consoles over OSC",
+	"description": "Control Behringer WING, WING Compact and WING Rack consoles over OSC or their native protocol",
 	"version": "0.0.0",
 	"license": "MIT",
 	"repository": "git+https://github.com/bitfocus/companion-module-behringer-wing.git",
