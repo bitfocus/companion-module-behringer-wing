@@ -23,14 +23,14 @@ WING_HOST=emulator yarn console:run              # an Emulator in this process, 
 
 Before a run against a console, turn off the WING connection in Companion. Companion takes the Subscription back every 9 s. The run checks this at the start: if the module under test does not hear a change made over the native protocol, the run stops.
 
-| Variable                 | Values                    | Default                                      | Effect                                                                                      |
-| ------------------------ | ------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `WING_HOST`              | an address, or `emulator` | none                                         | The console, or an in-process Emulator                                                      |
-| `WING_PROTOCOL`          | `osc`, `native`, `both`   | `both` (`osc` for the attended run)          | The protocol of the module under test. The runner's own reads stay on OSC                   |
-| `WING_TIMING`            | `full`, `quick`, `off`    | `full`                                       | `quick` takes fewer samples and does not restart the module. `off` skips the timing section |
-| `WING_CONSOLE_RUNS`      | a folder                  | `.scratch/console-runs` of the main checkout | Where snapshots, run files and `timings.jsonl` go                                           |
-| `WING_VERBOSE`           | `1`                       | unset                                        | Lists what the module sent under a failed action proof                                      |
-| `WING_PROMPT_TIMEOUT_MS` | ms                        | 120000                                       | How long the attended run waits for an answer before it skips the check                     |
+| Variable                 | Values                    | Default                                      | Effect                                                                                                              |
+| ------------------------ | ------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `WING_HOST`              | an address, or `emulator` | none                                         | The console, or an in-process Emulator                                                                              |
+| `WING_PROTOCOL`          | `osc`, `native`, `both`   | `both` (`osc` for the attended run)          | The protocol of the module under test. The runner's own reads stay on OSC                                           |
+| `WING_TIMING`            | `full`, `quick`, `off`    | `full`                                       | `quick` takes fewer samples and does not restart the module (no T6 restarts, no T7). `off` skips the timing section |
+| `WING_CONSOLE_RUNS`      | a folder                  | `.scratch/console-runs` of the main checkout | Where snapshots, run files and `timings.jsonl` go                                                                   |
+| `WING_VERBOSE`           | `1`                       | unset                                        | Lists what the module sent under a failed action proof                                                              |
+| `WING_PROMPT_TIMEOUT_MS` | ms                        | 120000                                       | How long the attended run waits for an answer before it skips the check                                             |
 
 ## What a run does
 
@@ -50,15 +50,16 @@ The first lines name the console, its firmware, the module version and commit, a
 
 Timing never fails a run. A value above its threshold prints `▲` with the reason. A value also gets `▲` when its median is more than 1.5 times the median of the last five runs on the same combination (`timings.jsonl` in the runs folder). The first sample of each metric is a warm-up and is dropped.
 
-| Metric | Measures                                                               | Warn above (median / p95) |
-| ------ | ---------------------------------------------------------------------- | ------------------------- |
-| T1     | Set Fader press on Ch 40 until the Get shows the value                 | 30 / 100 ms               |
-| T2     | native change of Ch 40 mute until the Mute feedback changes            | 50 / 150 ms               |
-| T3     | the same change until the mute variable changes                        | 50 / 150 ms               |
-| T4     | one Get round trip                                                     | 5 / 20 ms                 |
-| T5     | 500 Gets at once                                                       | 50 / 100 ms               |
-| T6     | module start until Ok (over native this includes the walk of the tree) | 3 / 6 s                   |
-| T8     | end of a 1 s fade against its planned end                              | 100 / 200 ms              |
+| Metric | Measures                                                                                       | Warn above (median / p95) |
+| ------ | ---------------------------------------------------------------------------------------------- | ------------------------- |
+| T1     | Set Fader press on Ch 40 until the Get shows the value                                         | 30 / 100 ms               |
+| T2     | native change of Ch 40 mute until the Mute feedback changes                                    | 50 / 150 ms               |
+| T3     | the same change until the mute variable changes                                                | 50 / 150 ms               |
+| T4     | one Get round trip                                                                             | 5 / 20 ms                 |
+| T5     | 500 Gets at once                                                                               | 50 / 100 ms               |
+| T6     | module start until Ok (over native this includes the walk of the tree)                         | 3 / 6 s                   |
+| T7     | module start with prefetch until the variables stop filling for 500 ms, and how many it filled | 6 / 8 s                   |
+| T8     | end of a 1 s fade against its planned end                                                      | 100 / 200 ms              |
 
 The thresholds are the design's starting values. Set them from the first run on a console.
 
@@ -114,7 +115,7 @@ These defaults were chosen while you were away. Each one can change.
 | Sweep with schema shape check                                           | done                                                                                                                                                    |
 | Class proofs, feedback proofs, one module per protocol, no fixed sleeps | done                                                                                                                                                    |
 | Module-logic list (13 cases)                                            | partial. 5 cases                                                                                                                                        |
-| Timing T1–T6, T8, history, warnings                                     | done. T7 is part of T6 over native. T9 (scene) is not done                                                                                              |
+| Timing T1–T6, T8, history, warnings                                     | done. T7 here is startup with prefetch; the native walk is part of T6. T9 (scene) is not done                                                           |
 | Results record: run files, ledger, derivation, table, CI check          | done. `--manual` entries and the migration are not done                                                                                                 |
 | Attended session: types, grouping, prompts, timeout                     | done for cable and consent. Media, GPIO and Companion UI are not done                                                                                   |
 | Terminal output as in the mock-up                                       | done. `WING_VERBOSE=1` in place of `--verbose`                                                                                                          |
