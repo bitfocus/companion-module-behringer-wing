@@ -465,3 +465,43 @@ export function manifest(plan: Plan): string {
 	for (const e of plan.feedbackExemptions) lines.push(`exempt feedback ${e.id}: ${e.reason}`)
 	return lines.join('\n') + '\n'
 }
+
+export interface Coverage {
+	kind: 'actions' | 'feedbacks'
+	total: number
+	/** In at least one class with an unattended proof. */
+	proved: string[]
+	/** Only in classes that need consent or a person. */
+	notProved: string[]
+	exempt: string[]
+}
+
+export function coverage(plan: Plan): Coverage[] {
+	const ofKind = (
+		kind: Coverage['kind'],
+		classes: readonly { tier: string; members: string[] }[],
+		exemptions: readonly Exemption[],
+	): Coverage => {
+		const all = new Set(classes.flatMap((c) => c.members))
+		const proved = new Set(classes.filter((c) => c.tier === 'unattended').flatMap((c) => c.members))
+		return {
+			kind,
+			total: all.size + exemptions.length,
+			proved: [...proved].sort(),
+			notProved: [...all].filter((id) => !proved.has(id)).sort(),
+			exempt: exemptions.map((e) => e.id).sort(),
+		}
+	}
+	return [
+		ofKind(
+			'actions',
+			plan.classes.map((c) => ({ tier: c.tier, members: c.actions })),
+			plan.actionExemptions,
+		),
+		ofKind(
+			'feedbacks',
+			plan.feedbackClasses.map((c) => ({ tier: c.tier, members: c.feedbacks })),
+			plan.feedbackExemptions,
+		),
+	]
+}
