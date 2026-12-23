@@ -5,7 +5,7 @@ export default defineConfig({
 	test: {
 		name: 'console-generic',
 		root: new URL('../..', import.meta.url).pathname,
-		include: ['test/console-generic/run.check.ts'],
+		include: ['test/console-generic/*.check.ts'],
 		fileParallelism: false,
 		maxWorkers: 1,
 		testTimeout: 30 * 60_000,
