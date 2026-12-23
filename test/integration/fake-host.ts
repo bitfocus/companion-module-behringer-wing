@@ -48,6 +48,8 @@ export interface PlacedFeedback {
 	readonly value: JsonValue | undefined
 	/** The error of the latest run, if it threw. */
 	readonly error: unknown
+	/** How often the feedback ran, placement included. */
+	readonly runs: number
 	/** Takes the feedback off its button, running its unsubscribe hook, as Companion does. */
 	remove(): void
 }
@@ -317,6 +319,9 @@ export async function startFakeHost(options: FakeHostOptions): Promise<FakeHost>
 			},
 			get error() {
 				return record.error
+			},
+			get runs() {
+				return record.runs
 			},
 			remove: () => {
 				placedFeedbacks.splice(placedFeedbacks.indexOf(record), 1)

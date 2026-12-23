@@ -20,6 +20,7 @@
 		"test:console": "vitest run --config test/console/vitest.config.mjs",
 		"test:console:guided": "WING_GUIDED=1 vitest run --config test/console/vitest.config.mjs",
 		"test:console:restore": "node test/console/restore.ts",
+		"console:run": "vitest run --config test/console-generic/vitest.config.mjs",
 		"typecheck": "tsc --noEmit -p tsconfig.json && tsc -p emulator/tsconfig.json && tsc -p schema/tsconfig.json && tsc -p test/tsconfig.json"
 	},
 	"engines": {
