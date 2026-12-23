@@ -70,6 +70,8 @@ export interface SessionOptions {
 
 const SUBSCRIPTION_PROBE = '/ch/40/led'
 
+const fmt = (v: number): string => (v < 10 ? v.toFixed(1) : String(Math.round(v)))
+
 /** Every leaf a check sets, so the snapshot holds the `$` leaves that no node dump carries. */
 function setPaths(plan: Plan): string[] {
 	const paths = [
@@ -174,7 +176,6 @@ function timingLines(
 			s,
 			history.filter((h) => h.id === id && h.protocol === protocol && h.combination === combo),
 		)
-		const fmt = (v: number): string => (v < 10 ? v.toFixed(1) : String(Math.round(v)))
 		reporter.line({
 			outcome: warn.length ? 'warn' : 'info',
 			cells: [id, metric.label],
@@ -464,7 +465,7 @@ function summary(out: Out, run: RunFile, runFile: string): void {
 		const t = run.timings.filter((x) => x.protocol === p)
 		if (t.length)
 			out.write(
-				`  ${p.toUpperCase()} timing  ${t.map((x) => `${x.id} ${x.stats.median < 10 ? x.stats.median.toFixed(1) : Math.round(x.stats.median)}/${Math.round(x.stats.p95)} ms`).join(' · ')}\n`,
+				`  ${p.toUpperCase()} timing  ${t.map((x) => `${x.id} ${fmt(x.stats.median)}/${fmt(x.stats.p95)} ms`).join(' · ')}\n`,
 			)
 	}
 	out.write(
