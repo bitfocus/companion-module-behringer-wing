@@ -54,8 +54,13 @@ export type Needs = 'media' | 'cable' | 'gpio' | 'signal' | 'desk' | 'companion-
 export type Answer = 'done' | 'skip' | 'skip-group' | 'timeout'
 
 export interface PersonCtx extends AutoCtx {
-	/** Shows what to do and what the step checks; resolves with the person's answer or after the timeout. */
-	prompt(todo: string, checks: string): Promise<Answer>
+	/**
+	 * Shows what to do and what the step checks; resolves with the person's answer or after the timeout. With
+	 * `confirm`, only `y` answers `done`; anything else skips.
+	 */
+	prompt(todo: string, checks: string, confirm?: boolean): Promise<Answer>
+	/** Lets the runner set a held-back path; DCA 16 stays refused. */
+	consent(path: string): void
 	/** Resolves true once `predicate` holds, false on timeout. A long wait shows its progress with `seen`. */
 	waitFor(predicate: () => boolean | Promise<boolean>, timeoutMs?: number, seen?: () => string): Promise<boolean>
 }

@@ -234,9 +234,16 @@ export function renderTable(input: TableInput): string {
 	return lines.join('\n')
 }
 
-export function notRecorded(run: Pick<RunFile, 'emulator' | 'combination'>): string | undefined {
+const RUN_FAULTS = new Set(['run', 'blocked', 'refused'])
+
+export function notRecorded(
+	run: Pick<RunFile, 'emulator' | 'combination' | 'restore'> & { results?: RunFile['results'] },
+): string | undefined {
 	if (run.emulator) return 'a run against the Emulator never is'
 	if (run.combination.module.dirty) return 'the working tree has changes; commit them and run again'
+	if (!run.restore.ok) return 'the Sandbox was not restored'
+	const fault = run.results?.find((r) => RUN_FAULTS.has(r.id) && r.outcome === 'fail')
+	if (fault) return `the run itself failed (${fault.id}): ${fault.note ?? ''}`
 	return undefined
 }
 

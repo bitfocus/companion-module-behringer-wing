@@ -88,6 +88,9 @@ describe('the results record', () => {
 		expect(
 			notRecorded(run([], { combination: { ...combination, module: { ...combination.module, dirty: true } } })),
 		).toMatch(/changes/)
+		expect(notRecorded(run(fader, { restore: { ok: false, quarantined: ['/ch/40/col'] } }))).toMatch(/not restored/)
+		const blocked = { id: 'blocked', section: 'restore', protocol: 'osc', outcome: 'fail', note: '/ch/1/fdr' } as const
+		expect(notRecorded(run([...fader, blocked]))).toMatch(/blocked/)
 		const dir = mkdtempSync(join(tmpdir(), 'wing-record-'))
 		const out = { write: () => {} }
 		expect(recordRun(run(fader, { emulator: true }), plans.Compact, out, dir)).toEqual([])

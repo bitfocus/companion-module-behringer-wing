@@ -21,14 +21,26 @@ import {
 import { SANDBOX_NODES } from '../console/sandbox.ts'
 import { WingClient, text } from '../console/wing-client.ts'
 import type { AutoCtx, CheckResult, UnattendedCheck } from './checks.ts'
-import { coverage, manifest, type Plan } from './plan.ts'
+import { modelFor } from './classify.ts'
+import { guardRunner } from './guard.ts'
+import { coverage, manifest, mayRunnerSet, type Plan } from './plan.ts'
 import { classProofs, feedbackProofs, sweep } from './proofs.ts'
 import { LOGIC_CASES, moduleLogic } from './logic.ts'
 import { getOnce, pollUntil, sleep, until } from './readback.ts'
 import { createReporter, ms, rule, type Out, type Reporter } from './reporter.ts'
 import { restoreLocal } from './restore.ts'
 import { combination, describeCombination, openTarget, protocols, type Combination, type Target } from './target.ts'
-import { appendHistory, METRICS, readHistory, stats, timingSamplers, warnings, type TimingRecord } from './timing.ts'
+import {
+	appendHistory,
+	FADER,
+	METRICS,
+	MUTE,
+	readHistory,
+	stats,
+	timingSamplers,
+	warnings,
+	type TimingRecord,
+} from './timing.ts'
 
 export const REQUIRED_MODEL = 'wing-compact'
 export const EMULATOR_NAME = 'WING-EMU'
@@ -53,10 +65,23 @@ export interface SessionOptions {
 	/** `quick` skips the module restarts and takes fewer samples. */
 	timing?: 'full' | 'quick' | 'off'
 	/** Set by the attended session: runs in place of the unattended checks, with no timing. */
-	attended?: { lines: number; run: (ctx: AutoCtx) => Promise<CheckResult[]> }
+	attended?: { lines: number; run: (ctx: AutoCtx, consent: (path: string) => void) => Promise<CheckResult[]> }
 }
 
 const SUBSCRIPTION_PROBE = '/ch/40/led'
+
+/** Every leaf a check sets, so the snapshot holds the `$` leaves that no node dump carries. */
+function setPaths(plan: Plan): string[] {
+	const paths = [
+		...plan.classes.filter((c) => c.tier === 'unattended').flatMap((c) => c.path ?? []),
+		...plan.feedbackClasses.flatMap((c) => c.path ?? []),
+		...LOGIC_CASES.map((c) => c.path),
+		FADER,
+		MUTE,
+		SUBSCRIPTION_PROBE,
+	]
+	return [...new Set([...paths, ...paths.flatMap((p) => modelFor(p)?.leaf ?? [])])]
+}
 
 export function unattendedChecks(plan: Plan): UnattendedCheck[] {
 	return [sweep, classProofs(plan.classes), feedbackProofs(plan.feedbackClasses), moduleLogic]
@@ -177,6 +202,7 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 	}
 	const client = await WingClient.open(target.host, target.oscPort)
 	const native = await NativeClient.open(target.host, target.nativePort)
+	const guard = guardRunner(client, native)
 	let identity: Identity
 	try {
 		identity = await readIdentity(client)
@@ -194,21 +220,36 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 	const classesHash = `sha256:${createHash('sha256').update(manifest(plan)).digest('hex').slice(0, 16)}`
 	const combo = combination(identity, classesHash)
 	const comboKey = `${combo.console.model} ${combo.console.firmware} ${combo.module.version}@${combo.module.commit} base ${combo.host.companionModuleBase}`
-	const emulator = identity.name === EMULATOR_NAME
+	const emulator = target.emulator || identity.name === EMULATOR_NAME
 	const list = protocols()
 
 	const dir = runDirectory()
 	const snapshot: Snapshot = await takeSnapshot(client, target.host, identity)
 	const snapshotFile = saveSnapshot(snapshot, dir)
 	markUnrestored(snapshotFile)
+	const extra = setPaths(plan).filter((p) => mayRunnerSet(p))
+	const answering = await client.getMany(extra)
+	await extendSnapshot(
+		client,
+		snapshot,
+		snapshotFile,
+		extra.filter((p) => answering.get(p)),
+	)
+	let current: ConsoleModule | undefined
 	const onSignal = (signal: NodeJS.Signals): void => {
-		out.write(`${signal}: restoring the Sandbox in a separate process\n`)
-		const child = spawn(process.execPath, [new URL('../console/restore.ts', import.meta.url).pathname, snapshotFile], {
-			detached: true,
-			stdio: 'inherit',
-			env: { ...process.env, WING_HOST: target.host },
+		out.write(`${signal}: stopping the module, then restoring the Sandbox in a separate process\n`)
+		const stopped = Promise.race([current?.stop(), sleep(2000)])
+		void stopped.finally(() => {
+			const child = spawn(
+				process.execPath,
+				[new URL('../console/restore.ts', import.meta.url).pathname, snapshotFile],
+				{ detached: true, stdio: 'inherit', env: { ...process.env, WING_HOST: target.host } },
+			)
+			child.unref()
+			// Left running, the checks would keep setting values while the restore runs.
+			// eslint-disable-next-line n/no-process-exit
+			process.exit(130)
 		})
-		child.unref()
 	}
 	process.once('SIGINT', onSignal)
 	process.once('SIGTERM', onSignal)
@@ -232,6 +273,7 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 			const allowed: string[] = []
 			reporter.section(`${protocol.toUpperCase()} · Startup`, 2)
 			const { module, ms: startMs } = await startModule(target, protocol, allowed)
+			current = module
 			const startupSamples = [startMs]
 			const ok = module.host.status.status === InstanceStatus.Ok
 			reporter.line({ outcome: ok ? 'pass' : 'fail', cells: ['module Ok'], tail: ms(startMs) })
@@ -275,7 +317,7 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 				remember: async (paths) => extendSnapshot(client, snapshot, snapshotFile, paths),
 			}
 			if (options.attended) {
-				results.push(...(await options.attended.run(ctx)))
+				results.push(...(await options.attended.run(ctx, (path) => guard.consent(path))))
 				await module.stop()
 				const restore = await restoreLocal(client, snapshot)
 				for (const q of restore.quarantined) quarantined.add(q.path)
@@ -300,14 +342,9 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 				results.push(...(await samplers.run(ctx)))
 			}
 			if (module.blocked.length > 0) {
-				reporter.line({
-					outcome: 'fail',
-					cells: ['blocked sets'],
-					tail: module.blocked
-						.slice(0, 3)
-						.map((b) => b.address)
-						.join(', '),
-				})
+				const blocked = [...new Set(module.blocked.map((b) => b.address))]
+				reporter.line({ outcome: 'fail', cells: ['blocked sets'], tail: blocked.slice(0, 3).join(', ') })
+				results.push({ id: 'blocked', section: 'restore', protocol, outcome: 'fail', note: blocked.join(' ') })
 			}
 			await module.stop()
 			const prefetchSamples: number[] = []
@@ -365,12 +402,21 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 		reporter.text(`\nRun stopped: ${error instanceof Error ? error.message : String(error)}`)
 		results.push({ id: 'run', section: 'startup', protocol: list[0], outcome: 'fail', note: String(error) })
 	} finally {
+		await current?.stop()
 		process.off('SIGINT', onSignal)
 		process.off('SIGTERM', onSignal)
 		native.close()
 	}
 
+	const refusedBeforeRestore = guard.refused.length
 	const final = await restoreLocal(client, snapshot)
+	const refused = [...new Set(guard.refused)]
+	if (refused.length > 0) {
+		reporter.text(
+			`Refused runner sets: ${refused.join(', ')}${guard.refused.length > refusedBeforeRestore ? ' (the restore left these alone)' : ''}`,
+		)
+		results.push({ id: 'refused', section: 'restore', protocol: list[0], outcome: 'fail', note: refused.join(' ') })
+	}
 	await client.close()
 	await target.stop()
 	if (final.ok) clearUnrestored()
