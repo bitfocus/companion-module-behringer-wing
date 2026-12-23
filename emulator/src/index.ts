@@ -325,7 +325,10 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 					if (definition.readOnly) return 'read-only'
 					// Over the native protocol a WING Compact ignored `-1`; the click token toggles instead.
 					if (isToggle(definition, arg)) return 'ignored'
-					const outcome = applySet(definition, fenumItem(nativeTree.lookup(path)!, definition, arg), value)
+					const outcome =
+						definition.type === 'int' && arg.type !== 's'
+							? applyConsoleValue(definition, arg)
+							: applySet(definition, fenumItem(nativeTree.lookup(path)!, definition, arg), value)
 					if (outcome.value === undefined) return outcome.problem
 					if (shared) {
 						const moved = store(path, outcome.value)
@@ -474,9 +477,11 @@ interface Response {
 	moved?: string[]
 }
 
+// An OSC int is offset by its minimum, as a WING Compact on FW 3.1.1 showed; the native int is the value its text shows.
 // The native $scenes carries only the first scene name, on a read and on every library change alike.
 function nativeEventArg(path: string, definition: Definition, value: Value): osc.MetaArgument {
 	if (path === SCENES_PATH) return { type: 's', value: sceneNames(value)[0] ?? '' }
+	if (definition.type === 'int') return { type: 'i', value: Number(reported(definition, value)) }
 	return eventArgs(definition, value)[0]
 }
 

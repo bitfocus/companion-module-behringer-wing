@@ -280,3 +280,134 @@ describe('native reads of nodes and unknown ids', () => {
 		expect(values(silent)).toEqual([])
 	})
 })
+
+describe('native ints with a non-zero minimum carry the console value, not the OSC int', () => {
+	test('a read of a colour answers the colour the console shows', async () => {
+		emulator.edit('/ch/40/col', '5')
+		const col = (await idsUnder('/ch/40')).get('col')!
+		const client = await connect()
+
+		client.write(encodeNodeRead(col))
+
+		expect(await valuesFrom(client, 1)).toEqual([{ id: col, value: { type: 'i', value: 5 } }])
+	})
+	test('a change of the selected channel reaches native clients as the channel number', async () => {
+		const selidx = (await idsUnder('/$ctl/$stat')).get('selidx')!
+		const client = await connect()
+
+		emulator.edit('/$ctl/$stat/selidx', '40')
+
+		expect(await valuesFrom(client, 1)).toEqual([{ id: selidx, value: { type: 'i', value: 40 } }])
+	})
+	test('a set of sends on fader takes the channel number and reaches other native clients as it', async () => {
+		const sof = (await idsUnder('/$ctl/$stat')).get('sof')!
+		const setter = await connect()
+		const other = await connect()
+
+		const set = emulator.waitFor({ address: 'native:set' }, { newOnly: true })
+		setter.write(encodeNodeSet(sof, { type: 'i', value: 40 }))
+		await set
+
+		expect(emulator.get('/$ctl/$stat/sof').ascii).toBe('40')
+		expect(await valuesFrom(other, 1)).toEqual([{ id: sof, value: { type: 'i', value: 40 } }])
+	})
+	test('a set of a colour takes the colour the console shows, while OSC still reads it one lower', async () => {
+		const ids = await idsUnder('/ch/40')
+		const setter = await connect()
+		const other = await connect()
+
+		const set = emulator.waitFor({ address: 'native:set' }, { newOnly: true })
+		setter.write(encodeNodeSet(ids.get('col')!, { type: 'i', value: 1 }))
+		await set
+
+		expect(emulator.get('/ch/40/col').ascii).toBe('1')
+		expect(await valuesFrom(other, 2)).toEqual([
+			{ id: ids.get('col')!, value: { type: 'i', value: 1 } },
+			{ id: ids.get('$col')!, value: { type: 'i', value: 1 } },
+		])
+		module.send('/ch/40/col')
+		expect((await module.next()).args).toEqual([
+			{ type: 's', value: '1' },
+			{ type: 'f', value: 0 },
+			{ type: 'i', value: 0 },
+		])
+	})
+
+	test('a colour changed at the console reaches native clients as the colour it shows', async () => {
+		const ids = await idsUnder('/ch/40')
+		const client = await connect()
+
+		emulator.edit('/ch/40/col', '7')
+
+		expect(await valuesFrom(client, 2)).toEqual([
+			{ id: ids.get('col')!, value: { type: 'i', value: 7 } },
+			{ id: ids.get('$col')!, value: { type: 'i', value: 7 } },
+		])
+	})
+
+	test('a read of the root answers a colour as the console shows it', async () => {
+		emulator.edit('/ch/40/col', '3')
+		const col = (await idsUnder('/ch/40')).get('col')!
+		const client = await connect()
+
+		client.write(Buffer.of(0xdf, 0xd0 + ENGINE, 0xda, 0xdc))
+
+		expect(await replyFrom(client)).toContainEqual({ kind: 'value', id: col, value: { type: 'i', value: 3 } })
+	})
+
+	test('a read of the selected channel answers the channel number', async () => {
+		emulator.edit('/$ctl/$stat/selidx', '40')
+		const selidx = (await idsUnder('/$ctl/$stat')).get('selidx')!
+		const client = await connect()
+
+		client.write(encodeNodeRead(selidx))
+
+		expect(await valuesFrom(client, 1)).toEqual([{ id: selidx, value: { type: 'i', value: 40 } }])
+	})
+
+	test('a set of the selected channel takes the channel number', async () => {
+		const selidx = (await idsUnder('/$ctl/$stat')).get('selidx')!
+		const client = await connect()
+
+		const set = emulator.waitFor({ address: 'native:set' }, { newOnly: true })
+		client.write(encodeNodeSet(selidx, { type: 'i', value: 40 }))
+		await set
+
+		expect(emulator.get('/$ctl/$stat/selidx').ascii).toBe('40')
+	})
+
+	test('a read of sends on fader answers the channel number', async () => {
+		emulator.edit('/$ctl/$stat/sof', '40')
+		const sof = (await idsUnder('/$ctl/$stat')).get('sof')!
+		const client = await connect()
+
+		client.write(encodeNodeRead(sof))
+
+		expect(await valuesFrom(client, 1)).toEqual([{ id: sof, value: { type: 'i', value: 40 } }])
+	})
+
+	test('sends on fader changed at the console reaches native clients as the channel number', async () => {
+		const sof = (await idsUnder('/$ctl/$stat')).get('sof')!
+		const client = await connect()
+
+		emulator.edit('/$ctl/$stat/sof', '-1')
+
+		expect(await valuesFrom(client, 1)).toEqual([{ id: sof, value: { type: 'i', value: -1 } }])
+	})
+
+	test('an int with a minimum of 0 reads, sets and reaches other native clients as it is', async () => {
+		const icon = (await idsUnder('/ch/40')).get('icon')!
+		const setter = await connect()
+		const other = await connect()
+
+		const set = emulator.waitFor({ address: 'native:set' }, { newOnly: true })
+		setter.write(encodeNodeSet(icon, { type: 'i', value: 12 }))
+		await set
+		expect(emulator.get('/ch/40/icon').ascii).toBe('12')
+		expect((await valuesFrom(other, 1))[0]).toEqual({ id: icon, value: { type: 'i', value: 12 } })
+
+		const reader = await connect()
+		reader.write(encodeNodeRead(icon))
+		expect(await valuesFrom(reader, 1)).toEqual([{ id: icon, value: { type: 'i', value: 12 } }])
+	})
+})
