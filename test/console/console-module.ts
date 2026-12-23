@@ -39,7 +39,7 @@ export interface ConsoleModuleOptions {
 
 const DETECTOR_NOTE = 'The device detector was not able to detect a console'
 
-function normalize(host: FakeHost, actionId: string, options: CompanionOptionValues): CompanionOptionValues {
+export function normalize(host: FakeHost, actionId: string, options: CompanionOptionValues): CompanionOptionValues {
 	const definition = host.actionDefinitions[actionId]
 	if (!definition) throw new Error(`The module defines no action ${actionId}`)
 	const fields = new Map(definition.options.map((f) => [f.id, f]))

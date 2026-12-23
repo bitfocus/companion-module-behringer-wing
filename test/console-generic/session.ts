@@ -1,0 +1,378 @@
+import { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { InstanceStatus } from '@companion-module/base'
+import type { Protocol } from '../../src/config.ts'
+import { startConsoleModule, type ConsoleModule } from '../console/console-module.ts'
+import { NativeClient } from '../console/native-client.ts'
+import {
+	clearUnrestored,
+	markUnrestored,
+	readIdentity,
+	runDirectory,
+	saveSnapshot,
+	takeSnapshot,
+	unrestoredSnapshot,
+	type Identity,
+	type Snapshot,
+} from '../console/snapshot.ts'
+import { SANDBOX_NODES } from '../console/sandbox.ts'
+import { WingClient, text } from '../console/wing-client.ts'
+import type { AutoCtx, CheckResult, UnattendedCheck } from './checks.ts'
+import { manifest, type Plan } from './plan.ts'
+import { classProofs, feedbackProofs, sweep } from './proofs.ts'
+import { LOGIC_CASES, moduleLogic } from './logic.ts'
+import { getOnce, pollUntil, until } from './readback.ts'
+import { createReporter, ms, rule, type Out, type Reporter } from './reporter.ts'
+import { restoreLocal } from './restore.ts'
+import { combination, describeCombination, openTarget, protocols, type Combination, type Target } from './target.ts'
+import { appendHistory, METRICS, readHistory, stats, timingSamplers, warnings, type TimingRecord } from './timing.ts'
+
+export const REQUIRED_MODEL = 'wing-compact'
+export const EMULATOR_NAME = 'WING-EMU'
+
+export interface RunFile {
+	id: string
+	date: string
+	protocols: Protocol[]
+	combination: Combination
+	attended: boolean
+	emulator: boolean
+	results: CheckResult[]
+	timings: TimingRecord[]
+	durationMs: Record<string, number>
+	restore: { ok: boolean; quarantined: string[] }
+}
+
+export interface SessionOptions {
+	plan: Plan
+	out: Out
+	tty?: boolean
+	/** `quick` skips the module restarts and takes fewer samples. */
+	timing?: 'full' | 'quick' | 'off'
+	/** The checks after the sweep; the attended session passes its own. */
+	extra?: (protocol: Protocol) => UnattendedCheck[]
+	attended?: boolean
+	/** Wraps the context, for the attended session to add its prompt. */
+	context?: (ctx: AutoCtx) => AutoCtx
+}
+
+const SUBSCRIPTION_PROBE = '/ch/40/led'
+
+export function unattendedChecks(plan: Plan): UnattendedCheck[] {
+	return [sweep, classProofs(plan.classes), feedbackProofs(plan.feedbackClasses), moduleLogic]
+}
+
+function countLines(plan: Plan): number {
+	return 2 + 1 + plan.classes.length + plan.feedbackClasses.length + LOGIC_CASES.length
+}
+
+async function startModule(
+	target: Target,
+	protocol: Protocol,
+	allowed: string[],
+): Promise<{ module: ConsoleModule; ms: number }> {
+	const start = performance.now()
+	const module = await startConsoleModule(target.host, {
+		consolePort: target.oscPort,
+		nativePort: target.nativePort,
+		config: { protocol, meterPort: target.nativePort },
+		allowSets: allowed,
+	})
+	return { module, ms: performance.now() - start }
+}
+
+/**
+ * One change over the native protocol, which the console treats as made at the desk: the module must hear it, or
+ * something else holds the Subscription.
+ */
+async function probeSubscription(
+	client: WingClient,
+	native: NativeClient,
+	module: ConsoleModule,
+): Promise<number | undefined> {
+	const before = await getOnce(client, SUBSCRIPTION_PROBE)
+	const now = text(before) ?? '0'
+	const other = now === '1' ? '0' : '1'
+	const start = performance.now()
+	await native.set(SUBSCRIPTION_PROBE, other)
+	const heard = await until(() => String(module.received(SUBSCRIPTION_PROBE)?.[0]?.value ?? '') === other, 2000)
+	await native.set(SUBSCRIPTION_PROBE, now)
+	await pollUntil(client, SUBSCRIPTION_PROBE, (r) => text(r) === now, 1000)
+	return heard === undefined ? undefined : performance.now() - start
+}
+
+function timingLines(
+	reporter: Reporter,
+	protocol: Protocol,
+	combo: string,
+	samples: { id: string; samples: number[] }[],
+	historyFile: string,
+): TimingRecord[] {
+	const history = readHistory(historyFile)
+	const records: TimingRecord[] = []
+	for (const { id, samples: list } of samples) {
+		const metric = METRICS[id]
+		const s = stats(list)
+		if (!metric || !s) {
+			reporter.line({ outcome: 'info', cells: [id, metric?.label ?? ''], tail: 'no samples' })
+			continue
+		}
+		const warn = warnings(
+			metric,
+			s,
+			history.filter((h) => h.id === id && h.protocol === protocol && h.combination === combo),
+		)
+		const fmt = (v: number): string => (v < 10 ? v.toFixed(1) : String(Math.round(v)))
+		reporter.line({
+			outcome: warn.length ? 'warn' : 'info',
+			cells: [id, metric.label],
+			tail: `${fmt(s.median).padStart(6)} / ${fmt(s.p95).padStart(6)} / ${fmt(s.max).padStart(6)} ms  (${s.n})`,
+			note: warn.join('; '),
+		})
+		records.push({ id, protocol, combination: combo, stats: s, at: new Date().toISOString() })
+	}
+	return records
+}
+
+/**
+ * The unattended run: preflight, one snapshot, then per protocol one module, the sweep, the class proofs, the
+ * feedback proofs, the module-logic cases and the timing samplers, each followed by a local restore.
+ */
+export async function runSession(options: SessionOptions): Promise<RunFile> {
+	const { plan, out } = options
+	const timing = options.timing ?? 'full'
+	const started = Date.now()
+	const target = await openTarget()
+	const pending = unrestoredSnapshot()
+	if (pending) {
+		await target.stop()
+		throw new Error(`An earlier run left ${pending} unrestored. Run yarn test:console:restore first.`)
+	}
+	const client = await WingClient.open(target.host, target.oscPort)
+	const native = await NativeClient.open(target.host, target.nativePort)
+	let identity: Identity
+	try {
+		identity = await readIdentity(client)
+		if (identity.model !== REQUIRED_MODEL) {
+			throw new Error(
+				`Refusing to run: the console is ${identity.model || 'unknown'}, the checks are for ${REQUIRED_MODEL}`,
+			)
+		}
+	} catch (error) {
+		native.close()
+		await client.close()
+		await target.stop()
+		throw error
+	}
+	const classesHash = `sha256:${createHash('sha256').update(manifest(plan)).digest('hex').slice(0, 16)}`
+	const combo = combination(identity, classesHash)
+	const comboKey = `${combo.console.model} ${combo.console.firmware} ${combo.module.version}@${combo.module.commit} base ${combo.host.companionModuleBase}`
+	const emulator = identity.name === EMULATOR_NAME
+	const list = protocols()
+
+	const dir = runDirectory()
+	const snapshot: Snapshot = await takeSnapshot(client, target.host, identity)
+	const snapshotFile = saveSnapshot(snapshot, dir)
+	markUnrestored(snapshotFile)
+	const onSignal = (signal: NodeJS.Signals): void => {
+		out.write(`${signal}: restoring the Sandbox in a separate process\n`)
+		const child = spawn(process.execPath, [new URL('../console/restore.ts', import.meta.url).pathname, snapshotFile], {
+			detached: true,
+			stdio: 'inherit',
+			env: { ...process.env, WING_HOST: target.host },
+		})
+		child.unref()
+	}
+	process.once('SIGINT', onSignal)
+	process.once('SIGTERM', onSignal)
+
+	const perProtocol = countLines(plan)
+	const reporter = createReporter(out, perProtocol * list.length, options.tty ?? false)
+	reporter.header([
+		`WING ${combo.console.model} "${identity.name}" ${identity.firmware} at ${target.host}:${target.oscPort}${emulator ? ' (Emulator)' : ''} · ${describeCombination(combo)}`,
+		`Protocol ${list.map((p) => p.toUpperCase()).join(' + ')} · Sandbox ${SANDBOX_NODES.join(', ')} (DCA 16 read-only) · snapshot ${snapshot.leaves.length.toLocaleString('en')} leaves · ${options.attended ? 'attended' : 'unattended'}`,
+	])
+
+	const results: CheckResult[] = []
+	const timings: TimingRecord[] = []
+	const durationMs: Record<string, number> = {}
+	const quarantined = new Set<string>()
+	const historyFile = join(dir, '..', 'timings.jsonl')
+
+	try {
+		for (const protocol of list) {
+			const protocolStart = Date.now()
+			const allowed: string[] = []
+			reporter.section(`${protocol.toUpperCase()} · Startup`, 2)
+			const { module, ms: startMs } = await startModule(target, protocol, allowed)
+			const startupSamples = [startMs]
+			const ok = module.host.status.status === InstanceStatus.Ok
+			reporter.line({ outcome: ok ? 'pass' : 'fail', cells: ['module Ok'], tail: ms(startMs) })
+			results.push({ id: 'startup', section: 'startup', protocol, outcome: ok ? 'pass' : 'fail', ms: startMs })
+			const probe = await probeSubscription(client, native, module)
+			reporter.line({
+				outcome: probe === undefined ? 'fail' : 'pass',
+				cells: [
+					probe === undefined
+						? 'subscription NOT held: is a Companion connected to this console?'
+						: 'subscription held',
+				],
+				tail: probe === undefined ? '' : `probe event in ${ms(probe)}`,
+			})
+			results.push({
+				id: 'subscription',
+				section: 'startup',
+				protocol,
+				outcome: probe === undefined ? 'fail' : 'pass',
+				ms: probe,
+			})
+			if (probe === undefined) {
+				await module.stop()
+				throw new Error(
+					'The module under test hears no change: stop every Companion connection to this console and run again.',
+				)
+			}
+			const base: AutoCtx = {
+				protocol,
+				emulator,
+				plan,
+				module,
+				client,
+				native,
+				reporter,
+				quarantined,
+				allow: (paths) => {
+					allowed.length = 0
+					allowed.push(...paths)
+				},
+			}
+			const ctx = options.context ? options.context(base) : base
+			const [sweepCheck, classCheck, feedbackCheck, logicCheck] = unattendedChecks(plan)
+			const sections: [string, UnattendedCheck, number][] = [
+				['Sweep (Gets only)', sweepCheck, 1],
+				['Action classes', classCheck, plan.classes.length],
+				['Feedback classes', feedbackCheck, plan.feedbackClasses.length],
+				['Module logic', logicCheck, LOGIC_CASES.length],
+			]
+			for (const [title, check, size] of sections) {
+				reporter.section(`${protocol.toUpperCase()} · ${title}`, size)
+				results.push(...(await check.run(ctx)))
+			}
+			for (const check of options.extra?.(protocol) ?? []) results.push(...(await check.run(ctx)))
+
+			const samplers = timingSamplers(timing === 'quick')
+			if (timing !== 'off') {
+				reporter.section(`${protocol.toUpperCase()} · Timing (median / p95 / max, N)`, 0)
+				results.push(...(await samplers.run(ctx)))
+			}
+			if (module.blocked.length > 0) {
+				reporter.line({
+					outcome: 'fail',
+					cells: ['blocked sets'],
+					tail: module.blocked
+						.slice(0, 3)
+						.map((b) => b.address)
+						.join(', '),
+				})
+			}
+			await module.stop()
+			if (timing === 'full') {
+				for (let i = 0; i < 3; i++) {
+					const again = await startModule(target, protocol, [])
+					startupSamples.push(again.ms)
+					await again.module.stop()
+				}
+			}
+			const fades = results
+				.filter((r) => r.protocol === protocol && r.note?.includes(' end '))
+				.flatMap((r) => [...(r.note ?? '').matchAll(/end ([+-]?\d+) ms/g)].map((m) => Math.abs(Number(m[1]))))
+			if (timing !== 'off') {
+				timings.push(
+					...timingLines(
+						reporter,
+						protocol,
+						comboKey,
+						[...samplers.sampled, { id: 'T6', samples: startupSamples }, { id: 'T8', samples: fades }],
+						historyFile,
+					),
+				)
+			}
+
+			const restore = await restoreLocal(client, snapshot)
+			for (const q of restore.quarantined) quarantined.add(q.path)
+			reporter.text(
+				restore.ok
+					? `\nRestore: ${snapshot.leaves.length.toLocaleString('en')} leaves read back as before (${restore.setsSent} sets) ✓`
+					: `\nRestore: ${restore.quarantined.length} leaves quarantined (${restore.quarantined.map((q) => `${q.path} want ${q.expected} got ${q.actual}`).join('; ')}); the run goes on without them`,
+			)
+			results.push({
+				id: 'restore',
+				section: 'restore',
+				protocol,
+				outcome: restore.ok ? 'pass' : 'fail',
+				note: restore.quarantined.map((q) => q.path).join(' '),
+			})
+			durationMs[protocol] = Date.now() - protocolStart
+		}
+	} catch (error) {
+		reporter.text(`\nRun stopped: ${error instanceof Error ? error.message : String(error)}`)
+		results.push({ id: 'run', section: 'startup', protocol: list[0], outcome: 'fail', note: String(error) })
+	} finally {
+		process.off('SIGINT', onSignal)
+		process.off('SIGTERM', onSignal)
+		native.close()
+	}
+
+	const final = await restoreLocal(client, snapshot)
+	await client.close()
+	await target.stop()
+	if (final.ok) clearUnrestored()
+	else
+		reporter.text(
+			`Sandbox NOT restored: ${final.quarantined.map((q) => q.path).join(', ')}; restore with yarn test:console:restore`,
+		)
+	appendHistory(historyFile, timings)
+
+	const id = `${new Date(started).toISOString().replace(/[:.]/g, '-')}-${combo.console.model.toLowerCase()}-${list.join('+')}`
+	const run: RunFile = {
+		id,
+		date: new Date(started).toISOString(),
+		protocols: list,
+		combination: combo,
+		attended: options.attended ?? false,
+		emulator,
+		results,
+		timings,
+		durationMs: { ...durationMs, total: Date.now() - started },
+		restore: { ok: final.ok, quarantined: final.quarantined.map((q) => q.path) },
+	}
+	const runFile = join(dir, `generic-${id}.json`)
+	writeFileSync(runFile, JSON.stringify(run, null, '\t'))
+	summary(out, run, runFile)
+	return run
+}
+
+function summary(out: Out, run: RunFile, runFile: string): void {
+	out.write(`\n${rule()}\n`)
+	out.write(`           pass  fail  skip  consent  attended   time\n`)
+	for (const p of run.protocols) {
+		const mine = run.results.filter((r) => r.protocol === p)
+		const n = (o: string): string => String(mine.filter((r) => r.outcome === o).length).padStart(5)
+		out.write(
+			`  ${p.toUpperCase().padEnd(7)}${n('pass')} ${n('fail')} ${n('skip')}    ${n('consent')}     ${n('attended')}   ${ms(run.durationMs[p] ?? 0)}\n`,
+		)
+	}
+	for (const p of run.protocols) {
+		const t = run.timings.filter((x) => x.protocol === p)
+		if (t.length)
+			out.write(
+				`  ${p.toUpperCase()} timing  ${t.map((x) => `${x.id} ${x.stats.median < 10 ? x.stats.median.toFixed(1) : Math.round(x.stats.median)}/${Math.round(x.stats.p95)} ms`).join(' · ')}\n`,
+			)
+	}
+	out.write(
+		`  total ${ms(run.durationMs.total)} · restore ${run.restore.ok ? 'ok' : `quarantined ${run.restore.quarantined.join(', ')}`}\n`,
+	)
+	out.write(`  run file: ${runFile}\n`)
+}
