@@ -24,7 +24,7 @@ import type { AutoCtx, CheckResult, UnattendedCheck } from './checks.ts'
 import { coverage, manifest, type Plan } from './plan.ts'
 import { classProofs, feedbackProofs, sweep } from './proofs.ts'
 import { LOGIC_CASES, moduleLogic } from './logic.ts'
-import { getOnce, pollUntil, until } from './readback.ts'
+import { getOnce, pollUntil, sleep, until } from './readback.ts'
 import { createReporter, ms, rule, type Out, type Reporter } from './reporter.ts'
 import { restoreLocal } from './restore.ts'
 import { combination, describeCombination, openTarget, protocols, type Combination, type Target } from './target.ts'
@@ -70,15 +70,42 @@ async function startModule(
 	target: Target,
 	protocol: Protocol,
 	allowed: string[],
+	prefetch = false,
 ): Promise<{ module: ConsoleModule; ms: number }> {
 	const start = performance.now()
 	const module = await startConsoleModule(target.host, {
 		consolePort: target.oscPort,
 		nativePort: target.nativePort,
-		config: { protocol, meterPort: target.nativePort },
+		config: { protocol, meterPort: target.nativePort, prefetchVariablesOnStartup: prefetch },
 		allowSets: allowed,
 	})
 	return { module, ms: performance.now() - start }
+}
+
+const PREFETCH_QUIET_MS = 500
+
+/** Starts a module with prefetch on and waits until its variables stop filling. */
+async function prefetchTime(
+	target: Target,
+	protocol: Protocol,
+): Promise<{ ms: number; values: number; defined: number }> {
+	const start = performance.now()
+	const { module } = await startModule(target, protocol, [], true)
+	const filled = (): number => Object.values(module.host.variables).filter((v) => v !== undefined && v !== '').length
+	let count = filled()
+	let changedAt = performance.now()
+	while (performance.now() - changedAt < PREFETCH_QUIET_MS && performance.now() - start < 30_000) {
+		await sleep(20)
+		const now = filled()
+		if (now !== count) {
+			count = now
+			changedAt = performance.now()
+		}
+	}
+	const ms = changedAt - start
+	const defined = Object.keys(module.host.variableDefinitions).length
+	await module.stop()
+	return { ms, values: count, defined }
 }
 
 /**
@@ -105,12 +132,12 @@ function timingLines(
 	reporter: Reporter,
 	protocol: Protocol,
 	combo: string,
-	samples: { id: string; samples: number[] }[],
+	samples: { id: string; samples: number[]; note?: string }[],
 	historyFile: string,
 ): TimingRecord[] {
 	const history = readHistory(historyFile)
 	const records: TimingRecord[] = []
-	for (const { id, samples: list } of samples) {
+	for (const { id, samples: list, note } of samples) {
 		const metric = METRICS[id]
 		const s = stats(list)
 		if (!metric || !s) {
@@ -127,7 +154,7 @@ function timingLines(
 			outcome: warn.length ? 'warn' : 'info',
 			cells: [id, metric.label],
 			tail: `${fmt(s.median).padStart(6)} / ${fmt(s.p95).padStart(6)} / ${fmt(s.max).padStart(6)} ms  (${s.n})`,
-			note: warn.join('; '),
+			note: [note, ...warn].filter(Boolean).join('; '),
 		})
 		records.push({ id, protocol, combination: combo, stats: s, at: new Date().toISOString() })
 	}
@@ -283,11 +310,19 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 				})
 			}
 			await module.stop()
+			const prefetchSamples: number[] = []
+			let prefetchNote = ''
 			if (timing === 'full') {
 				for (let i = 0; i < 3; i++) {
 					const again = await startModule(target, protocol, [])
 					startupSamples.push(again.ms)
 					await again.module.stop()
+				}
+				for (let i = 0; i < 2; i++) {
+					const filled = await prefetchTime(target, protocol)
+					prefetchSamples.push(filled.ms)
+					if (i === 0)
+						prefetchNote = `${filled.values.toLocaleString('en')} of ${filled.defined.toLocaleString('en')} variables`
 				}
 			}
 			const fades = results
@@ -299,7 +334,12 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 						reporter,
 						protocol,
 						comboKey,
-						[...samplers.sampled, { id: 'T6', samples: startupSamples }, { id: 'T8', samples: fades }],
+						[
+							...samplers.sampled,
+							{ id: 'T6', samples: startupSamples },
+							{ id: 'T7', samples: prefetchSamples, note: prefetchNote && `filled ${prefetchNote}` },
+							{ id: 'T8', samples: fades },
+						],
 						historyFile,
 					),
 				)

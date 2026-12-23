@@ -39,6 +39,7 @@ export const METRICS: Record<string, Metric> = {
 	T4: { id: 'T4', label: 'Get round trip', median: 5, p95: 20 },
 	T5: { id: 'T5', label: 'burst 500 Gets', median: 50, p95: 100 },
 	T6: { id: 'T6', label: 'startup → Ok', median: 3000, p95: 6000 },
+	T7: { id: 'T7', label: 'startup → variables filled', median: 6000, p95: 8000 },
 	T8: { id: 'T8', label: 'fade 1 s end error', median: 100, p95: 200 },
 }
 
