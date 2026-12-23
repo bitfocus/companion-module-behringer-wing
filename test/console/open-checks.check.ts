@@ -139,6 +139,7 @@ const cases: ConsoleCase[] = [
 		name: 'Send OSC argument types: through the module',
 		tier: 'safe',
 		group: 'open-check',
+		oscOnly: 'checks the OSC argument types the module sends; over the native protocol it sends native values',
 		run: async (ctx) => {
 			const m = await ctx.startModule()
 			const value = m.host.placeFeedback('osc-value', { path: `${CH}/fdr` })
@@ -732,6 +733,7 @@ const cases: ConsoleCase[] = [
 		name: 'Startup prefetch with the default chunk and wait',
 		tier: 'safe',
 		group: 'open-check',
+		oscOnly: 'the startup prefetch and its chunk and wait apply to OSC; natively the module reads the whole tree',
 		run: async (ctx) => {
 			const start = Date.now()
 			const m = await ctx.startModule({ prefetchVariablesOnStartup: true })
