@@ -1,20 +1,28 @@
 import type { CompanionOptionValues } from '@companion-module/base'
 import type { AutoCtx, CheckResult, UnattendedCheck } from './checks.ts'
+import { isSet } from '../console/sandbox.ts'
+import { text } from '../console/wing-client.ts'
 import { describe, getOnce, pollUntil, press, shows, until } from './readback.ts'
 import { ms } from './reporter.ts'
 
 interface LogicStep {
 	actionId: string
 	options: CompanionOptionValues
-	/** The value the path must show after the press; `back` is the value before the first step. */
-	expect?: number | 'back' | ((before: number) => boolean)
+	/** The value the path must show after the press; `prepared` is the text `prepare` returned. */
+	expect?: number | 'prepared' | ((value: number) => boolean)
 	describe?: string
 }
 
 interface LogicCase {
 	name: string
 	path: string
+	/** The module starts from its cached value of `path`, as a restore or an adjust does. */
+	fromCache?: boolean
+	/** What the module may set, when more than `path`. */
+	allow?: string[]
 	actions: string[]
+	/** Runner sets inside the Sandbox before the first press. */
+	prepare?: (ctx: AutoCtx) => Promise<string>
 	steps: LogicStep[]
 }
 
@@ -26,6 +34,7 @@ export const LOGIC_CASES: readonly LogicCase[] = [
 	{
 		name: 'Store → move → Restore fader',
 		path: FADER,
+		fromCache: true,
 		actions: ['store-fader', 'set-fader', 'restore-fader'],
 		steps: [
 			{ actionId: 'set-fader', options: { ...SEL, level: -12, fadeDuration: 0 }, expect: -12 },
@@ -37,6 +46,7 @@ export const LOGIC_CASES: readonly LogicCase[] = [
 	{
 		name: 'Adjust from -oo and Undo',
 		path: FADER,
+		fromCache: true,
 		actions: ['set-fader', 'fader-delta', 'undo-fader-delta'],
 		steps: [
 			{ actionId: 'set-fader', options: { ...SEL, level: -144, fadeDuration: 0 }, expect: -144 },
@@ -52,12 +62,43 @@ export const LOGIC_CASES: readonly LogicCase[] = [
 	{
 		name: 'Store → move → Restore pan',
 		path: '/ch/40/pan',
+		fromCache: true,
 		actions: ['store-panorama', 'set-panorama', 'restore-panorama'],
 		steps: [
 			{ actionId: 'set-panorama', options: { ...SEL, pan: -40, fadeDuration: 0 }, expect: -40 },
 			{ actionId: 'store-panorama', options: SEL },
 			{ actionId: 'set-panorama', options: { ...SEL, pan: 30, fadeDuration: 0 }, expect: 30 },
 			{ actionId: 'restore-panorama', options: { ...SEL, fadeDuration: 0 }, expect: -40 },
+		],
+	},
+	{
+		name: 'Send OSC: a float and a text on a fader',
+		path: FADER,
+		actions: ['send-osc'],
+		steps: [
+			{ actionId: 'send-osc', options: { path: FADER, type: 'float', value: '-15' }, expect: -15 },
+			{ actionId: 'send-osc', options: { path: FADER, type: 'string', value: '-25' }, expect: -25 },
+		],
+	},
+	{
+		name: 'Copy the EQ of Ch 39 to Ch 40',
+		path: '/ch/40/eq/mdl',
+		allow: ['/ch/40/eq'],
+		actions: ['copy-strip-settings'],
+		// Ch 39 is only read. Ch 40 gets another EQ model first, so the copy has something to change.
+		prepare: async (ctx: AutoCtx): Promise<string> => {
+			const source = text(await getOnce(ctx.client, '/ch/39/eq/mdl')) ?? 'STD'
+			const other = source === 'SOUL' ? 'E88' : 'SOUL'
+			ctx.client.set('/ch/40/eq/mdl', { type: 's', value: other })
+			await pollUntil(ctx.client, '/ch/40/eq/mdl', (r) => text(r) === other)
+			return source
+		},
+		steps: [
+			{
+				actionId: 'copy-strip-settings',
+				options: { sections: ['eq'], src: '/ch/39', dest: ['/ch/40'] },
+				expect: 'prepared',
+			},
 		],
 	},
 ]
@@ -91,24 +132,31 @@ async function runCase(ctx: AutoCtx, c: LogicCase): Promise<CheckResult> {
 	if (why) return line({ ...base, outcome: 'fail', note: why }, why)
 	if (ctx.quarantined.has(c.path))
 		return line({ ...base, outcome: 'skip', note: 'quarantined' }, 'skipped: quarantined')
-	ctx.allow([c.path])
+	ctx.allow(c.allow ?? [c.path])
+	const blockedBefore = ctx.module.blocked.length
+	const sentBefore = ctx.module.sent.length
 	const start = performance.now()
 	try {
-		const first = await getOnce(ctx.client, c.path)
-		const back = Number(first?.args[2]?.value ?? 0)
+		const prepared = c.prepare ? await c.prepare(ctx) : ''
 		for (const step of c.steps) {
-			// The module starts a restore or an adjust from its cache, so it has to hold the console's value first.
-			await until(() => ctx.module.received(c.path) !== undefined, 1000)
+			if (c.fromCache) await until(() => ctx.module.received(c.path) !== undefined, 1000)
 			await press(ctx.module, step.actionId, step.options)
 			if (step.expect === undefined) continue
 			const expect = step.expect
 			const ok =
 				typeof expect === 'function'
 					? (r: Parameters<typeof shows>[2]) => r !== undefined && expect(Number(r.args[2]?.value))
-					: (r: Parameters<typeof shows>[2]) => shows(c.path, expect === 'back' ? back : expect, r)
+					: expect === 'prepared'
+						? (r: Parameters<typeof shows>[2]) => text(r) === prepared
+						: (r: Parameters<typeof shows>[2]) => shows(c.path, expect, r)
 			const result = await pollUntil(ctx.client, c.path, ok)
 			if (!result.ok) {
-				const want = typeof expect === 'function' ? (step.describe ?? 'a change') : String(expect)
+				const want =
+					typeof expect === 'function'
+						? (step.describe ?? 'a change')
+						: expect === 'prepared'
+							? prepared
+							: String(expect)
 				return line(
 					{ ...base, outcome: 'fail', want, got: describe(result.last) },
 					`after ${step.actionId}`,
@@ -119,6 +167,22 @@ async function runCase(ctx: AutoCtx, c: LogicCase): Promise<CheckResult> {
 		}
 	} finally {
 		ctx.allow([])
+	}
+	const blocked = ctx.module.blocked.slice(blockedBefore)
+	if (blocked.length > 0) {
+		const got = blocked.map((b) => b.address).join(', ')
+		return line({ ...base, outcome: 'fail', want: 'no blocked set', got }, 'blocked', 'no blocked set', got)
+	}
+	const sent = ctx.module.sent.slice(sentBefore)
+	const unsent = (c.allow ?? []).filter((a) => !sent.some((m) => m.address === a && isSet(m.args)))
+	if (unsent.length > 0) {
+		const got = 'nothing sent'
+		return line(
+			{ ...base, outcome: 'fail', want: `a set on ${unsent.join(', ')}`, got },
+			'',
+			`a set on ${unsent.join(', ')}`,
+			got,
+		)
 	}
 	const elapsed = performance.now() - start
 	return line({ ...base, outcome: 'pass', ms: elapsed }, ms(elapsed))

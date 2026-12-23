@@ -39,7 +39,7 @@ Per protocol, the run starts one module instance and goes through these sections
 2. **Sweep**: one Get for each of about 4,340 paths. A path that does not answer is a fault, unless it exists only in another model of its block (EQ bands, FX slots). An answer whose shape does not fit the schema kind is also a fault.
 3. **Action classes**: one proof per class. The run presses the representative action with values picked from the kind, then polls the Get every 5 ms until the console shows the value. A toggle is pressed twice. A fade is checked for steps and for its end time. A float class also sets the end of its range. The module may set only the path of the current proof: any other set is blocked, and the proof fails.
 4. **Feedback classes**: the run places the representative feedback, then changes its path twice, once from a second OSC client and once over the native protocol. The feedback must re-run, and its value or the variable of the path must change. Over OSC a console reports another client's set only on the `$` twin, so there only the native change is required.
-5. **Module logic**: store, move and restore a fader and a pan, and adjust a fader from -oo and undo it.
+5. **Module logic**: store, move and restore a fader and a pan; adjust a fader from -oo and undo it; Send OSC with a float and with a text on a fader; copy the EQ of Ch 39 (only read) to Ch 40.
 6. **Timing**: see below.
 7. **Restore**: the run stops the module, puts the Sandbox back and reads it back.
 
@@ -112,7 +112,7 @@ These defaults were chosen while you were away. Each one can change.
 | Classes A19 (wire coercion), A21 (node set / paste)                     | not done                                                                                                                                                |
 | Sweep with schema shape check                                           | done. No Node Map lookup in native mode                                                                                                                 |
 | Class proofs, feedback proofs, one module per protocol, no fixed sleeps | done                                                                                                                                                    |
-| Module-logic list (13 cases)                                            | partial. 3 cases                                                                                                                                        |
+| Module-logic list (13 cases)                                            | partial. 5 cases                                                                                                                                        |
 | Timing T1–T6, T8, history, warnings                                     | done. T7 is part of T6 over native. T9 (scene) is not done                                                                                              |
 | Results record: run files, ledger, derivation, table, CI check          | done. `--manual` entries and the migration are not done                                                                                                 |
 | Attended session: types, grouping, prompts, timeout                     | done for cable and consent. Media, GPIO and Companion UI are not done                                                                                   |

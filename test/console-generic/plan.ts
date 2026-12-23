@@ -123,11 +123,11 @@ const SENDS_NOTHING_ALONE: Record<string, string> = {
 	'set-light-intensities': 'sets through a scene of light levels the mock does not hold',
 	'fx-tap-tempo': 'needs two presses in time; module-logic case',
 	'read-osc-value': 'only reads; module-logic case',
-	'send-osc': 'user path and arguments; module-logic case',
-	'copy-source-names': 'reads node data first; module-logic list (not built yet)',
-	'copy-strip-settings': 'reads node data first; module-logic list (not built yet)',
-	'copy-selected-strip-settings': 'reads node data first; module-logic list (not built yet)',
-	'paste-strip-settings-to-selected': 'reads node data first; module-logic list (not built yet)',
+	'send-osc': 'user path and arguments; module-logic case "Send OSC"',
+	'copy-source-names': 'reads node data first; not checked on the console yet',
+	'copy-strip-settings': 'reads node data first; module-logic case "Copy the EQ of Ch 39 to Ch 40"',
+	'copy-selected-strip-settings': 'reads node data and the selected strip; not checked on the console yet',
+	'paste-strip-settings-to-selected': 'reads node data and the selected strip; not checked on the console yet',
 }
 
 const MODULE_ONLY_FEEDBACK = 'reads no console path: module state, meters or the connection'
