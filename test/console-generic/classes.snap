@@ -41,16 +41,16 @@ exempt action store-fader: only stores in the module; rides on its restore
 exempt action store-panorama: only stores in the module; rides on its restore
 exempt action store-send-fader: only stores in the module; rides on its restore
 exempt action store-send-panorama: only stores in the module; rides on its restore
-exempt action send-osc: user path and arguments; module-logic case
+exempt action send-osc: user path and arguments; module-logic case "Send OSC"
 exempt action read-osc-value: only reads; module-logic case
 exempt action store-osc-value: only stores in the module; rides on its restore
 exempt action matrix_direct_in_store_fader: only stores in the module; rides on its restore
 exempt action set-light-intensities: sets through a scene of light levels the mock does not hold
 exempt action fx-tap-tempo: needs two presses in time; module-logic case
-exempt action copy-source-names: reads node data first; module-logic list (not built yet)
-exempt action copy-strip-settings: reads node data first; module-logic list (not built yet)
-exempt action copy-selected-strip-settings: reads node data first; module-logic list (not built yet)
-exempt action paste-strip-settings-to-selected: reads node data first; module-logic list (not built yet)
+exempt action copy-source-names: reads node data first; not checked on the console yet
+exempt action copy-strip-settings: reads node data first; module-logic case "Copy the EQ of Ch 39 to Ch 40"
+exempt action copy-selected-strip-settings: reads node data and the selected strip; not checked on the console yet
+exempt action paste-strip-settings-to-selected: reads node data and the selected strip; not checked on the console yet
 exempt feedback fade-running: reads no console path: module state, meters or the connection
 exempt feedback connection-state: reads no console path: module state, meters or the connection
 exempt feedback signal-present: reads no console path: module state, meters or the connection
