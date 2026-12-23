@@ -21,7 +21,7 @@ import {
 import { SANDBOX_NODES } from '../console/sandbox.ts'
 import { WingClient, text } from '../console/wing-client.ts'
 import type { AutoCtx, CheckResult, UnattendedCheck } from './checks.ts'
-import { manifest, type Plan } from './plan.ts'
+import { coverage, manifest, type Plan } from './plan.ts'
 import { classProofs, feedbackProofs, sweep } from './proofs.ts'
 import { LOGIC_CASES, moduleLogic } from './logic.ts'
 import { getOnce, pollUntil, until } from './readback.ts'
@@ -356,6 +356,11 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 	const runFile = join(dir, `generic-${id}.json`)
 	writeFileSync(runFile, JSON.stringify(run, null, '\t'))
 	summary(out, run, runFile)
+	for (const c of coverage(plan)) {
+		out.write(
+			`  ${c.kind}: ${c.total} · ${c.proved.length} in a class proved here · ${c.notProved.length} not covered by this run${c.notProved.length ? ` (${c.notProved.join(', ')})` : ''} · ${c.exempt.length} exempt${c.exempt.length ? ` (${c.exempt.join(', ')})` : ''}\n`,
+		)
+	}
 	return run
 }
 
