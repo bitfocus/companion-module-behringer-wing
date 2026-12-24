@@ -7,6 +7,16 @@ const logs = captureLogs()
 const COPY = 'copy-source-names'
 const namesOnly = { name: true, colour: false, icon: false, tags: false }
 
+type Fake = ReturnType<typeof setupActions>['fake']
+
+/** Seeds a colour as a Get reply gives it: the colour as text, its int counting from 0. */
+const setColour = (fake: Fake, path: string, colour: number) =>
+	fake.state.set(path, [
+		{ type: 's', value: String(colour) },
+		{ type: 'f', value: (colour - 1) / 17 },
+		{ type: 'i', value: colour - 1 },
+	])
+
 // Companion skips the action when an expression gives a value a multidropdown rejects, such as a comma-separated text.
 describe.each([COPY, 'route-outputs'])('the To field of %s', (actionId) => {
 	it('passes comma-separated text from an expression on to the action', () => {
@@ -38,7 +48,7 @@ describe('Copy Source Names', () => {
 	it('copies colour, icon and tags along with the name when they are ticked', async () => {
 		const { fake, run } = setupActions()
 		fake.setDesk('/io/in/A/1/name', 'Kick')
-		fake.setDesk('/io/in/A/1/col', 3)
+		setColour(fake, '/io/in/A/1/col', 4)
 		fake.setDesk('/io/in/A/1/icon', 12)
 		fake.setDesk('/io/in/A/1/tags', '#drums')
 
@@ -56,7 +66,7 @@ describe('Copy Source Names', () => {
 
 		expect(fake.sent).toEqual([
 			{ path: '/io/in/CRD/5/name', value: 'Kick' },
-			{ path: '/io/in/CRD/5/col', value: 3 },
+			{ path: '/io/in/CRD/5/col', value: 4 },
 			{ path: '/io/in/CRD/5/icon', value: 12 },
 			{ path: '/io/in/CRD/5/tags', value: '#drums' },
 		])
@@ -65,7 +75,7 @@ describe('Copy Source Names', () => {
 	it('copies only the ticked values', async () => {
 		const { fake, run } = setupActions()
 		fake.setDesk('/io/in/A/1/name', 'Kick')
-		fake.setDesk('/io/in/A/1/col', 3)
+		setColour(fake, '/io/in/A/1/col', 4)
 
 		await run(COPY, {
 			from: 'A',
@@ -79,7 +89,7 @@ describe('Copy Source Names', () => {
 			tags: false,
 		})
 
-		expect(fake.sent).toEqual([{ path: '/io/in/USB/1/col', value: 3 }])
+		expect(fake.sent).toEqual([{ path: '/io/in/USB/1/col', value: 4 }])
 	})
 
 	it('reads each source value from the console before setting', async () => {
@@ -121,17 +131,17 @@ describe('Copy Source Names', () => {
 		const { fake, run } = setupActions()
 		fake.setDesk('/io/in/A/1/name', 'Kick')
 		fake.setDesk('/io/in/A/2/name', 'Snare')
-		fake.setDesk('/io/in/A/1/col', 3)
-		fake.setDesk('/io/in/A/2/col', 4)
+		setColour(fake, '/io/in/A/1/col', 4)
+		setColour(fake, '/io/in/A/2/col', 5)
 		fake.setDesk('/io/in/USB/1/name', 'Kick')
-		fake.setDesk('/io/in/USB/1/col', 3)
+		setColour(fake, '/io/in/USB/1/col', 4)
 		fake.setDesk('/io/in/USB/2/name', 'Old')
 
 		await run(COPY, { from: 'A', fromStart: 1, to: ['USB'], toStart: 1, count: 2, ...namesOnly, colour: true })
 
 		expect(fake.sent).toEqual([
 			{ path: '/io/in/USB/2/name', value: 'Snare' },
-			{ path: '/io/in/USB/2/col', value: 4 },
+			{ path: '/io/in/USB/2/col', value: 5 },
 		])
 	})
 
@@ -203,12 +213,12 @@ describe('Copy Source Names', () => {
 	it('records the set values in the module state', async () => {
 		const { fake, run } = setupActions()
 		fake.setDesk('/io/in/A/1/name', 'Kick')
-		fake.setDesk('/io/in/A/1/col', 3)
+		setColour(fake, '/io/in/A/1/col', 4)
 
 		await run(COPY, { from: 'A', fromStart: 1, to: ['USB'], toStart: 1, count: 1, ...namesOnly, colour: true })
 
 		expect(fake.state.get('/io/in/USB/1/name')?.[0]).toEqual({ type: 's', value: 'Kick' })
-		expect(fake.state.get('/io/in/USB/1/col')?.[0]).toEqual({ type: 'i', value: 3 })
+		expect(fake.state.get('/io/in/USB/1/col')).toEqual(fake.state.get('/io/in/A/1/col'))
 	})
 
 	it('takes the destinations as comma-separated text from an expression, leaving out unknown groups', async () => {

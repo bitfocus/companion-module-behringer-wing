@@ -117,9 +117,11 @@ export function createOscActions(desk: DeskContext): CompanionActionDefinitions<
 			return fn(path, event)
 		}
 
-	/** The number at `path`, asking the console first when none is stored. Never parses text. */
 	const numberAt = async (path: string): Promise<number | undefined> => {
-		const stored = StateUtil.getOscValue(path, desk.state).number
+		const args = desk.state.get(path)
+		// An event's int counts from 0 for a param that counts from 1; only a Get reply's text shows which it is.
+		const loneInt = args?.length === 1 && args[0].type === 'i'
+		const stored = loneInt ? undefined : StateUtil.getOscValue(path, desk.state).number
 		if (stored !== undefined) return stored
 		await desk.osc.read(path)
 		return StateUtil.getOscValue(path, desk.state).number

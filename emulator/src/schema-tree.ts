@@ -8,12 +8,12 @@ export const FADER_MAX = 10
 export const FADER_FLOOR = -90
 
 /**
- * Params whose Get int is one less than their Set and their ascii text, as a WING Compact on FW 3.1.1 showed: a Set of
- * colour `,i 9` reads back "9" with int 8.
+ * The Get int of a param that counts from above 0 counts from 0, while its Set and its ascii text keep the value, as a
+ * WING Compact on FW 3.1.1 showed: a Set of colour `,i 9` reads back "9" with int 8, and of `/ch/40/in/conn/in` `,i 5`
+ * "5" with int 4. Events are taken to carry the same int.
  */
-function hasReadOffset(path: string, min: number | undefined): boolean {
-	if (path === '/$ctl/$stat/selidx' || path === '/$ctl/$stat/chsetuptab') return true
-	return (path.endsWith('/col') || path.endsWith('/$col')) && min === 1
+function readOffset(min: number | undefined): number | undefined {
+	return min !== undefined && min > 0 ? -min : undefined
 }
 
 /** Params whose int differs from the ascii text, which is what the definitions' range is in: a sends-on-fader int 0 shows "-1". */
@@ -35,7 +35,8 @@ function build(options?: LoadSchemaOptions): Tree {
 	for (const [path, definition] of loadSchema(options).definitions) {
 		const converted = convert(definition)
 		if (converted.type === 'int') {
-			if (hasReadOffset(path, definition.min)) converted.readOffset = -1
+			const shift = readOffset(definition.min)
+			if (shift !== undefined) converted.readOffset = shift
 			const offset = displayOffset(path)
 			if (offset !== undefined) {
 				converted.displayOffset = offset
