@@ -10,8 +10,7 @@ interface LogicStep {
 	actionId: string
 	options: CompanionOptionValues
 	/** The value the path must show after the press; `prepared` is the text `prepare` returned. */
-	expect?: number | 'prepared' | ((value: number) => boolean)
-	describe?: string
+	expect?: number | 'prepared'
 }
 
 interface LogicCase {
@@ -53,12 +52,8 @@ export const LOGIC_CASES: readonly LogicCase[] = [
 		actions: ['set-fader', 'fader-delta', 'undo-fader-delta'],
 		steps: [
 			{ actionId: 'set-fader', options: { ...SEL, level: -144, fadeDuration: 0 }, expect: -144 },
-			{
-				actionId: 'fader-delta',
-				options: { ...SEL, delta: 6, fadeDuration: 0 },
-				expect: (v) => v > -100,
-				describe: 'audible',
-			},
+			// From -oo an adjust starts at -90 dB.
+			{ actionId: 'fader-delta', options: { ...SEL, delta: 6, fadeDuration: 0 }, expect: -84 },
 			{ actionId: 'undo-fader-delta', options: { ...SEL, fadeDuration: 0 }, expect: -144 },
 		],
 	},
@@ -157,19 +152,12 @@ async function runCase(ctx: AutoCtx, c: LogicCase): Promise<CheckResult> {
 			if (step.expect === undefined) continue
 			const expect = step.expect
 			const ok =
-				typeof expect === 'function'
-					? (r: Parameters<typeof shows>[2]) => r !== undefined && expect(Number(r.args[2]?.value))
-					: expect === 'prepared'
-						? (r: Parameters<typeof shows>[2]) => text(r) === prepared
-						: (r: Parameters<typeof shows>[2]) => shows(c.path, expect, r)
+				expect === 'prepared'
+					? (r: Parameters<typeof shows>[2]) => text(r) === prepared
+					: (r: Parameters<typeof shows>[2]) => shows(c.path, expect, r)
 			const result = await pollUntil(ctx.client, c.path, ok)
 			if (!result.ok) {
-				const want =
-					typeof expect === 'function'
-						? (step.describe ?? 'a change')
-						: expect === 'prepared'
-							? prepared
-							: String(expect)
+				const want = expect === 'prepared' ? prepared : String(expect)
 				return line(
 					{ ...base, outcome: 'fail', want, got: describe(result.last) },
 					`after ${step.actionId}`,
