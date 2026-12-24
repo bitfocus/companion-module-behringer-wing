@@ -1,6 +1,6 @@
 import type { NativeClient } from '../console/native-client.ts'
 import type { WingClient } from '../console/wing-client.ts'
-import { heldBack } from './plan.ts'
+import { mayConsentTo, mayRunnerSet } from './plan.ts'
 
 const NEVER_SET = /^\/dca\/16(\/|$)/
 const NATIVE_TIMEOUT_MS = 3000
@@ -11,15 +11,13 @@ export interface RunnerGuard {
 }
 
 /**
- * Wraps the runner's own clients in place, on top of the Sandbox check of `WingClient`: a set under DCA 16 is dropped,
- * and so is a set on a held-back path without consent. Over native the dropped set throws, and a set without an answer
- * throws after 3 s.
+ * Wraps the runner's own clients in place: a set the runner may not make is dropped, as is a set under DCA 16 or on a
+ * held-back path without consent. Over native the dropped set throws, and a set without an answer throws after 3 s.
  */
 export function guardRunner(client: WingClient, native: NativeClient): RunnerGuard {
 	const refused: string[] = []
 	const consented = new Set<string>()
-	const refuses = (path: string): boolean =>
-		NEVER_SET.test(path) || (heldBack(path) !== undefined && !consented.has(path))
+	const refuses = (path: string): boolean => NEVER_SET.test(path) || (!mayRunnerSet(path) && !consented.has(path))
 	const oscSet = client.set.bind(client)
 	client.set = (address, arg) => {
 		if (refuses(address)) refused.push(address)
@@ -44,7 +42,7 @@ export function guardRunner(client: WingClient, native: NativeClient): RunnerGua
 	return {
 		refused,
 		consent: (path) => {
-			if (!NEVER_SET.test(path)) consented.add(path)
+			if (mayConsentTo(path)) consented.add(path)
 		},
 	}
 }

@@ -230,7 +230,12 @@ async function record(model: WingModel): Promise<Inventory> {
 	let n = 0
 	for (const [feedbackId, definition] of Object.entries(feedbackDefinitions)) {
 		if (!definition) continue
-		for (const v of variants(definition.options, defaults(definition.options)).slice(0, MAX_PRESSES_PER_ACTION)) {
+		const base = variants(definition.options, defaults(definition.options)).slice(0, MAX_PRESSES_PER_ACTION)
+		// A send feedback needs both its source and its destination on the Sandbox, as an action press does.
+		const onSandbox = base
+			.filter((v) => v.varied && isSandboxChoice(v.options[v.varied]))
+			.flatMap((s) => variants(definition.options, s.options).filter((v) => v.varied && v.varied !== s.varied))
+		for (const v of [...base, ...onSandbox.slice(0, MAX_PRESSES_PER_ACTION)]) {
 			fake.osc.read.mockClear()
 			const event = { ...feedbackEvent(feedbackId, v.options), id: `fb-${n++}` }
 			try {

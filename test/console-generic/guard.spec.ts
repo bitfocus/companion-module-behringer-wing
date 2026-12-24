@@ -39,6 +39,20 @@ describe('runner guard', () => {
 		expect(osc).toEqual(['/ch/40/in/set/$g', '/ch/40/fdr'])
 	})
 
+	test('drops sets outside the Sandbox and on sends to other busses and matrices, over native too', async () => {
+		const { client, native, osc, nat } = clients()
+		const guard = guardRunner(client, native)
+		await expect(native.set('/ch/1/fdr', -10)).rejects.toThrow(/Refused/)
+		guard.consent('/ch/40/send/1/lvl')
+		client.set('/ch/40/send/1/lvl', { type: 'f', value: 0 })
+		client.set('/bus/16/send/MX1/on', { type: 'i', value: 1 })
+		client.set('/ch/40/send/16/lvl', { type: 'f', value: 0 })
+		await native.set('/ch/40/send/MX8/on', 1)
+		expect(osc).toEqual(['/ch/40/send/16/lvl'])
+		expect(nat).toEqual(['/ch/40/send/MX8/on'])
+		expect(guard.refused).toEqual(['/ch/1/fdr', '/ch/40/send/1/lvl', '/bus/16/send/MX1/on'])
+	})
+
 	test('a native set without an answer throws', async () => {
 		vi.useFakeTimers()
 		try {
