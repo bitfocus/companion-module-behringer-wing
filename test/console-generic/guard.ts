@@ -2,6 +2,7 @@ import type { NativeClient } from '../console/native-client.ts'
 import type { WingClient } from '../console/wing-client.ts'
 import { mayConsentTo, mayRunnerSet } from './plan.ts'
 
+export const READ_ONLY = ['/dca/16'] as const
 const NEVER_SET = /^\/dca\/16(\/|$)/
 const NATIVE_TIMEOUT_MS = 3000
 

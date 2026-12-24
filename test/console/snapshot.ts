@@ -18,6 +18,8 @@ export interface Snapshot {
 	takenAt: string
 	dumps: Record<string, string>
 	leaves: { path: string; args: OscArg[] }[]
+	/** Nodes the snapshot reads back but a restore must never set. */
+	readOnly?: string[]
 }
 
 export interface RestoreOutcome {
@@ -115,6 +117,22 @@ export async function extendSnapshot(
 	if (missing.length > 0) throw new Error(`The snapshot got no answer for ${missing.join(', ')}`)
 	for (const path of added) snapshot.leaves.push({ path, args: (replies.get(path) as Reply).args })
 	writeFileSync(file, JSON.stringify(snapshot, null, '\t'))
+}
+
+/**
+ * Makes `client` drop every set under the snapshot's read-only nodes, for a restore that runs without the runner's
+ * guard. A leaf there that differs stays unrestored.
+ * @returns the dropped addresses, filled as the restore runs
+ */
+export function refuseReadOnly(client: WingClient, snapshot: Snapshot): string[] {
+	const nodes = snapshot.readOnly ?? []
+	const dropped: string[] = []
+	const set = client.set.bind(client)
+	client.set = (address, arg) => {
+		if (nodes.some((node) => address === node || address.startsWith(`${node}/`))) dropped.push(address)
+		else set(address, arg)
+	}
+	return dropped
 }
 
 export function loadSnapshot(file: string): Snapshot {

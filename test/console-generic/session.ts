@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { writeFileSync } from 'node:fs'
+import { openSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { InstanceStatus } from '@companion-module/base'
 import type { Protocol } from '../../src/config.ts'
@@ -22,7 +22,7 @@ import { SANDBOX_NODES } from '../console/sandbox.ts'
 import { WingClient, text } from '../console/wing-client.ts'
 import type { AutoCtx, CheckResult, UnattendedCheck } from './checks.ts'
 import { modelFor } from './classify.ts'
-import { guardRunner } from './guard.ts'
+import { guardRunner, READ_ONLY } from './guard.ts'
 import { coverage, manifest, mayRunnerSet, type Plan } from './plan.ts'
 import { classProofs, feedbackProofs, sweep } from './proofs.ts'
 import { LOGIC_CASES, moduleLogic } from './logic.ts'
@@ -229,7 +229,7 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 	const list = protocols()
 
 	const dir = runDirectory()
-	const snapshot: Snapshot = await takeSnapshot(client, target.host, identity)
+	const snapshot: Snapshot = { ...(await takeSnapshot(client, target.host, identity)), readOnly: [...READ_ONLY] }
 	const snapshotFile = saveSnapshot(snapshot, dir)
 	markUnrestored(snapshotFile)
 	const extra = setPaths(plan).filter((p) => mayRunnerSet(p))
@@ -241,14 +241,29 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 		extra.filter((p) => answering.get(p)),
 	)
 	let current: ConsoleModule | undefined
+	let signalled = false
 	const onSignal = (signal: NodeJS.Signals): void => {
-		out.write(`${signal}: stopping the module, then restoring the Sandbox in a separate process\n`)
+		if (signalled) return
+		signalled = true
+		out.write(
+			target.emulator
+				? `${signal}: stopping the module; the Emulator stops with the run\n`
+				: `${signal}: stopping the module, then restoring the Sandbox in a separate process; it reports to ${snapshotFile.replace(/\.json$/, '.restore.log')}\n`,
+		)
 		const stopped = Promise.race([current?.stop(), sleep(2000)])
 		void stopped.finally(() => {
+			// The Emulator and its state end with this process; a restore would reach whatever listens on the default ports.
+			if (target.emulator) {
+				clearUnrestored()
+				// eslint-disable-next-line n/no-process-exit
+				process.exit(130)
+			}
+			// Vitest stops on the same Ctrl-C and takes the terminal with it, so the restore reports to a file.
+			const log = openSync(snapshotFile.replace(/\.json$/, '.restore.log'), 'a')
 			const child = spawn(
 				process.execPath,
 				[new URL('../console/restore.ts', import.meta.url).pathname, snapshotFile],
-				{ detached: true, stdio: 'inherit', env: { ...process.env, WING_HOST: target.host } },
+				{ detached: true, stdio: ['ignore', log, log], env: { ...process.env, WING_HOST: target.host } },
 			)
 			child.unref()
 			// Left running, the checks would keep setting values while the restore runs.
@@ -256,8 +271,8 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 			process.exit(130)
 		})
 	}
-	process.once('SIGINT', onSignal)
-	process.once('SIGTERM', onSignal)
+	process.on('SIGINT', onSignal)
+	process.on('SIGTERM', onSignal)
 
 	const perProtocol = options.attended ? options.attended.lines + 2 : countLines(plan)
 	const reporter = createReporter(out, perProtocol * list.length, options.tty ?? false)
