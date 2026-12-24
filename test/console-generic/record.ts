@@ -48,6 +48,7 @@ interface Field {
 	choices?: { id: string | number }[]
 	min?: number
 	max?: number
+	regex?: string
 }
 
 const MAX_PRESSES_PER_ACTION = 400
@@ -87,7 +88,9 @@ function variants(
 					: field.type === 'number'
 						? numberVariants(field)
 						: field.type === 'textinput'
-							? ['probe', '/ch/40/fdr']
+							? field.regex
+								? ['50']
+								: ['probe', '/ch/40/fdr']
 							: field.type === 'checkbox'
 								? [!field.default]
 								: []

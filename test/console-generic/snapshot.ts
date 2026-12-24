@@ -47,7 +47,8 @@ export async function extendSnapshot(
 	paths: readonly string[],
 	file?: string,
 ): Promise<string[]> {
-	const nodes = [...new Set(paths.flatMap((p) => nodeOf(p) ?? []))]
+	// A dump holds no `$` leaf, so a `$` leaf is read on its own and its strip is dumped only for its other paths.
+	const nodes = [...new Set(paths.filter((p) => !p.includes('/$')).flatMap((p) => nodeOf(p) ?? []))]
 		.filter((n) => !Object.keys(snapshot.dumps).some((d) => under(n, d)))
 		.sort((a, b) => a.length - b.length)
 		.filter((n, i, all) => !all.slice(0, i).some((d) => under(n, d)))

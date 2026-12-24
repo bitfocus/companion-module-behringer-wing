@@ -176,6 +176,7 @@ describe('the attended session', () => {
 			native: true,
 			reporter: true,
 			allow: true,
+			refuses: true,
 			remember: true,
 			quarantined: true,
 		}
@@ -350,7 +351,7 @@ describe('the scene recalls', () => {
 		})
 	})
 
-	test('by name waits until the library is quiet, so the console takes its GO', async () => {
+	test('by name waits until the library is quiet, so the console takes its GO, and speaks only for its own row', async () => {
 		const { ctx, sent } = desk({ busyMs: 1000 })
 		const results = await scenesOf(ctx)
 		const [first, second] = sent
@@ -358,10 +359,12 @@ describe('the scene recalls', () => {
 		expect(results.find((r) => r.actionId === 'recall-scene-by-name')).toMatchObject({
 			outcome: 'pass',
 			key: 'int number $ scene',
+			keys: ['int number $ scene'],
 			note: expect.stringMatching(
 				/^"Opening" → scene 1; the module maps it to 1 and sent \$actionidx 1; quiet after \d+ ms$/,
 			),
 		})
+		expect(results.find((r) => r.actionId === 'recall-scene-by-number')?.keys).toBeUndefined()
 	}, 10_000)
 
 	test('by name fails at once when the show holds the name twice', async () => {

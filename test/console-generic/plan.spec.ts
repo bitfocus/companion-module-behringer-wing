@@ -3,7 +3,8 @@ import { WingModel } from '../../src/models/types.ts'
 import { recordInventory, partnerOf, type Inventory } from './record.ts'
 import { effectOf } from './effects.ts'
 import { LOGIC_CASES } from './logic.ts'
-import { buildPlan, manifest, type Plan } from './plan.ts'
+import { buildPlan, coverage, manifest, plainActions, type Plan } from './plan.ts'
+import { batches, conflicts } from './presses.ts'
 import { setPaths } from './session.ts'
 
 let inventory: Inventory
@@ -52,6 +53,7 @@ describe('the generic console plan', () => {
 				.filter((c) => c.tier === 'unattended')
 				.flatMap((c) => [c.actionId, ...c.alternatives.map((a) => a.actionId)]),
 			...LOGIC_CASES.flatMap((c) => c.actions),
+			...plan.direct.flatMap((d) => [d.actionId, ...(d.partner ? [d.partner.actionId] : [])]),
 			'set-fader',
 		]
 		expect(pressed.filter((id) => id === undefined || unplain.has(id))).toEqual([])
@@ -119,6 +121,59 @@ describe('the generic console plan', () => {
 
 	test('the class manifest', async () => {
 		await expect(manifest(plan)).toMatchFileSnapshot('./classes.snap')
+	})
+
+	test('every action that sets a plain value is pressed on its own', () => {
+		const plain = plainActions(inventory)
+		const setsSomething = new Set(inventory.presses.filter((p) => p.sets.length > 0).map((p) => p.actionId))
+		const pressed = new Set(plan.direct.map((d) => d.actionId))
+		expect([...plain].filter((id) => setsSomething.has(id) && !pressed.has(id))).toEqual([])
+		const [actions] = coverage(
+			plan,
+			LOGIC_CASES.flatMap((c) => c.actions),
+		)
+		expect(actions.byClass).toEqual([])
+		expect(actions.exempt).toEqual(['read-osc-value'])
+		expect(actions.unattended).toEqual(expect.arrayContaining(['store-fader', 'fx-tap-tempo', 'copy-source-names']))
+	})
+
+	test('a direct press sets only plain values the snapshot takes', () => {
+		const taken = new Set(setPaths(plan))
+		for (const d of plan.direct) {
+			expect(
+				d.paths.filter((p) => effectOf(p) !== 'set'),
+				d.actionId,
+			).toEqual([])
+			expect(
+				d.paths.filter((p) => !taken.has(p)),
+				d.actionId,
+			).toEqual([])
+			expect(d.candidates.length, d.actionId).toBeGreaterThan(0)
+		}
+	})
+
+	test('an adjust is pressed by a small step, a restore and an undo after their partner', () => {
+		const byId = new Map(plan.direct.map((d) => [d.actionId, d]))
+		expect(byId.get('fader-delta')).toMatchObject({ expect: 'sent', step: 'delta' })
+		expect(byId.get('restore-fader')).toMatchObject({ expect: 'before', partner: { actionId: 'store-fader' } })
+		expect(byId.get('undo-fader-delta')).toMatchObject({ expect: 'before', partner: { actionId: 'fader-delta' } })
+		expect(byId.get('set-mute')?.toggle).toBeDefined()
+		expect(byId.get('set-fader')?.keys).toEqual(['fader number', 'fader fade'])
+	})
+
+	test('presses that set the same leaf, or a leaf of a node another switches, never run at once', () => {
+		const byId = new Map(plan.direct.map((d) => [d.actionId, d]))
+		const pair = (a: string, b: string): boolean =>
+			conflicts(byId.get(a) as (typeof plan.direct)[0], byId.get(b) as (typeof plan.direct)[0])
+		expect(pair('set-fader', 'fader-delta')).toBe(true)
+		expect(pair('set-channel-eq-type', 'set-eq-on')).toBe(true)
+		expect(pair('set-send-panorama', 'set-send-pan-link')).toBe(true)
+		expect(pair('set-fader', 'set-mute')).toBe(false)
+		for (const batch of batches(plan.direct)) {
+			for (const [i, a] of batch.entries()) for (const b of batch.slice(i + 1)) expect(conflicts(a, b)).toBe(false)
+			if (batch.some((d) => d.alone)) expect(batch).toHaveLength(1)
+		}
+		expect(batches(plan.direct).flat()).toHaveLength(plan.direct.length)
 	})
 
 	test('restore and undo are pressed after their partner', () => {

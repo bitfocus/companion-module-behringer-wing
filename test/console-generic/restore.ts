@@ -1,5 +1,6 @@
 import { restoreArg } from '../console/snapshot.ts'
 import { numeric, text, type OscArg, type Reply, type WingClient } from '../console/wing-client.ts'
+import { SWAP_LEAF } from './classify.ts'
 import { getOnce, pollUntil, sleep } from './readback.ts'
 import { dumpLeaves, type Snapshot } from './snapshot.ts'
 
@@ -10,7 +11,6 @@ export interface LocalRestore {
 	quarantined: { path: string; expected: string; actual: string | undefined }[]
 }
 
-const SWAP_LEAF = /\/(mdl|mode|dlymode)$/
 // A send's pan is read-only while its pan link is on, so the link goes back last, after the pan.
 const RESTORED_LAST = /\/plink$/
 

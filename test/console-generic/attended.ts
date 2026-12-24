@@ -49,6 +49,7 @@ function classResults(
 	actionId: string,
 	outcome: CheckResult['outcome'],
 	detail: { path: string; note?: string; want?: string; got?: string; ms?: number },
+	scope: 'class' | 'row' = 'class',
 ): CheckResult[] {
 	ctx.reporter.line({
 		outcome,
@@ -63,6 +64,7 @@ function classResults(
 		section: 'actions',
 		protocol: ctx.protocol,
 		key: c.key,
+		...(scope === 'row' && { keys: [c.key] }),
 		actionId,
 		outcome,
 		...detail,
@@ -343,13 +345,21 @@ function sceneChecks(): AttendedCheck[] {
 			const r = await recall(ctx, 'recall-scene-by-name', { sceneName: name }, show.start)
 			if (!r.ok && ctx.emulator) return [result(byName, ctx, 'info', NO_RECALL)]
 			const wait = `${settled.quiet ? 'quiet' : 'not quiet'} after ${Math.round(settled.ms)} ms`
-			return classResults(byName, ctx, 'recall-scene-by-name', r.ok ? 'pass' : 'fail', {
-				path: SCENE_SETS[0],
-				note: `"${name}" → scene ${show.start}; the module maps it to ${map()?.get(name) ?? '?'} and sent $actionidx ${r.sentIndex ?? 'nothing'}; ${wait}`,
-				want: `scene ${show.start} active`,
-				got: r.got,
-				ms: r.ms,
-			})
+			// A by-name recall proves the module's name lookup, which only this action has, so it speaks for its own row.
+			return classResults(
+				byName,
+				ctx,
+				'recall-scene-by-name',
+				r.ok ? 'pass' : 'fail',
+				{
+					path: SCENE_SETS[0],
+					note: `"${name}" → scene ${show.start}; the module maps it to ${map()?.get(name) ?? '?'} and sent $actionidx ${r.sentIndex ?? 'nothing'}; ${wait}`,
+					want: `scene ${show.start} active`,
+					got: r.got,
+					ms: r.ms,
+				},
+				'row',
+			)
 		},
 	}
 	return [open, byNumber, byName]
