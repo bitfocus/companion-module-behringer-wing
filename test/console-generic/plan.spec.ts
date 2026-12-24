@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, test } from 'vitest'
 import { WingModel } from '../../src/models/types.ts'
 import { recordInventory, partnerOf, type Inventory } from './record.ts'
 import { buildPlan, manifest, mayRunnerSet, type Plan } from './plan.ts'
+import { setPaths } from './session.ts'
 
 let inventory: Inventory
 let plan: Plan
@@ -54,6 +55,18 @@ describe('the generic console plan', () => {
 		expect(mayRunnerSet('/bus/16/send/MX1/lvl')).toBe(false)
 		expect(mayRunnerSet('/ch/40/send/16/mode')).toBe(true)
 		expect(mayRunnerSet('/bus/16/send/MX8/lvl')).toBe(true)
+	})
+
+	test('the snapshot takes every path a proof may set, alternatives included', () => {
+		const taken = new Set(setPaths(plan))
+		const paths = [
+			...plan.classes
+				.filter((c) => c.tier === 'unattended')
+				.flatMap((c) => [c.path, ...c.alternatives.map((a) => a.path)]),
+			...plan.feedbackClasses.flatMap((c) => [c.path, ...c.alternatives.map((a) => a.path)]),
+		].filter((p): p is string => p !== undefined)
+		expect(paths.filter((p) => !taken.has(p))).toEqual([])
+		expect(taken.has('/bus/16/$solo')).toBe(true)
 	})
 
 	test('a class without a representative says why', () => {
