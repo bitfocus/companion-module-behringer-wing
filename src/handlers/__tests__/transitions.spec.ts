@@ -53,6 +53,15 @@ describe('WingTransitions', () => {
 		expect(fake.sent).toEqual([{ path: '/ch/1/fdr', value: -5 }])
 	})
 
+	it('sends -oo as -144 dB for a step an easing takes below the fader floor', async () => {
+		transitions.run('/ch/1/send/1/lvl', -144, 0, 1000, 'back', 'ease-in')
+		await vi.advanceTimersByTimeAsync(2000)
+
+		const steps = sentTo('/ch/1/send/1/lvl')
+		expect(steps).toContain(-144)
+		expect(steps.every(Number.isFinite)).toBe(true)
+	})
+
 	it('jumps to the target when the start value is unknown', async () => {
 		transitions.run('/ch/1/fdr', undefined, -5, 1000)
 		await vi.advanceTimersByTimeAsync(2000)
@@ -159,9 +168,8 @@ describe('WingTransitions', () => {
 			expect(sentTo('/ch/1/fdr').at(-1)).toBe(-7.3)
 		})
 
-		// -oo (-140/-144 dB) maps below fader position 0, so the first steps are sent as -Infinity
-		it.fails('keeps every step of a fade up from -oo within the fader range', async () => {
-			transitions.run('/ch/1/fdr', -144, 0, 1000)
+		it.each([-144, -140])('keeps every step of a fade up from %d dB within the fader range', async (from) => {
+			transitions.run('/ch/1/fdr', from, 0, 1000)
 			await vi.advanceTimersByTimeAsync(2000)
 			for (const step of sentTo('/ch/1/fdr')) {
 				expect(step).toBeGreaterThanOrEqual(-144)
