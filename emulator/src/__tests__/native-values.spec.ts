@@ -198,6 +198,21 @@ describe('native reads and sets by the ids from definition requests', () => {
 		expect(values(other)).toEqual([])
 	})
 
+	test("a set of a send's pan is refused while its pan link is on and applies with it off", async () => {
+		const pan = (await idsUnder('/ch/40/send/16')).get('pan')!
+		const client = await connect()
+		emulator.edit('/ch/40/send/16/plink', '1')
+		const linked = emulator.waitFor({ address: 'native:set' }, { newOnly: true })
+		client.write(encodeNodeSet(pan, { type: 'f', value: -100 }))
+		expect((await linked).problem).toBe('read-only')
+
+		emulator.edit('/ch/40/send/16/plink', '0')
+		const unlinked = emulator.waitFor({ address: 'native:set' }, { newOnly: true })
+		client.write(encodeNodeSet(pan, { type: 'f', value: -100 }))
+		expect((await unlinked).problem).toBeUndefined()
+		expect(emulator.get('/ch/40/send/16/pan').value).toBe(-100)
+	})
+
 	test('a set of a $ twin to the value it holds sends nothing', async () => {
 		const client = await connect()
 		const set = emulator.waitFor({ address: 'native:set' }, { newOnly: true })

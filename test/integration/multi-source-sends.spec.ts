@@ -54,8 +54,7 @@ it('puts every picked send on the tap each send offers', async () => {
 	)
 })
 
-// The Emulator serves the captured show's read-only flags, where these send pans are read-only, but default values
-it.skipIf(suiteProtocol === 'native')('centres the panorama of every picked send', async () => {
+it('centres the panorama of every picked send', async () => {
 	emulator.edit('/ch/5/send/MX1/pan', '40')
 	emulator.edit('/ch/6/send/MX1/pan', '-40')
 

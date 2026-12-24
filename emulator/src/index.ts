@@ -322,7 +322,7 @@ export async function startEmulator(options: StartOptions = {}): Promise<Emulato
 					const found = nativeLeaf(path)
 					if (!found) return 'unknown'
 					const { definition, value, shared } = found
-					if (definition.readOnly) return 'read-only'
+					if (definition.readOnly || isLinkedSendPan(path, (leafPath) => values.get(leafPath))) return 'read-only'
 					// Over the native protocol a WING Compact ignored `-1`; the click token toggles instead.
 					if (isToggle(definition, arg)) return 'ignored'
 					const outcome =

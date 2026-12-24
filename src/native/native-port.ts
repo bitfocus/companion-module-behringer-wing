@@ -78,6 +78,7 @@ const ARG_TYPE: Record<NodeType, MetaArgument['type'] | undefined> = {
 }
 
 const MODEL_SELECTOR = /\/(?:mdl|bu\/mode)$/
+const SEND_NODE = /^\/(?:ch|aux)\/\d+\/send\/[^/]+$/
 const INPUT_GROUP = /^(.*\/in)\/conn\/grp$/
 
 function nodeFollowing(path: string): string | undefined {
@@ -196,7 +197,7 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 			else if (arg.type === 's' && arg.value.includes('=')) this.paste(path, leavesOfText(arg.value))
 			return
 		}
-		if (definition.readOnly) {
+		if (this.readOnly(definition)) {
 			this.warnOnce(path, `Not sending a set on ${path}: the console's node is read-only`)
 			return
 		}
@@ -285,9 +286,10 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 	}
 
 	private copiedLeaves(node: number, values: readonly [number, MetaArgument][]): CopiedLeaf[] {
+		const link = values.find(([id]) => this.nodeMap?.definitionOf(id)?.name === 'plink')?.[1]
 		return values.flatMap(([id, value]) => {
 			const definition = this.nodeMap?.definitionOf(id)
-			if (!definition || definition.parent !== node || definition.readOnly || !isSetValue(value)) return []
+			if (!definition || definition.parent !== node || this.readOnly(definition, link) || !isSetValue(value)) return []
 			// `$` leaves such as `$solo` are the console's own state, and it ignores sets on them.
 			if (definition.name.startsWith('$')) return []
 			return [
@@ -307,9 +309,13 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 		const children = map.childrenOf(node).flatMap((id) => map.definitionOf(id) ?? [])
 		const missing: LeafSet[] = []
 		const sets: [number, NativeValue][] = []
+		const linkLeaf = leaves.find((leaf) => leaf.name === 'plink')
+		const link = linkLeaf && {
+			value: 'text' in linkLeaf ? Number(linkLeaf.text) : (linkLeaf.value as { value?: unknown }).value,
+		}
 		for (const leaf of leaves) {
 			const target = children.find((child) => (leaf.index > 0 ? child.index === leaf.index : child.name === leaf.name))
-			if (!target || target.type === 'node' || target.readOnly) {
+			if (!target || target.type === 'node' || this.readOnly(target, link)) {
 				missing.push(leaf)
 				continue
 			}
@@ -328,6 +334,18 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 		for (const [id, value] of sets) this.applyOwnSet(id, value as MetaArgument)
 		this.request(encodeNodeRead(node), {})
 		return missing
+	}
+
+	/**
+	 * A send's pan takes no set while its pan link is on, so the link in the Console Mirror decides, not the read-only flag
+	 * the walk or the cached Node Map saw at another link. `link` is a pan link set along with the pan.
+	 */
+	private readOnly(definition: NodeDefinition, link?: { value?: unknown }): boolean {
+		if (definition.name !== 'pan' || definition.type === 'node') return definition.readOnly
+		const node = this.nodeMap?.pathOf(definition.parent)
+		if (node === undefined || !SEND_NODE.test(node)) return definition.readOnly
+		const value = (link ?? this.consoleMirror?.get(`${node}/plink`))?.value
+		return typeof value === 'number' && !isNaN(value) ? value !== 0 : definition.readOnly
 	}
 
 	private applyOwnSet(id: number, value: MetaArgument): void {
