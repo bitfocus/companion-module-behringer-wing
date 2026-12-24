@@ -5,6 +5,8 @@ import { FeedbackId } from '../feedbacks/utils.js'
 
 const logger = createModuleLogger('Actions')
 
+const FADER_OFF_DB = -144
+
 export interface TransitionInfo {
 	steps: number[]
 }
@@ -150,7 +152,7 @@ function floatToDb(f: number): number {
 	} else if (f >= 0.0) {
 		return f * 480 - 90
 	} else {
-		return Number.NEGATIVE_INFINITY
+		return FADER_OFF_DB
 	}
 }
 
@@ -165,7 +167,9 @@ function dbToFloat(d: number): number {
 	}
 
 	let f: number
-	if (d < -60) {
+	if (d <= -90) {
+		f = 0
+	} else if (d < -60) {
 		f = (d + 90) / 480
 	} else if (d < -30) {
 		f = (d + 70) / 160
