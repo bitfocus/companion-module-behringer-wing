@@ -13,6 +13,7 @@ import {
 	type Shape,
 } from './classify.ts'
 import { effectOf, type Effect } from './effects.ts'
+import { gridOf } from './preamp.ts'
 import { partnerOf, type Inventory, type Press, type RecordedSet } from './record.ts'
 
 export type Tier = 'unattended' | 'attended'
@@ -211,15 +212,17 @@ function sortClasses<T extends { kind: Kind; shape?: Shape; twin: boolean; key: 
 
 /** Values to set on a number option that the action sends as is, per kind of the path. */
 export function pickNumbers(kind: Kind, path: string): number[] {
-	const d = definitionOf(path)
+	const d = gridOf(path)
 	const min = d?.min ?? 0
 	const max = d?.max ?? 1
+	const step = kind === 'linear' && d?.steps && d.steps > 1 ? (max - min) / (d.steps - 1) : undefined
+	const onGrid = (v: number): number => (step ? min + Math.round((v - min) / step) * step : v)
 	switch (kind) {
 		case 'fader':
 			return [-20, -6]
 		case 'linear':
 		case 'log':
-			return [min + (max - min) / 4, min + ((max - min) * 3) / 4].map((v) => Math.round(v * 10) / 10)
+			return [min + (max - min) / 4, min + ((max - min) * 3) / 4].map((v) => Math.round(onGrid(v) * 10) / 10)
 		case 'int01':
 			return [0, 1]
 		case 'int-min1':
@@ -285,8 +288,7 @@ function stepsFor(candidate: Candidate, kind: Kind, shape: Shape, hasFade: boole
 			const fade = shape === 'fade' && hasFade ? { fadeDuration: 1000 } : {}
 			const steps = picks.map((v) => ({ options: { ...identity.options, [option]: v, ...fade }, expect: v }))
 			if (shape === 'number' && FLOAT_KINDS.includes(kind)) {
-				const d = definitionOf(candidate.path)
-				const end = kind === 'fader' ? -144 : d?.max
+				const end = kind === 'fader' ? -144 : gridOf(candidate.path)?.max
 				if (end !== undefined) steps.push({ options: { ...identity.options, [option]: end }, expect: end })
 			}
 			return steps

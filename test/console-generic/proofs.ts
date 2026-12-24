@@ -4,7 +4,7 @@ import { getDeskModel } from '../../src/models/index.ts'
 import { WingModel } from '../../src/models/types.ts'
 import { getAllVariables, variablesByPath } from '../../src/variables/index.ts'
 import type { AutoCtx, CheckResult, UnattendedCheck } from './checks.ts'
-import { press } from '../console/console-module.ts'
+import { press, type SentMessage } from '../console/console-module.ts'
 import { NativePort } from '../../src/native/native-port.ts'
 import type { NodeMap } from '../../src/native/node-map.ts'
 import {
@@ -18,6 +18,8 @@ import {
 	type Kind,
 } from './classify.ts'
 import { effectOf } from './effects.ts'
+import { isSet } from './module.ts'
+import { headampLeaf, isPreampTwin, PREAMP_GROUP, PREAMP_INPUT, preampLeaf, sourceLeaves } from './preamp.ts'
 import type { ClassProof, FeedbackProof } from './plan.ts'
 import { backArg, describe, getOnce, otherValue, pollUntil, shows, sleep, until } from './readback.ts'
 import { ms, type Line } from './reporter.ts'
@@ -96,6 +98,33 @@ export function emulatorPathGap(path: string): string | undefined {
 	return KNOWN_EMULATOR_SWEEP[templateOf(path)] ?? (/\/eq\/[1-8lh][gfq]$/.test(path) ? EMULATOR_EQ_GAP : undefined)
 }
 
+/**
+ * The paths without an answer that this console in its current state does not have, each with the reason: a `$g` or
+ * `$vph` on a strip whose input has no headamp, and a command the schema lacks, which answers no Get.
+ */
+export async function absentInState(ctx: AutoCtx, unanswered: readonly string[]): Promise<Map<string, string>> {
+	const absent = new Map<string, string>()
+	for (const p of unanswered) {
+		if (!definitionOf(p) && effectOf(p) !== 'set')
+			absent.set(p, `a ${effectOf(p)} command, not a value: it answers no Get; the attended run checks it`)
+	}
+	const twins = unanswered.filter(isPreampTwin)
+	const sources = await getAll(ctx, [...new Set(twins.flatMap((p) => Object.values(sourceLeaves(p) ?? {})))], 600)
+	const heads = new Map<string, string>()
+	for (const p of twins) {
+		const leaves = sourceLeaves(p) as { group: string; input: string }
+		const group = text(sources.get(leaves.group))
+		const input = text(sources.get(leaves.input))
+		if (group === undefined || input === undefined) continue
+		const head = headampLeaf(p, group, input)
+		if (head) heads.set(p, head)
+		else absent.set(p, 'their input has no preamp')
+	}
+	const headReplies = await getAll(ctx, [...new Set(heads.values())], 600)
+	for (const [p, head] of heads) if (!headReplies.get(head)) absent.set(p, 'their input has no headamp that answers')
+	return absent
+}
+
 /** Gets every path the module can set or read, never a set: the path exists and its answer fits the schema. */
 export const sweep: UnattendedCheck = {
 	kind: 'unattended',
@@ -123,7 +152,11 @@ export const sweep: UnattendedCheck = {
 			return current !== undefined && existsInModel(p, current) === false
 		}
 		const modelDependent = unanswered.filter(notInCurrentModel)
-		const missing = unanswered.filter((p) => !modelDependent.includes(p))
+		const absent = await absentInState(
+			ctx,
+			unanswered.filter((p) => !modelDependent.includes(p)),
+		)
+		const missing = unanswered.filter((p) => !modelDependent.includes(p) && !absent.has(p))
 		const misfit = paths.filter((p) => reply(p) && !shapeFits(p, reply(p) as Reply))
 		const map = nodeMapOf(ctx)
 		const unmappedAll = map ? paths.filter((p) => reply(p) && !nativeFits(p, map.definition(p)?.type)) : []
@@ -180,6 +213,13 @@ export const sweep: UnattendedCheck = {
 				tail: 'they exist only in other models',
 			})
 		}
+		const byReason = new Map<string, string[]>()
+		for (const [p, why] of absent)
+			byReason.set(`${templateOf(p)}\n${why}`, [...(byReason.get(`${templateOf(p)}\n${why}`) ?? []), p])
+		for (const [key, list] of byReason) {
+			const [template, why] = key.split('\n')
+			ctx.reporter.line({ outcome: 'info', sub: true, cells: [`${list.length} absent`, template], tail: why })
+		}
 		for (const p of misfit.slice(0, 10)) {
 			ctx.reporter.line({ outcome: 'fail', sub: true, cells: ['answer does not fit', p], tail: `schema: ${kindOf(p)}` })
 		}
@@ -217,8 +257,9 @@ function proofCells(proof: ClassProof): string[] {
 }
 
 /**
- * Whether `path` answers now; a path that exists only in some models of its block gets the block switched to one of
- * them first, by the runner's client. The snapshot holds the block, so the restore puts the model back.
+ * Whether `path` answers now. A path that exists only in some models of its block gets the block switched to one of
+ * them first, and a `$g` or `$vph` gets its strip's input put on the local preamp first, by the runner's client. The
+ * snapshot holds the block, the strip and the headamp, so the restore puts them back.
  */
 export async function reachable(ctx: AutoCtx, path: string): Promise<boolean> {
 	if (ctx.quarantined.has(path)) return false
@@ -230,7 +271,49 @@ export async function reachable(ctx: AutoCtx, path: string): Promise<boolean> {
 			await pollUntil(ctx.client, model.leaf, (r) => text(r) === model.model, 1000)
 		}
 	}
+	if (isPreampTwin(path)) return givePreamp(ctx, path)
 	return (await getOnce(ctx.client, path)) !== undefined
+}
+
+const noPreampReasons = new WeakMap<AutoCtx, Map<string, string>>()
+
+/** Why `path` has no preamp to set, after `reachable` failed to give it one; a check on it skips with this reason. */
+export function noPreamp(ctx: AutoCtx, path: string): string | undefined {
+	return noPreampReasons.get(ctx)?.get(path)
+}
+
+async function setLeaf(ctx: AutoCtx, path: string, value: string): Promise<boolean> {
+	const now = await getOnce(ctx.client, path)
+	if (text(now) === value) return true
+	const asInt = Number.isInteger(Number(value)) ? [{ type: 'i' as const, value: Number(value) }] : []
+	for (const arg of [...asInt, { type: 's' as const, value }]) {
+		ctx.client.set(path, arg)
+		if ((await pollUntil(ctx.client, path, (r) => text(r) === value, 1000)).ok) return true
+	}
+	return false
+}
+
+async function givePreamp(ctx: AutoCtx, path: string): Promise<boolean> {
+	const reasons = noPreampReasons.get(ctx) ?? new Map<string, string>()
+	noPreampReasons.set(ctx, reasons)
+	const skip = (why: string): boolean => {
+		reasons.set(path, why)
+		return false
+	}
+	const source = sourceLeaves(path) as { group: string; input: string }
+	const head = preampLeaf(path)
+	if (!head) return skip(`no preamp: the schema has no local input with a ${path.slice(path.lastIndexOf('/') + 1)}`)
+	const leaves = [source.group, source.input, head]
+	const untouchable = leaves.find((l) => ctx.refuses(l) || ctx.quarantined.has(l))
+	if (untouchable) return skip(`no preamp: the run may not set ${untouchable}`)
+	// The headamp is shared, so a check sets it only on the local input the snapshot holds, not on whatever a press patched.
+	if (!(await setLeaf(ctx, source.group, PREAMP_GROUP)) || !(await setLeaf(ctx, source.input, String(PREAMP_INPUT))))
+		return skip(`no preamp: ${source.group} did not take ${PREAMP_GROUP} ${PREAMP_INPUT}`)
+	if (!(await pollUntil(ctx.client, path, (r) => r !== undefined, 1000)).ok)
+		return skip(`no preamp: no answer on ${path} with its input on ${PREAMP_GROUP} ${PREAMP_INPUT}`)
+	if (nodeMapOf(ctx)) await until(() => nodeMapOf(ctx)?.idOf(path) !== undefined, 2000)
+	reasons.delete(path)
+	return true
 }
 
 async function representative(ctx: AutoCtx, proof: ClassProof): Promise<ClassProof | undefined> {
@@ -248,6 +331,20 @@ export const KNOWN_EMULATOR_GAPS: Record<string, string> = {
 	'linear number $': 'no `$g` twin of the gain',
 	'linear fade $': 'no `$g` twin of the gain',
 	'log number': 'the Emulator has no low band frequency or Q (eq/lf, eq/lq) in any EQ model',
+}
+
+const lastSet = (ctx: AutoCtx, path: string, from: number): SentMessage | undefined =>
+	ctx.module.sent
+		.slice(from)
+		.filter((m) => m.address === path && isSet(m.args))
+		.at(-1)
+
+export function afterSent(got: string | undefined, ctx: AutoCtx, path: string, from: number): string {
+	const last = lastSet(ctx, path, from)
+	const sent = last
+		? `${last.blocked ? 'blocked ' : ''}${last.args.map((a) => `${a.type} ${JSON.stringify(a.value)}`).join(', ')}`
+		: 'nothing'
+	return `${got ?? '(no answer)'} after the module sent ${sent}`
 }
 
 const errorText = (e: unknown): string =>
@@ -285,6 +382,14 @@ export async function runClassProof(ctx: AutoCtx, planned: ClassProof): Promise<
 				note: 'quarantined',
 			},
 			{ cells: proofCells(planned), tail: 'skipped: quarantined' },
+		)
+	}
+	const why = paths.map((p) => noPreamp(ctx, p)).find(Boolean)
+	if (!proof && why) {
+		return emit(
+			ctx,
+			{ id: planned.id, section: 'actions', protocol: ctx.protocol, key: planned.key, outcome: 'skip', note: why },
+			{ cells: proofCells(planned), tail: `skipped: ${why}` },
 		)
 	}
 	if (!proof) {
@@ -354,18 +459,22 @@ export async function runClassProof(ctx: AutoCtx, planned: ClassProof): Promise<
 			const want = step.expect === 'flip' ? String(text(before) === '1' ? 0 : 1) : step.expect
 			const intermediate = new Set<string>()
 			const fade = typeof step.options.fadeDuration === 'number' ? step.options.fadeDuration : 0
+			const stepFrom = ctx.module.sent.length
 			const started = performance.now()
 			await press(ctx.module, proof.actionId as string, step.options)
+			// On a coarse grid a reading matches within one step before the fade ends; the module would still send after `allow([])`.
+			const fadeEnded = (): boolean =>
+				fade === 0 || Math.abs(Number(lastSet(ctx, path, stepFrom)?.args[0]?.value) - Number(want)) < 1e-3
 			const result = await pollUntil(
 				ctx.client,
 				path,
-				(r) => shows(path, want, r),
+				(r) => fadeEnded() && shows(path, want, r),
 				fade + 2000,
 				(r) => intermediate.add(text(r) ?? ''),
 			)
 			const elapsed = performance.now() - started
 			total += elapsed
-			if (!result.ok) return fail(short(String(want)), describe(result.last), elapsed)
+			if (!result.ok) return fail(short(String(want)), afterSent(describe(result.last), ctx, path, stepFrom), elapsed)
 			if (readsOffByOne(path) && text(result.last) !== String(want)) {
 				notes.push(`sent ${want}: text ${text(result.last)}, int ${String(result.last?.args[2]?.value)}`)
 			} else if (readsOffByOne(path) && String(result.last?.args[2]?.value) !== String(want)) {
@@ -564,6 +673,16 @@ async function runFeedbackProof(ctx: AutoCtx, planned: FeedbackProof): Promise<C
 					note: `known Emulator gap: ${gap}`,
 				},
 				{ cells: [planned.id, planned.key, planned.path ?? ''], tail: `known Emulator gap: ${gap}` },
+			),
+		]
+	}
+	const why = all.map((a) => noPreamp(ctx, a.path)).find(Boolean)
+	if (!proof && why) {
+		return [
+			emit(
+				ctx,
+				{ id: planned.id, section: 'feedbacks', protocol: ctx.protocol, key: planned.key, outcome: 'skip', note: why },
+				{ cells: [planned.id, planned.key, planned.path ?? ''], tail: `skipped: ${why}` },
 			),
 		]
 	}

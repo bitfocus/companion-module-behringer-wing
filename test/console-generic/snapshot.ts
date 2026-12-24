@@ -4,6 +4,7 @@ import { parseNodeDump } from '../console/node-dump.ts'
 import { consoleRunsRoot, type Identity } from '../console/snapshot.ts'
 import type { OscArg, WingClient } from '../console/wing-client.ts'
 import { definitionOf, modelFor } from './classify.ts'
+import { preampLeaf } from './preamp.ts'
 
 export interface Snapshot {
 	kind: 'generic'
@@ -14,6 +15,11 @@ export interface Snapshot {
 	dumps: Record<string, string>
 	/** Every leaf of the dumps and every other leaf a check sets, as its Get answered before the first set. */
 	leaves: { path: string; args: OscArg[] }[]
+	/**
+	 * A `$` twin and the leaf it sets once the runner has given its strip that source, such as `/ch/40/in/set/$g` and
+	 * the headamp gain of the local input; the restore puts the leaf back.
+	 */
+	twins?: Record<string, string>
 }
 
 const STRIP = /^\/(ch|aux|bus|mtx|main|dca|fx|mgrp)\/[^/]+/
@@ -33,6 +39,8 @@ const under = (path: string, node: string): boolean => path === node || path.sta
  */
 export function covers(snapshot: Snapshot, path: string): boolean {
 	if (snapshot.leaves.some((l) => l.path === path)) return true
+	const twin = snapshot.twins?.[path]
+	if (twin && snapshot.leaves.some((l) => l.path === twin)) return true
 	return Object.keys(snapshot.dumps).some((node) => under(path, node) && !path.slice(node.length).includes('/$'))
 }
 
@@ -84,8 +92,9 @@ export async function takeSnapshot(
 		takenAt: new Date().toISOString(),
 		dumps: {},
 		leaves: [],
+		twins: Object.fromEntries(paths.flatMap((p) => (preampLeaf(p) ? [[p, preampLeaf(p) as string]] : []))),
 	}
-	await extendSnapshot(client, snapshot, paths)
+	await extendSnapshot(client, snapshot, [...paths, ...Object.values(snapshot.twins ?? {})])
 	return snapshot
 }
 
