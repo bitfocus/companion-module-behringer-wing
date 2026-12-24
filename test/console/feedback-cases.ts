@@ -527,11 +527,10 @@ export function feedbackCases(): FeedbackCase[] {
 			feedbacks: async () => ({ above: fb('fader-level', { sel: '/cfg/mon/1', comparison: 'ge', level: -10 }) }),
 			steps: [
 				{
-					// The Compact answers no get on /cfg/mon/1/lvl, so only its pushed events tell the level.
 					do: "Turn Monitor 1's level across -10 dB.",
 					undo: "Turn Monitor 1's level back across -10 dB, to where it was.",
-					observe: atOrAbove('/cfg/mon/1/lvl', -10),
-					eventOnly: true,
+					observe: atOrAbove('/cfg/mon/1/$lvl', -10),
+					emulate: { do: [['/cfg/mon/1/$lvl', '-20']], undo: [['/cfg/mon/1/$lvl', '0']] },
 					checks: (s) => [{ feedback: 'above', want: s }],
 				},
 			],

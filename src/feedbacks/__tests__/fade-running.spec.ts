@@ -103,7 +103,7 @@ describe('Fade Running feedback', () => {
 
 	it.each([
 		['/mtx/3/dir', '/mtx/3/dir/lvl'],
-		['/cfg/mon/1', '/cfg/mon/1/lvl'],
+		['/cfg/mon/1', '/cfg/mon/1/$lvl'],
 		['/dca/2', '/dca/2/fdr'],
 	])('follows a fade on %s', async (sel, path) => {
 		fake.desk.transitions.run(path, -30, 0, 1000)

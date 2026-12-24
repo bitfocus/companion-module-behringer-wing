@@ -77,7 +77,6 @@ const emulatorDesk = (source: ChangeSource | undefined): Desk => ({
 
 const EMULATOR_LACKS: Record<string, string> = {
 	'Processing On: phantom power on the source of Channel 40': 'the Emulator has no /ch/N/in/set/$vph',
-	'Fader Level: Monitor 1 level': 'the Emulator has no /cfg/mon/N/lvl',
 	'Active Scene: recall another scene and back': 'the Emulator has no scene library',
 }
 

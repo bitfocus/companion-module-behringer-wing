@@ -85,6 +85,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - Bus variables are filled on startup (#202)
 - "Set Name" works for mute groups (#212)
 - The "Set Monitor Level" description says the action is only available on the WING Rack (#324)
+- "Fader Level" feedback for Monitor 1 and 2 reads the monitor level the console reports (#408)
 - The "Send Mute" feedback matches the send's mute state (#227)
 - Feedbacks and push/poll updates update reliably
 - The connection status no longer stays at "Connecting" when the console is off or unreachable; it shows "Disconnected" after 5 s without an answer
