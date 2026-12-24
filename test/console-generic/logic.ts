@@ -1,8 +1,9 @@
 import type { CompanionOptionValues } from '@companion-module/base'
 import type { AutoCtx, CheckResult, UnattendedCheck } from './checks.ts'
 import { isSet } from '../console/sandbox.ts'
+import { parseNodeDump } from '../console/node-dump.ts'
 import { text } from '../console/wing-client.ts'
-import { describe, getOnce, pollUntil, press, shows, until } from './readback.ts'
+import { APPLY_TIMEOUT_MS, describe, getOnce, POLL_MS, pollUntil, press, shows, sleep, until } from './readback.ts'
 import { ms } from './reporter.ts'
 
 interface LogicStep {
@@ -24,6 +25,8 @@ interface LogicCase {
 	/** Runner sets inside the Sandbox before the first press. */
 	prepare?: (ctx: AutoCtx) => Promise<string>
 	steps: LogicStep[]
+	/** Polled after the last step until it returns undefined; otherwise the case fails with what it returned. */
+	settled?: (ctx: AutoCtx) => Promise<string | undefined>
 }
 
 const SEL = { sel: '/ch/40' }
@@ -100,6 +103,16 @@ export const LOGIC_CASES: readonly LogicCase[] = [
 				expect: 'prepared',
 			},
 		],
+		settled: async (ctx: AutoCtx): Promise<string | undefined> => {
+			const leaves = async (node: string): Promise<Map<string, string>> =>
+				new Map(parseNodeDump(node, await ctx.client.node(node, '*')).map((l) => [l.path.slice(node.length), l.value]))
+			const [source, copy] = await Promise.all([leaves('/ch/39/eq'), leaves('/ch/40/eq')])
+			const differ = [...source].filter(([leaf, value]) => copy.get(leaf) !== value)
+			if (source.size === 0) return 'no EQ leaves on Ch 39'
+			return differ.length === 0
+				? undefined
+				: `${differ.length} of ${source.size} EQ leaves differ, such as ${differ[0][0]}: ${copy.get(differ[0][0]) ?? 'none'} for ${differ[0][1]}`
+		},
 	},
 ]
 
@@ -164,6 +177,16 @@ async function runCase(ctx: AutoCtx, c: LogicCase): Promise<CheckResult> {
 					describe(result.last),
 				)
 			}
+		}
+		if (c.settled) {
+			let mismatch = await c.settled(ctx)
+			const end = performance.now() + APPLY_TIMEOUT_MS
+			while (mismatch !== undefined && performance.now() < end) {
+				await sleep(POLL_MS * 10)
+				mismatch = await c.settled(ctx)
+			}
+			if (mismatch !== undefined)
+				return line({ ...base, outcome: 'fail', want: 'a full copy', got: mismatch }, '', 'a full copy', mismatch)
 		}
 	} finally {
 		ctx.allow([])
