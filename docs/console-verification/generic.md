@@ -270,12 +270,12 @@ An empty cell means not verified. Per protocol: `●` passed directly on every m
 | Main Assign | Bus: int01 | all |  |  |  |  |
 | Main Assign | Channel: int01 | all |  |  |  |  |
 | Mute | Aux: int01 | all |  |  |  |  |
-| Mute | Bus: int01 | all |  |  |  |  |
+| Mute | Bus: int01, int $ ro | all |  |  |  |  |
 | Mute | Channel: int01, int $ ro | all |  |  |  |  |
 | Mute | DCA: int01 | all |  |  |  |  |
 | Mute | Main: int01 | all |  |  |  |  |
 | Mute | Mute group: int01 | all |  |  |  |  |
-| Mute | Matrix: int01 | all |  |  |  |  |
+| Mute | Matrix: int01, int $ ro | all |  |  |  |  |
 | OSC Value | Channel: fader | all |  |  |  |  |
 | OSC Value Matches | Channel: fader | all |  |  |  |  |
 | Processing On | Aux: int01 | all |  |  |  |  |
@@ -286,9 +286,11 @@ An empty cell means not verified. Per protocol: `●` passed directly on every m
 | Send Level | Aux: fader | all |  |  |  |  |
 | Send Level | Bus: fader ro, fader | all |  |  |  |  |
 | Send Level | Channel: fader | all |  |  |  |  |
+| Send Level | Main: fader | all |  |  |  |  |
 | Send Mute | Aux: int01 | all |  |  |  |  |
 | Send Mute | Bus: int01 ro, int01 | all |  |  |  |  |
 | Send Mute | Channel: int01 | all |  |  |  |  |
+| Send Mute | Main: int01 | all |  |  |  |  |
 | Send Pan Link | Aux: int | all |  |  |  |  |
 | Send Pan Link | Channel: int | all |  |  |  |  |
 | Send Pre Always On | Aux: int01 | all |  |  |  |  |
@@ -296,6 +298,7 @@ An empty cell means not verified. Per protocol: `●` passed directly on every m
 | Send Tap | Aux: enum | all |  |  |  |  |
 | Send Tap | Bus: int01 ro, int01 | all |  |  |  |  |
 | Send Tap | Channel: enum, int01 | all |  |  |  |  |
+| Send Tap | Main: int01 | all |  |  |  |  |
 | SOF Active | Control: int $ | all |  |  |  |  |
 | Solo | Aux: int01 $ | all |  |  |  |  |
 | Solo | Bus: int01 $ | all |  |  |  |  |

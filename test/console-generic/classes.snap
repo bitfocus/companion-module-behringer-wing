@@ -21,20 +21,20 @@ A20  string text            3 actions   33 templates  /ch/40/name via set-name
 A21  string text $          1 actions    1 templates  attended: no Sandbox path in the class (/cards/wlive/#/$ctl/namesession)
 A22  unknown number         1 actions    1 templates  attended: not in the schema: /bus/#/eq/lg
 A23  unknown number $       2 actions    2 templates  attended: not in the schema: /ch/#/in/set/$g, /$ctl/cfg/$savenow
-F1   fader                  5 feedbacks   19 templates  /ch/40/fdr via fader-level
+F1   fader                  5 feedbacks   30 templates  /ch/40/fdr via fader-level
 F2   fader ro               1 feedbacks    1 templates  observe: read-only on the console: a Get is the only check
 F3   fader $ ro             2 feedbacks    4 templates  observe: read-only on the console: a Get is the only check
 F4   linear                 1 feedbacks    1 templates  /fx/4/time via fx-tempo
-F5   linear $               1 feedbacks    1 templates  attended: no Sandbox path in the class (/ch/#/in/set/$g)
-F6   int01                 10 feedbacks   82 templates  /ch/40/mute via mute
+F5   linear $               1 feedbacks    1 templates  consent: /ch/40/in/set/$g: the preamp of Ch 40 is shared with AES50 A 45
+F6   int01                 10 feedbacks  109 templates  /ch/40/mute via mute
 F7   int01 ro               2 feedbacks    2 templates  observe: read-only on the console: a Get is the only check
 F8   int01 $                6 feedbacks   12 templates  /ch/40/$solo via solo
 F9   int01 $ ro             1 feedbacks    1 templates  observe: read-only on the console: a Get is the only check
 F10  int-min1 $             1 feedbacks    1 templates  /$ctl/$stat/selidx via strip-selected
-F11  int                    1 feedbacks   10 templates  /ch/40/send/1/plink via send-pan-link
+F11  int                    1 feedbacks   11 templates  /ch/40/send/16/plink via send-pan-link
 F12  int $                  1 feedbacks    1 templates  attended: no Sandbox path in the class (/$ctl/$stat/sof)
-F13  int $ ro               3 feedbacks    4 templates  observe: read-only on the console: a Get is the only check
-F14  enum                   2 feedbacks   11 templates  /ch/40/send/1/mode via send-tap
+F13  int $ ro               3 feedbacks    5 templates  observe: read-only on the console: a Get is the only check
+F14  enum                   2 feedbacks   12 templates  /ch/40/send/16/mode via send-tap
 F15  enum $ ro              5 feedbacks    7 templates  observe: read-only on the console: a Get is the only check
 exempt action store-gain: only stores in the module; rides on its restore
 exempt action store-fader: only stores in the module; rides on its restore

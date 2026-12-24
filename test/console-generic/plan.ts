@@ -29,8 +29,11 @@ export function heldBack(path: string): string | undefined {
 	return HELD_BACK.find((h) => h.pattern.test(path))?.reason
 }
 
+// A Sandbox strip's send to another bus or matrix changes that bus's or matrix's mix.
+const FOREIGN_SEND = /\/send\/(?!(16|MX8)(\/|$))[^/]+/
+
 export function mayRunnerSet(path: string): boolean {
-	return isSandboxed(path) && heldBack(path) === undefined
+	return isSandboxed(path) && heldBack(path) === undefined && !FOREIGN_SEND.test(path)
 }
 
 export interface Step {
@@ -176,11 +179,12 @@ interface Candidate {
 	presses: Press[]
 }
 
-/** Presses that set only this one path, all inside what the runner may set, grouped by action and path. */
 /** A leaf a person may let the attended session set: held back for a reason they can weigh, never DCA 16. */
 export function mayConsentTo(path: string): boolean {
-	return isSandboxed(path) && !HELD_BACK[0].pattern.test(path)
+	return isSandboxed(path) && !HELD_BACK[0].pattern.test(path) && !FOREIGN_SEND.test(path)
 }
+
+/** Presses that set only this one path, all inside what the runner may set, grouped by action and path. */
 
 function candidates(presses: readonly Press[], key: string, settable = mayRunnerSet): Candidate[] {
 	const groups = new Map<string, Candidate>()

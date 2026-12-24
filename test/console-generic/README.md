@@ -78,6 +78,7 @@ A row gets an entry only when the run covered all of its classes. No entry means
 ## Safety
 
 - The run refuses any console that is not a `wing-compact`, and it does not start while an `UNRESTORED.json` marker exists.
+- Of the sends of a Sandbox strip, only those to Bus 16 and Mtx 8 are set: a send to another bus or matrix changes that mix. The runner's own clients drop every other set, over native too.
 - It snapshots the Sandbox (`/ch/40`, `/dca/16`, `/bus/16`, `/mtx/8`, `/fx/4`, `/$ctl/$stat/selidx`) and restores it after each protocol and at the end.
 - If a leaf does not go back, it tries the integer argument and then the integer plus one. If the leaf still does not go back, it is quarantined: later checks on it are skipped, and the run goes on. The marker stays until a restore succeeds.
 - Ctrl-C stops the module, starts `test/console/restore.ts` in a separate process and ends the run.

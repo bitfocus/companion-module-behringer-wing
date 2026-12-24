@@ -44,6 +44,18 @@ describe('the generic console plan', () => {
 		expect(unattended.filter((p) => p.startsWith('/ch/40/in/set/$'))).toEqual([])
 	})
 
+	test('no representative or alternative sets a send to a bus or matrix outside the Sandbox', () => {
+		const paths = [
+			...plan.classes.flatMap((c) => [c.path ?? '', ...c.alternatives.map((a) => a.path)]),
+			...plan.feedbackClasses.flatMap((c) => [c.path ?? '', ...c.alternatives.map((a) => a.path)]),
+		]
+		expect(paths.filter((p) => /\/send\/(?!(16|MX8)(\/|$))/.test(p))).toEqual([])
+		expect(mayRunnerSet('/ch/40/send/1/mode')).toBe(false)
+		expect(mayRunnerSet('/bus/16/send/MX1/lvl')).toBe(false)
+		expect(mayRunnerSet('/ch/40/send/16/mode')).toBe(true)
+		expect(mayRunnerSet('/bus/16/send/MX8/lvl')).toBe(true)
+	})
+
 	test('a class without a representative says why', () => {
 		for (const c of [...plan.classes, ...plan.feedbackClasses].filter((c) => !c.path && c.tier !== 'observe')) {
 			expect(c.reason, c.key).toBeTruthy()
