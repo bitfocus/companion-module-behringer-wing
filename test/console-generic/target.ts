@@ -45,6 +45,8 @@ export interface Combination {
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 
+const RECORD_PATH = 'docs/console-verification'
+
 function git(args: string[]): string {
 	return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim()
 }
@@ -70,7 +72,8 @@ export function combination(identity: Identity, classes: string): Combination {
 		module: {
 			version: pkg.version,
 			commit: git(['rev-parse', '--short', 'HEAD']),
-			dirty: git(['status', '--porcelain']) !== '',
+			// The record a run writes is no change to the code under test, so a second run after it still records.
+			dirty: git(['status', '--porcelain', '--', '.', `:(exclude)${RECORD_PATH}`]) !== '',
 		},
 		host: { kind: 'fake-host', companionModuleBase: base.version, node: process.versions.node },
 		suite: { kind: 'generic', classes },
