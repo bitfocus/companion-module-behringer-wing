@@ -41,7 +41,7 @@ function withShownText(previous: osc.MetaArgument[] | undefined, data: osc.MetaA
 	return [{ type: 's', value: String(event.value + offset) }, event]
 }
 
-export type MirrorRead = (path: string) => osc.MetaArgument | undefined
+export type MirrorRead = (path: string) => osc.MetaArgument[] | undefined
 
 export class WingState {
 	private readonly data: Map<string, osc.MetaArgument[]>
@@ -87,8 +87,7 @@ export class WingState {
 	}
 
 	public get(path: string): osc.MetaArgument[] | undefined {
-		const mirrored = this.mirror?.(path)
-		return mirrored ? [mirrored] : this.data.get(path)
+		return this.mirror?.(path) ?? this.data.get(path)
 	}
 	public set(path: string, data: osc.MetaArgument[]): void {
 		const key = path

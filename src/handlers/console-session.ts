@@ -209,7 +209,7 @@ export class ConsoleSession {
 	}
 
 	/** In native mode the Console Mirror's value in OSC shape, without a request; undefined in OSC mode. */
-	mirrored(path: string): MetaArgument | undefined {
+	mirrored(path: string): MetaArgument[] | undefined {
 		return this.nativePort?.read(path)
 	}
 
