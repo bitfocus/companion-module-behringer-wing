@@ -306,6 +306,26 @@ describe('sets through the Native Port', () => {
 		expect(port().mirror?.get('/ch/40/eq/leq')).toEqual({ type: 's', value: 'SHV' })
 	})
 
+	it("sets a send's pan while its pan link is off, though the walk found the pan read-only", async () => {
+		expect(port().map?.definition('/ch/40/send/16/pan')?.readOnly).toBe(true)
+		await host.until(() => port().mirror?.get('/ch/40/send/16/plink')?.value === 0)
+
+		send('/ch/40/send/16/pan', { type: 'i', value: -100 })
+
+		await host.until(() => emulator.get('/ch/40/send/16/pan').value === -100)
+	})
+
+	it("does not send a set on a send's pan while its pan link is on", async () => {
+		emulator.edit('/ch/40/send/16/plink', '1')
+		await host.until(() => port().mirror?.get('/ch/40/send/16/plink')?.value === 1)
+
+		send('/ch/40/send/16/pan', { type: 'i', value: -100 })
+		await host.advance(100)
+
+		expect(log.filter((entry) => entry.address === 'native:set')).toEqual([])
+		expect(host.logs.some((line) => line.level === 'warn' && line.message.includes('/ch/40/send/16/pan'))).toBe(true)
+	})
+
 	it('does not send a set on a read-only node and warns once for its path', async () => {
 		send('/ch/40/$mute', { type: 'i', value: 1 })
 		send('/ch/40/$mute', { type: 'i', value: 0 })
