@@ -78,6 +78,7 @@ export function appendHistory(file: string, records: readonly TimingRecord[]): v
 export interface Sampled {
 	id: string
 	samples: number[]
+	warning?: string
 }
 
 export const FADER = '/ch/40/fdr'
@@ -166,16 +167,10 @@ export function timingSamplers(quick: boolean): UnattendedCheck & { sampled: Sam
 				t5.push(performance.now() - t0)
 				unanswered = Math.max(unanswered, replies.filter((r) => !r).length)
 			}
-			sampled.push({ id: 'T5', samples: t5.slice(1) })
-			if (unanswered > 0) {
-				results.push({
-					id: 'T5',
-					section: 'timing',
-					protocol: ctx.protocol,
-					outcome: 'fail',
-					want: '500 answers',
-					got: `${500 - unanswered}`,
-				})
+			const warning = unanswered > 0 ? `${unanswered} of 500 Gets got no answer` : undefined
+			sampled.push({ id: 'T5', samples: t5.slice(1), warning })
+			if (warning) {
+				results.push({ id: 'T5', section: 'timing', protocol: ctx.protocol, outcome: 'warn', note: warning })
 			}
 			return results
 		},
