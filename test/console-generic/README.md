@@ -1,13 +1,13 @@
 # Generic console checks
 
-The console checks in `test/console/` have one hand-written case per action and strip type. This suite derives its checks from data instead. It presses every action of the module on the mock desk, records the paths each one sends, and sorts those paths into classes by schema kind, value shape, `$` twin and effect. For each class it then proves the engine behaviour once on one representative path, per protocol. It also sends a Get, never a Set, for every path the module can send or read.
+The console checks in `test/console/` have one hand-written case per action and strip type. This suite derives its checks from data instead. It presses every action of the module on the mock desk, records the paths each one sends, and sorts those paths into classes by schema kind, value shape, `$` twin and effect. For each class it then proves the engine behaviour once on one representative path, per protocol. Then it presses every action once on its own and reads the result back, so each action's own code is proved on the console too. It also sends a Get, never a Set, for every path the module can send or read.
 
 ## Watch a run on the Emulator
 
 Both commands start a WING Emulator in this process on free ports. They never reach a console, never use the default ports 2222 and 2223, and never write to the record.
 
 ```sh
-yarn console:emulator             # the unattended run, OSC and native, full timing (about 80 s)
+yarn console:emulator             # the unattended run, OSC and native, full timing (about 95 s)
 yarn console:attended:emulator    # the attended session: the scene prompt, the save prompt and the delete confirmations
 ```
 
@@ -52,12 +52,31 @@ Per protocol, the run starts one module instance and goes through these sections
 1. **Startup**: the module reaches Ok, and it hears a probe change made over the native protocol.
 2. **Sweep**: one Get for each of about 4,350 paths. A path that does not answer is a fault, unless it exists only in another model of its block (EQ bands, FX slots). An answer whose shape does not fit the schema kind is also a fault. Over native, each answered path must also be in the module's Node Map with the native type the schema predicts.
 3. **Action classes**: one proof per class. The run presses the representative action with values picked from the kind, then polls the Get every 5 ms until the console shows the value. A toggle is pressed twice. A fade must show at least three values between start and end, and end no more than 200 ms early or 500 ms late. A float class also sets the end of its range. The module may set only the path of the current proof: any other set is blocked, and the proof fails.
-4. **Feedback classes**: the run places the representative feedback, then changes its path twice, once from a second OSC client and once over the native protocol. The feedback must re-run, and its value or the variable of the path must change. Over OSC a console reports another client's set only on the `$` twin, so there only the native change is required.
-5. **Module logic**: store, move and restore a fader and a pan; adjust a fader from -oo and undo it; Send OSC with a float and with a text on a fader; copy the EQ of Ch 39 (only read) to Ch 40, after which every EQ leaf of Ch 40 must read as on Ch 39.
-6. **Timing**: see below.
-7. **Restore**: the run stops the module, puts the snapshot back and reads it back.
+4. **ACTIONS — each pressed once**: every action that sets a plain value is pressed once, with one option set from the recorded presses, on the strip the plan prefers (Ch 40, the send to Bus 16, Mtx 8 …). See "Direct presses" below.
+5. **Feedback classes**: the run places the representative feedback, then changes its path twice, once from a second OSC client and once over the native protocol. The feedback must re-run, and its value or the variable of the path must change. Over OSC a console reports another client's set only on the `$` twin, so there only the native change is required.
+6. **Module logic**: store, move and restore a fader and a pan; adjust a fader from -oo and undo it; Send OSC with a float and with a text on a fader; copy the EQ of Ch 39 (only read) to Ch 40, after which every EQ leaf of Ch 40 must read as on Ch 39; the same with Copy Selected and Paste to Selected, with Ch 39 and then Ch 40 selected over the native protocol, as at the desk; copy the name and colour of AES50 A 47 to USB 47; tap tempo three times 300 ms apart on FX 4 with a delay model, after which its time must read 300 to 330 ms.
+7. **Timing**: see below.
+8. **Restore**: the run stops the module, puts the snapshot back and reads it back.
 
-The first lines name the console, its firmware, the module version and commit, and the fake host's `@companion-module/base` version. At the end there is a summary table per protocol, the timing medians and p95, the coverage of action and feedback ids (unattended, attended, not covered, exempt), and the row counts for the record.
+The first lines name the console, its firmware, the module version and commit, and the fake host's `@companion-module/base` version. At the end there is a summary table per protocol, the timing medians and p95, per protocol the direct presses (✓, ✗, Emulator gap, skipped, with the reason for each one not pressed, and the time of the section), the coverage of action and feedback ids, and the row counts for the record (direct and by class).
+
+### Direct presses
+
+Each line names the protocol, the action, its path and the change, such as `✓ OSC  set-fader  /ch/40/fdr  -6.0 → 0  155 ms`; a failure shows want and got. The plan (`directPresses` in `plan.ts`, the `press` lines of `classes.snap`) takes, per action, the recorded presses that set the paths it prefers, and the check (`presses.ts`) reads each path before the press:
+
+- **A set** (`recorded`): the console must show the value the mock desk got. Of up to four recorded option sets, the run takes the first whose values all differ from what the console shows. If none does, the runner first sets the path to another value of its kind. A toggle option is pressed after it, and the value must flip.
+- **An adjust** (`sent`): the step is small and points to the middle of the range (3 dB on a fader, a tenth of the range otherwise). The run waits until the module's state shows the console's value, presses, and the console must show the value the module sent, which must differ from the value before.
+- **A restore and an undo** (`before`): the run presses the store or the adjust first, then moves the value (the runner, after a store), then presses the restore or the undo, and the console must show the value from before.
+- **A fade** runs 150 ms, and only its end value is checked; the class proofs prove the fade itself once per kind. The press counts for the fade class of its row too.
+- A send's pan is set only after its pan link is 0, because the console ignores the pan while the link is on.
+
+Presses that set different leaves, and none of them in a node another switches (`mdl`, `mode`), run in batches of up to 12 at once; the module may set the paths of the batch only. A press of the selected strip or Sends on Fader, or of more than 8 paths, runs alone. A press whose paths the snapshot does not hold is not made and is listed as skipped. On the Emulator, the known gaps are `·` lines: no `$g` gain twin, no EQ band leaves, and over native a send's pan that is read-only in the Emulator's native tree.
+
+A direct press says something only about its own row: its pass makes the row `direct`, its failure fails only that row. A row of another strip type stays `by class`.
+
+### Coverage
+
+Of the module's 116 actions, 97 are pressed directly on the console in an unattended run: 84 in the ACTIONS section, 6 only in a module-logic case (Send OSC, Copy Strip Settings, Copy Selected Strip Settings, Paste Strip Settings to Selected, Copy Source Names, FX Tap Tempo) and 7 stores as the partner of their restore. 7 are attended (scene recalls, Send Library Action, Save, the deletes), 11 need media or a GPIO and have no check yet, and 1 is exempt (Read OSC Value only reads into a variable). The run summary lists any other action as a gap; today there is none. Of the 230 action rows (an action on one strip type) of a WING Compact, the 84 presses make one row each direct; the other rows of the same actions are `by class`.
 
 ### Representatives
 
@@ -126,7 +145,7 @@ A row gets an entry only when the run covered all of its classes. An attended ru
 ## Snapshot and restore
 
 - The run refuses any console that is not a `wing-compact`, and it does not start while an unrestored marker of either suite exists (`UNRESTORED-generic.json`, or `UNRESTORED.json` of `test/console/`).
-- Before the first check it snapshots every path the run may set: the representatives and their alternatives, the feedback paths, the module-logic paths, the timing paths and the model leaves. For each path on a strip or in a model block it dumps the whole strip (`/ch/40`, `/bus/16`, `/dca/16` …), so `$` twins named on their own, model-swap slots, fades and sends all go back. On the Emulator that is about 1,200 leaves in 13 nodes.
+- Before the first check it snapshots every path the run may set: the representatives and their alternatives, the paths of the direct presses, the feedback paths, the module-logic paths, the timing paths and the model leaves. For each path on a strip or in a model block it dumps the whole strip (`/ch/40`, `/bus/16`, `/dca/16` …), so model-swap slots, fades and sends all go back. A `$` leaf is not in a dump: it is read on its own and does not dump its strip, so Clear Solo's 76 `$solo` leaves add 76 leaves, not 76 strips. On the Emulator that is about 1,300 leaves in 13 nodes.
 - A check that sets something else must `remember` it first: `allow` throws for a path the snapshot does not cover, and the runner's own clients and the module under test drop such a set.
 - It restores after each protocol and at the end: model switches first, then the other leaves, pan links last, then a read-back of every leaf. If a leaf does not go back, it tries the integer argument and then the integer plus one. If it still does not go back, it is quarantined: later checks on it are skipped, and the run goes on. The marker stays until a restore succeeds.
 - Ctrl-C stops the module, starts `restore-cli.ts` (`yarn console:restore`) in a separate process and ends the run. The restore writes its result to `<snapshot>.restore.log` next to the snapshot. Against the Emulator there is nothing to restore: the Emulator ends with the run.
@@ -163,7 +182,8 @@ These defaults were chosen while you were away. Each one can change.
 | Classes A19 (wire coercion), A21 (node set / paste)                     | not done                                                                                                                                                |
 | Sweep with schema shape check                                           | done                                                                                                                                                    |
 | Class proofs, feedback proofs, one module per protocol, no fixed sleeps | done                                                                                                                                                    |
-| Module-logic list (13 cases)                                            | partial. 5 cases                                                                                                                                        |
+| Module-logic list (13 cases)                                            | partial. 8 cases                                                                                                                                        |
+| Every action pressed directly                                           | done. 84 in the ACTIONS section, 6 more in module-logic cases, 7 stores with their restore                                                              |
 | Timing T1–T6, T8, history, warnings                                     | done. T7 here is startup with prefetch; the native walk is part of T6. T9 (scene) is not done                                                           |
 | Results record: run files, ledger, derivation, table, CI check          | done. `--manual` entries and the migration are not done                                                                                                 |
 | Attended session: types, grouping, prompts, timeout                     | done for cable, scenes, Save and the deletes (typed confirmation). Media, GPIO and Companion UI are not done                                            |
