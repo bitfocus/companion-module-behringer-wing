@@ -81,7 +81,7 @@ A row gets an entry only when the run covered all of its classes. No entry means
 - Of the sends of a Sandbox strip, only those to Bus 16 and Mtx 8 are set: a send to another bus or matrix changes that mix. The runner's own clients drop every other set, over native too.
 - It snapshots the Sandbox (`/ch/40`, `/dca/16`, `/bus/16`, `/mtx/8`, `/fx/4`, `/$ctl/$stat/selidx`) and restores it after each protocol and at the end.
 - If a leaf does not go back, it tries the integer argument and then the integer plus one. If the leaf still does not go back, it is quarantined: later checks on it are skipped, and the run goes on. The marker stays until a restore succeeds.
-- Ctrl-C stops the module, starts `test/console/restore.ts` in a separate process and ends the run.
+- Ctrl-C stops the module, starts `test/console/restore.ts` in a separate process and ends the run. The restore writes its result to `<snapshot>.restore.log` next to the snapshot, and it leaves DCA 16 alone as the run does. Against the Emulator there is nothing to restore: the Emulator ends with the run.
 - Before the first check the snapshot also takes every leaf a check sets that no node dump carries, such as `/ch/40/$solo`.
 - A native set without an answer fails after 3 s and closes the runner's native client, so the set cannot go out late, after the restore. Later native sets of the run fail at once.
 - A run that was stopped, did not restore, or saw a blocked or refused set writes nothing to the record.

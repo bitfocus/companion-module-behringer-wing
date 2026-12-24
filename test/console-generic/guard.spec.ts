@@ -1,7 +1,8 @@
 import { describe, expect, test, vi } from 'vitest'
 import type { NativeClient } from '../console/native-client.ts'
 import type { WingClient } from '../console/wing-client.ts'
-import { guardRunner } from './guard.ts'
+import { refuseReadOnly, type Snapshot } from '../console/snapshot.ts'
+import { guardRunner, READ_ONLY } from './guard.ts'
 
 function clients(): { client: WingClient; native: NativeClient; osc: string[]; nat: string[]; closed: () => boolean } {
 	const osc: string[] = []
@@ -70,5 +71,16 @@ describe('runner guard', () => {
 		} finally {
 			vi.useRealTimers()
 		}
+	})
+
+	test('the restore in its own process, after Ctrl-C, leaves DCA 16 alone too', () => {
+		const { client, osc } = clients()
+		const snapshot = { readOnly: [...READ_ONLY] } as unknown as Snapshot
+		const dropped = refuseReadOnly(client, snapshot)
+		client.set('/dca/16/fdr', { type: 'f', value: 0 })
+		client.set('/dca/160/fdr', { type: 'f', value: 0 })
+		client.set('/ch/40/fdr', { type: 'f', value: 0 })
+		expect(dropped).toEqual(['/dca/16/fdr'])
+		expect(osc).toEqual(['/dca/160/fdr', '/ch/40/fdr'])
 	})
 })
