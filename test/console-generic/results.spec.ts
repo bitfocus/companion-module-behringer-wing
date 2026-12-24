@@ -70,6 +70,24 @@ describe('the results record', () => {
 		expect(entries.find((e) => e.row === 'set-fader/ch')).toMatchObject({ outcome: 'pass', basis: 'class' })
 	})
 
+	test('a direct press counts for its own row only, a failed one too', () => {
+		const direct = (outcome: 'pass' | 'fail', actionId: string): CheckResult => ({
+			...pass('fader number', actionId, '/ch/40/fdr'),
+			id: actionId,
+			keys: ['fader number', 'fader fade'],
+			outcome,
+		})
+		const entries = deriveEntries(
+			{ ...run([...fader, direct('pass', 'fader-delta'), direct('fail', 'restore-fader')]), model: 'Compact' },
+			plans.Compact,
+		)
+		const byRow = new Map(entries.map((e) => [e.row, e]))
+		expect(byRow.get('fader-delta/ch')).toMatchObject({ outcome: 'pass', basis: 'direct' })
+		expect(byRow.get('restore-fader/ch')).toMatchObject({ outcome: 'fail' })
+		expect(byRow.get('set-fader/ch')).toMatchObject({ outcome: 'pass', basis: 'direct' })
+		expect(byRow.get('undo-fader-delta/ch')).toMatchObject({ outcome: 'pass', basis: 'class' })
+	})
+
 	test('a row with a class that did not run gets no entry', () => {
 		const entries = deriveEntries({ ...run([fader[0]]), model: 'Compact' }, plans.Compact)
 		expect(entries.find((e) => e.row === 'set-fader/ch')).toBeUndefined()
@@ -229,5 +247,24 @@ describe('the results record', () => {
 		expect(attended.map((e) => [e.row, e.outcome, e.basis])).toEqual([['format-card/cards', 'pass', 'direct']])
 		const unattended = deriveEntries({ ...run([]), model: 'Compact' }, plans.Compact)
 		expect(unattended.some((e) => e.row === 'format-card/cards')).toBe(false)
+	})
+
+	test('a failed recall by name, which speaks only for its own row, leaves the other scene rows passed', () => {
+		const scene = plans.Compact.classes.filter((c) => c.actions.includes('recall-scene-by-name'))
+		const results = scene.flatMap((c): CheckResult[] => [
+			{ ...pass(c.key, 'recall-scene-by-number', '/$ctl/lib/$actionidx'), id: c.id },
+			{
+				...pass(c.key, 'recall-scene-by-name', '/$ctl/lib/$actionidx'),
+				id: c.id,
+				keys: [c.key],
+				outcome: 'fail',
+			},
+		])
+		const entries = deriveEntries({ ...run(results), attended: true, model: 'Compact' }, plans.Compact)
+		const outcome = (row: string) => entries.find((e) => e.row === row)?.outcome
+		expect(scene.length).toBeGreaterThan(0)
+		expect(outcome('recall-scene-by-number/$ctl')).toBe('pass')
+		expect(outcome('send-library-action/$ctl')).toBe('pass')
+		expect(outcome('recall-scene-by-name/$ctl')).toBe('fail')
 	})
 })

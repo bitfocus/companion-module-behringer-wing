@@ -117,7 +117,7 @@ export function familyOf(path: string): string {
 }
 
 // A model or mode switch replaces the children of its node, which the module must read again.
-const SWAP_LEAF = /\/(mdl|mode|dlymode)$/
+export const SWAP_LEAF = /\/(mdl|mode|dlymode)$/
 
 export function shapeOf(value: number | string, path = ''): Shape {
 	if (value === -1) return 'toggle'

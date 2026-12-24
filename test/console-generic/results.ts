@@ -73,8 +73,11 @@ export function deriveEntries(
 		const sweepRan = mine.some((r) => r.id === 'sweep')
 		const derive = (row: Row, kind: 'action' | 'feedback', section: 'actions' | 'feedbacks'): void => {
 			const byKey = new Map<string, CheckResult[]>()
-			for (const r of mine.filter((x) => x.section === section && x.key)) {
-				byKey.set(r.key as string, [...(byKey.get(r.key as string) ?? []), r])
+			const ownRow = (r: CheckResult): boolean =>
+				(r.actionId === row.actionId || r.feedbackId === row.actionId) && r.path?.split('/')[1] === row.family
+			// A direct press says something only about its own row; a class proof speaks for every row of its class.
+			for (const r of mine.filter((x) => x.section === section && x.key && (!x.keys || ownRow(x)))) {
+				for (const key of new Set([r.key as string, ...(r.keys ?? [])])) byKey.set(key, [...(byKey.get(key) ?? []), r])
 			}
 			const proofs = kind === 'action' ? plan.classes : plan.feedbackClasses
 			const evidence: string[] = []
@@ -89,12 +92,7 @@ export function deriveEntries(
 				const fail = results.find((r) => r.outcome === 'fail')
 				if (fail) failed ??= `${id}: want ${fail.want ?? '?'} got ${fail.got ?? '?'}`
 				if (!results.some((r) => r.outcome === 'pass')) complete = false
-				const pressedHere = results.some(
-					(r) =>
-						r.outcome === 'pass' &&
-						(r.actionId === row.actionId || r.feedbackId === row.actionId) &&
-						r.path?.split('/')[1] === row.family,
-				)
+				const pressedHere = results.some((r) => r.outcome === 'pass' && ownRow(r))
 				if (!pressedHere) direct = false
 			}
 			const missing = row.paths.filter((p) => sweepFails.has(p))

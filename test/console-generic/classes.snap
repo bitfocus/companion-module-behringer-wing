@@ -15,9 +15,9 @@ A14  int01 toggle              16 actions   57 templates  /ch/40/led via set-scr
 A15  int01 toggle $             5 actions    7 templates  /ch/40/$solo via set-solo
 A16  int01 toggle $ gpio        1 actions    1 templates  attended (gpio): switches a GPIO: needs something wired to it
 A17  int-min1 number            5 actions   34 templates  /ch/40/col via set-scribble-light-color
-A18  int-min1 number $          1 actions    1 templates  /$ctl/$stat/selidx via set-selected
+A18  int-min1 number $          2 actions    5 templates  /$ctl/$stat/selidx via set-selected
 A19  int number                 3 actions   30 templates  /ch/40/icon via set-icon
-A20  int number $               1 actions    1 templates  /$ctl/$stat/sof via set-sof
+A20  int number $               2 actions    8 templates  /$ctl/$stat/sof via set-sof
 A21  int number $ delete        2 actions    2 templates  attended (delete): deletes on the console; needs its target typed in full
 A22  int number $ media         4 actions    3 templates  attended (media): needs a card or a USB stick in the console
 A23  int number $ scene         3 actions    1 templates  attended (scene): recalls a scene; needs a show with two scenes open
@@ -46,21 +46,104 @@ F12  int $                      1 feedbacks    1 templates  /$ctl/$stat/sof via 
 F13  int $ ro                   3 feedbacks    5 templates  observe: read-only on the console: a Get is the only check
 F14  enum                       2 feedbacks   12 templates  /ch/40/send/16/mode via send-tap
 F15  enum $ ro                  5 feedbacks    7 templates  observe: read-only on the console: a Get is the only check
+press set-main-connection                recorded /ch/40/in/conn/grp +1
+press set-alt-connection                 recorded /ch/40/in/conn/altgrp +1
+press set-auto-source-switch             recorded /ch/40/in/set/srcauto  (toggle)
+press set-main-alt                       recorded /ch/40/in/set/altsrc  (toggle)
+press set-scribble-light                 recorded /ch/40/led  (toggle)
+press set-scribble-light-color           recorded /ch/40/col
+press set-name                           recorded /ch/40/name
+press set-icon                           recorded /ch/40/icon
+press set-gain                           recorded /ch/40/in/set/$g  (fade)
+press restore-gain                       before   /ch/40/in/set/$g after store-gain  (fade)
+press delta-gain                         sent     /ch/40/in/set/$g  (fade)
+press undo-delta-gain                    before   /ch/40/in/set/$g after delta-gain  (fade)
+press set-mute                           recorded /ch/40/mute  (toggle)
+press set-fader                          recorded /ch/40/fdr  (fade)
+press restore-fader                      before   /ch/40/fdr after store-fader  (fade)
+press fader-delta                        sent     /ch/40/fdr  (fade)
+press undo-fader-delta                   before   /ch/40/fdr after fader-delta  (fade)
+press set-panorama                       recorded /ch/40/pan  (fade)
+press restore-panorama                   before   /ch/40/pan after store-panorama  (fade)
+press panorama-delta                     sent     /ch/40/pan  (fade)
+press undo-panorama                      before   /ch/40/pan after panorama-delta  (fade)
+press set-solo                           recorded /ch/40/$solo  (toggle)
+press clear-solo                         recorded /aux/1/$solo +75  (alone)
+press set-delay                          recorded /ch/40/in/set/dlyon  (toggle)
+press set-delay-amount                   recorded /ch/40/in/set/dly +1
+press set-gate-on                        recorded /ch/40/gate/on  (toggle)
+press set-eq-on                          recorded /ch/40/eq/on  (toggle)
+press set-eq-band                        recorded /ch/40/eq/lg
+press delta-eq-band                      sent     /ch/40/eq/lg
+press set-dynamics-on                    recorded /ch/40/dyn/on  (toggle)
+press set-send-fader                     recorded /ch/40/send/16/lvl  (fade)
+press restore-send-fader                 before   /ch/40/send/16/lvl after store-send-fader  (fade)
+press delta-send-fader                   sent     /ch/40/send/16/lvl  (fade)
+press undo-send-fader                    before   /ch/40/send/16/lvl after delta-send-fader  (fade)
+press set-send-mute                      recorded /ch/40/send/16/on
+press set-send-tap                       recorded /ch/40/send/16/mode
+press set-send-panorama                  recorded /ch/40/send/16/pan  (fade)
+press restore-send-panorama              before   /ch/40/send/16/pan after store-send-panorama  (fade)
+press delta-send-panorama                sent     /ch/40/send/16/pan  (fade)
+press undo-send-panorama                 before   /ch/40/send/16/pan after delta-send-panorama  (fade)
+press set-send-pan-link                  recorded /ch/40/send/16/plink
+press set-send-pre-always-on             recorded /ch/40/send/16/pon
+press set-insert-on                      recorded /ch/40/preins/on  (toggle)
+press set-osc-value                      recorded /ch/40/fdr  (fade)
+press adjust-osc-value                   sent     /ch/40/fdr
+press undo-osc-adjust                    before   /ch/40/fdr after adjust-osc-value  (fade)
+press restore-osc-value                  before   /ch/40/fdr after store-osc-value  (fade)
+press set-channel-filter-model           recorded /ch/40/flt/mdl
+press set-channel-eq-type                recorded /ch/40/eq/mdl
+press set-channel-process-order          recorded /ch/40/proc
+press matrix_direct_in_level_on          recorded /mtx/8/dir/on  (toggle)
+press matrix_direct_in_input             recorded /mtx/8/dir/in
+press matrix_direct_in_invert            recorded /mtx/8/dir/inv  (toggle)
+press matrix_direct_in_delta_fader       sent     /mtx/8/dir/lvl  (fade)
+press matrix_direct_in_undo_delta_fader  before   /mtx/8/dir/lvl after matrix_direct_in_delta_fader  (fade)
+press matrix_direct_in_recall_fader      before   /mtx/8/dir/lvl after matrix_direct_in_store_fader  (fade)
+press matrix_direct_in_set_fader         recorded /mtx/8/dir/lvl  (fade)
+press set-repeat                         recorded /play/repeat
+press set-link                           recorded /cards/wlive/sdlink
+press set-auto-input                     recorded /cards/wlive/autoin
+press set-auto-stop                      recorded /cards/wlive/auto_stop
+press set-auto-play                      recorded /cards/wlive/auto_play
+press set-auto-record                    recorded /cards/wlive/auto_rec
+press set-solo-mute                      recorded /cfg/solo/mute  (toggle)
+press set-solo-dim                       recorded /cfg/solo/$dim  (toggle)
+press set-solo-mono                      recorded /cfg/solo/$mono  (toggle)
+press set-solo-swap                      recorded /cfg/solo/$flip  (toggle)
+press set-monitor-source-level           recorded /cfg/mon/1/srclvl  (fade)
+press set-monitor-pfl-dim                recorded /cfg/mon/1/pfldim
+press talkback-on                        recorded /cfg/talk/A/$on  (toggle)
+press talkback-mode                      recorded /cfg/talk/A/mode
+press talkback-monitor-dim               recorded /cfg/talk/A/mondim
+press talkback-bus-dim                   recorded /cfg/talk/A/busdim
+press talkback-destination               recorded /cfg/talk/A/B1  (toggle)
+press talkback-individual-levels         recorded /cfg/talk/A/indiv
+press set-sof                            recorded /$ctl/$stat/sof  (alone)
+press set-selected                       recorded /$ctl/$stat/selidx  (alone)
+press set-light-intensities              recorded /$ctl/cfg/lights/lamp  (fade)
+press main-alt-switch                    recorded /io/altsw  (toggle)
+press set-source-name                    recorded /io/in/A/1/name
+press set-source-colour                  recorded /io/in/A/1/col
+press set-source-icon                    recorded /io/in/A/1/icon
+press set-source-tags                    recorded /io/in/A/1/tags
+press route-outputs                      recorded /io/out/USB/1/grp +1
 exempt action store-gain: stores in the module, not on the console; its restore partner covers it
 exempt action store-fader: stores in the module, not on the console; its restore partner covers it
 exempt action store-panorama: stores in the module, not on the console; its restore partner covers it
 exempt action store-send-fader: stores in the module, not on the console; its restore partner covers it
 exempt action store-send-panorama: stores in the module, not on the console; its restore partner covers it
 exempt action send-osc: user path and arguments; module-logic case "Send OSC"
-exempt action read-osc-value: only reads; module-logic case
+exempt action read-osc-value: only reads into a module variable; nothing changes on the console
 exempt action store-osc-value: stores in the module, not on the console; its restore partner covers it
 exempt action matrix_direct_in_store_fader: stores in the module, not on the console; its restore partner covers it
-exempt action set-light-intensities: sets through a scene of light levels the mock does not hold
-exempt action fx-tap-tempo: needs two presses in time; module-logic case
-exempt action copy-source-names: reads node data first; not checked on the console yet
+exempt action fx-tap-tempo: needs presses in time; module-logic case "Tap tempo on FX 4"
+exempt action copy-source-names: reads node data first; module-logic case "Copy a source name and colour"
 exempt action copy-strip-settings: reads node data first; module-logic case "Copy the EQ of Ch 39 to Ch 40"
-exempt action copy-selected-strip-settings: reads node data and the selected strip; not checked on the console yet
-exempt action paste-strip-settings-to-selected: reads node data and the selected strip; not checked on the console yet
+exempt action copy-selected-strip-settings: reads node data and the selected strip; module-logic case "Copy and paste the selected EQ"
+exempt action paste-strip-settings-to-selected: reads node data and the selected strip; module-logic case "Copy and paste the selected EQ"
 exempt feedback fade-running: reads no console path: module state, meters or the connection
 exempt feedback connection-state: reads no console path: module state, meters or the connection
 exempt feedback signal-present: reads no console path: module state, meters or the connection

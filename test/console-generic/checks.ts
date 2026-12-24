@@ -14,6 +14,8 @@ export interface CheckResult {
 	protocol: Protocol
 	outcome: Outcome
 	key?: string
+	/** Every class a direct press proved, `key` among them. */
+	keys?: string[]
 	actionId?: string
 	feedbackId?: string
 	path?: string
@@ -40,6 +42,8 @@ export interface AutoCtx {
 	 * @throws for a path the snapshot does not cover: `remember` it first
 	 */
 	allow(paths: readonly string[]): void
+	/** Whether the module or the runner would drop a set on `path`: it is not in the snapshot, or it is no plain set. */
+	refuses(path: string): boolean
 	/** Adds paths and their strips to the snapshot, before a check sets them. */
 	remember(paths: readonly string[]): Promise<void>
 	/** Leaves whose restore failed earlier in the run; a check that would touch one is skipped. */

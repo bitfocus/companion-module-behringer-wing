@@ -125,6 +125,7 @@ An empty cell means not verified. Run names the command that proves the row: `ya
 | Set Level | DCA: fader number, fader fade | all | unattended |  |  |  |  |
 | Set Level | Main: fader number, fader fade | all | unattended |  |  |  |  |
 | Set Level | Matrix: fader number, fader fade | all | unattended |  |  |  |  |
+| Set Light Intensities | Control: int number $, int-min1 number $ | all | unattended |  |  |  |  |
 | Set Monitor Level | Config: unknown number | Rack | attended |  |  |  |  |
 | Set Monitor PFL Dim | Config: linear number | all | unattended |  |  |  |  |
 | Set Monitor Source Level | Config: fader number, fader fade | all | unattended |  |  |  |  |

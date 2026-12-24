@@ -16,6 +16,7 @@ import { guardRunner } from './guard.ts'
 import { startModule as startFakeModule } from './module.ts'
 import { coverage, manifest, type Plan } from './plan.ts'
 import { classProofs, feedbackProofs, sweep } from './proofs.ts'
+import { actionPresses } from './presses.ts'
 import { LOGIC_CASES, moduleLogic } from './logic.ts'
 import { getOnce, pollUntil, sleep, until } from './readback.ts'
 import { createReporter, ms, rule, type Out, type Reporter } from './reporter.ts'
@@ -84,7 +85,8 @@ export function setPaths(plan: Plan): string[] {
 	const paths = [
 		...plan.classes.filter((c) => c.tier === 'unattended').flatMap(representatives),
 		...plan.feedbackClasses.flatMap(representatives),
-		...LOGIC_CASES.flatMap((c) => [c.path, ...(c.allow ?? [])]),
+		...plan.direct.flatMap((d) => d.paths),
+		...LOGIC_CASES.flatMap((c) => [c.path, ...(c.allow ?? []), ...(c.prepares ?? [])]),
 		FADER,
 		MUTE,
 		SUBSCRIPTION_PROBE,
@@ -93,7 +95,7 @@ export function setPaths(plan: Plan): string[] {
 }
 
 export function unattendedChecks(plan: Plan): UnattendedCheck[] {
-	return [sweep, classProofs(plan.classes), feedbackProofs(plan.feedbackClasses), moduleLogic]
+	return [sweep, classProofs(plan.classes), actionPresses, feedbackProofs(plan.feedbackClasses), moduleLogic]
 }
 
 function blockedSets(module: ConsoleModule, reporter: Reporter, protocol: Protocol): CheckResult[] {
@@ -104,7 +106,7 @@ function blockedSets(module: ConsoleModule, reporter: Reporter, protocol: Protoc
 }
 
 function countLines(plan: Plan): number {
-	return 2 + 1 + plan.classes.length + plan.feedbackClasses.length + LOGIC_CASES.length
+	return 2 + 1 + plan.classes.length + plan.direct.length + plan.feedbackClasses.length + LOGIC_CASES.length
 }
 
 async function startModule(
@@ -356,6 +358,7 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 					allowed.length = 0
 					allowed.push(...paths)
 				},
+				refuses: refuse,
 				remember: async (paths) => {
 					await extendSnapshot(client, taken, paths, snapshotFile)
 				},
@@ -369,16 +372,19 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 				durationMs[protocol] = Date.now() - protocolStart
 				continue
 			}
-			const [sweepCheck, classCheck, feedbackCheck, logicCheck] = unattendedChecks(plan)
+			const [sweepCheck, classCheck, pressCheck, feedbackCheck, logicCheck] = unattendedChecks(plan)
 			const sections: [string, UnattendedCheck, number][] = [
 				['Sweep (Gets only)', sweepCheck, 1],
 				['Action classes', classCheck, plan.classes.length],
+				['ACTIONS — each pressed once', pressCheck, plan.direct.length],
 				['Feedback classes', feedbackCheck, plan.feedbackClasses.length],
 				['Module logic', logicCheck, LOGIC_CASES.length],
 			]
 			for (const [title, check, size] of sections) {
 				reporter.section(`${protocol.toUpperCase()} · ${title}`, size)
+				const sectionStart = Date.now()
 				results.push(...(await check.run(ctx)))
+				durationMs[`${protocol} ${check.name}`] = Date.now() - sectionStart
 			}
 
 			const samplers = timingSamplers(timing === 'quick')
@@ -484,9 +490,25 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 	writeFileSync(runFile, JSON.stringify(run, null, '\t'))
 	summary(out, run, runFile)
 	const named = (ids: string[]): string => (ids.length ? ` (${ids.join(', ')})` : '')
-	for (const c of coverage(plan)) {
+	for (const p of run.protocols) {
+		const pressed = run.results.filter((r) => r.protocol === p && r.section === 'actions' && r.keys)
+		const n = (o: string): number => pressed.filter((r) => r.outcome === o).length
+		const notPressed = pressed.filter((r) => r.outcome === 'skip' || r.outcome === 'info')
 		out.write(
-			`  ${c.kind}: ${c.total} · ${c.unattended.length} unattended · ${c.attended.length} attended${named(c.attended)} · ${c.notCovered.length} not covered${named(c.notCovered)} · ${c.exempt.length} exempt${named(c.exempt)}\n`,
+			`  ${p.toUpperCase()} actions pressed directly: ${n('pass')} ✓ · ${n('fail')} ✗ · ${n('info')} Emulator gap · ${n('skip')} skipped${named(notPressed.map((r) => `${r.actionId}: ${r.note ?? ''}`))} · ${ms(run.durationMs[`${p} actions`] ?? 0)}\n`,
+		)
+	}
+	for (const c of coverage(
+		plan,
+		LOGIC_CASES.flatMap((l) => l.actions),
+	)) {
+		const gap = [...c.byClass, ...(c.kind === 'actions' ? plan.uncoveredActions : [])]
+		const first =
+			c.kind === 'actions'
+				? `${c.unattended.length} pressed directly (in the ACTIONS section or a module-logic case)`
+				: `${c.unattended.length} unattended`
+		out.write(
+			`  ${c.kind}: ${c.total} · ${first} · ${c.attended.length} attended${named(c.attended)} · ${c.notCovered.length} not covered${named(c.notCovered)} · ${c.exempt.length} exempt${named(c.exempt)}${c.kind === 'actions' ? ` · ${gap.length} gap${named(gap)}` : ''}\n`,
 		)
 	}
 	return run

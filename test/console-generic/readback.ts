@@ -38,7 +38,7 @@ export function shows(path: string, want: number | string, reply: Reply | undefi
 			if (want <= FADER_DOWN) return t === '-oo' || (n !== undefined && n <= FADER_DOWN)
 			return n !== undefined && Math.abs(n - want) <= (want > -40 ? 0.3 : 2)
 		case 'linear': {
-			const span = (d?.max ?? 1) - (d?.min ?? 0)
+			const span = Math.abs((d?.max ?? 1) - (d?.min ?? 0))
 			const step = d?.steps && d.steps > 1 ? span / (d.steps - 1) : span / 100
 			return n !== undefined && Math.abs(n - want) <= step * 1.01 + 1e-6
 		}

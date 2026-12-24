@@ -13,7 +13,7 @@ import {
 	type Shape,
 } from './classify.ts'
 import { effectOf, type Effect } from './effects.ts'
-import type { Inventory, Press, RecordedSet } from './record.ts'
+import { partnerOf, type Inventory, type Press, type RecordedSet } from './record.ts'
 
 export type Tier = 'unattended' | 'attended'
 
@@ -89,8 +89,39 @@ export interface Row {
 	paths: string[]
 }
 
+/** A set of options to press, with the last value the mock desk got on each path. */
+export interface PressCandidate {
+	options: CompanionOptionValues
+	values: Record<string, number | string>
+}
+
+/**
+ * One action pressed on its own. `recorded`: the console must show the candidate's values, a toggle (-1) the other
+ * value. `sent`: an adjust, whose result depends on the value before; the console must show what the module sent.
+ * `before`: a restore or an undo; the partner is pressed first, and the console must show the value from before it.
+ */
+export interface DirectPress {
+	actionId: string
+	expect: 'recorded' | 'sent' | 'before'
+	partner?: { actionId: string; options: CompanionOptionValues }
+	/** The number option that sets the step of an adjust: the action's own for `sent`, the partner's for an undo. */
+	step?: string
+	paths: string[]
+	/** The classes the press proves for the action's row; with a fade, also the fade class. */
+	keys: string[]
+	fade: boolean
+	/** It reads or sets the selected strip, or sets many paths, so no other press runs beside it. */
+	alone: boolean
+	/** Tried in order: the run takes the first whose values differ from what the console shows. */
+	candidates: PressCandidate[]
+	/** A toggle press on the same paths, pressed after the candidate. */
+	toggle?: CompanionOptionValues
+}
+
 export interface Plan {
 	classes: ClassProof[]
+	/** Every action with a plain recorded press, pressed once by the run. */
+	direct: DirectPress[]
 	feedbackClasses: FeedbackProof[]
 	actionExemptions: Exemption[]
 	feedbackExemptions: Exemption[]
@@ -122,14 +153,15 @@ const SHAPE_ORDER: readonly Shape[] = ['number', 'fade', 'toggle', 'text', 'swap
 
 // Actions that send nothing alone; the module-logic cases or a person cover them.
 const SENDS_NOTHING_ALONE: Record<string, string> = {
-	'set-light-intensities': 'sets through a scene of light levels the mock does not hold',
-	'fx-tap-tempo': 'needs two presses in time; module-logic case',
-	'read-osc-value': 'only reads; module-logic case',
+	'fx-tap-tempo': 'needs presses in time; module-logic case "Tap tempo on FX 4"',
+	'read-osc-value': 'only reads into a module variable; nothing changes on the console',
 	'send-osc': 'user path and arguments; module-logic case "Send OSC"',
-	'copy-source-names': 'reads node data first; not checked on the console yet',
+	'copy-source-names': 'reads node data first; module-logic case "Copy a source name and colour"',
 	'copy-strip-settings': 'reads node data first; module-logic case "Copy the EQ of Ch 39 to Ch 40"',
-	'copy-selected-strip-settings': 'reads node data and the selected strip; not checked on the console yet',
-	'paste-strip-settings-to-selected': 'reads node data and the selected strip; not checked on the console yet',
+	'copy-selected-strip-settings':
+		'reads node data and the selected strip; module-logic case "Copy and paste the selected EQ"',
+	'paste-strip-settings-to-selected':
+		'reads node data and the selected strip; module-logic case "Copy and paste the selected EQ"',
 }
 
 const MODULE_ONLY_FEEDBACK = 'reads no console path: module state, meters or the connection'
@@ -279,6 +311,112 @@ function stepsFor(candidate: Candidate, kind: Kind, shape: Shape, hasFade: boole
 	const chosen = [...distinct.values()].slice(0, 3).slice(-2)
 	if (chosen.length < 2) return undefined
 	return chosen.map((p) => ({ options: p.options, expect: valueOf(p) }))
+}
+
+const MAX_CANDIDATES = 4
+const ADJUST = /(^|[-_])(delta|adjust)([-_]|$)/
+// A press that sets this many paths runs alone, so a batch never waits on it.
+const ALONE_PATHS = 8
+
+function lastValues(press: Press): Record<string, number | string> {
+	const values: Record<string, number | string> = {}
+	for (const set of press.sets) values[set.path] = set.value
+	return values
+}
+
+const isToggle = (c: PressCandidate): boolean => Object.values(c.values).some((v) => v === -1)
+
+function distinct(presses: readonly Press[]): PressCandidate[] {
+	const seen = new Map<string, PressCandidate>()
+	for (const p of presses) {
+		const values = lastValues(p)
+		if (Object.values(values).some((v) => typeof v === 'number' && Math.abs(v) > 1e6)) continue
+		const signature = JSON.stringify(values)
+		if (!seen.has(signature)) seen.set(signature, { options: p.options, values })
+	}
+	return [...seen.values()]
+}
+
+// An adjust by the smallest step that is not zero moves the value without running into the end of its range.
+function bySmallStep(presses: readonly Press[]): Press[] {
+	const step = (p: Press): number => {
+		const v = p.varied ? p.options[p.varied] : undefined
+		return typeof v === 'number' && v !== 0 ? Math.abs(v) : Number.POSITIVE_INFINITY
+	}
+	return presses.filter((p) => Number.isFinite(step(p))).sort((a, b) => step(a) - step(b))
+}
+
+function groupRank(paths: readonly string[]): number[] {
+	const best = [...paths].sort(byPreference)[0]
+	return [Number(paths.some((p) => kindOf(p) === 'unknown')), ...preference(best).slice(0, -1), paths.length]
+}
+
+function compareRanks(a: number[], b: number[]): number {
+	for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] - b[i]
+	return a.length - b.length
+}
+
+export function directPresses(inventory: Inventory, plain: ReadonlySet<string>): DirectPress[] {
+	const ids = inventory.actions.map((a) => a.id)
+	const optionIds = new Map(inventory.actions.map((a) => [a.id, a.optionIds]))
+	const hasFade = new Map(inventory.actions.map((a) => [a.id, a.hasFade]))
+	const groupsOf = (actionId: string): Map<string, Press[]> => {
+		const groups = new Map<string, Press[]>()
+		for (const p of inventory.presses) {
+			if (p.actionId !== actionId || p.sets.length === 0) continue
+			if (p.sets.some((s) => effectOf(s.path) !== 'set')) continue
+			const key = [...new Set(p.sets.map((s) => s.path))].sort().join(' ')
+			groups.set(key, [...(groups.get(key) ?? []), p])
+		}
+		return groups
+	}
+	const out: DirectPress[] = []
+	for (const action of inventory.actions) {
+		if (!plain.has(action.id)) continue
+		const groups = [...groupsOf(action.id)].sort((a, b) =>
+			compareRanks(groupRank(a[0].split(' ')), groupRank(b[0].split(' '))),
+		)
+		if (groups.length === 0) continue
+		const partnerId = partnerOf(action.id, ids)
+		const expect: DirectPress['expect'] = partnerId ? 'before' : ADJUST.test(action.id) ? 'sent' : 'recorded'
+		const [pathKey, presses] = groups[0]
+		const paths = pathKey.split(' ')
+		const all = distinct(expect === 'sent' ? [...bySmallStep(presses), ...presses] : presses)
+		const plainValues = all.filter((c) => !isToggle(c))
+		const candidates = (plainValues.length > 0 ? plainValues : all).slice(0, MAX_CANDIDATES)
+		const toggle = plainValues.length > 0 ? all.find(isToggle)?.options : undefined
+		const fade = hasFade.get(action.id) ?? false
+		let partner: DirectPress['partner']
+		let step = expect === 'sent' ? bySmallStep(presses)[0]?.varied : undefined
+		if (partnerId && /store/.test(partnerId)) {
+			const own = new Set(optionIds.get(partnerId) ?? [])
+			const options = Object.fromEntries(Object.entries(candidates[0].options).filter(([id]) => own.has(id)))
+			partner = { actionId: partnerId, options }
+		} else if (partnerId) {
+			const adjusts = groupsOf(partnerId).get(pathKey) ?? []
+			const adjust = bySmallStep(adjusts)[0] ?? adjusts[0]
+			if (!adjust) continue
+			partner = { actionId: partnerId, options: adjust.options }
+			step = bySmallStep(adjusts)[0]?.varied
+		}
+		const keys = new Set<string>()
+		for (const c of [...candidates.slice(0, 1), ...all.filter((c) => toggle && c.options === toggle)]) {
+			for (const [path, value] of Object.entries(c.values)) {
+				const cls = classOf({ path, value, float: false })
+				keys.add(cls.key)
+				if (fade && FLOAT_KINDS.includes(cls.kind) && cls.shape === 'number') {
+					keys.add(keyOf(cls.kind, 'fade', cls.twin, cls.effect))
+				}
+			}
+		}
+		const options = [...candidates.map((c) => c.options), ...(toggle ? [toggle] : [])]
+		const alone =
+			paths.length > ALONE_PATHS ||
+			paths.some((p) => p.startsWith('/$ctl/$stat/')) ||
+			options.some((o) => Object.values(o).includes('current'))
+		out.push({ actionId: action.id, expect, partner, step, paths, keys: [...keys], fade, alone, candidates, toggle })
+	}
+	return out
 }
 
 export function buildPlan(inventory: Inventory): Plan {
@@ -460,6 +598,7 @@ export function buildPlan(inventory: Inventory): Plan {
 
 	return {
 		classes: sortedClasses,
+		direct: directPresses(inventory, plain),
 		feedbackClasses: sortedFeedbackClasses,
 		actionExemptions,
 		feedbackExemptions,
@@ -488,6 +627,14 @@ export function manifest(plan: Plan): string {
 			`${c.id.padEnd(4)} ${c.key.padEnd(24)} ${String(c.feedbacks.length).padStart(3)} feedbacks ${String(c.templates.length).padStart(4)} templates  ${where}`,
 		)
 	}
+	for (const d of plan.direct) {
+		const more = d.paths.length > 1 ? ` +${d.paths.length - 1}` : ''
+		const flags = [d.fade && 'fade', d.toggle && 'toggle', d.alone && 'alone'].filter(Boolean).join(' ')
+		const partner = d.partner ? ` after ${d.partner.actionId}` : ''
+		lines.push(
+			`press ${d.actionId.padEnd(34)} ${d.expect.padEnd(8)} ${d.paths[0]}${more}${partner}${flags ? `  (${flags})` : ''}`,
+		)
+	}
 	for (const e of plan.actionExemptions) lines.push(`exempt action ${e.id}: ${e.reason}`)
 	for (const e of plan.feedbackExemptions) lines.push(`exempt feedback ${e.id}: ${e.reason}`)
 	return lines.join('\n') + '\n'
@@ -496,8 +643,13 @@ export function manifest(plan: Plan): string {
 export interface Coverage {
 	kind: 'actions' | 'feedbacks'
 	total: number
-	/** In at least one class with an unattended proof. */
+	/**
+	 * Actions: pressed on their own by the run, by a module-logic case, or as the store before its restore.
+	 * Feedbacks: in at least one class with an unattended proof.
+	 */
 	unattended: string[]
+	/** Actions in an unattended class that the run never presses on their own: a gap. */
+	byClass: string[]
 	/** Otherwise in a class that an attended check proves. */
 	attended: string[]
 	/** Only in classes that need a person for whom no check is built yet, or not in the schema. */
@@ -505,41 +657,57 @@ export interface Coverage {
 	exempt: string[]
 }
 
-export function coverage(plan: Plan): Coverage[] {
+export function coverage(plan: Plan, logicActions: readonly string[] = []): Coverage[] {
 	const ofKind = (
 		kind: Coverage['kind'],
-		classes: readonly { tier: string; needs?: Needs; members: string[] }[],
+		classes: readonly { tier: string; needs?: Needs; members: string[]; person?: boolean }[],
 		exemptions: readonly Exemption[],
+		pressed: ReadonlySet<string> | undefined,
 		watched: readonly string[] = [],
 	): Coverage => {
-		const all = new Set(classes.flatMap((c) => c.members))
-		const unattended = new Set(classes.filter((c) => c.tier === 'unattended').flatMap((c) => c.members))
+		const all = new Set([...classes.flatMap((c) => c.members), ...exemptions.map((e) => e.id)])
+		const inUnattended = new Set(classes.filter((c) => c.tier === 'unattended').flatMap((c) => c.members))
+		const unattended = pressed ? new Set([...pressed].filter((id) => all.has(id))) : inUnattended
+		const person = new Set(classes.filter((c) => c.person).flatMap((c) => c.members))
+		const byClass = pressed ? [...inUnattended].filter((id) => !pressed.has(id) && !person.has(id)) : []
 		const attended = new Set(
 			classes
 				.filter((c) => c.needs && ATTENDED_BUILT.includes(c.needs))
 				.flatMap((c) => c.members)
 				.concat(watched.filter((id) => all.has(id)))
-				.filter((id) => !unattended.has(id)),
+				.filter((id) => !unattended.has(id) && (pressed ? true : !inUnattended.has(id))),
 		)
+		const exempt = exemptions.map((e) => e.id).filter((id) => !unattended.has(id))
+		const placed = new Set([...unattended, ...byClass, ...attended, ...exempt])
 		return {
 			kind,
-			total: all.size + exemptions.length,
+			total: all.size,
 			unattended: [...unattended].sort(),
+			byClass: byClass.sort(),
 			attended: [...attended].sort(),
-			notCovered: [...all].filter((id) => !unattended.has(id) && !attended.has(id)).sort(),
-			exempt: exemptions.map((e) => e.id).sort(),
+			notCovered: [...all].filter((id) => !placed.has(id)).sort(),
+			exempt: exempt.sort(),
 		}
 	}
+	const pressed = new Set([
+		...plan.direct.flatMap((d) => [
+			d.actionId,
+			...(d.partner && /store/.test(d.partner.actionId) ? [d.partner.actionId] : []),
+		]),
+		...logicActions,
+	])
 	return [
 		ofKind(
 			'actions',
-			plan.classes.map((c) => ({ tier: c.tier, needs: c.needs, members: c.actions })),
+			plan.classes.map((c) => ({ tier: c.tier, needs: c.needs, members: c.actions, person: c.effect !== 'set' })),
 			plan.actionExemptions,
+			pressed,
 		),
 		ofKind(
 			'feedbacks',
 			plan.feedbackClasses.map((c) => ({ tier: c.tier, members: c.feedbacks })),
 			plan.feedbackExemptions,
+			undefined,
 			ATTENDED_FEEDBACKS,
 		),
 	]

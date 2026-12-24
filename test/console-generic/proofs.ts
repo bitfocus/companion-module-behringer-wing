@@ -91,6 +91,11 @@ export const KNOWN_EMULATOR_SWEEP: Record<string, string> = {
 	'/bus/#/eq/lg': 'not in either schema',
 }
 
+/** Why the Emulator does not answer `path`, when that is known; on a console the path stays a failure. */
+export function emulatorPathGap(path: string): string | undefined {
+	return KNOWN_EMULATOR_SWEEP[templateOf(path)] ?? (/\/eq\/[1-8lh][gfq]$/.test(path) ? EMULATOR_EQ_GAP : undefined)
+}
+
 /** Gets every path the module can set or read, never a set: the path exists and its answer fits the schema. */
 export const sweep: UnattendedCheck = {
 	kind: 'unattended',
@@ -125,10 +130,7 @@ export const sweep: UnattendedCheck = {
 		const unmapped = unmappedAll.filter(
 			(p) => !(ctx.emulator && KNOWN_EMULATOR_SWEEP[templateOf(p)]) && !notInCurrentModel(p),
 		)
-		const emulatorGap = (p: string): string | undefined =>
-			!ctx.emulator
-				? undefined
-				: (KNOWN_EMULATOR_SWEEP[templateOf(p)] ?? (/\/eq\/[1-8lh][gfq]$/.test(p) ? EMULATOR_EQ_GAP : undefined))
+		const emulatorGap = (p: string): string | undefined => (ctx.emulator ? emulatorPathGap(p) : undefined)
 		const failing = missing.filter((p) => !emulatorGap(p))
 		const elapsed = performance.now() - start
 		const answered = paths.length - unanswered.length
@@ -218,7 +220,7 @@ function proofCells(proof: ClassProof): string[] {
  * Whether `path` answers now; a path that exists only in some models of its block gets the block switched to one of
  * them first, by the runner's client. The snapshot holds the block, so the restore puts the model back.
  */
-async function reachable(ctx: AutoCtx, path: string): Promise<boolean> {
+export async function reachable(ctx: AutoCtx, path: string): Promise<boolean> {
 	if (ctx.quarantined.has(path)) return false
 	const model = modelFor(path)
 	if (model && !ctx.quarantined.has(model.leaf)) {
