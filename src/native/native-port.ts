@@ -5,7 +5,7 @@ import { createModuleLogger } from '@companion-module/base'
 import type { SessionPort } from '../handlers/console-session.js'
 import type { MeterLink } from '../handlers/meter-handler.js'
 import { ConsoleMirror } from './console-mirror.js'
-import { toNativeValue, toOscArg, type NativeValue } from './convert.js'
+import { toNativeValue, toOscArg, toOscArgs, type NativeValue } from './convert.js'
 import { hex } from './node-definition.js'
 import { NodeMap, walkNodeMap } from './node-map.js'
 import {
@@ -156,10 +156,10 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 		return this.consoleMirror
 	}
 
-	oscValue(path: string): MetaArgument | undefined {
+	oscValue(path: string): MetaArgument[] | undefined {
 		const value = this.filled ? this.consoleMirror?.get(path) : undefined
 		const definition = this.nodeMap?.definition(path)
-		return value && definition ? toOscArg(definition, value) : undefined
+		return value && definition ? toOscArgs(definition, value) : undefined
 	}
 
 	get remoteAddress(): string | undefined {
@@ -215,7 +215,7 @@ export class NativePort extends EventEmitter implements SessionPort, MeterLink {
 	}
 
 	/** Like `oscValue`, and warns once for a path the console does not have. */
-	read(path: string): MetaArgument | undefined {
+	read(path: string): MetaArgument[] | undefined {
 		if (this.filled && this.nodeMap?.definition(path) === undefined) {
 			this.warnOnce(path, `Not reading ${path}: the console has no such node`)
 		}

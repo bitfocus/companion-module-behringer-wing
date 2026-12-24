@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { toNativeValue, toOscArg } from '../convert.js'
+import { toNativeValue, toOscArg, toOscArgs } from '../convert.js'
 import type { NodeDefinition } from '../protocol.js'
 import { getStripIndexFromSelidx } from '../../actions/utils.js'
 
@@ -69,6 +69,20 @@ describe('toOscArg', () => {
 		const channel40 = toOscArg(SELIDX, { type: 'i', value: 40 })
 		expect(channel40).toEqual({ type: 'i', value: 39 })
 		expect(getStripIndexFromSelidx(channel40)).toBe(40)
+	})
+})
+
+describe('toOscArgs', () => {
+	it('gives an int with a non-zero minimum its value as text before the offset int, as an OSC Get reply does', () => {
+		expect(toOscArgs(COLOUR, { type: 'i', value: 9 })).toEqual([
+			{ type: 's', value: '9' },
+			{ type: 'i', value: 8 },
+		])
+	})
+
+	it('gives any other value as the one OSC argument', () => {
+		expect(toOscArgs(MUTE, { type: 'i', value: 1 })).toEqual([{ type: 'i', value: 1 }])
+		expect(toOscArgs(FADER, { type: 'f', value: -3 })).toEqual([{ type: 'f', value: -3 }])
 	})
 })
 

@@ -45,6 +45,14 @@ export function toOscArg(definition: NodeDefinition, value: MetaArgument): MetaA
 	}
 }
 
+/** The OSC arguments the state keeps: an int that counts from its minimum also carries its value as text. */
+export function toOscArgs(definition: NodeDefinition, value: MetaArgument): MetaArgument[] {
+	const arg = toOscArg(definition, value)
+	const n = numberOf(value)
+	if (definition.type !== 'int' || !definition.min || n === undefined) return [arg]
+	return [{ type: 's', value: String(Math.round(n)) }, arg]
+}
+
 function toNativeFloat(arg: MetaArgument): NativeValue | undefined {
 	const n = numberOf(arg)
 	return n === undefined ? undefined : { type: 'f', value: n }

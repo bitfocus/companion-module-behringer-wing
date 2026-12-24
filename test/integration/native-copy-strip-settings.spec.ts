@@ -73,7 +73,7 @@ it('copies the dynamics, gate and filter of the selected channel and pastes them
 		const before = port().mirror!.get(SELECTED)?.value
 		emulator.edit(SELECTED, index)
 		await host.until(() => port().mirror!.get(SELECTED)?.value !== before)
-		return getStripIndexFromSelidx(port().oscValue(SELECTED)!)
+		return getStripIndexFromSelidx(port().oscValue(SELECTED)![0])
 	}
 	const src = await select('3')
 	emulator.edit(`/ch/${src}/dyn/mdl`, 'LA')
