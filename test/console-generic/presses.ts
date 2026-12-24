@@ -5,7 +5,8 @@ import { definitionOf, FLOAT_KINDS, kindOf, modelFor, readsOffByOne, SWAP_LEAF, 
 import { isSet } from './module.ts'
 import type { DirectPress, PressCandidate } from './plan.ts'
 import { normalize } from '../console/console-module.ts'
-import { emulatorPathGap, KNOWN_EMULATOR_GAPS, reachable } from './proofs.ts'
+import { afterSent, emulatorPathGap, KNOWN_EMULATOR_GAPS, noPreamp, reachable } from './proofs.ts'
+import { sourceLeaves } from './preamp.ts'
 import { describe, getOnce, otherValue, POLL_MS, pollUntil, shows, sleep, until } from './readback.ts'
 import { ms, type Line } from './reporter.ts'
 
@@ -233,7 +234,11 @@ async function runPress(ctx: AutoCtx, dp: DirectPress): Promise<Done> {
 			: { result: { ...base, outcome: 'fail', want, got, ms: elapsed }, line: { cells, want, got } }
 
 	for (const path of dp.paths) {
-		if (!(await reachable(ctx, path))) return fail(`an answer on ${path}`, 'none')
+		if (await reachable(ctx, path)) continue
+		const why = noPreamp(ctx, path)
+		if (why && !gap)
+			return { result: { ...base, outcome: 'skip', note: why }, line: { cells, tail: `skipped: ${why}` } }
+		return fail(`an answer on ${path}`, 'none')
 	}
 	const unmet = await meetPreconditions(ctx, dp)
 	if (unmet) return fail(`${unmet} set first`, describe(await getOnce(ctx.client, unmet)))
@@ -257,7 +262,7 @@ async function runPress(ctx: AutoCtx, dp: DirectPress): Promise<Done> {
 		await press(ctx, dp.actionId, withFade(chosen.options))
 		const back = await readBack(ctx, wants, timeout)
 		elapsed = performance.now() - started
-		if (!back.ok) return fail(short(back.want), describe(back.got), elapsed)
+		if (!back.ok) return fail(short(back.want), afterSent(describe(back.got), ctx, back.path as string, from), elapsed)
 		change = `${short(describe(before.get(dp.paths[0])))} → ${short(wants.get(dp.paths[0]))}`
 		for (const [p, r] of back.last) before.set(p, r)
 	} else if (dp.expect === 'sent') {
@@ -274,7 +279,7 @@ async function runPress(ctx: AutoCtx, dp: DirectPress): Promise<Done> {
 		}
 		const back = await readBack(ctx, wants, timeout)
 		elapsed = performance.now() - started
-		if (!back.ok) return fail(short(back.want), describe(back.got), elapsed)
+		if (!back.ok) return fail(short(back.want), afterSent(describe(back.got), ctx, back.path as string, from), elapsed)
 		change = `${short(describe(before.get(dp.paths[0])))} → ${short(wants.get(dp.paths[0]))}`
 		for (const [p, r] of back.last) before.set(p, r)
 	} else {
@@ -308,7 +313,7 @@ async function runPress(ctx: AutoCtx, dp: DirectPress): Promise<Done> {
 		)
 		const back = await readBack(ctx, wants, timeout)
 		elapsed = performance.now() - started
-		if (!back.ok) return fail(short(back.want), describe(back.got), elapsed)
+		if (!back.ok) return fail(short(back.want), afterSent(describe(back.got), ctx, back.path as string, from), elapsed)
 		change = `${partner.actionId}, back to ${short(wants.get(dp.paths[0]))}`
 		for (const [p, r] of back.last) before.set(p, r)
 	}
@@ -333,6 +338,7 @@ function touches(dp: DirectPress): { leaves: Set<string>; swaps: string[] } {
 	const leaves = new Set([
 		...dp.paths.flatMap((p) => [p, ...(modelFor(p) ? [modelFor(p)!.leaf] : [])]),
 		...preconditions(dp).map((c) => c.leaf),
+		...dp.paths.flatMap((p) => Object.values(sourceLeaves(p) ?? {})),
 	])
 	const swaps = dp.paths.filter((p) => SWAP_LEAF.test(p)).map((p) => p.replace(/\/[^/]+$/, '/'))
 	return { leaves, swaps }

@@ -50,7 +50,7 @@ Before a run against a console, turn off the WING connection in Companion. Compa
 Per protocol, the run starts one module instance and goes through these sections:
 
 1. **Startup**: the module reaches Ok, and it hears a probe change made over the native protocol.
-2. **Sweep**: one Get for each of about 4,350 paths. A path that does not answer is a fault, unless it exists only in another model of its block (EQ bands, FX slots). An answer whose shape does not fit the schema kind is also a fault. Over native, each answered path must also be in the module's Node Map with the native type the schema predicts.
+2. **Sweep**: one Get for each of about 4,350 paths. A path that does not answer is a fault, unless it exists only in another model of its block (EQ bands, FX slots), it is a `$g` or `$vph` of a strip whose input has no headamp, or it is a command the schema lacks, such as `/$ctl/cfg/$savenow`, which answers no Get. The run prints each excused group with its reason. An answer whose shape does not fit the schema kind is also a fault. Over native, each answered path must also be in the module's Node Map with the native type the schema predicts.
 3. **Action classes**: one proof per class. The run presses the representative action with values picked from the kind, then polls the Get every 5 ms until the console shows the value. A toggle is pressed twice. A fade must show at least three values between start and end, and end no more than 200 ms early or 500 ms late. A float class also sets the end of its range. The module may set only the path of the current proof: any other set is blocked, and the proof fails.
 4. **ACTIONS — each pressed once**: every action that sets a plain value is pressed once, with one option set from the recorded presses, on the strip the plan prefers (Ch 40, the send to Bus 16, Mtx 8 …). See "Direct presses" below.
 5. **Feedback classes**: the run places the representative feedback, then changes its path twice, once from a second OSC client and once over the native protocol. The feedback must re-run, and its value or the variable of the path must change. Over OSC a console reports another client's set only on the `$` twin, so there only the native change is required.
@@ -62,13 +62,14 @@ The first lines name the console, its firmware, the module version and commit, a
 
 ### Direct presses
 
-Each line names the protocol, the action, its path and the change, such as `✓ OSC  set-fader  /ch/40/fdr  -6.0 → 0  155 ms`; a failure shows want and got. The plan (`directPresses` in `plan.ts`, the `press` lines of `classes.snap`) takes, per action, the recorded presses that set the paths it prefers, and the check (`presses.ts`) reads each path before the press:
+Each line names the protocol, the action, its path and the change, such as `✓ OSC  set-fader  /ch/40/fdr  -6.0 → 0  155 ms`; a failure shows want and got, and got ends with the last set the module sent on the path, such as `got 80.2 (80.196) after the module sent i 5015`. A class proof shows the same. The plan (`directPresses` in `plan.ts`, the `press` lines of `classes.snap`) takes, per action, the recorded presses that set the paths it prefers, and the check (`presses.ts`) reads each path before the press:
 
 - **A set** (`recorded`): the console must show the value the mock desk got. Of up to four recorded option sets, the run takes the first whose values all differ from what the console shows. If none does, the runner first sets the path to another value of its kind. A toggle option is pressed after it, and the value must flip.
 - **An adjust** (`sent`): the step is small and points to the middle of the range (3 dB on a fader, a tenth of the range otherwise). The run waits until the module's state shows the console's value, presses, and the console must show the value the module sent, which must differ from the value before.
 - **A restore and an undo** (`before`): the run presses the store or the adjust first, then moves the value (the runner, after a store), then presses the restore or the undo, and the console must show the value from before.
 - **A fade** runs 150 ms, and only its end value is checked; the class proofs prove the fade itself once per kind. The press counts for the fade class of its row too.
-- A send's pan is set only after its pan link is 0, because the console ignores the pan while the link is on.
+- A send's pan is set only after its pan link is 0, because the console ignores the pan while the link is on. The restore puts the link back after the pan.
+- Before any check on a `$g` or `$vph` (class proof, press or feedback), the runner puts the strip's input on local input 24 (`LCL 24`). A strip has a `$g` only while its input has a headamp, and an earlier press, such as Set Main Connection, may have patched another source. The snapshot holds the headamp of `LCL 24`, and the restore puts the source back. If the strip has no `$g` even then, the check is skipped with the reason.
 
 Presses that set different leaves, and none of them in a node another switches (`mdl`, `mode`), run in batches of up to 12 at once; the module may set the paths of the batch only. A press of the selected strip or Sends on Fader, or of more than 8 paths, runs alone. A press whose paths the snapshot does not hold is not made and is listed as skipped. On the Emulator, the known gaps are `·` lines: no `$g` gain twin, no EQ band leaves, and over native a send's pan that is read-only in the Emulator's native tree.
 
@@ -80,7 +81,7 @@ Of the module's 116 actions, 97 are pressed directly on the console in an unatte
 
 ### Representatives
 
-An unattended run may set any plain value on any strip, DCA 16 included. Among the presses that set only one path, the plan takes Ch 40 first, then a send to Bus 16 or Mtx 8 over other sends, then Bus 16, Mtx 8, FX 4 and the selected strip, then the shortest path. So the gain of Ch 40 (`$g`, shared with AES50 A 45), the sends of Ch 40, and Sends on Fader are checked unattended now.
+An unattended run may set any plain value on any strip, DCA 16 included. Among the presses that set only one path, the plan takes Ch 40 first, then a send to Bus 16 or Mtx 8 over other sends, then Bus 16, Mtx 8, FX 4 and the selected strip, then the shortest path. So the gain of Ch 40 (`$g`, on local input 24 for the run), the sends of Ch 40, and Sends on Fader are checked unattended now.
 
 ## What never runs unattended
 
@@ -167,7 +168,7 @@ A row gets an entry only when the run covered all of its classes. An attended ru
 These defaults were chosen while you were away. Each one can change.
 
 1. **A pass by class is its own status.** It shows as `✓·` and `· n/m`, never as a direct verification.
-2. **A dirty working tree never writes to the record.** The run says so and writes nothing.
+2. **A dirty working tree never writes to the record.** The run says so and writes nothing. Changes under `docs/console-verification/` do not count, so a second run after the first one still records.
 3. **A run against the Emulator never writes to the record.** It prints what it would record, and it reports known Emulator gaps as `·` lines, not as faults. On a console the same checks fail. The gaps are text longer than the leaf takes, no low band frequency or Q in the EQ, no `$g` gain twin on most strips (none in the native tree), no scene recall, no flash and no SD card. Some paths are in neither schema (`/$ctl/cfg/$savenow`, `/bus/#/eq/lg`).
 4. **The old doc is not migrated.** Turning today's statuses into ledger lines needs model and firmware facts per row that the doc does not always give, so it is left for you.
 5. **An int-min1 leaf passes on either reading.** Colours, connections, the selected strip and Sends on Fader read one apart as text and as integer. A proof passes when either shows the value sent, and the disagreement prints as `▲`. A module that is off by one therefore still passes. Decide whether the ledger should record that as a fault.

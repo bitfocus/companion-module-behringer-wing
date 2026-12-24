@@ -4,7 +4,7 @@ import { recordInventory, partnerOf, type Inventory } from './record.ts'
 import { effectOf } from './effects.ts'
 import { LOGIC_CASES } from './logic.ts'
 import { buildPlan, coverage, manifest, plainActions, type Plan } from './plan.ts'
-import { batches, conflicts } from './presses.ts'
+import { batches, conflicts, preconditions } from './presses.ts'
 import { setPaths } from './session.ts'
 
 let inventory: Inventory
@@ -168,12 +168,24 @@ describe('the generic console plan', () => {
 		expect(pair('set-fader', 'fader-delta')).toBe(true)
 		expect(pair('set-channel-eq-type', 'set-eq-on')).toBe(true)
 		expect(pair('set-send-panorama', 'set-send-pan-link')).toBe(true)
+		expect(pair('set-gain', 'set-main-connection')).toBe(true)
 		expect(pair('set-fader', 'set-mute')).toBe(false)
 		for (const batch of batches(plan.direct)) {
 			for (const [i, a] of batch.entries()) for (const b of batch.slice(i + 1)) expect(conflicts(a, b)).toBe(false)
 			if (batch.some((d) => d.alone)) expect(batch).toHaveLength(1)
 		}
 		expect(batches(plan.direct).flat()).toHaveLength(plan.direct.length)
+	})
+
+	test('each send pan press turns its pan link off first, since the console ignores the pan while the link is on', () => {
+		const sendPans = plan.direct.filter((d) => d.paths.some((p) => /\/send\/[^/]+\/pan$/.test(p)))
+		expect(sendPans.map((d) => d.actionId).sort()).toEqual([
+			'delta-send-panorama',
+			'restore-send-panorama',
+			'set-send-panorama',
+			'undo-send-panorama',
+		])
+		for (const d of sendPans) expect(preconditions(d)).toEqual([{ leaf: '/ch/40/send/16/plink', value: '0' }])
 	})
 
 	test('restore and undo are pressed after their partner', () => {

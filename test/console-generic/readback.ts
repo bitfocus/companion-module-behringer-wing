@@ -1,5 +1,6 @@
 import { numeric, text, type OscArg, type Reply, type WingClient } from '../console/wing-client.ts'
 import { definitionOf, kindOf, readsOffByOne, type Kind } from './classify.ts'
+import { gridOf } from './preamp.ts'
 
 export const POLL_MS = 5
 export const APPLY_TIMEOUT_MS = 2000
@@ -38,8 +39,9 @@ export function shows(path: string, want: number | string, reply: Reply | undefi
 			if (want <= FADER_DOWN) return t === '-oo' || (n !== undefined && n <= FADER_DOWN)
 			return n !== undefined && Math.abs(n - want) <= (want > -40 ? 0.3 : 2)
 		case 'linear': {
-			const span = Math.abs((d?.max ?? 1) - (d?.min ?? 0))
-			const step = d?.steps && d.steps > 1 ? span / (d.steps - 1) : span / 100
+			const g = gridOf(path)
+			const span = Math.abs((g?.max ?? 1) - (g?.min ?? 0))
+			const step = g?.steps && g.steps > 1 ? span / (g.steps - 1) : span / 100
 			return n !== undefined && Math.abs(n - want) <= step * 1.01 + 1e-6
 		}
 		case 'log':
