@@ -114,7 +114,7 @@ function resolveProcess(event: WithOptions<Partial<ProcessingOn>>): Resolved<str
 function getFaderLevelCommand(sel: string): string | undefined {
 	if (sel.endsWith('/dir')) return resolveSel(sel.slice(0, -'/dir'.length), 'directInputLevel')
 	const monitor = /^\/cfg\/mon\/(\d+)$/.exec(sel)
-	if (monitor) return ConfigurationCommands.MonitorLevel(Number(monitor[1]))
+	if (monitor) return ConfigurationCommands.MonitorReadLevel(Number(monitor[1]))
 	return resolveSel(sel, 'fader')
 }
 

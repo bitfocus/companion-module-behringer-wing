@@ -19,7 +19,7 @@ describe('Fader Level feedback', () => {
 		['/ch/1', '/ch/1/fdr'],
 		['/dca/2', '/dca/2/fdr'],
 		['/mtx/3/dir', '/mtx/3/dir/lvl'],
-		['/cfg/mon/1', '/cfg/mon/1/lvl'],
+		['/cfg/mon/1', '/cfg/mon/1/$lvl'],
 	])('subscribes %s to %s', async (sel, path) => {
 		await fb.run({ sel, comparison: 'gt', level: 0 })
 		expect(fake.feedbackPaths.getFeedbacks(path)).toEqual([FeedbackId.FaderLevel])

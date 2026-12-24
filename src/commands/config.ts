@@ -100,6 +100,10 @@ export namespace ConfigurationCommands {
 		return `${MonitorNode(node)}/lvl`
 	}
 
+	export function MonitorReadLevel(node: number): string {
+		return `${MonitorNode(node)}/$lvl`
+	}
+
 	export function MonitorPflDim(node: number): string {
 		return `${MonitorNode(node)}/pfldim`
 	}
