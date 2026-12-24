@@ -3,17 +3,19 @@ import type { NativeClient } from '../console/native-client.ts'
 import type { WingClient } from '../console/wing-client.ts'
 import { guardRunner } from './guard.ts'
 
-function clients(): { client: WingClient; native: NativeClient; osc: string[]; nat: string[] } {
+function clients(): { client: WingClient; native: NativeClient; osc: string[]; nat: string[]; closed: () => boolean } {
 	const osc: string[] = []
 	const nat: string[] = []
+	let closed = false
 	const client = { set: (address: string) => void osc.push(address) } as unknown as WingClient
 	const native = {
 		set: async (path: string) => {
 			nat.push(path)
 			if (path === '/ch/40/led') await new Promise(() => {})
 		},
+		close: () => (closed = true),
 	} as unknown as NativeClient
-	return { client, native, osc, nat }
+	return { client, native, osc, nat, closed: () => closed }
 }
 
 describe('runner guard', () => {
@@ -53,15 +55,18 @@ describe('runner guard', () => {
 		expect(guard.refused).toEqual(['/ch/1/fdr', '/ch/40/send/1/lvl', '/bus/16/send/MX1/on'])
 	})
 
-	test('a native set without an answer throws', async () => {
+	test('a native set without an answer throws and closes the client, so the set never goes out late', async () => {
 		vi.useFakeTimers()
 		try {
-			const { client, native } = clients()
+			const { client, native, nat, closed } = clients()
 			guardRunner(client, native)
 			const set = native.set('/ch/40/led', 1)
 			const caught = expect(set).rejects.toThrow(/No answer/)
 			await vi.advanceTimersByTimeAsync(3000)
 			await caught
+			expect(closed()).toBe(true)
+			await expect(native.set('/ch/40/mute', 1)).rejects.toThrow(/closed/)
+			expect(nat).toEqual(['/ch/40/led'])
 		} finally {
 			vi.useRealTimers()
 		}

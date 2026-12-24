@@ -12,7 +12,8 @@ export interface RunnerGuard {
 
 /**
  * Wraps the runner's own clients in place: a set the runner may not make is dropped, as is a set under DCA 16 or on a
- * held-back path without consent. Over native the dropped set throws, and a set without an answer throws after 3 s.
+ * held-back path without consent. Over native the dropped set throws, and a set without an answer throws after 3 s
+ * and closes the native client.
  */
 export function guardRunner(client: WingClient, native: NativeClient): RunnerGuard {
 	const refused: string[] = []
@@ -24,14 +25,21 @@ export function guardRunner(client: WingClient, native: NativeClient): RunnerGua
 		else oscSet(address, arg)
 	}
 	const nativeSet = native.set.bind(native)
+	let lost = false
 	native.set = async (path, value) => {
 		if (refuses(path)) {
 			refused.push(path)
 			throw new Error(`Refused a native set on ${path}`)
 		}
+		if (lost) throw new Error(`The native client was closed after a set got no answer; not sending ${path}`)
 		let timer: ReturnType<typeof setTimeout> | undefined
 		const timeout = new Promise<never>((_, reject) => {
-			timer = setTimeout(() => reject(new Error(`No answer over native for ${path}`)), NATIVE_TIMEOUT_MS)
+			timer = setTimeout(() => {
+				// The set waits in the client's queue and would still go out once the console answers, after the restore.
+				lost = true
+				native.close()
+				reject(new Error(`No answer over native for ${path}`))
+			}, NATIVE_TIMEOUT_MS)
 		})
 		try {
 			return await Promise.race([nativeSet(path, value), timeout])
