@@ -251,8 +251,8 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 		throw error
 	}
 	const classesHash = `sha256:${createHash('sha256').update(manifest(plan)).digest('hex').slice(0, 16)}`
-	const combo = combination(identity, classesHash)
-	const comboKey = `${combo.console.model} ${combo.console.firmware} ${combo.module.version}@${combo.module.commit} base ${combo.host.companionModuleBase}`
+	const combo = combination(identity, classesHash, target.companion)
+	const comboKey = `${combo.console.model} ${combo.console.firmware} Companion ${combo.companion.version} ${combo.module.version}@${combo.module.commit} base ${combo.host.companionModuleBase}`
 	const emulator = target.emulator || identity.name === EMULATOR_NAME
 	const list = protocols()
 
