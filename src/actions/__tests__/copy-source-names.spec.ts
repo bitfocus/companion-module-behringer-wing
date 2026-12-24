@@ -29,6 +29,29 @@ describe.each([COPY, 'route-outputs'])('the To field of %s', (actionId) => {
 			expressionDescription: expect.stringContaining('"USB,CRD"'),
 		})
 	})
+
+	const runWithTo = async (to: string | string[]) => {
+		const { fake, run } = setupActions()
+		fake.setDesk('/io/in/A/1/name', 'Kick')
+		const options =
+			actionId === COPY
+				? { from: 'A', fromStart: 1, to, toStart: 1, count: 1, ...namesOnly }
+				: { src: 'A', srcStart: 1, to, outStart: 1, count: 1 }
+		await run(actionId, options)
+		return [...new Set(fake.sent.map((c) => c.path.split('/')[3]))]
+	}
+
+	it.each([['USB,CRD'], [['USB,CRD']], [' USB , CRD '], [['USB', ' CRD,USB ']]])(
+		'splits the destination groups of %j',
+		async (to) => {
+			expect(await runWithTo(to)).toEqual(['USB', 'CRD'])
+		},
+	)
+
+	it('leaves out an unknown group with a warning', async () => {
+		expect(await runWithTo(['USB,NOPE', 'CRD'])).toEqual(['USB', 'CRD'])
+		expect(logs.warn).toHaveBeenCalledWith(expect.stringContaining("'NOPE'"))
+	})
 })
 
 describe('Copy Source Names', () => {

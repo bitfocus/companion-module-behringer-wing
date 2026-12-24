@@ -127,6 +127,7 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - "Copy Source Names" gives each destination its source's colour instead of the one before it (#407)
 - A fade up from -oo, e.g. with "Adjust Send Level", starts at the fader floor instead of sending -inf levels (#407)
 - OSC value actions and feedbacks read a colour or input index as the console shows it, e.g. /ch/1/col (#407)
+- "Route Outputs" and "Copy Source Names" split a "To" expression such as `'USB,CRD'` into its groups (#389)
 
 ### Known issues
 
