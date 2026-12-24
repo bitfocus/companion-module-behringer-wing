@@ -163,23 +163,31 @@ function timingLines(
 	reporter: Reporter,
 	protocol: Protocol,
 	combo: string,
-	samples: { id: string; samples: number[]; note?: string }[],
+	samples: { id: string; samples: number[]; note?: string; warning?: string }[],
 	historyFile: string,
 ): TimingRecord[] {
 	const history = readHistory(historyFile)
 	const records: TimingRecord[] = []
-	for (const { id, samples: list, note } of samples) {
+	for (const { id, samples: list, note, warning } of samples) {
 		const metric = METRICS[id]
 		const s = stats(list)
 		if (!metric || !s) {
-			reporter.line({ outcome: 'info', cells: [id, metric?.label ?? ''], tail: 'no samples' })
+			reporter.line({
+				outcome: warning ? 'warn' : 'info',
+				cells: [id, metric?.label ?? ''],
+				tail: 'no samples',
+				note: warning,
+			})
 			continue
 		}
-		const warn = warnings(
-			metric,
-			s,
-			history.filter((h) => h.id === id && h.protocol === protocol && h.combination === combo),
-		)
+		const warn = [
+			...warnings(
+				metric,
+				s,
+				history.filter((h) => h.id === id && h.protocol === protocol && h.combination === combo),
+			),
+			...(warning ? [warning] : []),
+		]
 		reporter.line({
 			outcome: warn.length ? 'warn' : 'info',
 			cells: [id, metric.label],
