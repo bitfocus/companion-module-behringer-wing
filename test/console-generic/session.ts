@@ -73,10 +73,14 @@ const SUBSCRIPTION_PROBE = '/ch/40/led'
 const fmt = (v: number): string => (v < 10 ? v.toFixed(1) : String(Math.round(v)))
 
 /** Every leaf a check sets, so the snapshot holds the `$` leaves that no node dump carries. */
-function setPaths(plan: Plan): string[] {
+export function setPaths(plan: Plan): string[] {
+	const representatives = (c: { path?: string; alternatives: { path: string }[] }): string[] => [
+		...(c.path ? [c.path] : []),
+		...c.alternatives.map((a) => a.path),
+	]
 	const paths = [
-		...plan.classes.filter((c) => c.tier === 'unattended').flatMap((c) => c.path ?? []),
-		...plan.feedbackClasses.flatMap((c) => c.path ?? []),
+		...plan.classes.filter((c) => c.tier === 'unattended').flatMap(representatives),
+		...plan.feedbackClasses.flatMap(representatives),
 		...LOGIC_CASES.map((c) => c.path),
 		FADER,
 		MUTE,
