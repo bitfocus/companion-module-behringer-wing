@@ -168,11 +168,12 @@ export function createCopySourceNamesActions(
 				for (const [group, length] of lengths) {
 					for (let offset = 0; offset < length; offset++) {
 						for (const { param, kind } of params) {
-							const value = valueAt(sourcePath(offset, param), kind)!
+							const source = sourcePath(offset, param)
 							const path = IO.sourceParam(group, toStart + offset, param)
-							if (valueAt(path, kind) === value) continue
-							osc.set(path, value)
-							state.set(path, [typeof value === 'string' ? { type: 's', value } : { type: 'i', value }])
+							// The console's own value is the last argument of a Get reply and of an event alike.
+							if (state.get(path)?.at(-1)?.value === state.get(source)?.at(-1)?.value) continue
+							osc.set(path, valueAt(source, kind)!)
+							state.set(path, state.get(source)!)
 						}
 					}
 				}

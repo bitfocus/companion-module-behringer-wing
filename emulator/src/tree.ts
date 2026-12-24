@@ -20,7 +20,7 @@ export interface IntDefinition extends Common {
 	/** The Set range; the stored value is in Set terms. */
 	min: number
 	max: number
-	/** Added to the stored value for the int a Get or an event reports, for the params a Get reads one lower than their Set. */
+	/** Added to the stored value for the int a Get or an event reports, for the params that count from above 0. */
 	readOffset?: number
 	/** Added to the stored value for the ascii text, for the params the console shows shifted from their int. */
 	displayOffset?: number

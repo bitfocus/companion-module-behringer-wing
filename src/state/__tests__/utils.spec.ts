@@ -105,6 +105,36 @@ describe('state utils', () => {
 			expect(StateUtil.getOscValue('/ch/1/mute', state)).toEqual({ number: 1, text: 'ON' })
 		})
 
+		it('takes the text of a ,sfi get reply whose int counts from 0, as a colour does', () => {
+			state.set('/ch/1/col', [
+				{ type: 's', value: '9' },
+				{ type: 'f', value: 0.73 },
+				{ type: 'i', value: 8 },
+			])
+			expect(StateUtil.getOscValue('/ch/1/col', state)).toEqual({ number: 9, text: '9' })
+		})
+
+		it('keeps the get reply offset for a later change event', () => {
+			state.set('/ch/1/col', [
+				{ type: 's', value: '9' },
+				{ type: 'f', value: 0.73 },
+				{ type: 'i', value: 8 },
+			])
+			state.set('/ch/1/col', [{ type: 'i', value: 3 }])
+			expect(StateUtil.getOscValue('/ch/1/col', state)).toEqual({ number: 4, text: '4' })
+			expect(state.get('/ch/1/col')?.at(-1)).toEqual({ type: 'i', value: 3 })
+		})
+
+		it('keeps no text for a change event after a get reply whose int is its text', () => {
+			state.set('/ch/1/mute', [
+				{ type: 's', value: '1' },
+				{ type: 'f', value: 1 },
+				{ type: 'i', value: 1 },
+			])
+			state.set('/ch/1/mute', [{ type: 'i', value: 0 }])
+			expect(state.get('/ch/1/mute')).toEqual([{ type: 'i', value: 0 }])
+		})
+
 		it('returns nothing for a path with no stored value', () => {
 			expect(StateUtil.getOscValue('/nothing', state)).toEqual({})
 		})

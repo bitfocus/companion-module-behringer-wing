@@ -26,6 +26,21 @@ type Names = {
 	mutegroups: string[]
 	scenes: string[]
 }
+/**
+ * A change event carries only the int, which for a param that counts from 1 counts from 0. The text of the last Get
+ * reply shows the offset, so the event keeps a text with it.
+ */
+function withShownText(previous: osc.MetaArgument[] | undefined, data: osc.MetaArgument[]): osc.MetaArgument[] {
+	const [event] = data
+	if (data.length !== 1 || event.type !== 'i' || !previous || previous.length < 2) return data
+	const text = previous[0]
+	const int = previous.at(-1)
+	if (text.type !== 's' || int?.type !== 'i' || text.value.trim() === '') return data
+	const offset = Number(text.value) - int.value
+	if (!Number.isInteger(offset) || offset === 0) return data
+	return [{ type: 's', value: String(event.value + offset) }, event]
+}
+
 export class WingState {
 	private readonly data: Map<string, osc.MetaArgument[]>
 	private readonly pressStorage: Map<string, number>
@@ -70,7 +85,7 @@ export class WingState {
 		if (data[0].value == '-oo') {
 			data[0] = { type: 'f', value: -140 }
 		}
-		this.data.set(key, data)
+		this.data.set(key, withShownText(this.data.get(key), data))
 	}
 
 	public setPressValue(path: string, value: number): void {

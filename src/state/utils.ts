@@ -76,15 +76,18 @@ export interface OscValue {
 /**
  * Read the value at `cmd`, from either a change event (one native-typed argument)
  * or a Get reply (text, raw 0..1, value).
- * @returns `number`: the last `f`/`i` argument; `text`: the first string argument, else `number` as text.
- * Both are missing when nothing is stored. Text is never parsed into a number.
+ * @returns `number`: the last `f`/`i` argument, or for an int the number its text shows; `text`: the first string
+ * argument, else `number` as text. Both are missing when nothing is stored.
  */
 export function getOscValue(cmd: string, state: WingState): OscValue {
 	const args = state.get(cmd) ?? []
-	const number = args.findLast((arg) => arg.type === 'f' || arg.type === 'i')?.value as number | undefined
-	const text = args.find((arg) => arg.type === 's')?.value ?? number?.toString()
-	const value: OscValue = {}
-	if (number !== undefined) value.number = number
-	if (text !== undefined) value.text = text
-	return value
+	const value = args.findLast((arg) => arg.type === 'f' || arg.type === 'i')
+	const text = args.find((arg) => arg.type === 's')?.value
+	const shown = value?.type === 'i' && text !== undefined && text.trim() !== '' ? Number(text) : NaN
+	const number = Number.isFinite(shown) ? shown : (value?.value as number | undefined)
+	const result: OscValue = {}
+	if (number !== undefined) result.number = number
+	const shownText = text ?? number?.toString()
+	if (shownText !== undefined) result.text = shownText
+	return result
 }

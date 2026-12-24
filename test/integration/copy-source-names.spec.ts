@@ -25,7 +25,7 @@ async function pressAndWait(action: PlacedAction): Promise<void> {
 	await host.until(() => done)
 }
 
-it.fails('copies the names and colours of AES50 A 1-48 to USB and Card', async () => {
+it('copies the names and colours of AES50 A 1-48 to USB and Card', async () => {
 	for (let n = 1; n <= 48; n++) {
 		emulator.edit(`/io/in/A/${n}/name`, `Mic ${n}`)
 		emulator.edit(`/io/in/A/${n}/col`, String((n % 12) + 1))

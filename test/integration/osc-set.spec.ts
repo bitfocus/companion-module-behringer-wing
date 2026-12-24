@@ -68,3 +68,37 @@ it('Store OSC Value on /ch/1/fdr is restored by Restore Level on Ch 1', async ()
 	await pressAndWait(host.placeAction('restore-fader', { sel: '/ch/1', ...fade(0) }))
 	await host.until(() => emulator.get('/ch/1/fdr').value === -7)
 })
+
+it('Adjust OSC Value moves a colour from the colour the console shows', async () => {
+	emulator.edit('/ch/5/col', '3')
+	await host.advance(100)
+
+	await pressAndWait(host.placeAction('adjust-osc-value', { path: '/ch/5/col', delta: 2 }))
+
+	await host.until(() => emulator.get('/ch/5/col').value === 5)
+})
+
+it('Adjust OSC Value moves a colour from the colour last changed on the console', async () => {
+	emulator.edit('/ch/5/col', '3')
+	const adjust = host.placeAction('adjust-osc-value', { path: '/ch/5/col', delta: 1 })
+	await host.until(() => host.instance.stateHandler?.state?.get('/ch/5/col') !== undefined)
+	await host.until(() => emulator.status().holder !== undefined)
+	emulator.edit('/ch/5/col', '7')
+	await host.until(() => host.instance.stateHandler?.state?.get('/ch/5/col')?.at(-1)?.value === 6)
+
+	await pressAndWait(adjust)
+
+	await host.until(() => emulator.get('/ch/5/col').value === 8)
+})
+
+it('Store and Restore OSC Value bring a connection index back', async () => {
+	emulator.edit('/ch/5/in/conn/in', '12')
+	await host.advance(100)
+	await pressAndWait(host.placeAction('store-osc-value', { path: '/ch/5/in/conn/in' }))
+
+	emulator.edit('/ch/5/in/conn/in', '20')
+	await host.advance(100)
+	await pressAndWait(host.placeAction('restore-osc-value', { path: '/ch/5/in/conn/in', ...fade(0) }))
+
+	await host.until(() => emulator.get('/ch/5/in/conn/in').value === 12)
+})

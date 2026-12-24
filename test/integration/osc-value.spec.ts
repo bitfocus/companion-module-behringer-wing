@@ -66,3 +66,16 @@ it('Read OSC Value returns the stored value when the console does not answer', a
 	await expect(pressAndWait(read)).resolves.toBe(-12)
 	expect(host.logs.some((line) => line.level === 'warn' && line.message.includes('no answer for /ch/1/fdr'))).toBe(true)
 })
+
+it('Read OSC Value and the OSC Value feedback give a colour as the console shows it', async () => {
+	emulator.edit('/ch/5/col', '9')
+	await host.advance(100)
+	const value = host.placeFeedback('osc-value', { path: '/ch/5/col' })
+	await expect(pressAndWait(host.placeAction('read-osc-value', { path: '/ch/5/col' }))).resolves.toBe(9)
+	await host.until(() => value.value === 9)
+
+	await host.until(() => emulator.status().holder !== undefined)
+	emulator.edit('/ch/5/col', '4')
+
+	await host.until(() => value.value === 4)
+})
