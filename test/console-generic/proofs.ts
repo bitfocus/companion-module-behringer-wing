@@ -257,6 +257,21 @@ export async function runClassProof(ctx: AutoCtx, planned: ClassProof): Promise<
 			{ cells: proofCells(planned), tail: `known Emulator gap: ${gap}` },
 		)
 	}
+	const paths = [planned.path as string, ...planned.alternatives.map((a) => a.path)]
+	if (!proof && paths.every((p) => ctx.quarantined.has(p))) {
+		return emit(
+			ctx,
+			{
+				id: planned.id,
+				section: 'actions',
+				protocol: ctx.protocol,
+				key: planned.key,
+				outcome: 'skip',
+				note: 'quarantined',
+			},
+			{ cells: proofCells(planned), tail: 'skipped: quarantined' },
+		)
+	}
 	if (!proof) {
 		return emit(
 			ctx,
@@ -273,7 +288,7 @@ export async function runClassProof(ctx: AutoCtx, planned: ClassProof): Promise<
 			},
 			{
 				cells: proofCells(planned),
-				want: `an answer on ${[planned.path, ...planned.alternatives.map((a) => a.path)].join(', ')}`,
+				want: `an answer on ${paths.join(', ')}`,
 				got: 'none, or quarantined',
 			},
 		)
@@ -480,6 +495,22 @@ async function runFeedbackProof(ctx: AutoCtx, planned: FeedbackProof): Promise<C
 			proof = { ...planned, ...rep }
 			break
 		}
+	}
+	if (!proof && all.every((a) => ctx.quarantined.has(a.path))) {
+		return [
+			emit(
+				ctx,
+				{
+					id: planned.id,
+					section: 'feedbacks',
+					protocol: ctx.protocol,
+					key: planned.key,
+					outcome: 'skip',
+					note: 'quarantined',
+				},
+				{ cells: [planned.id, planned.key, planned.path ?? ''], tail: 'skipped: quarantined' },
+			),
+		]
 	}
 	if (!proof) {
 		return [

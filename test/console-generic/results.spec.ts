@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, test } from 'vitest'
-import type { CheckResult } from './checks.ts'
+import type { AutoCtx, CheckResult } from './checks.ts'
 import { plansPerModel } from './models.ts'
 import type { Plan } from './plan.ts'
 import {
@@ -15,6 +15,8 @@ import {
 	type ModelName,
 	type RunSummary,
 } from './results.ts'
+import { runClassProof } from './proofs.ts'
+import { createReporter } from './reporter.ts'
 import type { RunFile } from './session.ts'
 import type { Combination } from './target.ts'
 
@@ -88,6 +90,21 @@ describe('the results record', () => {
 		).toMatchObject({
 			outcome: 'fail',
 		})
+	})
+
+	test('a class whose paths were all quarantined by an earlier restore is skipped, not a fault on its rows', async () => {
+		const proof = plans.Compact.classes.find((c) => c.key === 'fader number')
+		if (!proof?.path) throw new Error('no fader class')
+		const ctx = {
+			protocol: 'osc',
+			emulator: false,
+			reporter: createReporter({ write: () => undefined }, 1),
+			quarantined: new Set([proof.path, ...proof.alternatives.map((a) => a.path)]),
+		} as unknown as AutoCtx
+		const result = await runClassProof(ctx, proof)
+		expect(result.outcome).toBe('skip')
+		const entries = deriveEntries({ ...run([result, fader[1]]), model: 'Compact' }, plans.Compact)
+		expect(entries.find((e) => e.row === 'set-fader/ch')).toBeUndefined()
 	})
 
 	test('the Emulator and a dirty tree never write', () => {
