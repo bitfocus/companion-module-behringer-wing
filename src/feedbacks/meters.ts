@@ -90,7 +90,7 @@ export function createMeterFeedbacks(desk: DeskContext): CompanionFeedbackDefini
 			description: 'React to a clip on the meter of a channel, aux, bus, matrix or main',
 			options: [
 				...meterOptions,
-				GetNumberField('Clip Threshold (dB)', 'threshold', -30, 20, 0.5, -0.5, true),
+				GetNumberField('Clip Threshold (dB)', 'threshold', -30, 0, 0.5, -0.5, true),
 				GetNumberField('Hold (ms)', 'hold', 0, 10_000, 100, 1_000),
 			],
 			defaultStyle: { bgcolor: combineRgb(255, 0, 0), color: combineRgb(255, 255, 255) },
