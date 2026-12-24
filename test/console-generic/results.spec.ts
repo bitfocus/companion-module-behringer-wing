@@ -18,7 +18,7 @@ import {
 import { runClassProof } from './proofs.ts'
 import { createReporter } from './reporter.ts'
 import type { RunFile } from './session.ts'
-import type { Combination } from './target.ts'
+import { companionVersion, type Combination } from './target.ts'
 
 let plans: Record<ModelName, Plan>
 
@@ -28,6 +28,7 @@ beforeAll(async () => {
 
 const combination: Combination = {
 	console: { model: 'Compact', firmware: '3.1.1-0-g054c7f4b', name: 'WING-Compact-1' },
+	companion: { version: '5.1.3' },
 	module: { version: '3.0.0-beta.1', commit: 'abc1234', dirty: false },
 	host: { kind: 'fake-host', companionModuleBase: '2.1.3', node: '26.13.1' },
 	suite: { kind: 'generic', classes: 'sha256:x' },
@@ -140,6 +141,21 @@ describe('the results record', () => {
 		expect(readFileSync(join(dir, 'ledger.jsonl'), 'utf8')).toContain('"set-fader/ch"')
 	})
 
+	test('a run records the Companion version next to the module, model and firmware', () => {
+		const dir = mkdtempSync(join(tmpdir(), 'wing-record-'))
+		recordRun(run(fader), plans.Compact, { write: () => {} }, dir)
+		const summary = JSON.parse(readFileSync(join(dir, 'runs', 'r1.json'), 'utf8')) as RunSummary
+		expect(summary.combination.companion).toEqual({ version: '5.1.3' })
+		expect(summary.combination.host.companionModuleBase).toBe('2.1.3')
+	})
+
+	test('a run against a console needs COMPANION_VERSION, an Emulator run does not', () => {
+		expect(() => companionVersion(false, {})).toThrow(/COMPANION_VERSION/)
+		expect(() => companionVersion(false, { COMPANION_VERSION: ' ' })).toThrow(/COMPANION_VERSION/)
+		expect(companionVersion(false, { COMPANION_VERSION: '5.1.3' })).toBe('5.1.3')
+		expect(companionVersion(true, {})).toBe('emulator')
+	})
+
 	const runs = new Map<string, RunSummary>([
 		['old', { id: 'old', date: '', protocols: ['osc'], combination, attended: false }],
 		['new', { id: 'new', date: '', protocols: ['osc'], combination, attended: false }],
@@ -179,7 +195,7 @@ describe('the results record', () => {
 		const cells = line.split(' | ')
 		expect(cells[3]).toBe('unattended')
 		expect(cells[4]).toBe('✗ 1/3')
-		expect(cells[5]).toContain('✗ Compact 3.1.1 b1@abc1234 (want -6 got -7)')
+		expect(cells[5]).toContain('✗ Compact 3.1.1 Companion 5.1.3 b1@abc1234 (want -6 got -7)')
 		expect(cells[6]).toBe('')
 	})
 
@@ -209,7 +225,7 @@ describe('the results record', () => {
 		const table = renderTable({ plans, ledger: [entry({ basis: 'owner', attended: true, note })], runs })
 		const cells = rowOf(table, 'set-fader/ch').split(' | ')
 		expect(cells[4]).toBe('◐ 1/3')
-		expect(cells[5]).toBe(`✓ Compact 3.1.1 b1@abc1234 (${note})`)
+		expect(cells[5]).toBe(`✓ Compact 3.1.1 Companion 5.1.3 b1@abc1234 (${note})`)
 	})
 
 	test('"all" counts only the models where the variant exists', () => {

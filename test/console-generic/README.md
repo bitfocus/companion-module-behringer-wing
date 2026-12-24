@@ -27,11 +27,11 @@ The plan is `.scratch/console-test-redesign/design-generic.md` in the main check
 | `yarn console:record`            | nobody              | Builds `docs/console-verification/generic.md` again from the ledger and the module's definitions.                                   |
 | `yarn console:restore`           | nobody              | Puts the console back from the snapshot an aborted run left.                                                                        |
 
-Both console commands need `WING_HOST`:
+Both console commands need `WING_HOST`. A run against a console also needs `COMPANION_VERSION`, the version of the Companion that runs this module at the desk; without it the run does not start:
 
 ```sh
-WING_HOST=192.168.1.10 yarn console:run          # a WING Compact on the network
-WING_HOST=emulator yarn console:run              # an Emulator in this process, on free ports
+WING_HOST=192.168.1.10 COMPANION_VERSION=5.1.3 yarn console:run   # a WING Compact on the network
+WING_HOST=emulator yarn console:run                               # an Emulator in this process, on free ports
 ```
 
 Before a run against a console, turn off the WING connection in Companion. Companion takes the Subscription back every 9 s. The run checks this at the start: if the module under test does not hear a change made over the native protocol, the run stops.
@@ -39,6 +39,7 @@ Before a run against a console, turn off the WING connection in Companion. Compa
 | Variable                 | Values                    | Default                                      | Effect                                                                                                              |
 | ------------------------ | ------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `WING_HOST`              | an address, or `emulator` | none                                         | The console, or an in-process Emulator                                                                              |
+| `COMPANION_VERSION`      | a version, e.g. `5.1.3`   | none (`emulator` for an Emulator run)        | The Companion version the run records. Required against a console                                                   |
 | `WING_PROTOCOL`          | `osc`, `native`, `both`   | `both` (`osc` for the attended run)          | The protocol of the module under test. The runner's own reads stay on OSC                                           |
 | `WING_TIMING`            | `full`, `quick`, `off`    | `full`                                       | `quick` takes fewer samples and does not restart the module (no T6 restarts, no T7). `off` skips the timing section |
 | `WING_CONSOLE_RUNS`      | a folder                  | `.scratch/console-runs` of the main checkout | Where snapshots, run files and `timings.jsonl` go                                                                   |
@@ -58,7 +59,7 @@ Per protocol, the run starts one module instance and goes through these sections
 7. **Timing**: see below.
 8. **Restore**: the run stops the module, puts the snapshot back and reads it back.
 
-The first lines name the console, its firmware, the module version and commit, and the fake host's `@companion-module/base` version. At the end there is a summary table per protocol, the timing medians and p95, per protocol the direct presses (✓, ✗, Emulator gap, skipped, with the reason for each one not pressed, and the time of the section), the coverage of action and feedback ids, and the row counts for the record (direct and by class).
+The first lines name the console, its firmware, the Companion version, the module version and commit, and the fake host's `@companion-module/base` version. At the end there is a summary table per protocol, the timing medians and p95, per protocol the direct presses (✓, ✗, Emulator gap, skipped, with the reason for each one not pressed, and the time of the section), the coverage of action and feedback ids, and the row counts for the record (direct and by class).
 
 ### Direct presses
 
@@ -135,7 +136,7 @@ The thresholds are the design's starting values. Set them from the first run on 
 
 A run on a console writes to `docs/console-verification/`:
 
-- `runs/<run id>.json`: the software combination. That is the console model and firmware, the module version and commit, the fake host with its `@companion-module/base` and Node versions, and the class manifest hash.
+- `runs/<run id>.json`: the software combination. That is the console model and firmware, the Companion version from `COMPANION_VERSION`, the module version and commit, the fake host with its `@companion-module/base` and Node versions, and the class manifest hash.
 - `ledger.jsonl`: one line per variant row, protocol and model, appended. A row is one action or feedback on one strip family, such as `set-fader/ch`.
 - `generic.md`: the table, built from the ledger by `yarn console:record`. It has separate OSC and native columns, and a Run column that names the command that proves the row: `unattended` (`yarn console:run`) or `attended` (`yarn console:attended`). Scene recalls, saves and deletes are attended rows: they stay empty until an attended run on a console fills them. `yarn test` fails when the table is out of date.
 
