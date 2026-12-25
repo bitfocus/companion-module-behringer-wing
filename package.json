@@ -24,6 +24,9 @@
 		"console:smoke": "WING_HOST=emulator WING_TIMING=quick WING_CONSOLE_RUNS=/tmp/wing-console-smoke vitest run --config test/console-generic/vitest.config.mjs run.check",
 		"console:attended": "vitest run --config test/console-generic/vitest.attended.config.mjs",
 		"console:record": "vitest run --config test/console-generic/vitest.config.mjs record.check",
+		"console:emulator": "WING_HOST=emulator WING_CONSOLE_RUNS=/tmp/wing-console-emulator vitest run --config test/console-generic/vitest.config.mjs run.check",
+		"console:attended:emulator": "WING_HOST=emulator WING_CONSOLE_RUNS=/tmp/wing-console-emulator vitest run --config test/console-generic/vitest.attended.config.mjs",
+		"console:restore": "node test/console-generic/restore-cli.ts",
 		"typecheck": "tsc --noEmit -p tsconfig.json && tsc -p emulator/tsconfig.json && tsc -p schema/tsconfig.json && tsc -p test/tsconfig.json"
 	},
 	"engines": {

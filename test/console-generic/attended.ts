@@ -1,11 +1,11 @@
 import type { EventEmitter } from 'node:events'
 import type { CompanionOptionValues, JsonValue } from '@companion-module/base'
 import type { StartupState } from '../../emulator/src/index.ts'
-import type { ConsoleModule } from '../console/console-module.ts'
+import { press, type ConsoleModule } from '../console/console-module.ts'
 import { text } from '../console/wing-client.ts'
 import { sceneListOf } from '../../src/handlers/state-handler.ts'
 import { NEEDS_ORDER, type Answer, type AttendedCheck, type CheckResult, type Needs, type PersonCtx } from './checks.ts'
-import { getOnce, pollUntil, press, sleep } from './readback.ts'
+import { getOnce, pollUntil, sleep } from './readback.ts'
 import type { Reporter } from './reporter.ts'
 
 const SANDBOX_CHOICE = /^(\/?ch[/:]40|ch40)$/
@@ -187,6 +187,8 @@ const LIB = '/$ctl/lib'
 const SCENE_INDEX = '/$ctl/lib/$actidx'
 const SCENE_SETS = ['/$ctl/lib/$actionidx', '/$ctl/lib/$action']
 const RECALL_TIMEOUT_MS = 5000
+// The Emulator answers in milliseconds, so a recall or delete it lacks shows long before the console's timeout.
+const EMULATOR_GAP_MS = 1000
 export const NO_SHOW = 'no show with two scenes open'
 const NO_RECALL = 'known Emulator gap: the Emulator recalls no scene'
 
@@ -218,7 +220,12 @@ async function recall(
 		await press(ctx.module, actionId, options)
 		const set = ctx.module.sent.slice(sentBefore).find((m) => m.address === SCENE_SETS[0])
 		const sentIndex = set?.args[0] === undefined ? undefined : String(set.args[0].value)
-		const r = await pollUntil(ctx.client, SCENE_INDEX, (reply) => text(reply) === String(want), RECALL_TIMEOUT_MS)
+		const r = await pollUntil(
+			ctx.client,
+			SCENE_INDEX,
+			(reply) => text(reply) === String(want),
+			ctx.emulator ? EMULATOR_GAP_MS : RECALL_TIMEOUT_MS,
+		)
 		return { ok: r.ok, ms: performance.now() - start, got: text(r.last), sentIndex }
 	} finally {
 		ctx.allow([])
@@ -441,7 +448,7 @@ function deleteCheck(
 					}
 					return seen === found.want
 				},
-				ctx.emulator ? 3000 : DELETE_MS,
+				ctx.emulator ? EMULATOR_GAP_MS : DELETE_MS,
 				() => `SD card 1 shows ${seen}`,
 			)
 			if (!ok && ctx.emulator)
