@@ -8,222 +8,222 @@ An empty cell means not verified. Run names the command that proves the row: `ya
 
 | Action | Variant | Exists on | Run | OSC | OSC detail | Native | Native detail |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Adjust Direct Input Level | Matrix: fader number, fader fade | all | unattended |  |  |  |  |
-| Adjust EQ Band | Aux: linear number | all | unattended |  |  |  |  |
-| Adjust EQ Band | Bus: linear number, log number | all | unattended |  |  |  |  |
-| Adjust EQ Band | Channel: linear number, log number | all | unattended |  |  |  |  |
-| Adjust EQ Band | Main: linear number | all | unattended |  |  |  |  |
-| Adjust EQ Band | Matrix: linear number | all | unattended |  |  |  |  |
-| Adjust Fader Level | Aux: fader number, fader fade | all | unattended |  |  |  |  |
-| Adjust Fader Level | Bus: fader number, fader fade | all | unattended |  |  |  |  |
-| Adjust Fader Level | Channel: fader number, fader fade | all | unattended |  |  |  |  |
-| Adjust Fader Level | DCA: fader number, fader fade | all | unattended |  |  |  |  |
-| Adjust Fader Level | Main: fader number, fader fade | all | unattended |  |  |  |  |
-| Adjust Fader Level | Matrix: fader number, fader fade | all | unattended |  |  |  |  |
-| Adjust Gain | Aux: linear number $, linear fade $ | all | unattended |  |  |  |  |
-| Adjust Gain | Channel: linear number $, linear fade $ | all | unattended |  |  |  |  |
-| Adjust OSC Value | Channel: fader number | all | unattended |  |  |  |  |
-| Adjust Panorama | Aux: linear number, linear fade | all | unattended |  |  |  |  |
-| Adjust Panorama | Bus: linear number, linear fade | all | unattended |  |  |  |  |
-| Adjust Panorama | Channel: linear number, linear fade | all | unattended |  |  |  |  |
-| Adjust Panorama | Main: linear number, linear fade | all | unattended |  |  |  |  |
-| Adjust Panorama | Matrix: linear number, linear fade | all | unattended |  |  |  |  |
-| Adjust Send Level | Aux: fader number, fader fade | all | unattended |  |  |  |  |
-| Adjust Send Level | Bus: fader number, fader fade | all | unattended |  |  |  |  |
-| Adjust Send Level | Channel: fader number, fader fade | all | unattended |  |  |  |  |
-| Adjust Send Panorama | Aux: linear number, linear fade | all | unattended |  |  |  |  |
-| Adjust Send Panorama | Channel: linear number, linear fade | all | unattended |  |  |  |  |
-| Clear Solo | Aux: int01 number $ | all | unattended |  |  |  |  |
-| Clear Solo | Bus: int01 number $ | all | unattended |  |  |  |  |
-| Clear Solo | Channel: int01 number $ | all | unattended |  |  |  |  |
-| Clear Solo | Main: int01 number $ | all | unattended |  |  |  |  |
-| Clear Solo | Matrix: int01 number $ | all | unattended |  |  |  |  |
-| Invert Direct Input | Matrix: int01 number, int01 toggle | all | unattended |  |  |  |  |
-| Recall Direct Input Level | Matrix: fader number, fader fade | all | unattended |  |  |  |  |
-| Recall Scene by Name | Control: int number $ scene, enum text $ scene | all | attended |  |  |  |  |
-| Recall Scene by Number | Control: int number $ scene, enum text $ scene | all | attended |  |  |  |  |
-| Restore Gain | Aux: linear number $, linear fade $ | all | unattended |  |  |  |  |
-| Restore Gain | Channel: linear number $, linear fade $ | all | unattended |  |  |  |  |
-| Restore Level | Aux: fader number, fader fade | all | unattended |  |  |  |  |
-| Restore Level | Bus: fader number, fader fade | all | unattended |  |  |  |  |
-| Restore Level | Channel: fader number, fader fade | all | unattended |  |  |  |  |
-| Restore Level | DCA: fader number, fader fade | all | unattended |  |  |  |  |
-| Restore Level | Main: fader number, fader fade | all | unattended |  |  |  |  |
-| Restore Level | Matrix: fader number, fader fade | all | unattended |  |  |  |  |
-| Restore OSC Value | Channel: fader number, fader fade | all | unattended |  |  |  |  |
-| Restore Panorama | Aux: linear number, linear fade | all | unattended |  |  |  |  |
-| Restore Panorama | Bus: linear number, linear fade | all | unattended |  |  |  |  |
-| Restore Panorama | Channel: linear number, linear fade | all | unattended |  |  |  |  |
-| Restore Panorama | Main: linear number, linear fade | all | unattended |  |  |  |  |
-| Restore Panorama | Matrix: linear number, linear fade | all | unattended |  |  |  |  |
-| Restore Send Level | Aux: fader number, fader fade | all | unattended |  |  |  |  |
-| Restore Send Level | Bus: fader number, fader fade | all | unattended |  |  |  |  |
-| Restore Send Level | Channel: fader number, fader fade | all | unattended |  |  |  |  |
-| Restore Send Level | Main: fader number, fader fade | all | unattended |  |  |  |  |
-| Restore Send Panorama | Aux: linear number, linear fade | all | unattended |  |  |  |  |
-| Restore Send Panorama | Channel: linear number, linear fade | all | unattended |  |  |  |  |
-| Route Outputs | Input/Output: enum text, int-min1 number | all | unattended |  |  |  |  |
-| Save | Control: unknown number $ save | all | attended |  |  |  |  |
-| Send Library Action | Control: int number $ scene, enum text $ scene | all | attended |  |  |  |  |
-| Set Auto Source Switch | Aux: int01 number | all | unattended |  |  |  |  |
-| Set Auto Source Switch | Channel: int01 number, int01 toggle | all | unattended |  |  |  |  |
-| Set Channel EQ Model | Channel: enum swap | all | unattended |  |  |  |  |
-| Set Channel Filter Model | Channel: enum swap | all | unattended |  |  |  |  |
-| Set Channel Icon | Aux: int number | all | unattended |  |  |  |  |
-| Set Channel Icon | Bus: int number | all | unattended |  |  |  |  |
-| Set Channel Icon | Channel: int number | all | unattended |  |  |  |  |
-| Set Channel Icon | DCA: int number | all | unattended |  |  |  |  |
-| Set Channel Icon | Main: int number | all | unattended |  |  |  |  |
-| Set Channel Icon | Matrix: int number | all | unattended |  |  |  |  |
-| Set Channel Process Order | Channel: enum text | all | unattended |  |  |  |  |
-| Set Channel/Aux Alt Connection | Aux: enum text, int-min1 number | all | unattended |  |  |  |  |
-| Set Channel/Aux Alt Connection | Channel: enum text, int-min1 number | all | unattended |  |  |  |  |
-| Set Channel/Aux Main Connection | Aux: enum text, int-min1 number | all | unattended |  |  |  |  |
-| Set Channel/Aux Main Connection | Channel: enum text, int-min1 number | all | unattended |  |  |  |  |
-| Set Channel/Aux Main/Alt | Aux: int01 number | all | unattended |  |  |  |  |
-| Set Channel/Aux Main/Alt | Channel: int01 number, int01 toggle | all | unattended |  |  |  |  |
-| Set Delay | Bus: int01 number, int01 toggle | all | unattended |  |  |  |  |
-| Set Delay | Channel: int01 number, int01 toggle | all | unattended |  |  |  |  |
-| Set Delay | Main: int01 number | all | unattended |  |  |  |  |
-| Set Delay | Matrix: int01 number, int01 toggle | all | unattended |  |  |  |  |
-| Set Delay Mode | Bus: enum swap, linear number | all | unattended |  |  |  |  |
-| Set Delay Mode | Channel: enum swap, linear number | all | unattended |  |  |  |  |
-| Set Delay Mode | Main: enum swap, linear number | all | unattended |  |  |  |  |
-| Set Delay Mode | Matrix: enum swap, linear number | all | unattended |  |  |  |  |
-| Set Direct Input Level | Matrix: fader number, fader fade | all | unattended |  |  |  |  |
-| Set Direct Input Mute | Matrix: int01 toggle, int01 number | all | unattended |  |  |  |  |
-| Set Direct Input Source | Matrix: enum text | all | unattended |  |  |  |  |
-| Set Dynamics On | Aux: int01 number | all | unattended |  |  |  |  |
-| Set Dynamics On | Bus: int01 number, int01 toggle | all | unattended |  |  |  |  |
-| Set Dynamics On | Channel: int01 number, int01 toggle | all | unattended |  |  |  |  |
-| Set Dynamics On | Main: int01 number | all | unattended |  |  |  |  |
-| Set Dynamics On | Matrix: int01 number, int01 toggle | all | unattended |  |  |  |  |
-| Set EQ Band | Aux: linear number | all | unattended |  |  |  |  |
+| Adjust Direct Input Level | Matrix: fader number, fader fade | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Adjust EQ Band | Aux: linear number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Adjust EQ Band | Bus: linear number, log number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Adjust EQ Band | Channel: linear number, log number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Adjust EQ Band | Main: linear number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Adjust EQ Band | Matrix: linear number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Adjust Fader Level | Aux: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Adjust Fader Level | Bus: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Adjust Fader Level | Channel: fader number, fader fade | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Adjust Fader Level | DCA: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Adjust Fader Level | Main: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Adjust Fader Level | Matrix: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Adjust Gain | Aux: linear number $, linear fade $ | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Adjust Gain | Channel: linear number $, linear fade $ | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Adjust OSC Value | Channel: fader number | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Adjust Panorama | Aux: linear number, linear fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Adjust Panorama | Bus: linear number, linear fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Adjust Panorama | Channel: linear number, linear fade | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Adjust Panorama | Main: linear number, linear fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Adjust Panorama | Matrix: linear number, linear fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Adjust Send Level | Aux: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Adjust Send Level | Bus: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Adjust Send Level | Channel: fader number, fader fade | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Adjust Send Panorama | Aux: linear number, linear fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Adjust Send Panorama | Channel: linear number, linear fade | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Clear Solo | Aux: int01 number $ | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Clear Solo | Bus: int01 number $ | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Clear Solo | Channel: int01 number $ | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Clear Solo | Main: int01 number $ | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Clear Solo | Matrix: int01 number $ | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Invert Direct Input | Matrix: int01 number, int01 toggle | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Recall Direct Input Level | Matrix: fader number, fader fade | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Recall Scene by Name | Control: int number $ scene, enum text $ scene | all | attended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@b66bb55 | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@b66bb55 |
+| Recall Scene by Number | Control: int number $ scene, enum text $ scene | all | attended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@b66bb55 | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@b66bb55 |
+| Restore Gain | Aux: linear number $, linear fade $ | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Restore Gain | Channel: linear number $, linear fade $ | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Restore Level | Aux: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Restore Level | Bus: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Restore Level | Channel: fader number, fader fade | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Restore Level | DCA: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Restore Level | Main: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Restore Level | Matrix: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Restore OSC Value | Channel: fader number, fader fade | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Restore Panorama | Aux: linear number, linear fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Restore Panorama | Bus: linear number, linear fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Restore Panorama | Channel: linear number, linear fade | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Restore Panorama | Main: linear number, linear fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Restore Panorama | Matrix: linear number, linear fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Restore Send Level | Aux: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Restore Send Level | Bus: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Restore Send Level | Channel: fader number, fader fade | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Restore Send Level | Main: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Restore Send Panorama | Aux: linear number, linear fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Restore Send Panorama | Channel: linear number, linear fade | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Route Outputs | Input/Output: enum text, int-min1 number | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Save | Control: unknown number $ save | all | attended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@b66bb55 | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@b66bb55 |
+| Send Library Action | Control: int number $ scene, enum text $ scene | all | attended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@b66bb55 | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@b66bb55 |
+| Set Auto Source Switch | Aux: int01 number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Auto Source Switch | Channel: int01 number, int01 toggle | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Channel EQ Model | Channel: enum swap | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Channel Filter Model | Channel: enum swap | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Channel Icon | Aux: int number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Channel Icon | Bus: int number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Channel Icon | Channel: int number | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Channel Icon | DCA: int number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Channel Icon | Main: int number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Channel Icon | Matrix: int number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Channel Process Order | Channel: enum text | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Channel/Aux Alt Connection | Aux: enum text, int-min1 number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Channel/Aux Alt Connection | Channel: enum text, int-min1 number | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Channel/Aux Main Connection | Aux: enum text, int-min1 number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Channel/Aux Main Connection | Channel: enum text, int-min1 number | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Channel/Aux Main/Alt | Aux: int01 number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Channel/Aux Main/Alt | Channel: int01 number, int01 toggle | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Delay | Bus: int01 number, int01 toggle | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Delay | Channel: int01 number, int01 toggle | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Delay | Main: int01 number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Delay | Matrix: int01 number, int01 toggle | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Delay Mode | Bus: enum swap, linear number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Delay Mode | Channel: enum swap, linear number | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Delay Mode | Main: enum swap, linear number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Delay Mode | Matrix: enum swap, linear number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Direct Input Level | Matrix: fader number, fader fade | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Direct Input Mute | Matrix: int01 toggle, int01 number | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Direct Input Source | Matrix: enum text | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Dynamics On | Aux: int01 number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Dynamics On | Bus: int01 number, int01 toggle | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Dynamics On | Channel: int01 number, int01 toggle | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Dynamics On | Main: int01 number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Dynamics On | Matrix: int01 number, int01 toggle | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set EQ Band | Aux: linear number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
 | Set EQ Band | Bus: unknown number, linear number, log number | all | attended |  |  |  |  |
-| Set EQ Band | Channel: linear number, log number | all | unattended |  |  |  |  |
-| Set EQ Band | Main: linear number | all | unattended |  |  |  |  |
-| Set EQ Band | Matrix: linear number | all | unattended |  |  |  |  |
-| Set EQ On | Aux: int01 number | all | unattended |  |  |  |  |
-| Set EQ On | Bus: int01 number, int01 toggle | all | unattended |  |  |  |  |
-| Set EQ On | Channel: int01 number, int01 toggle | all | unattended |  |  |  |  |
-| Set EQ On | Main: int01 number | all | unattended |  |  |  |  |
-| Set EQ On | Matrix: int01 number, int01 toggle | all | unattended |  |  |  |  |
-| Set Gain | Aux: linear number $, linear fade $ | all | unattended |  |  |  |  |
+| Set EQ Band | Channel: linear number, log number | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set EQ Band | Main: linear number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set EQ Band | Matrix: linear number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set EQ On | Aux: int01 number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set EQ On | Bus: int01 number, int01 toggle | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set EQ On | Channel: int01 number, int01 toggle | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set EQ On | Main: int01 number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set EQ On | Matrix: int01 number, int01 toggle | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Gain | Aux: linear number $, linear fade $ | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
 | Set Gain | Channel: linear number $, linear fade $, unknown number $ | all | attended |  |  |  |  |
-| Set Gate On | Channel: int01 number, int01 toggle | all | unattended |  |  |  |  |
-| Set Global Main/Alt | Input/Output: int01 number, int01 toggle | all | unattended |  |  |  |  |
+| Set Gate On | Channel: int01 number, int01 toggle | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Global Main/Alt | Input/Output: int01 number, int01 toggle | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
 | Set GPIO Mode | Control: enum swap $ gpio | all | attended |  |  |  |  |
 | Set GPIO State | Control: int01 number $ gpio, int01 toggle $ gpio | all | attended |  |  |  |  |
-| Set Insert On | Aux: int01 number | all | unattended |  |  |  |  |
-| Set Insert On | Bus: int01 number, int01 toggle | all | unattended |  |  |  |  |
-| Set Insert On | Channel: int01 number, int01 toggle | all | unattended |  |  |  |  |
-| Set Insert On | Main: int01 number | all | unattended |  |  |  |  |
-| Set Insert On | Matrix: int01 number, int01 toggle | all | unattended |  |  |  |  |
-| Set Level | Aux: fader number, fader fade | all | unattended |  |  |  |  |
-| Set Level | Bus: fader number, fader fade | all | unattended |  |  |  |  |
-| Set Level | Channel: fader number, fader fade | all | unattended |  |  |  |  |
-| Set Level | DCA: fader number, fader fade | all | unattended |  |  |  |  |
-| Set Level | Main: fader number, fader fade | all | unattended |  |  |  |  |
-| Set Level | Matrix: fader number, fader fade | all | unattended |  |  |  |  |
-| Set Light Intensities | Control: int number $, int-min1 number $ | all | unattended |  |  |  |  |
+| Set Insert On | Aux: int01 number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Insert On | Bus: int01 number, int01 toggle | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Insert On | Channel: int01 number, int01 toggle | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Insert On | Main: int01 number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Insert On | Matrix: int01 number, int01 toggle | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Level | Aux: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Level | Bus: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Level | Channel: fader number, fader fade | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Level | DCA: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Level | Main: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Level | Matrix: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Light Intensities | Control: int number $, int-min1 number $ | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
 | Set Monitor Level | Config: unknown number | Rack | attended |  |  |  |  |
-| Set Monitor PFL Dim | Config: linear number | all | unattended |  |  |  |  |
-| Set Monitor Source Level | Config: fader number, fader fade | all | unattended |  |  |  |  |
-| Set Mute | Aux: int01 toggle | all | unattended |  |  |  |  |
-| Set Mute | Bus: int01 toggle, int01 number | all | unattended |  |  |  |  |
-| Set Mute | Channel: int01 toggle, int01 number | all | unattended |  |  |  |  |
-| Set Mute | DCA: int01 toggle | all | unattended |  |  |  |  |
-| Set Mute | Main: int01 toggle | all | unattended |  |  |  |  |
-| Set Mute | Mute group: int01 toggle | all | unattended |  |  |  |  |
-| Set Mute | Matrix: int01 toggle, int01 number | all | unattended |  |  |  |  |
-| Set Name | Aux: string text | all | unattended |  |  |  |  |
-| Set Name | Bus: string text | all | unattended |  |  |  |  |
-| Set Name | Channel: string text | all | unattended |  |  |  |  |
-| Set Name | DCA: string text | all | unattended |  |  |  |  |
-| Set Name | Main: string text | all | unattended |  |  |  |  |
-| Set Name | Mute group: string text | all | unattended |  |  |  |  |
-| Set Name | Matrix: string text | all | unattended |  |  |  |  |
-| Set OSC Value | Channel: fader number, fader fade | all | unattended |  |  |  |  |
-| Set Panorama | Aux: linear number, linear fade | all | unattended |  |  |  |  |
-| Set Panorama | Bus: linear number, linear fade | all | unattended |  |  |  |  |
-| Set Panorama | Channel: linear number, linear fade | all | unattended |  |  |  |  |
-| Set Panorama | Main: linear number, linear fade | all | unattended |  |  |  |  |
-| Set Panorama | Matrix: linear number, linear fade | all | unattended |  |  |  |  |
-| Set Scribble Light | Aux: int01 number | all | unattended |  |  |  |  |
-| Set Scribble Light | Bus: int01 number, int01 toggle | all | unattended |  |  |  |  |
-| Set Scribble Light | Channel: int01 number, int01 toggle | all | unattended |  |  |  |  |
-| Set Scribble Light | DCA: int01 number | all | unattended |  |  |  |  |
-| Set Scribble Light | Main: int01 number | all | unattended |  |  |  |  |
-| Set Scribble Light | Matrix: int01 number, int01 toggle | all | unattended |  |  |  |  |
-| Set Scribble Light Color | Aux: int-min1 number | all | unattended |  |  |  |  |
-| Set Scribble Light Color | Bus: int-min1 number | all | unattended |  |  |  |  |
-| Set Scribble Light Color | Channel: int-min1 number | all | unattended |  |  |  |  |
-| Set Scribble Light Color | DCA: int-min1 number | all | unattended |  |  |  |  |
-| Set Scribble Light Color | Main: int-min1 number | all | unattended |  |  |  |  |
-| Set Scribble Light Color | Matrix: int-min1 number | all | unattended |  |  |  |  |
-| Set Selected | Control: int-min1 number $ | all | unattended |  |  |  |  |
-| Set Send Level | Aux: fader number, fader fade | all | unattended |  |  |  |  |
-| Set Send Level | Bus: fader number, fader fade | all | unattended |  |  |  |  |
-| Set Send Level | Channel: fader number, fader fade | all | unattended |  |  |  |  |
-| Set Send Mute | Aux: int01 toggle | all | unattended |  |  |  |  |
-| Set Send Mute | Bus: int01 toggle, int01 number | all | unattended |  |  |  |  |
-| Set Send Mute | Channel: int01 toggle, int01 number | all | unattended |  |  |  |  |
-| Set Send Mute | Main: int01 toggle | all | unattended |  |  |  |  |
-| Set Send Pan Link | Aux: int number | all | unattended |  |  |  |  |
-| Set Send Pan Link | Channel: int number | all | unattended |  |  |  |  |
-| Set Send Panorama | Aux: linear number, linear fade | all | unattended |  |  |  |  |
-| Set Send Panorama | Channel: linear number, linear fade | all | unattended |  |  |  |  |
-| Set Send Pre Always On | Aux: int01 number | all | unattended |  |  |  |  |
-| Set Send Pre Always On | Channel: int01 number, int01 toggle | all | unattended |  |  |  |  |
-| Set Send Tap | Aux: enum swap | all | unattended |  |  |  |  |
-| Set Send Tap | Bus: int01 number | all | unattended |  |  |  |  |
-| Set Send Tap | Channel: enum swap, int01 number | all | unattended |  |  |  |  |
-| Set Send Tap | Main: int01 number | all | unattended |  |  |  |  |
-| Set SOF | Control: int number $ | all | unattended |  |  |  |  |
-| Set Solo | Aux: int01 number $ | all | unattended |  |  |  |  |
-| Set Solo | Bus: int01 number $, int01 toggle $ | all | unattended |  |  |  |  |
-| Set Solo | Channel: int01 number $, int01 toggle $ | all | unattended |  |  |  |  |
-| Set Solo | DCA: int01 number $ | all | unattended |  |  |  |  |
-| Set Solo | Main: int01 number $ | all | unattended |  |  |  |  |
-| Set Solo | Matrix: int01 number $, int01 toggle $ | all | unattended |  |  |  |  |
-| Set Solo Dim | Config: int01 number $, int01 toggle $ | all | unattended |  |  |  |  |
-| Set Solo LR Swap | Config: int01 number $, int01 toggle $ | all | unattended |  |  |  |  |
-| Set Solo Mono | Config: int01 number $, int01 toggle $ | all | unattended |  |  |  |  |
-| Set Solo Mute | Config: int01 toggle, int01 number | all | unattended |  |  |  |  |
-| Set Source Colour | Input/Output: int-min1 number | all | unattended |  |  |  |  |
-| Set Source Icon | Input/Output: int number | all | unattended |  |  |  |  |
-| Set Source Name | Input/Output: string text | all | unattended |  |  |  |  |
-| Set Source Tags | Input/Output: string text | all | unattended |  |  |  |  |
-| Talkback Assign | Config: int01 number, int01 toggle | all | unattended |  |  |  |  |
-| Talkback Bus Dim | Config: linear number | all | unattended |  |  |  |  |
-| Talkback Individual Levels | Config: int01 number | all | unattended |  |  |  |  |
-| Talkback Mode | Config: enum swap | all | unattended |  |  |  |  |
-| Talkback Monitor Dim | Config: linear number | all | unattended |  |  |  |  |
-| Talkback On | Config: int01 number $, int01 toggle $ | all | unattended |  |  |  |  |
-| Undo Direct Input Level Adjustment | Matrix: fader number, fader fade | all | unattended |  |  |  |  |
-| Undo Gain Adjust | Aux: linear number $, linear fade $ | all | unattended |  |  |  |  |
-| Undo Gain Adjust | Channel: linear number $, linear fade $ | all | unattended |  |  |  |  |
-| Undo Level Adjust | Aux: fader number, fader fade | all | unattended |  |  |  |  |
-| Undo Level Adjust | Bus: fader number, fader fade | all | unattended |  |  |  |  |
-| Undo Level Adjust | Channel: fader number, fader fade | all | unattended |  |  |  |  |
-| Undo Level Adjust | DCA: fader number, fader fade | all | unattended |  |  |  |  |
-| Undo Level Adjust | Main: fader number, fader fade | all | unattended |  |  |  |  |
-| Undo Level Adjust | Matrix: fader number, fader fade | all | unattended |  |  |  |  |
-| Undo OSC Adjust | Channel: fader number, fader fade | all | unattended |  |  |  |  |
-| Undo Panorama Adjust | Aux: linear number, linear fade | all | unattended |  |  |  |  |
-| Undo Panorama Adjust | Bus: linear number, linear fade | all | unattended |  |  |  |  |
-| Undo Panorama Adjust | Channel: linear number, linear fade | all | unattended |  |  |  |  |
-| Undo Panorama Adjust | Main: linear number, linear fade | all | unattended |  |  |  |  |
-| Undo Panorama Adjust | Matrix: linear number, linear fade | all | unattended |  |  |  |  |
-| Undo Send Level Adjust | Aux: fader number, fader fade | all | unattended |  |  |  |  |
-| Undo Send Level Adjust | Bus: fader number, fader fade | all | unattended |  |  |  |  |
-| Undo Send Level Adjust | Channel: fader number, fader fade | all | unattended |  |  |  |  |
-| Undo Send Level Adjust | Main: fader number, fader fade | all | unattended |  |  |  |  |
-| Undo Send Panorama Adjust | Aux: linear number, linear fade | all | unattended |  |  |  |  |
-| Undo Send Panorama Adjust | Channel: linear number, linear fade | all | unattended |  |  |  |  |
+| Set Monitor PFL Dim | Config: linear number | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Monitor Source Level | Config: fader number, fader fade | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Mute | Aux: int01 toggle | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Mute | Bus: int01 toggle, int01 number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Mute | Channel: int01 toggle, int01 number | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Mute | DCA: int01 toggle | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Mute | Main: int01 toggle | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Mute | Mute group: int01 toggle | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Mute | Matrix: int01 toggle, int01 number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Name | Aux: string text | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Name | Bus: string text | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Name | Channel: string text | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Name | DCA: string text | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Name | Main: string text | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Name | Mute group: string text | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Name | Matrix: string text | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set OSC Value | Channel: fader number, fader fade | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Panorama | Aux: linear number, linear fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Panorama | Bus: linear number, linear fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Panorama | Channel: linear number, linear fade | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Panorama | Main: linear number, linear fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Panorama | Matrix: linear number, linear fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Scribble Light | Aux: int01 number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Scribble Light | Bus: int01 number, int01 toggle | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Scribble Light | Channel: int01 number, int01 toggle | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Scribble Light | DCA: int01 number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Scribble Light | Main: int01 number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Scribble Light | Matrix: int01 number, int01 toggle | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Scribble Light Color | Aux: int-min1 number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Scribble Light Color | Bus: int-min1 number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Scribble Light Color | Channel: int-min1 number | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Scribble Light Color | DCA: int-min1 number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Scribble Light Color | Main: int-min1 number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Scribble Light Color | Matrix: int-min1 number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Selected | Control: int-min1 number $ | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Send Level | Aux: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Send Level | Bus: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Send Level | Channel: fader number, fader fade | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Send Mute | Aux: int01 toggle | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Send Mute | Bus: int01 toggle, int01 number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Send Mute | Channel: int01 toggle, int01 number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Send Mute | Main: int01 toggle | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Send Pan Link | Aux: int number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Send Pan Link | Channel: int number | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Send Panorama | Aux: linear number, linear fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Send Panorama | Channel: linear number, linear fade | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Send Pre Always On | Aux: int01 number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Send Pre Always On | Channel: int01 number, int01 toggle | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Send Tap | Aux: enum swap | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Send Tap | Bus: int01 number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Send Tap | Channel: enum swap, int01 number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Send Tap | Main: int01 number | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set SOF | Control: int number $ | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Solo | Aux: int01 number $ | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Solo | Bus: int01 number $, int01 toggle $ | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Solo | Channel: int01 number $, int01 toggle $ | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Solo | DCA: int01 number $ | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Solo | Main: int01 number $ | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Solo | Matrix: int01 number $, int01 toggle $ | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Solo Dim | Config: int01 number $, int01 toggle $ | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Solo LR Swap | Config: int01 number $, int01 toggle $ | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Solo Mono | Config: int01 number $, int01 toggle $ | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Solo Mute | Config: int01 toggle, int01 number | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Source Colour | Input/Output: int-min1 number | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Source Icon | Input/Output: int number | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Source Name | Input/Output: string text | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Set Source Tags | Input/Output: string text | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Talkback Assign | Config: int01 number, int01 toggle | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Talkback Bus Dim | Config: linear number | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Talkback Individual Levels | Config: int01 number | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Talkback Mode | Config: enum swap | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Talkback Monitor Dim | Config: linear number | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Talkback On | Config: int01 number $, int01 toggle $ | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Undo Direct Input Level Adjustment | Matrix: fader number, fader fade | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Undo Gain Adjust | Aux: linear number $, linear fade $ | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Undo Gain Adjust | Channel: linear number $, linear fade $ | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Undo Level Adjust | Aux: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Undo Level Adjust | Bus: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Undo Level Adjust | Channel: fader number, fader fade | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Undo Level Adjust | DCA: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Undo Level Adjust | Main: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Undo Level Adjust | Matrix: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Undo OSC Adjust | Channel: fader number, fader fade | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Undo Panorama Adjust | Aux: linear number, linear fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Undo Panorama Adjust | Bus: linear number, linear fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Undo Panorama Adjust | Channel: linear number, linear fade | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Undo Panorama Adjust | Main: linear number, linear fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Undo Panorama Adjust | Matrix: linear number, linear fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Undo Send Level Adjust | Aux: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Undo Send Level Adjust | Bus: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Undo Send Level Adjust | Channel: fader number, fader fade | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Undo Send Level Adjust | Main: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Undo Send Panorama Adjust | Aux: linear number, linear fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Undo Send Panorama Adjust | Channel: linear number, linear fade | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
 | USB: Playback Action | USB player: enum text $ media | all | attended |  |  |  |  |
 | USB: Record Action | USB recorder: enum text $ media | all | attended |  |  |  |  |
-| USB: Set Repeat | USB player: int01 number | all | unattended |  |  |  |  |
+| USB: Set Repeat | USB player: int01 number | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
 | WLive: Add Marker | Cards: int01 number $ media | all | attended |  |  |  |  |
 | WLive: Card Action | Cards: enum text $ media | all | attended |  |  |  |  |
 | WLive: Delete Marker | Cards: int number $ delete | all | attended |  |  |  |  |
@@ -233,89 +233,89 @@ An empty cell means not verified. Run names the command that proves the row: `ya
 | WLive: Goto Marker | Cards: int number $ media | all | attended |  |  |  |  |
 | WLive: Name Session | Cards: string text $ media | all | attended |  |  |  |  |
 | WLive: Open Session | Cards: int number $ media | all | attended |  |  |  |  |
-| WLive: Set Auto Input | Cards: enum text | all | unattended |  |  |  |  |
-| WLive: Set Auto Play | Cards: enum text | all | unattended |  |  |  |  |
-| WLive: Set Auto Record | Cards: enum text | all | unattended |  |  |  |  |
-| WLive: Set Auto Stop | Cards: enum text | all | unattended |  |  |  |  |
-| WLive: Set Link | Cards: enum text | all | unattended |  |  |  |  |
+| WLive: Set Auto Input | Cards: enum text | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| WLive: Set Auto Play | Cards: enum text | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| WLive: Set Auto Record | Cards: enum text | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| WLive: Set Auto Stop | Cards: enum text | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| WLive: Set Link | Cards: enum text | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
 | WLive: Set Position | Cards: linear number $ media, int number $ media | all | attended |  |  |  |  |
 
 ## Feedbacks
 
 | Feedback | Variant | Exists on | Run | OSC | OSC detail | Native | Native detail |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Active Scene | Control: int $ ro | all | unattended |  |  |  |  |
+| Active Scene | Control: int $ ro | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@b66bb55 | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@b66bb55 |
 | AES Status | Status: enum $ ro | all | unattended |  |  |  |  |
-| Changed Since Stored | Aux: fader | all | unattended |  |  |  |  |
-| Changed Since Stored | Bus: fader | all | unattended |  |  |  |  |
-| Changed Since Stored | Channel: fader, linear $ | all | unattended |  |  |  |  |
-| Changed Since Stored | DCA: fader | all | unattended |  |  |  |  |
-| Changed Since Stored | Main: fader | all | unattended |  |  |  |  |
-| Changed Since Stored | Matrix: fader | all | unattended |  |  |  |  |
-| Fader Level | Aux: fader | all | unattended |  |  |  |  |
-| Fader Level | Bus: fader | all | unattended |  |  |  |  |
+| Changed Since Stored | Aux: fader | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Changed Since Stored | Bus: fader | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Changed Since Stored | Channel: fader, linear $ | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Changed Since Stored | DCA: fader | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Changed Since Stored | Main: fader | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Changed Since Stored | Matrix: fader | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Fader Level | Aux: fader | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Fader Level | Bus: fader | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
 | Fader Level | Config: fader $ ro | all | unattended |  |  |  |  |
-| Fader Level | Channel: fader | all | unattended |  |  |  |  |
-| Fader Level | DCA: fader | all | unattended |  |  |  |  |
-| Fader Level | Main: fader | all | unattended |  |  |  |  |
-| Fader Level | Matrix: fader | all | unattended |  |  |  |  |
-| FX Tempo | FX: enum, linear | all | unattended |  |  |  |  |
-| Global Main/Alt | Input/Output: int01 | all | unattended |  |  |  |  |
+| Fader Level | Channel: fader | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Fader Level | DCA: fader | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Fader Level | Main: fader | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Fader Level | Matrix: fader | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| FX Tempo | FX: enum, linear | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Global Main/Alt | Input/Output: int01 | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
 | GPIO State | Control: int01 $ ro | all | unattended |  |  |  |  |
-| Insert On | Aux: int01 | all | unattended |  |  |  |  |
-| Insert On | Bus: int01 | all | unattended |  |  |  |  |
-| Insert On | Channel: int01 | all | unattended |  |  |  |  |
-| Insert On | Main: int01 | all | unattended |  |  |  |  |
-| Insert On | Matrix: int01 | all | unattended |  |  |  |  |
-| Main Assign | Aux: int01 | all | unattended |  |  |  |  |
-| Main Assign | Bus: int01 | all | unattended |  |  |  |  |
-| Main Assign | Channel: int01 | all | unattended |  |  |  |  |
-| Mute | Aux: int01 | all | unattended |  |  |  |  |
+| Insert On | Aux: int01 | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Insert On | Bus: int01 | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Insert On | Channel: int01 | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Insert On | Main: int01 | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Insert On | Matrix: int01 | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Main Assign | Aux: int01 | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Main Assign | Bus: int01 | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Main Assign | Channel: int01 | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Mute | Aux: int01 | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
 | Mute | Bus: int01, int $ ro | all | unattended |  |  |  |  |
 | Mute | Channel: int01, int $ ro | all | unattended |  |  |  |  |
-| Mute | DCA: int01 | all | unattended |  |  |  |  |
-| Mute | Main: int01 | all | unattended |  |  |  |  |
-| Mute | Mute group: int01 | all | unattended |  |  |  |  |
+| Mute | DCA: int01 | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Mute | Main: int01 | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Mute | Mute group: int01 | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
 | Mute | Matrix: int01, int $ ro | all | unattended |  |  |  |  |
-| OSC Value | Channel: fader | all | unattended |  |  |  |  |
-| OSC Value Matches | Channel: fader | all | unattended |  |  |  |  |
-| Processing On | Aux: int01 | all | unattended |  |  |  |  |
-| Processing On | Bus: int01 | all | unattended |  |  |  |  |
-| Processing On | Channel: int01, int01 $ | all | unattended |  |  |  |  |
-| Processing On | Main: int01 | all | unattended |  |  |  |  |
-| Processing On | Matrix: int01 | all | unattended |  |  |  |  |
-| Send Level | Aux: fader | all | unattended |  |  |  |  |
+| OSC Value | Channel: fader | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| OSC Value Matches | Channel: fader | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Processing On | Aux: int01 | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Processing On | Bus: int01 | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Processing On | Channel: int01, int01 $ | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Processing On | Main: int01 | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Processing On | Matrix: int01 | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Send Level | Aux: fader | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
 | Send Level | Bus: fader ro, fader | all | unattended |  |  |  |  |
-| Send Level | Channel: fader | all | unattended |  |  |  |  |
-| Send Level | Main: fader | all | unattended |  |  |  |  |
-| Send Mute | Aux: int01 | all | unattended |  |  |  |  |
+| Send Level | Channel: fader | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Send Level | Main: fader | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Send Mute | Aux: int01 | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
 | Send Mute | Bus: int01 ro, int01 | all | unattended |  |  |  |  |
-| Send Mute | Channel: int01 | all | unattended |  |  |  |  |
-| Send Mute | Main: int01 | all | unattended |  |  |  |  |
-| Send Pan Link | Aux: int | all | unattended |  |  |  |  |
-| Send Pan Link | Channel: int | all | unattended |  |  |  |  |
-| Send Pre Always On | Aux: int01 | all | unattended |  |  |  |  |
-| Send Pre Always On | Channel: int01 | all | unattended |  |  |  |  |
-| Send Tap | Aux: enum | all | unattended |  |  |  |  |
+| Send Mute | Channel: int01 | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Send Mute | Main: int01 | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Send Pan Link | Aux: int | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Send Pan Link | Channel: int | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Send Pre Always On | Aux: int01 | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Send Pre Always On | Channel: int01 | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Send Tap | Aux: enum | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
 | Send Tap | Bus: int01 ro, int01 | all | unattended |  |  |  |  |
-| Send Tap | Channel: enum, int01 | all | unattended |  |  |  |  |
-| Send Tap | Main: int01 | all | unattended |  |  |  |  |
-| SOF Active | Control: int $ | all | unattended |  |  |  |  |
-| Solo | Aux: int01 $ | all | unattended |  |  |  |  |
-| Solo | Bus: int01 $ | all | unattended |  |  |  |  |
-| Solo | Channel: int01 $ | all | unattended |  |  |  |  |
-| Solo | DCA: int01 $ | all | unattended |  |  |  |  |
-| Solo | Main: int01 $ | all | unattended |  |  |  |  |
-| Solo | Matrix: int01 $ | all | unattended |  |  |  |  |
-| Solo Dim | Config: int01 $ | all | unattended |  |  |  |  |
-| Solo LR Swap | Config: int01 $ | all | unattended |  |  |  |  |
-| Solo Mono | Config: int01 $ | all | unattended |  |  |  |  |
+| Send Tap | Channel: enum, int01 | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Send Tap | Main: int01 | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| SOF Active | Control: int $ | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Solo | Aux: int01 $ | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Solo | Bus: int01 $ | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Solo | Channel: int01 $ | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Solo | DCA: int01 $ | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Solo | Main: int01 $ | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Solo | Matrix: int01 $ | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Solo Dim | Config: int01 $ | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Solo LR Swap | Config: int01 $ | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Solo Mono | Config: int01 $ | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
 | Strip Audible | Aux: int $ ro, fader $ ro, int01 | all | unattended |  |  |  |  |
 | Strip Audible | Bus: int $ ro, fader $ ro, int01 | all | unattended |  |  |  |  |
 | Strip Audible | Channel: int $ ro, fader $ ro, int01 | all | unattended |  |  |  |  |
-| Strip Selected | Control: int-min1 $ | all | unattended |  |  |  |  |
-| Talkback | Config: int01 $ | all | unattended |  |  |  |  |
-| Talkback Assign | Config: int01 | all | unattended |  |  |  |  |
+| Strip Selected | Control: int-min1 $ | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Talkback | Config: int01 $ | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Talkback Assign | Config: int01 | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
 | USB Player State | USB player: enum $ ro | all | unattended |  |  |  |  |
 | USB Recorder State | USB recorder: enum $ ro | all | unattended |  |  |  |  |
 | WLive Playback State | Cards: enum $ ro | all | unattended |  |  |  |  |

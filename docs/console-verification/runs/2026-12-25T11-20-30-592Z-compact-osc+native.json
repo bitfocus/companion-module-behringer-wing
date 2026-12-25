@@ -1,0 +1,30 @@
+{
+	"id": "2026-12-25T11-20-30-592Z-compact-osc+native",
+	"date": "2026-12-25T11:20:30.592Z",
+	"protocols": ["osc", "native"],
+	"combination": {
+		"console": {
+			"model": "Compact",
+			"firmware": "3.1.1-0-g054c7f4b:release",
+			"name": "WING-Compact-1"
+		},
+		"companion": {
+			"version": "5.1.3"
+		},
+		"module": {
+			"version": "3.0.0-beta.1",
+			"commit": "437eaa0",
+			"dirty": false
+		},
+		"host": {
+			"kind": "fake-host",
+			"companionModuleBase": "2.1.3",
+			"node": "26.13.1"
+		},
+		"suite": {
+			"kind": "generic",
+			"classes": "sha256:c02420402cbaca3b"
+		}
+	},
+	"attended": false
+}
