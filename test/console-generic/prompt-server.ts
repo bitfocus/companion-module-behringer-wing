@@ -1,13 +1,13 @@
 import { createServer, type Server } from 'node:http'
 import { createInterface } from 'node:readline'
 import type { Readable } from 'node:stream'
-import type { Answer } from './checks.ts'
+import type { Answer, Confirm } from './checks.ts'
 
 export interface PromptRequest {
 	todo: string
 	checks: string
 	timeoutMs: number
-	confirm?: boolean
+	confirm?: Confirm
 }
 
 export interface PromptServer {
@@ -15,9 +15,10 @@ export interface PromptServer {
 	close(): Promise<void>
 }
 
-function answerOf(line: string, confirm: boolean): Answer {
+export function answerOf(line: string, confirm?: Confirm): Answer {
+	if (typeof confirm === 'object') return line.trim() === confirm.typed ? 'done' : 'skip'
 	const word = line.trim().toLowerCase()
-	if (confirm) return word === 'y' || word === 'yes' ? 'done' : 'skip'
+	if (confirm === 'y') return word === 'y' || word === 'yes' ? 'done' : 'skip'
 	if (word === 's') return 'skip'
 	if (word === 'g') return 'skip-group'
 	return 'done'
@@ -30,10 +31,25 @@ function answerOf(line: string, confirm: boolean): Answer {
 export async function openPromptServer(input: Readable, write: (text: string) => void): Promise<PromptServer> {
 	const lines = createInterface({ input })
 	const waiting: ((line: string) => void)[] = []
-	lines.on('line', (line) => waiting.shift()?.(line))
+	// Piped answers arrive before their prompts, so they wait in turn; at a terminal a line typed early is dropped,
+	// so that no keystroke meant for an earlier prompt answers a later one.
+	const piped = (input as { isTTY?: boolean }).isTTY !== true
+	const early: string[] = []
+	lines.on('line', (line) => {
+		const take = waiting.shift()
+		if (take) take(line)
+		else if (piped) early.push(line)
+	})
 	const ask = async (request: PromptRequest): Promise<Answer> => {
+		const keys =
+			typeof request.confirm === 'object'
+				? `type ${request.confirm.typed} to go ahead · anything else = skip`
+				: request.confirm === 'y'
+					? 'y = yes · anything else = skip'
+					: 'Enter = done · s = skip · g = skip the group'
+		const warning = typeof request.confirm === 'object' ? '\n  !! THIS DELETES DATA ON THE CONSOLE' : ''
 		write(
-			`\n  → ${request.todo}\n    checks: ${request.checks}\n    ${request.confirm ? 'y = yes · anything else = skip' : 'Enter = done · s = skip · g = skip the group'} · ${Math.round(request.timeoutMs / 1000)} s > `,
+			`\n${warning}\n  → ${request.todo}\n    checks: ${request.checks}\n    ${keys} · ${Math.round(request.timeoutMs / 1000)} s > `,
 		)
 		return new Promise((resolve) => {
 			const timer = setTimeout(() => {
@@ -43,9 +59,13 @@ export async function openPromptServer(input: Readable, write: (text: string) =>
 			}, request.timeoutMs)
 			const take = (line: string): void => {
 				clearTimeout(timer)
-				resolve(answerOf(line, request.confirm ?? false))
+				resolve(answerOf(line, request.confirm))
 			}
-			waiting.push(take)
+			const next = early.shift()
+			if (next !== undefined) {
+				write(`${next}\n`)
+				take(next)
+			} else waiting.push(take)
 		})
 	}
 	const server: Server = createServer((req, res) => {

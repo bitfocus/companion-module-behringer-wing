@@ -1,7 +1,7 @@
 import type { CompanionOptionValues } from '@companion-module/base'
 import { normalize, type ConsoleModule } from '../console/console-module.ts'
 import { numeric, text, type OscArg, type Reply, type WingClient } from '../console/wing-client.ts'
-import { definitionOf, kindOf, type Kind } from './classify.ts'
+import { definitionOf, kindOf, readsOffByOne, type Kind } from './classify.ts'
 
 export const POLL_MS = 5
 export const APPLY_TIMEOUT_MS = 2000
@@ -32,6 +32,9 @@ export function shows(path: string, want: number | string, reply: Reply | undefi
 		if (kind === 'string' && d?.maxLength !== undefined) return t === want.slice(0, d.maxLength)
 		return t === want || (n !== undefined && String(n) === want)
 	}
+	// The console reads these one higher in the text than in the integer, and which one a set means differs by path
+	// and protocol, so either counts; the proof reports when they disagree.
+	if (readsOffByOne(path)) return n === want || t === String(want)
 	switch (kind) {
 		case 'fader':
 			if (want <= FADER_DOWN) return t === '-oo' || (n !== undefined && n <= FADER_DOWN)
@@ -45,10 +48,6 @@ export function shows(path: string, want: number | string, reply: Reply | undefi
 			return n !== undefined && Math.abs(n - want) <= Math.abs(want) * 0.03 + 1e-6
 		case 'floatEnum':
 			return n !== undefined && Math.abs(n - want) < 1e-3
-		// The console reads these one higher in the text than in the integer, and which one a set means differs by
-		// path and protocol, so either counts; the proof reports when they disagree.
-		case 'int-min1':
-			return n === want || t === String(want)
 		default:
 			return t === String(want)
 	}

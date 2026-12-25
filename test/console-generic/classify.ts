@@ -12,7 +12,7 @@ const nativeSchema = loadNativeSchema()
 const native = new Map(nativeSchema.definitions.map((d) => [d.path, d] as const))
 
 /**
- * The model leaf and a model in which `path` exists, from the capture of the Sandbox blocks, such as
+ * The model leaf and a model in which `path` exists, from the capture of the model blocks, such as
  * `/ch/40/eq/mdl = STD` for `/ch/40/eq/lf`; undefined when the path does not depend on a model.
  */
 export function modelFor(path: string): { leaf: string; model: string } | undefined {
@@ -89,6 +89,19 @@ export function kindOf(path: string): Kind {
 	}
 	if (d.type === 'node') return 'unknown'
 	return d.type
+}
+
+// Sends on Fader shows the strip index as text and takes it plus one as an integer, as the module notes; an OSC text
+// set is read as the integer there.
+const TEXT_ONE_LOWER = new Set(['/$ctl/$stat/sof'])
+
+export function textSetIsInteger(path: string): boolean {
+	return TEXT_ONE_LOWER.has(path)
+}
+
+/** Whether the text and the integer of the path's Get may disagree by one: colours, connections, selection, SOF. */
+export function readsOffByOne(path: string): boolean {
+	return kindOf(path) === 'int-min1' || TEXT_ONE_LOWER.has(path)
 }
 
 export function isTwin(path: string): boolean {

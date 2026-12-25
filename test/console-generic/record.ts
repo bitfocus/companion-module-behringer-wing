@@ -52,8 +52,8 @@ interface Field {
 
 const MAX_PRESSES_PER_ACTION = 400
 
-// The strips, sends and slots a console run may set, so a recorded press on them can be a representative.
-const SANDBOX_CHOICES = [/\/ch\/40$/, /^ch:40$/, /\/bus\/16$/, /^bus:16$/, /\/mtx\/8$/, /^mtx:8$/, /\/fx\/4$/, /^4$/]
+// The strips, sends and slots the plan prefers for a representative, so their presses get every value option.
+const PREFERRED_CHOICES = [/\/ch\/40$/, /^ch:40$/, /\/bus\/16$/, /^bus:16$/, /\/mtx\/8$/, /^mtx:8$/, /\/fx\/4$/, /^4$/]
 
 function defaults(fields: readonly Field[]): CompanionOptionValues {
 	return Object.fromEntries(
@@ -117,9 +117,9 @@ export function partnerOf(actionId: string, ids: readonly string[]): string | un
 	)
 }
 
-function isSandboxChoice(value: unknown): boolean {
+function isPreferredChoice(value: unknown): boolean {
 	const values = Array.isArray(value) ? value : [value]
-	return values.some((v) => SANDBOX_CHOICES.some((re) => re.test(String(v))))
+	return values.some((v) => PREFERRED_CHOICES.some((re) => re.test(String(v))))
 }
 
 /**
@@ -195,13 +195,13 @@ async function record(model: WingModel): Promise<Inventory> {
 		for (const v of pressed) {
 			presses.push({ actionId, options: v.options, varied: v.varied, sets: await pressOnce(actionId, v.options) })
 		}
-		// The defaults rarely point at the Sandbox, so the value options get varied once more on a Sandbox target.
-		const sandboxBases = pressed.filter((v) => v.varied && isSandboxChoice(v.options[v.varied]))
+		// The defaults rarely point at a preferred strip, so the value options get varied once more on one.
+		const preferredBases = pressed.filter((v) => v.varied && isPreferredChoice(v.options[v.varied]))
 		const valueFields = fields.filter((f) => f.type === 'number' || f.type === 'textinput')
 		let budget = MAX_PRESSES_PER_ACTION
-		for (const sandbox of sandboxBases) {
-			for (const v of variants(fields, sandbox.options).slice(1)) {
-				if (v.varied === sandbox.varied || budget-- <= 0) continue
+		for (const preferred of preferredBases) {
+			for (const v of variants(fields, preferred.options).slice(1)) {
+				if (v.varied === preferred.varied || budget-- <= 0) continue
 				presses.push({ actionId, options: v.options, varied: v.varied, sets: await pressOnce(actionId, v.options) })
 				// A dropdown such as an EQ band's parameter decides which number option is the value.
 				const field = fields.find((f) => f.id === v.varied)
@@ -231,11 +231,11 @@ async function record(model: WingModel): Promise<Inventory> {
 	for (const [feedbackId, definition] of Object.entries(feedbackDefinitions)) {
 		if (!definition) continue
 		const base = variants(definition.options, defaults(definition.options)).slice(0, MAX_PRESSES_PER_ACTION)
-		// A send feedback needs both its source and its destination on the Sandbox, as an action press does.
-		const onSandbox = base
-			.filter((v) => v.varied && isSandboxChoice(v.options[v.varied]))
+		// A send feedback needs both its source and its destination on a preferred strip, as an action press does.
+		const onPreferred = base
+			.filter((v) => v.varied && isPreferredChoice(v.options[v.varied]))
 			.flatMap((s) => variants(definition.options, s.options).filter((v) => v.varied && v.varied !== s.varied))
-		for (const v of [...base, ...onSandbox.slice(0, MAX_PRESSES_PER_ACTION)]) {
+		for (const v of [...base, ...onPreferred.slice(0, MAX_PRESSES_PER_ACTION)]) {
 			fake.osc.read.mockClear()
 			const event = { ...feedbackEvent(feedbackId, v.options), id: `fb-${n++}` }
 			try {

@@ -35,9 +35,12 @@ export interface AutoCtx {
 	readonly client: WingClient
 	readonly native: NativeClient
 	readonly reporter: Reporter
-	/** The addresses the module may set during the current check; everything else it sends as a set is blocked. */
+	/**
+	 * The addresses the module may set during the current check; everything else it sends as a set is blocked.
+	 * @throws for a path the snapshot does not cover: `remember` it first
+	 */
 	allow(paths: readonly string[]): void
-	/** Adds leaves outside the Sandbox node dumps to the snapshot, before a check sets them. */
+	/** Adds paths and their strips to the snapshot, before a check sets them. */
 	remember(paths: readonly string[]): Promise<void>
 	/** Leaves whose restore failed earlier in the run; a check that would touch one is skipped. */
 	readonly quarantined: ReadonlySet<string>
@@ -49,18 +52,19 @@ export interface UnattendedCheck {
 	run(ctx: AutoCtx): Promise<CheckResult[]>
 }
 
-export type Needs = 'media' | 'cable' | 'gpio' | 'signal' | 'desk' | 'companion-ui' | 'consent'
+export type Needs = 'media' | 'cable' | 'gpio' | 'signal' | 'desk' | 'companion-ui' | 'scene' | 'save' | 'delete'
 
 export type Answer = 'done' | 'skip' | 'skip-group' | 'timeout'
+
+/** `y`: only y or yes answers `done`. `typed`: only that exact text does, for a check that deletes. */
+export type Confirm = 'y' | { typed: string }
 
 export interface PersonCtx extends AutoCtx {
 	/**
 	 * Shows what to do and what the step checks; resolves with the person's answer or after the timeout. With
-	 * `confirm`, only `y` answers `done`; anything else skips.
+	 * `confirm`, any other answer than the one it asks for skips.
 	 */
-	prompt(todo: string, checks: string, confirm?: boolean): Promise<Answer>
-	/** Lets the runner set a held-back path; DCA 16 stays refused. */
-	consent(path: string): void
+	prompt(todo: string, checks: string, confirm?: Confirm): Promise<Answer>
 	/** Resolves true once `predicate` holds, false on timeout. A long wait shows its progress with `seen`. */
 	waitFor(predicate: () => boolean | Promise<boolean>, timeoutMs?: number, seen?: () => string): Promise<boolean>
 }
@@ -74,5 +78,15 @@ export interface AttendedCheck {
 	run(ctx: PersonCtx): Promise<CheckResult[]>
 }
 
-/** The order the attended session works through, so each physical step happens once. */
-export const NEEDS_ORDER: readonly Needs[] = ['media', 'cable', 'gpio', 'signal', 'desk', 'companion-ui', 'consent']
+/** The order the attended session works through, so each physical step happens once; deletes come last. */
+export const NEEDS_ORDER: readonly Needs[] = [
+	'media',
+	'cable',
+	'gpio',
+	'signal',
+	'desk',
+	'companion-ui',
+	'scene',
+	'save',
+	'delete',
+]

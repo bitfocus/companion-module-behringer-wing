@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { Protocol } from '../../src/config.ts'
-import { startEmulator } from '../../emulator/src/index.ts'
+import { startEmulator, type StartupState } from '../../emulator/src/index.ts'
 import type { Identity } from '../console/snapshot.ts'
 
 export interface Target {
@@ -14,12 +14,12 @@ export interface Target {
 }
 
 /** `WING_HOST=emulator` starts a WING Emulator in this process on free ports; any other value is a console's address. */
-export async function openTarget(): Promise<Target> {
+export async function openTarget(emulatorState?: StartupState): Promise<Target> {
 	const host = process.env.WING_HOST
 	if (!host)
 		throw new Error('Set WING_HOST to the console address, or to `emulator` for a run against the WING Emulator.')
 	if (host !== 'emulator') return { host, oscPort: 2223, nativePort: 2222, emulator: false, stop: async () => {} }
-	const emulator = await startEmulator({ model: 'compact', port: 0, nativePort: 0 })
+	const emulator = await startEmulator({ model: 'compact', port: 0, nativePort: 0, state: emulatorState })
 	return {
 		host: '127.0.0.1',
 		oscPort: emulator.port,

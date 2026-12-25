@@ -1,50 +1,60 @@
-A1   fader number          17 actions   31 templates  /ch/40/fdr via set-fader
-A2   fader fade            16 actions   31 templates  /ch/40/fdr via set-fader
-A3   linear number         14 actions   48 templates  /ch/40/pan via set-panorama
-A4   linear number $        5 actions    3 templates  consent: /ch/40/in/set/$g: the preamp of Ch 40 is shared with AES50 A 45 (attended run: /ch/40/in/set/$g via set-gain)
-A5   linear fade            8 actions   16 templates  /ch/40/pan via set-panorama
-A6   linear fade $          4 actions    2 templates  consent: /ch/40/in/set/$g: the preamp of Ch 40 is shared with AES50 A 45 (attended run: /ch/40/in/set/$g via set-gain)
-A7   log number             2 actions    4 templates  /ch/40/eq/lf via set-eq-band
-A8   int01 number          19 actions  100 templates  /ch/40/led via set-scribble-light
-A9   int01 number $         9 actions   14 templates  /ch/40/$solo via set-solo
-A10  int01 toggle          16 actions   57 templates  /ch/40/led via set-scribble-light
-A11  int01 toggle $         6 actions    8 templates  /ch/40/$solo via set-solo
-A12  int-min1 number        5 actions   34 templates  /ch/40/col via set-scribble-light-color
-A13  int-min1 number $      1 actions    1 templates  /$ctl/$stat/selidx via set-selected
-A14  int number             3 actions   30 templates  /ch/40/icon via set-icon
-A15  int number $          10 actions    7 templates  attended: no Sandbox path in the class (/cards/wlive/#/$ctl/opensession, /cards/wlive/#/$ctl/deletesession)
-A16  enum text             10 actions   22 templates  /ch/40/proc via set-channel-process-order
-A17  enum text $            6 actions    4 templates  attended: no Sandbox path in the class (/play/$action, /rec/$action)
-A18  enum swap              5 actions   19 templates  /ch/40/eq/mdl via set-channel-eq-type
-A19  enum swap $            1 actions    1 templates  attended: no Sandbox path in the class (/$ctl/gpio/#/mode)
-A20  string text            3 actions   33 templates  /ch/40/name via set-name
-A21  string text $          1 actions    1 templates  attended: no Sandbox path in the class (/cards/wlive/#/$ctl/namesession)
-A22  unknown number         1 actions    1 templates  attended: not in the schema: /bus/#/eq/lg
-A23  unknown number $       2 actions    2 templates  attended: not in the schema: /ch/#/in/set/$g, /$ctl/cfg/$savenow
-F1   fader                  5 feedbacks   30 templates  /ch/40/fdr via fader-level
-F2   fader ro               1 feedbacks    1 templates  observe: read-only on the console: a Get is the only check
-F3   fader $ ro             2 feedbacks    4 templates  observe: read-only on the console: a Get is the only check
-F4   linear                 1 feedbacks    1 templates  /fx/4/time via fx-tempo
-F5   linear $               1 feedbacks    1 templates  consent: /ch/40/in/set/$g: the preamp of Ch 40 is shared with AES50 A 45
-F6   int01                 10 feedbacks  109 templates  /ch/40/mute via mute
-F7   int01 ro               2 feedbacks    2 templates  observe: read-only on the console: a Get is the only check
-F8   int01 $                6 feedbacks   12 templates  /ch/40/$solo via solo
-F9   int01 $ ro             1 feedbacks    1 templates  observe: read-only on the console: a Get is the only check
-F10  int-min1 $             1 feedbacks    1 templates  /$ctl/$stat/selidx via strip-selected
-F11  int                    1 feedbacks   11 templates  /ch/40/send/16/plink via send-pan-link
-F12  int $                  1 feedbacks    1 templates  attended: no Sandbox path in the class (/$ctl/$stat/sof)
-F13  int $ ro               3 feedbacks    5 templates  observe: read-only on the console: a Get is the only check
-F14  enum                   2 feedbacks   12 templates  /ch/40/send/16/mode via send-tap
-F15  enum $ ro              5 feedbacks    7 templates  observe: read-only on the console: a Get is the only check
-exempt action store-gain: only stores in the module; rides on its restore
-exempt action store-fader: only stores in the module; rides on its restore
-exempt action store-panorama: only stores in the module; rides on its restore
-exempt action store-send-fader: only stores in the module; rides on its restore
-exempt action store-send-panorama: only stores in the module; rides on its restore
+A1   fader number              17 actions   31 templates  /ch/40/fdr via set-fader
+A2   fader fade                16 actions   31 templates  /ch/40/fdr via set-fader
+A3   linear number             14 actions   48 templates  /ch/40/pan via set-panorama
+A4   linear number $            4 actions    2 templates  /ch/40/in/set/$g via set-gain
+A5   linear number $ media      1 actions    1 templates  attended (media): needs a card or a USB stick in the console
+A6   linear fade                8 actions   16 templates  /ch/40/pan via set-panorama
+A7   linear fade $              4 actions    2 templates  /ch/40/in/set/$g via set-gain
+A8   log number                 2 actions    4 templates  /ch/40/eq/lf via set-eq-band
+A9   int01 number              19 actions  100 templates  /ch/40/led via set-scribble-light
+A10  int01 number $             6 actions   11 templates  /ch/40/$solo via set-solo
+A11  int01 number $ delete      1 actions    1 templates  attended (delete): deletes on the console; needs its target typed in full
+A12  int01 number $ gpio        1 actions    1 templates  attended (gpio): switches a GPIO: needs something wired to it
+A13  int01 number $ media       1 actions    1 templates  attended (media): needs a card or a USB stick in the console
+A14  int01 toggle              16 actions   57 templates  /ch/40/led via set-scribble-light
+A15  int01 toggle $             5 actions    7 templates  /ch/40/$solo via set-solo
+A16  int01 toggle $ gpio        1 actions    1 templates  attended (gpio): switches a GPIO: needs something wired to it
+A17  int-min1 number            5 actions   34 templates  /ch/40/col via set-scribble-light-color
+A18  int-min1 number $          1 actions    1 templates  /$ctl/$stat/selidx via set-selected
+A19  int number                 3 actions   30 templates  /ch/40/icon via set-icon
+A20  int number $               1 actions    1 templates  /$ctl/$stat/sof via set-sof
+A21  int number $ delete        2 actions    2 templates  attended (delete): deletes on the console; needs its target typed in full
+A22  int number $ media         4 actions    3 templates  attended (media): needs a card or a USB stick in the console
+A23  int number $ scene         3 actions    1 templates  attended (scene): recalls a scene; needs a show with two scenes open
+A24  enum text                 10 actions   22 templates  /ch/40/proc via set-channel-process-order
+A25  enum text $ media          3 actions    3 templates  attended (media): needs a card or a USB stick in the console
+A26  enum text $ scene          3 actions    1 templates  attended (scene): recalls a scene; needs a show with two scenes open
+A27  enum swap                  5 actions   19 templates  /ch/40/eq/mdl via set-channel-eq-type
+A28  enum swap $ gpio           1 actions    1 templates  attended (gpio): switches a GPIO: needs something wired to it
+A29  string text                3 actions   33 templates  /ch/40/name via set-name
+A30  string text $ media        1 actions    1 templates  attended (media): needs a card or a USB stick in the console
+A31  unknown number             1 actions    1 templates  attended: not in the schema: /bus/#/eq/lg
+A32  unknown number $           1 actions    1 templates  attended: not in the schema: /ch/#/in/set/$g
+A33  unknown number $ save      1 actions    1 templates  attended (save): saves on the console; needs an explicit y
+F1   fader                      5 feedbacks   30 templates  /ch/40/fdr via fader-level
+F2   fader ro                   1 feedbacks    1 templates  observe: read-only on the console: a Get is the only check
+F3   fader $ ro                 2 feedbacks    4 templates  observe: read-only on the console: a Get is the only check
+F4   linear                     1 feedbacks    1 templates  /fx/4/time via fx-tempo
+F5   linear $                   1 feedbacks    1 templates  /ch/40/in/set/$g via changed-since-stored
+F6   int01                     10 feedbacks  109 templates  /ch/40/mute via mute
+F7   int01 ro                   2 feedbacks    2 templates  observe: read-only on the console: a Get is the only check
+F8   int01 $                    6 feedbacks   12 templates  /ch/40/$solo via solo
+F9   int01 $ ro                 1 feedbacks    1 templates  observe: read-only on the console: a Get is the only check
+F10  int-min1 $                 1 feedbacks    1 templates  /$ctl/$stat/selidx via strip-selected
+F11  int                        1 feedbacks   11 templates  /ch/40/send/16/plink via send-pan-link
+F12  int $                      1 feedbacks    1 templates  /$ctl/$stat/sof via sof-active
+F13  int $ ro                   3 feedbacks    5 templates  observe: read-only on the console: a Get is the only check
+F14  enum                       2 feedbacks   12 templates  /ch/40/send/16/mode via send-tap
+F15  enum $ ro                  5 feedbacks    7 templates  observe: read-only on the console: a Get is the only check
+exempt action store-gain: stores in the module, not on the console; its restore partner covers it
+exempt action store-fader: stores in the module, not on the console; its restore partner covers it
+exempt action store-panorama: stores in the module, not on the console; its restore partner covers it
+exempt action store-send-fader: stores in the module, not on the console; its restore partner covers it
+exempt action store-send-panorama: stores in the module, not on the console; its restore partner covers it
 exempt action send-osc: user path and arguments; module-logic case "Send OSC"
 exempt action read-osc-value: only reads; module-logic case
-exempt action store-osc-value: only stores in the module; rides on its restore
-exempt action matrix_direct_in_store_fader: only stores in the module; rides on its restore
+exempt action store-osc-value: stores in the module, not on the console; its restore partner covers it
+exempt action matrix_direct_in_store_fader: stores in the module, not on the console; its restore partner covers it
 exempt action set-light-intensities: sets through a scene of light levels the mock does not hold
 exempt action fx-tap-tempo: needs two presses in time; module-logic case
 exempt action copy-source-names: reads node data first; not checked on the console yet
