@@ -146,11 +146,12 @@ describe('model', () => {
 describe('startup time', () => {
 	test('a fresh Emulator starts fast enough to use one per test', async () => {
 		await startEmulator().then(async (warm) => warm.stop())
-		const began = performance.now()
+		// CPU time, not wall time: a full parallel run leaves the worker waiting for a core, which says nothing about the Emulator.
+		const began = process.cpuUsage()
 		const { emulator } = await start({ state: { '/ch/1/fdr': -10 } })
-		const took = performance.now() - began
+		const took = process.cpuUsage(began)
 
 		expect(emulator.get('/ch/1/fdr').value).toBe(-10)
-		expect(took).toBeLessThan(200)
+		expect((took.user + took.system) / 1000).toBeLessThan(200)
 	})
 })
