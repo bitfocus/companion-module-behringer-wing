@@ -4,31 +4,32 @@ import { openSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { InstanceStatus } from '@companion-module/base'
 import type { Protocol } from '../../src/config.ts'
-import { startConsoleModule, type ConsoleModule } from '../console/console-module.ts'
+import type { ConsoleModule } from '../console/console-module.ts'
 import { NativeClient } from '../console/native-client.ts'
-import {
-	clearUnrestored,
-	extendSnapshot,
-	markUnrestored,
-	readIdentity,
-	runDirectory,
-	saveSnapshot,
-	takeSnapshot,
-	unrestoredSnapshot,
-	type Identity,
-	type Snapshot,
-} from '../console/snapshot.ts'
-import { SANDBOX_NODES } from '../console/sandbox.ts'
+import { readIdentity, runDirectory, type Identity } from '../console/snapshot.ts'
 import { WingClient, text } from '../console/wing-client.ts'
+import type { StartupState } from '../../emulator/src/index.ts'
 import type { AutoCtx, CheckResult, UnattendedCheck } from './checks.ts'
 import { modelFor } from './classify.ts'
-import { guardRunner, READ_ONLY } from './guard.ts'
-import { coverage, manifest, mayRunnerSet, type Plan } from './plan.ts'
+import { effectOf } from './effects.ts'
+import { guardRunner } from './guard.ts'
+import { startModule as startFakeModule } from './module.ts'
+import { coverage, manifest, type Plan } from './plan.ts'
 import { classProofs, feedbackProofs, sweep } from './proofs.ts'
 import { LOGIC_CASES, moduleLogic } from './logic.ts'
 import { getOnce, pollUntil, sleep, until } from './readback.ts'
 import { createReporter, ms, rule, type Out, type Reporter } from './reporter.ts'
 import { restoreLocal } from './restore.ts'
+import {
+	clearUnrestored,
+	covers,
+	extendSnapshot,
+	markUnrestored,
+	saveSnapshot,
+	takeSnapshot,
+	unrestoredSnapshot,
+	type Snapshot,
+} from './snapshot.ts'
 import { combination, describeCombination, openTarget, protocols, type Combination, type Target } from './target.ts'
 import {
 	appendHistory,
@@ -65,14 +66,16 @@ export interface SessionOptions {
 	/** `quick` skips the module restarts and takes fewer samples. */
 	timing?: 'full' | 'quick' | 'off'
 	/** Set by the attended session: runs in place of the unattended checks, with no timing. */
-	attended?: { lines: number; run: (ctx: AutoCtx, consent: (path: string) => void) => Promise<CheckResult[]> }
+	attended?: { lines: number; run: (ctx: AutoCtx) => Promise<CheckResult[]> }
+	/** Laid over the Emulator's start values, for a run against the Emulator. */
+	emulatorState?: StartupState
 }
 
 const SUBSCRIPTION_PROBE = '/ch/40/led'
 
 const fmt = (v: number): string => (v < 10 ? v.toFixed(1) : String(Math.round(v)))
 
-/** Every leaf a check sets, so the snapshot holds the `$` leaves that no node dump carries. */
+/** Every path a check of the unattended run may set, for the snapshot; their strips and model blocks come with them. */
 export function setPaths(plan: Plan): string[] {
 	const representatives = (c: { path?: string; alternatives: { path: string }[] }): string[] => [
 		...(c.path ? [c.path] : []),
@@ -81,7 +84,7 @@ export function setPaths(plan: Plan): string[] {
 	const paths = [
 		...plan.classes.filter((c) => c.tier === 'unattended').flatMap(representatives),
 		...plan.feedbackClasses.flatMap(representatives),
-		...LOGIC_CASES.map((c) => c.path),
+		...LOGIC_CASES.flatMap((c) => [c.path, ...(c.allow ?? [])]),
 		FADER,
 		MUTE,
 		SUBSCRIPTION_PROBE,
@@ -93,6 +96,13 @@ export function unattendedChecks(plan: Plan): UnattendedCheck[] {
 	return [sweep, classProofs(plan.classes), feedbackProofs(plan.feedbackClasses), moduleLogic]
 }
 
+function blockedSets(module: ConsoleModule, reporter: Reporter, protocol: Protocol): CheckResult[] {
+	if (module.blocked.length === 0) return []
+	const blocked = [...new Set(module.blocked.map((b) => b.address))]
+	reporter.line({ outcome: 'fail', cells: ['blocked sets'], tail: blocked.slice(0, 3).join(', ') })
+	return [{ id: 'blocked', section: 'restore', protocol, outcome: 'fail', note: blocked.join(' ') }]
+}
+
 function countLines(plan: Plan): number {
 	return 2 + 1 + plan.classes.length + plan.feedbackClasses.length + LOGIC_CASES.length
 }
@@ -102,13 +112,16 @@ async function startModule(
 	protocol: Protocol,
 	allowed: string[],
 	prefetch = false,
+	refuse?: (address: string) => boolean,
 ): Promise<{ module: ConsoleModule; ms: number }> {
 	const start = performance.now()
-	const module = await startConsoleModule(target.host, {
+	const module = await startFakeModule({
+		host: target.host,
 		consolePort: target.oscPort,
 		nativePort: target.nativePort,
 		config: { protocol, meterPort: target.nativePort, prefetchVariablesOnStartup: prefetch },
 		allowSets: allowed,
+		refuse,
 	})
 	return { module, ms: performance.now() - start }
 }
@@ -207,7 +220,7 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 	const { plan, out } = options
 	const timing = options.timing ?? 'full'
 	const started = Date.now()
-	const target = await openTarget()
+	const target = await openTarget(options.emulatorState)
 	const pending = unrestoredSnapshot()
 	if (pending) {
 		await target.stop()
@@ -215,7 +228,12 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 	}
 	const client = await WingClient.open(target.host, target.oscPort)
 	const native = await NativeClient.open(target.host, target.nativePort)
-	const guard = guardRunner(client, native)
+	const held: { snapshot?: Snapshot } = {}
+	const covered = (path: string): boolean => held.snapshot !== undefined && covers(held.snapshot, path)
+	const guard = guardRunner(client, native, covered)
+	const attended = options.attended !== undefined
+	// Unattended, the module may set only plain values the restore puts back; attended, also a recall, save or delete.
+	const refuse = (address: string): boolean => (effectOf(address) === 'set' ? !covered(address) : !attended)
 	let identity: Identity
 	try {
 		identity = await readIdentity(client)
@@ -237,17 +255,10 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 	const list = protocols()
 
 	const dir = runDirectory()
-	const snapshot: Snapshot = { ...(await takeSnapshot(client, target.host, identity)), readOnly: [...READ_ONLY] }
-	const snapshotFile = saveSnapshot(snapshot, dir)
+	const taken = await takeSnapshot(client, target.host, identity, setPaths(plan))
+	held.snapshot = taken
+	const snapshotFile = saveSnapshot(taken, dir)
 	markUnrestored(snapshotFile)
-	const extra = setPaths(plan).filter((p) => mayRunnerSet(p))
-	const answering = await client.getMany(extra)
-	await extendSnapshot(
-		client,
-		snapshot,
-		snapshotFile,
-		extra.filter((p) => answering.get(p)),
-	)
 	let current: ConsoleModule | undefined
 	let signalled = false
 	const onSignal = (signal: NodeJS.Signals): void => {
@@ -256,7 +267,7 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 		out.write(
 			target.emulator
 				? `${signal}: stopping the module; the Emulator stops with the run\n`
-				: `${signal}: stopping the module, then restoring the Sandbox in a separate process; it reports to ${snapshotFile.replace(/\.json$/, '.restore.log')}\n`,
+				: `${signal}: stopping the module, then restoring the snapshot in a separate process; it reports to ${snapshotFile.replace(/\.json$/, '.restore.log')}\n`,
 		)
 		const stopped = Promise.race([current?.stop(), sleep(2000)])
 		void stopped.finally(() => {
@@ -268,11 +279,11 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 			}
 			// Vitest stops on the same Ctrl-C and takes the terminal with it, so the restore reports to a file.
 			const log = openSync(snapshotFile.replace(/\.json$/, '.restore.log'), 'a')
-			const child = spawn(
-				process.execPath,
-				[new URL('../console/restore.ts', import.meta.url).pathname, snapshotFile],
-				{ detached: true, stdio: ['ignore', log, log], env: { ...process.env, WING_HOST: target.host } },
-			)
+			const child = spawn(process.execPath, [new URL('./restore-cli.ts', import.meta.url).pathname, snapshotFile], {
+				detached: true,
+				stdio: ['ignore', log, log],
+				env: { ...process.env, WING_HOST: target.host, WING_OSC_PORT: String(target.oscPort) },
+			})
 			child.unref()
 			// Left running, the checks would keep setting values while the restore runs.
 			// eslint-disable-next-line n/no-process-exit
@@ -286,7 +297,7 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 	const reporter = createReporter(out, perProtocol * list.length, options.tty ?? false)
 	reporter.header([
 		`WING ${combo.console.model} "${identity.name}" ${identity.firmware} at ${target.host}:${target.oscPort}${emulator ? ' (Emulator)' : ''} · ${describeCombination(combo)}`,
-		`Protocol ${list.map((p) => p.toUpperCase()).join(' + ')} · Sandbox ${SANDBOX_NODES.join(', ')} (DCA 16 read-only) · snapshot ${snapshot.leaves.length.toLocaleString('en')} leaves · ${options.attended ? 'attended' : 'unattended'}`,
+		`Protocol ${list.map((p) => p.toUpperCase()).join(' + ')} · snapshot ${taken.leaves.length.toLocaleString('en')} leaves in ${Object.keys(taken.dumps).length} nodes (${Object.keys(taken.dumps).slice(0, 4).join(', ')}${Object.keys(taken.dumps).length > 4 ? ', …' : ''}) · ${attended ? 'attended' : 'unattended: no save, store, delete or scene recall'}`,
 	])
 
 	const results: CheckResult[] = []
@@ -300,7 +311,7 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 			const protocolStart = Date.now()
 			const allowed: string[] = []
 			reporter.section(`${protocol.toUpperCase()} · Startup`, 2)
-			const { module, ms: startMs } = await startModule(target, protocol, allowed)
+			const { module, ms: startMs } = await startModule(target, protocol, allowed, false, refuse)
 			current = module
 			const startupSamples = [startMs]
 			const ok = module.host.status.status === InstanceStatus.Ok
@@ -339,15 +350,21 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 				reporter,
 				quarantined,
 				allow: (paths) => {
+					const refused = paths.filter((p) => refuse(p))
+					if (refused.length > 0)
+						throw new Error(`Not in the snapshot, or not allowed in this run: ${refused.join(', ')}`)
 					allowed.length = 0
 					allowed.push(...paths)
 				},
-				remember: async (paths) => extendSnapshot(client, snapshot, snapshotFile, paths),
+				remember: async (paths) => {
+					await extendSnapshot(client, taken, paths, snapshotFile)
+				},
 			}
 			if (options.attended) {
-				results.push(...(await options.attended.run(ctx, (path) => guard.consent(path))))
+				results.push(...(await options.attended.run(ctx)))
+				results.push(...blockedSets(module, reporter, protocol))
 				await module.stop()
-				const restore = await restoreLocal(client, snapshot)
+				const restore = await restoreLocal(client, taken)
 				for (const q of restore.quarantined) quarantined.add(q.path)
 				durationMs[protocol] = Date.now() - protocolStart
 				continue
@@ -369,17 +386,13 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 				reporter.section(`${protocol.toUpperCase()} · Timing (median / p95 / max, N)`, 0)
 				results.push(...(await samplers.run(ctx)))
 			}
-			if (module.blocked.length > 0) {
-				const blocked = [...new Set(module.blocked.map((b) => b.address))]
-				reporter.line({ outcome: 'fail', cells: ['blocked sets'], tail: blocked.slice(0, 3).join(', ') })
-				results.push({ id: 'blocked', section: 'restore', protocol, outcome: 'fail', note: blocked.join(' ') })
-			}
+			results.push(...blockedSets(module, reporter, protocol))
 			await module.stop()
 			const prefetchSamples: number[] = []
 			let prefetchNote = ''
 			if (timing === 'full') {
 				for (let i = 0; i < 3; i++) {
-					const again = await startModule(target, protocol, [])
+					const again = await startModule(target, protocol, [], false, refuse)
 					startupSamples.push(again.ms)
 					await again.module.stop()
 				}
@@ -410,11 +423,11 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 				)
 			}
 
-			const restore = await restoreLocal(client, snapshot)
+			const restore = await restoreLocal(client, taken)
 			for (const q of restore.quarantined) quarantined.add(q.path)
 			reporter.text(
 				restore.ok
-					? `\nRestore: ${snapshot.leaves.length.toLocaleString('en')} leaves read back as before (${restore.setsSent} sets) ✓`
+					? `\nRestore: ${taken.leaves.length.toLocaleString('en')} leaves read back as before (${restore.setsSent} sets) ✓`
 					: `\nRestore: ${restore.quarantined.length} leaves quarantined (${restore.quarantined.map((q) => `${q.path} want ${q.expected} got ${q.actual}`).join('; ')}); the run goes on without them`,
 			)
 			results.push({
@@ -437,7 +450,7 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 	}
 
 	const refusedBeforeRestore = guard.refused.length
-	const final = await restoreLocal(client, snapshot)
+	const final = await restoreLocal(client, taken)
 	const refused = [...new Set(guard.refused)]
 	if (refused.length > 0) {
 		reporter.text(
@@ -450,7 +463,7 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 	if (final.ok) clearUnrestored()
 	else
 		reporter.text(
-			`Sandbox NOT restored: ${final.quarantined.map((q) => q.path).join(', ')}; restore with yarn test:console:restore`,
+			`Snapshot NOT restored: ${final.quarantined.map((q) => q.path).join(', ')}; restore with yarn console:restore`,
 		)
 	appendHistory(historyFile, timings)
 
@@ -460,7 +473,7 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 		date: new Date(started).toISOString(),
 		protocols: list,
 		combination: combo,
-		attended: options.attended !== undefined,
+		attended,
 		emulator,
 		results,
 		timings,
@@ -470,9 +483,10 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 	const runFile = join(dir, `generic-${id}.json`)
 	writeFileSync(runFile, JSON.stringify(run, null, '\t'))
 	summary(out, run, runFile)
+	const named = (ids: string[]): string => (ids.length ? ` (${ids.join(', ')})` : '')
 	for (const c of coverage(plan)) {
 		out.write(
-			`  ${c.kind}: ${c.total} · ${c.proved.length} in a class proved here · ${c.notProved.length} not covered by this run${c.notProved.length ? ` (${c.notProved.join(', ')})` : ''} · ${c.exempt.length} exempt${c.exempt.length ? ` (${c.exempt.join(', ')})` : ''}\n`,
+			`  ${c.kind}: ${c.total} · ${c.unattended.length} unattended · ${c.attended.length} attended${named(c.attended)} · ${c.notCovered.length} not covered${named(c.notCovered)} · ${c.exempt.length} exempt${named(c.exempt)}\n`,
 		)
 	}
 	return run
@@ -480,12 +494,12 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 
 function summary(out: Out, run: RunFile, runFile: string): void {
 	out.write(`\n${rule()}\n`)
-	out.write(`           pass  fail  skip  consent  attended   time\n`)
+	out.write(`           pass  fail  skip  attended   time\n`)
 	for (const p of run.protocols) {
 		const mine = run.results.filter((r) => r.protocol === p)
 		const n = (o: string): string => String(mine.filter((r) => r.outcome === o).length).padStart(5)
 		out.write(
-			`  ${p.toUpperCase().padEnd(7)}${n('pass')} ${n('fail')} ${n('skip')}    ${n('consent')}     ${n('attended')}   ${ms(run.durationMs[p] ?? 0)}\n`,
+			`  ${p.toUpperCase().padEnd(7)}${n('pass')} ${n('fail')} ${n('skip')}     ${n('attended')}   ${ms(run.durationMs[p] ?? 0)}\n`,
 		)
 	}
 	for (const p of run.protocols) {

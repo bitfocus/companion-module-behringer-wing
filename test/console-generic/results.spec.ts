@@ -159,9 +159,10 @@ describe('the results record', () => {
 		})
 		const line = rowOf(table, 'set-fader/ch')
 		const cells = line.split(' | ')
-		expect(cells[3]).toBe('✗ 1/3')
-		expect(cells[4]).toContain('✗ Compact 3.1.1 b1@abc1234 (want -6 got -7)')
-		expect(cells[5]).toBe('')
+		expect(cells[3]).toBe('unattended')
+		expect(cells[4]).toBe('✗ 1/3')
+		expect(cells[5]).toContain('✗ Compact 3.1.1 b1@abc1234 (want -6 got -7)')
+		expect(cells[6]).toBe('')
 	})
 
 	test('a fault on one model shows next to passes on the others', () => {
@@ -174,7 +175,7 @@ describe('the results record', () => {
 			],
 			runs,
 		})
-		const detail = rowOf(table, 'set-fader/ch').split(' | ')[4]
+		const detail = rowOf(table, 'set-fader/ch').split(' | ')[5]
 		expect(detail).toContain('✗ Rack')
 		expect(detail).toContain('✓ Compact')
 		expect(detail).toContain('✓· Full')
@@ -182,15 +183,15 @@ describe('the results record', () => {
 
 	test('a class pass is shown apart from a direct one', () => {
 		const table = renderTable({ plans, ledger: [entry({ basis: 'class' })], runs })
-		expect(rowOf(table, 'set-fader/ch').split(' | ')[3]).toBe('· 1/3')
+		expect(rowOf(table, 'set-fader/ch').split(' | ')[4]).toBe('· 1/3')
 	})
 
 	test("the owner's confirmation at the desk shows like a direct pass, with its note", () => {
 		const note = 'confirmed by the owner at the desk'
 		const table = renderTable({ plans, ledger: [entry({ basis: 'owner', attended: true, note })], runs })
 		const cells = rowOf(table, 'set-fader/ch').split(' | ')
-		expect(cells[3]).toBe('◐ 1/3')
-		expect(cells[4]).toBe(`✓ Compact 3.1.1 b1@abc1234 (${note})`)
+		expect(cells[4]).toBe('◐ 1/3')
+		expect(cells[5]).toBe(`✓ Compact 3.1.1 b1@abc1234 (${note})`)
 	})
 
 	test('"all" counts only the models where the variant exists', () => {
@@ -200,6 +201,33 @@ describe('the results record', () => {
 		const table = renderTable({ plans, ledger: [entry({ row: key, model: 'Rack' })], runs })
 		const line =
 			table.split('\n').find((l) => l.includes(`| ${rackOnly?.actionName} |`) && l.includes('| Rack |')) ?? ''
-		expect(line.split(' | ')[3]).toBe('●')
+		expect(line.split(' | ')[4]).toBe('●')
+	})
+
+	test('saves, deletes and scene recalls are attended rows, empty until an attended run fills them', () => {
+		const table = renderTable({ plans, ledger: [], runs })
+		for (const name of ['WLive: Delete Session', 'WLive: Format Card', 'Save', 'Recall Scene by Number']) {
+			const line = table.split('\n').find((l) => l.startsWith(`| ${name} |`)) ?? ''
+			expect(
+				line.split('|').map((c) => c.trim()),
+				name,
+			).toEqual(['', name, expect.any(String), 'all', 'attended', '', '', '', '', ''])
+		}
+		const format = plans.Compact.classes.find((c) => c.actions.includes('format-card'))
+		const results: CheckResult[] = [
+			{
+				id: format?.id ?? '',
+				key: format?.key,
+				section: 'actions',
+				protocol: 'osc',
+				outcome: 'pass',
+				actionId: 'format-card',
+				path: '/cards/wlive/1/$ctl/formatsdcard',
+			},
+		]
+		const attended = deriveEntries({ ...run(results), attended: true, model: 'Compact' }, plans.Compact)
+		expect(attended.map((e) => [e.row, e.outcome, e.basis])).toEqual([['format-card/cards', 'pass', 'direct']])
+		const unattended = deriveEntries({ ...run([]), model: 'Compact' }, plans.Compact)
+		expect(unattended.some((e) => e.row === 'format-card/cards')).toBe(false)
 	})
 })

@@ -1,6 +1,6 @@
 import type { CompanionOptionValues } from '@companion-module/base'
 import type { AutoCtx, CheckResult, UnattendedCheck } from './checks.ts'
-import { isSet } from '../console/sandbox.ts'
+import { isSet } from './module.ts'
 import { parseNodeDump } from '../console/node-dump.ts'
 import { text } from '../console/wing-client.ts'
 import { APPLY_TIMEOUT_MS, describe, getOnce, POLL_MS, pollUntil, press, shows, sleep, until } from './readback.ts'
@@ -21,7 +21,7 @@ interface LogicCase {
 	/** What the module may set, when more than `path`. */
 	allow?: string[]
 	actions: string[]
-	/** Runner sets inside the Sandbox before the first press. */
+	/** Runner sets before the first press. */
 	prepare?: (ctx: AutoCtx) => Promise<string>
 	steps: LogicStep[]
 	/** Polled after the last step until it returns undefined; otherwise the case fails with what it returned. */

@@ -1,5 +1,5 @@
 import type { CompanionOptionValues } from '@companion-module/base'
-import { isSandboxed } from '../console/sandbox.ts'
+import type { Needs } from './checks.ts'
 import {
 	classKey,
 	definitionOf,
@@ -12,28 +12,23 @@ import {
 	type Kind,
 	type Shape,
 } from './classify.ts'
+import { effectOf, type Effect } from './effects.ts'
 import type { Inventory, Press, RecordedSet } from './record.ts'
 
-export type Tier = 'unattended' | 'consent' | 'attended'
+export type Tier = 'unattended' | 'attended'
 
-/** Sandbox leaves no unattended check may set, with the reason a person has to decide. */
-export const HELD_BACK: readonly { pattern: RegExp; reason: string }[] = [
-	{
-		pattern: /^\/dca\/16(\/|$)/,
-		reason: 'DCA 16 is "ALL DCA" with 39 members on the test console; it stays read-only until it is isolated',
-	},
-	{ pattern: /^\/ch\/40\/in\/set\/\$/, reason: 'the preamp of Ch 40 is shared with AES50 A 45' },
-]
+/** The attended groups that have checks; a class that needs another one stays not covered. */
+export const ATTENDED_BUILT: readonly Needs[] = ['scene', 'save', 'delete']
 
-export function heldBack(path: string): string | undefined {
-	return HELD_BACK.find((h) => h.pattern.test(path))?.reason
-}
+/** Feedbacks in a Get-only class that an attended check watches change: Active Scene follows a scene recall. */
+const ATTENDED_FEEDBACKS: readonly string[] = ['active-scene']
 
-// A Sandbox strip's send to another bus or matrix changes that bus's or matrix's mix.
-const FOREIGN_SEND = /\/send\/(?!(16|MX8)(\/|$))[^/]+/
-
-export function mayRunnerSet(path: string): boolean {
-	return isSandboxed(path) && heldBack(path) === undefined && !FOREIGN_SEND.test(path)
+const EFFECT_REASON: Record<Exclude<Effect, 'set'>, string> = {
+	scene: 'recalls a scene; needs a show with two scenes open',
+	save: 'saves on the console; needs an explicit y',
+	delete: 'deletes on the console; needs its target typed in full',
+	media: 'needs a card or a USB stick in the console',
+	gpio: 'switches a GPIO: needs something wired to it',
 }
 
 export interface Step {
@@ -48,7 +43,10 @@ export interface ClassProof {
 	kind: Kind
 	shape: Shape
 	twin: boolean
+	effect: Effect
 	tier: Tier
+	/** The attended group whose checks prove the class. */
+	needs?: Needs
 	reason?: string
 	path?: string
 	actionId?: string
@@ -66,6 +64,7 @@ export interface FeedbackProof {
 	kind: Kind
 	twin: boolean
 	tier: Tier | 'observe'
+	needs?: Needs
 	reason?: string
 	path?: string
 	feedbackId?: string
@@ -135,11 +134,37 @@ const SENDS_NOTHING_ALONE: Record<string, string> = {
 
 const MODULE_ONLY_FEEDBACK = 'reads no console path: module state, meters or the connection'
 
-function classOf(set: RecordedSet): { key: string; kind: Kind; shape: Shape; twin: boolean } {
+function keyOf(kind: Kind, shape: Shape, twin: boolean, effect: Effect): string {
+	return `${classKey(kind, shape, twin)}${effect === 'set' ? '' : ` ${effect}`}`
+}
+
+function classOf(set: RecordedSet): { key: string; kind: Kind; shape: Shape; twin: boolean; effect: Effect } {
 	const kind = kindOf(set.path)
 	const shape = shapeOf(set.value, set.path)
 	const twin = isTwin(set.path)
-	return { key: classKey(kind, shape, twin), kind, shape, twin }
+	const effect = effectOf(set.path)
+	return { key: keyOf(kind, shape, twin, effect), kind, shape, twin, effect }
+}
+
+// Equal candidates go to the strips the person at the desk knows from the old suite, and sends to Bus 16 and Mtx 8.
+const PREFERRED = ['/ch/40/', '/bus/16/', '/mtx/8/', '/fx/4/', '/$ctl/$stat/selidx']
+const OWN_SEND = /\/send\/(16|MX8)(\/|$)/
+
+export function preference(path: string): number[] {
+	return [
+		Number(!path.startsWith('/ch/40/')),
+		Number(/\/send\//.test(path) && !OWN_SEND.test(path)),
+		Number(!PREFERRED.some((p) => path.startsWith(p))),
+		Number(path.startsWith('/dca/')),
+		path.length,
+	]
+}
+
+function byPreference(a: string, b: string): number {
+	const pa = preference(a)
+	const pb = preference(b)
+	for (let i = 0; i < pa.length; i++) if (pa[i] !== pb[i]) return pa[i] - pb[i]
+	return a.localeCompare(b)
 }
 
 function sortClasses<T extends { kind: Kind; shape?: Shape; twin: boolean; key: string }>(list: T[]): T[] {
@@ -179,19 +204,16 @@ interface Candidate {
 	presses: Press[]
 }
 
-/** A leaf a person may let the attended session set: held back for a reason they can weigh, never DCA 16. */
-export function mayConsentTo(path: string): boolean {
-	return isSandboxed(path) && !HELD_BACK[0].pattern.test(path) && !FOREIGN_SEND.test(path)
-}
-
-/** Presses that set only this one path, all inside what the runner may set, grouped by action and path. */
-
-function candidates(presses: readonly Press[], key: string, settable = mayRunnerSet): Candidate[] {
+/**
+ * Presses that set only this one path, grouped by action and path. An action that sets anything but a plain set with
+ * any of its options is never a candidate, so no unattended proof presses an action that can save, delete or recall.
+ */
+function candidates(presses: readonly Press[], key: string, plainActions: ReadonlySet<string>): Candidate[] {
 	const groups = new Map<string, Candidate>()
 	for (const press of presses) {
-		if (press.sets.length === 0) continue
+		if (press.sets.length === 0 || !plainActions.has(press.actionId)) continue
 		const paths = [...new Set(press.sets.map((s) => s.path))]
-		if (paths.length !== 1 || !paths.every(settable)) continue
+		if (paths.length !== 1 || effectOf(paths[0]) !== 'set') continue
 		const last = press.sets[press.sets.length - 1]
 		if (classOf(last).key !== key) continue
 		const id = `${press.actionId} ${paths[0]}`
@@ -199,11 +221,14 @@ function candidates(presses: readonly Press[], key: string, settable = mayRunner
 		group.presses.push(press)
 		groups.set(id, group)
 	}
-	// Ch 40 first: it is the strip the doc and the person at the desk know as the Sandbox.
-	return [...groups.values()].sort(
-		(a, b) =>
-			Number(!a.path.startsWith('/ch/40/')) - Number(!b.path.startsWith('/ch/40/')) || a.path.length - b.path.length,
+	return [...groups.values()].sort((a, b) => byPreference(a.path, b.path))
+}
+
+export function plainActions(inventory: Inventory): Set<string> {
+	const unplain = new Set(
+		inventory.presses.filter((p) => p.sets.some((s) => effectOf(s.path) !== 'set')).map((p) => p.actionId),
 	)
+	return new Set(inventory.actions.map((a) => a.id).filter((id) => !unplain.has(id)))
 }
 
 function stepsFor(candidate: Candidate, kind: Kind, shape: Shape, hasFade: boolean): Step[] | undefined {
@@ -263,13 +288,23 @@ export function buildPlan(inventory: Inventory): Plan {
 	const classes = new Map<string, ClassProof>()
 	const actionClasses = new Map<string, Set<string>>()
 	const rows = new Map<string, Row>()
-	const addClass = (key: string, kind: Kind, shape: Shape, twin: boolean, actionId: string, path: string): void => {
+	const plain = plainActions(inventory)
+	const addClass = (
+		key: string,
+		kind: Kind,
+		shape: Shape,
+		twin: boolean,
+		effect: Effect,
+		actionId: string,
+		path: string,
+	): void => {
 		const proof = classes.get(key) ?? {
 			id: '',
 			key,
 			kind,
 			shape,
 			twin,
+			effect,
 			tier: 'unattended' as Tier,
 			steps: [],
 			alternatives: [],
@@ -300,17 +335,18 @@ export function buildPlan(inventory: Inventory): Plan {
 	for (const press of inventory.presses) {
 		for (const set of press.sets) {
 			const c = classOf(set)
-			addClass(c.key, c.kind, c.shape, c.twin, press.actionId, set.path)
+			addClass(c.key, c.kind, c.shape, c.twin, c.effect, press.actionId, set.path)
 			if (hasFade.get(press.actionId) && FLOAT_KINDS.includes(c.kind) && c.shape === 'number') {
-				addClass(classKey(c.kind, 'fade', c.twin), c.kind, 'fade', c.twin, press.actionId, set.path)
+				const fade = keyOf(c.kind, 'fade', c.twin, c.effect)
+				addClass(fade, c.kind, 'fade', c.twin, c.effect, press.actionId, set.path)
 			}
 		}
 	}
 
 	for (const proof of classes.values()) {
-		const lookup = proof.shape === 'fade' ? classKey(proof.kind, 'number', proof.twin) : proof.key
+		const lookup = proof.shape === 'fade' ? keyOf(proof.kind, 'number', proof.twin, proof.effect) : proof.key
 		const pool = proof.shape === 'fade' ? inventory.presses.filter((p) => hasFade.get(p.actionId)) : inventory.presses
-		for (const candidate of candidates(pool, lookup)) {
+		for (const candidate of proof.effect === 'set' ? candidates(pool, lookup, plain) : []) {
 			const steps = stepsFor(candidate, proof.kind, proof.shape, hasFade.get(candidate.actionId) ?? false)
 			if (!steps) continue
 			if (!proof.path) Object.assign(proof, { path: candidate.path, actionId: candidate.actionId, steps })
@@ -318,25 +354,19 @@ export function buildPlan(inventory: Inventory): Plan {
 				proof.alternatives.push({ path: candidate.path, actionId: candidate.actionId, steps })
 			}
 		}
-		if (proof.kind === 'unknown') {
+		if (proof.effect !== 'set') {
+			proof.tier = 'attended'
+			proof.needs = proof.effect
+			proof.reason = EFFECT_REASON[proof.effect]
+		} else if (proof.kind === 'unknown') {
 			proof.tier = 'attended'
 			proof.reason = `not in the schema: ${proof.templates.slice(0, 2).join(', ')}`
 			proof.path = undefined
 			proof.steps = []
+			proof.alternatives = []
 		} else if (!proof.path) {
-			const held = inventory.presses
-				.flatMap((p) => p.sets)
-				.find((s) => classOf(s).key === lookup && isSandboxed(s.path) && heldBack(s.path))
-			proof.tier = held ? 'consent' : 'attended'
-			proof.reason = held
-				? `${held.path}: ${heldBack(held.path)}`
-				: `no Sandbox path in the class (${proof.templates.slice(0, 2).join(', ')})`
-			for (const candidate of held ? candidates(pool, lookup, mayConsentTo) : []) {
-				const steps = stepsFor(candidate, proof.kind, proof.shape, hasFade.get(candidate.actionId) ?? false)
-				if (!steps) continue
-				Object.assign(proof, { path: candidate.path, actionId: candidate.actionId, steps })
-				break
-			}
+			proof.tier = 'attended'
+			proof.reason = `no press that sets only its own path (${proof.templates.slice(0, 2).join(', ')})`
 		}
 	}
 	const sortedClasses = sortClasses([...classes.values()])
@@ -346,6 +376,7 @@ export function buildPlan(inventory: Inventory): Plan {
 	const feedbackHasClass = new Set<string>()
 	const feedbackRows = new Map<string, Row>()
 	const feedbackNames = new Map(inventory.feedbacks.map((f) => [f.id, f.name]))
+	const feedbackCandidates = new Map<string, { path: string; feedbackId: string; options: CompanionOptionValues }[]>()
 	for (const read of inventory.feedbackReads) {
 		for (const path of read.paths) {
 			const kind = kindOf(path)
@@ -378,34 +409,30 @@ export function buildPlan(inventory: Inventory): Plan {
 			if (!row.classes.includes(key)) row.classes.push(key)
 			if (!row.paths.includes(path)) row.paths.push(path)
 			feedbackRows.set(rowKey, row)
-			if (!d?.readOnly && kind !== 'unknown' && mayRunnerSet(path) && read.paths.length <= 2) {
-				if (!proof.path) Object.assign(proof, { path, feedbackId: read.feedbackId, options: read.options })
-				else if (
-					proof.alternatives.length < MAX_ALTERNATIVES &&
-					path !== proof.path &&
-					!proof.alternatives.some((a) => a.path === path)
-				) {
-					proof.alternatives.push({ path, feedbackId: read.feedbackId, options: read.options })
-				}
+			if (!d?.readOnly && kind !== 'unknown' && effectOf(path) === 'set' && read.paths.length <= 2) {
+				const list = feedbackCandidates.get(key) ?? []
+				if (!list.some((c) => c.path === path)) list.push({ path, feedbackId: read.feedbackId, options: read.options })
+				feedbackCandidates.set(key, list)
 			}
 			feedbackClasses.set(key, proof)
 		}
 	}
 	for (const proof of feedbackClasses.values()) {
-		if (proof.path || proof.tier === 'observe') {
-			if (proof.tier === 'observe') proof.reason = 'read-only on the console: a Get is the only check'
+		if (proof.tier === 'observe') {
+			proof.reason = 'read-only on the console: a Get is the only check'
 			continue
 		}
-		const held = inventory.feedbackReads
-			.flatMap((r) => r.paths)
-			.find((p) => feedbackKeyOf(p) === proof.key && isSandboxed(p) && heldBack(p))
-		proof.tier = proof.kind === 'unknown' ? 'attended' : held ? 'consent' : 'attended'
+		const [first, ...rest] = (feedbackCandidates.get(proof.key) ?? []).sort((a, b) => byPreference(a.path, b.path))
+		if (first) {
+			Object.assign(proof, first)
+			proof.alternatives = rest.slice(0, MAX_ALTERNATIVES)
+			continue
+		}
+		proof.tier = 'attended'
 		proof.reason =
 			proof.kind === 'unknown'
 				? `not in the schema: ${proof.templates.slice(0, 2).join(', ')}`
-				: held
-					? `${held}: ${heldBack(held)}`
-					: `no Sandbox path in the class (${proof.templates.slice(0, 2).join(', ')})`
+				: `no path a set changes alone (${proof.templates.slice(0, 2).join(', ')})`
 	}
 	const sortedFeedbackClasses = sortClasses([...feedbackClasses.values()])
 	sortedFeedbackClasses.forEach((c, i) => (c.id = `F${i + 1}`))
@@ -416,7 +443,9 @@ export function buildPlan(inventory: Inventory): Plan {
 		if (actionClasses.has(action.id)) continue
 		const reason =
 			SENDS_NOTHING_ALONE[action.id] ??
-			(/(^|[-_])store([-_]|$)/.test(action.id) ? 'only stores in the module; rides on its restore' : undefined)
+			(/(^|[-_])store([-_]|$)/.test(action.id)
+				? 'stores in the module, not on the console; its restore partner covers it'
+				: undefined)
 		if (reason) actionExemptions.push({ id: action.id, reason })
 		else uncoveredActions.push(action.id)
 	}
@@ -442,27 +471,21 @@ export function buildPlan(inventory: Inventory): Plan {
 	}
 }
 
-function feedbackKeyOf(path: string): string {
-	const d = definitionOf(path)
-	return `${kindOf(path)}${isTwin(path) ? ' $' : ''}${d?.readOnly ? ' ro' : ''}`
-}
-
 /** The class manifest: what a reviewer sees change when an action or the schema moves. */
 export function manifest(plan: Plan): string {
 	const lines: string[] = []
+	const attended = (c: { tier: string; needs?: Needs; reason?: string }): string =>
+		`${c.tier}${c.needs ? ` (${c.needs})` : ''}: ${c.reason}`
 	for (const c of plan.classes) {
-		const where =
-			c.tier === 'unattended'
-				? `${c.path} via ${c.actionId}`
-				: `${c.tier}: ${c.reason}${c.path ? ` (attended run: ${c.path} via ${c.actionId})` : ''}`
+		const where = c.tier === 'unattended' ? `${c.path} via ${c.actionId}` : attended(c)
 		lines.push(
-			`${c.id.padEnd(4)} ${c.key.padEnd(20)} ${String(c.actions.length).padStart(3)} actions ${String(c.templates.length).padStart(4)} templates  ${where}`,
+			`${c.id.padEnd(4)} ${c.key.padEnd(24)} ${String(c.actions.length).padStart(3)} actions ${String(c.templates.length).padStart(4)} templates  ${where}`,
 		)
 	}
 	for (const c of plan.feedbackClasses) {
-		const where = c.path ? `${c.path} via ${c.feedbackId}` : `${c.tier}: ${c.reason}`
+		const where = c.path ? `${c.path} via ${c.feedbackId}` : attended(c)
 		lines.push(
-			`${c.id.padEnd(4)} ${c.key.padEnd(20)} ${String(c.feedbacks.length).padStart(3)} feedbacks ${String(c.templates.length).padStart(4)} templates  ${where}`,
+			`${c.id.padEnd(4)} ${c.key.padEnd(24)} ${String(c.feedbacks.length).padStart(3)} feedbacks ${String(c.templates.length).padStart(4)} templates  ${where}`,
 		)
 	}
 	for (const e of plan.actionExemptions) lines.push(`exempt action ${e.id}: ${e.reason}`)
@@ -474,38 +497,50 @@ export interface Coverage {
 	kind: 'actions' | 'feedbacks'
 	total: number
 	/** In at least one class with an unattended proof. */
-	proved: string[]
-	/** Only in classes that need consent or a person. */
-	notProved: string[]
+	unattended: string[]
+	/** Otherwise in a class that an attended check proves. */
+	attended: string[]
+	/** Only in classes that need a person for whom no check is built yet, or not in the schema. */
+	notCovered: string[]
 	exempt: string[]
 }
 
 export function coverage(plan: Plan): Coverage[] {
 	const ofKind = (
 		kind: Coverage['kind'],
-		classes: readonly { tier: string; members: string[] }[],
+		classes: readonly { tier: string; needs?: Needs; members: string[] }[],
 		exemptions: readonly Exemption[],
+		watched: readonly string[] = [],
 	): Coverage => {
 		const all = new Set(classes.flatMap((c) => c.members))
-		const proved = new Set(classes.filter((c) => c.tier === 'unattended').flatMap((c) => c.members))
+		const unattended = new Set(classes.filter((c) => c.tier === 'unattended').flatMap((c) => c.members))
+		const attended = new Set(
+			classes
+				.filter((c) => c.needs && ATTENDED_BUILT.includes(c.needs))
+				.flatMap((c) => c.members)
+				.concat(watched.filter((id) => all.has(id)))
+				.filter((id) => !unattended.has(id)),
+		)
 		return {
 			kind,
 			total: all.size + exemptions.length,
-			proved: [...proved].sort(),
-			notProved: [...all].filter((id) => !proved.has(id)).sort(),
+			unattended: [...unattended].sort(),
+			attended: [...attended].sort(),
+			notCovered: [...all].filter((id) => !unattended.has(id) && !attended.has(id)).sort(),
 			exempt: exemptions.map((e) => e.id).sort(),
 		}
 	}
 	return [
 		ofKind(
 			'actions',
-			plan.classes.map((c) => ({ tier: c.tier, members: c.actions })),
+			plan.classes.map((c) => ({ tier: c.tier, needs: c.needs, members: c.actions })),
 			plan.actionExemptions,
 		),
 		ofKind(
 			'feedbacks',
 			plan.feedbackClasses.map((c) => ({ tier: c.tier, members: c.feedbacks })),
 			plan.feedbackExemptions,
+			ATTENDED_FEEDBACKS,
 		),
 	]
 }

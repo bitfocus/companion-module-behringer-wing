@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { startEmulator, type Emulator } from '../../emulator/src/index.ts'
-import { startConsoleModule } from '../console/console-module.ts'
+import { effectOf } from './effects.ts'
+import { startModule } from './module.ts'
 import { buildPlan, type Plan } from './plan.ts'
 import { press } from './readback.ts'
 import { recordInventory } from './record.ts'
@@ -18,7 +19,8 @@ afterAll(async () => emulator.stop())
 describe.each(['osc', 'native'] as const)('the planned presses over %s', (protocol) => {
 	test('set only the representative path of their class', async () => {
 		const allowed: string[] = []
-		const module = await startConsoleModule('127.0.0.1', {
+		const module = await startModule({
+			host: '127.0.0.1',
 			consolePort: emulator.port,
 			nativePort: emulator.nativePort,
 			config: { protocol, meterPort: emulator.nativePort },
@@ -44,6 +46,7 @@ describe.each(['osc', 'native'] as const)('the planned presses over %s', (protoc
 			}
 			expect(module.blocked.map((b) => b.address)).toEqual([])
 			expect(sets.length).toBeGreaterThan(0)
+			expect(sets.filter((p) => effectOf(p) !== 'set')).toEqual([])
 		} finally {
 			await module.stop()
 		}

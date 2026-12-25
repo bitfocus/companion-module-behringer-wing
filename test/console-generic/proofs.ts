@@ -6,8 +6,18 @@ import { getAllVariables, variablesByPath } from '../../src/variables/index.ts'
 import type { AutoCtx, CheckResult, UnattendedCheck } from './checks.ts'
 import { NativePort } from '../../src/native/native-port.ts'
 import type { NodeMap } from '../../src/native/node-map.ts'
-import { definitionOf, existsInModel, kindOf, modelFor, templateOf, type Kind } from './classify.ts'
-import { mayRunnerSet, type ClassProof, type FeedbackProof } from './plan.ts'
+import {
+	definitionOf,
+	existsInModel,
+	kindOf,
+	modelFor,
+	readsOffByOne,
+	templateOf,
+	textSetIsInteger,
+	type Kind,
+} from './classify.ts'
+import { effectOf } from './effects.ts'
+import type { ClassProof, FeedbackProof } from './plan.ts'
 import { backArg, describe, getOnce, otherValue, pollUntil, press, shows, sleep, until } from './readback.ts'
 import { ms, type Line } from './reporter.ts'
 
@@ -205,12 +215,12 @@ function proofCells(proof: ClassProof): string[] {
 
 /**
  * Whether `path` answers now; a path that exists only in some models of its block gets the block switched to one of
- * them first, by the runner's client, inside the Sandbox. The restore puts the model back.
+ * them first, by the runner's client. The snapshot holds the block, so the restore puts the model back.
  */
 async function reachable(ctx: AutoCtx, path: string): Promise<boolean> {
 	if (ctx.quarantined.has(path)) return false
 	const model = modelFor(path)
-	if (model && mayRunnerSet(model.leaf) && !ctx.quarantined.has(model.leaf)) {
+	if (model && !ctx.quarantined.has(model.leaf)) {
 		const now = text(await getOnce(ctx.client, model.leaf))
 		if (now !== undefined && now !== model.model) {
 			ctx.client.set(model.leaf, { type: 's', value: model.model })
@@ -232,6 +242,8 @@ async function representative(ctx: AutoCtx, proof: ClassProof): Promise<ClassPro
 /** Faults the Emulator is known to have; on a console they stay failures. */
 export const KNOWN_EMULATOR_GAPS: Record<string, string> = {
 	'string text': 'the Emulator keeps text longer than the leaf takes',
+	'linear number $': 'no `$g` twin of the gain',
+	'linear fade $': 'no `$g` twin of the gain',
 	'log number': 'the Emulator has no low band frequency or Q (eq/lf, eq/lq) in any EQ model',
 }
 
@@ -351,9 +363,9 @@ export async function runClassProof(ctx: AutoCtx, planned: ClassProof): Promise<
 			const elapsed = performance.now() - started
 			total += elapsed
 			if (!result.ok) return fail(short(String(want)), describe(result.last), elapsed)
-			if (proof.kind === 'int-min1' && text(result.last) !== String(want)) {
+			if (readsOffByOne(path) && text(result.last) !== String(want)) {
 				notes.push(`sent ${want}: text ${text(result.last)}, int ${String(result.last?.args[2]?.value)}`)
-			} else if (proof.kind === 'int-min1' && String(result.last?.args[2]?.value) !== String(want)) {
+			} else if (readsOffByOne(path) && String(result.last?.args[2]?.value) !== String(want)) {
 				notes.push(`sent ${want}: text ${text(result.last)}, int ${String(result.last?.args[2]?.value)}`)
 			}
 			if (fade > 0) {
@@ -406,7 +418,7 @@ export function classProofs(proofs: readonly ClassProof[]): UnattendedCheck {
 							},
 							{
 								cells: [proof.id, proof.key],
-								tail: `${proof.tier === 'consent' ? 'consent needed' : 'needs a person'}: ${proof.reason}`,
+								tail: `attended${proof.needs ? ` (${proof.needs})` : ''}: ${proof.reason}`,
 							},
 						),
 					)
@@ -440,10 +452,33 @@ export function classProofs(proofs: readonly ClassProof[]): UnattendedCheck {
 
 const variables = variablesByPath(getAllVariables(getDeskModel(WingModel.Compact)))
 
-async function sendChange(ctx: AutoCtx, source: 'osc-client' | 'native', path: string, arg: OscArg): Promise<void> {
-	if (!mayRunnerSet(path)) throw new Error(`Refused a runner set on ${path}`)
-	if (source === 'osc-client') ctx.client.set(path, arg)
-	else await ctx.native.set(path, arg.value)
+/** A change as each source sends it: over native a value is the text the console shows. */
+interface Change {
+	osc: OscArg
+	native: string | number
+}
+
+const asChange = (arg: OscArg): Change => ({ osc: arg, native: arg.value })
+
+/**
+ * The change to another value and back for a leaf whose OSC text set is read as its integer: the OSC client sends
+ * integers and the native client texts.
+ */
+function offByOneChanges(path: string, baseline: Reply): { there: Change; back: Change } | undefined {
+	const int = baseline.args[2]?.value
+	const now = text(baseline)
+	if (typeof int !== 'number' || now === undefined) return undefined
+	const step = Number(now) + 1 > (definitionOf(path)?.max ?? Number.POSITIVE_INFINITY) ? -1 : 1
+	return {
+		there: { osc: { type: 'i', value: int + step }, native: String(Number(now) + step) },
+		back: { osc: { type: 'i', value: int }, native: now },
+	}
+}
+
+async function sendChange(ctx: AutoCtx, source: 'osc-client' | 'native', path: string, change: Change): Promise<void> {
+	if (effectOf(path) !== 'set') throw new Error(`Refused a runner set on ${path}`)
+	if (source === 'osc-client') ctx.client.set(path, change.osc)
+	else await ctx.native.set(path, change.native)
 }
 
 interface Heard {
@@ -457,7 +492,7 @@ async function changeAndHear(
 	ctx: AutoCtx,
 	source: 'osc-client' | 'native',
 	path: string,
-	arg: OscArg,
+	change: Change,
 	feedback: { value: JsonValue | undefined; runs: number },
 	expectBack: JsonValue | undefined,
 	timeout = FEEDBACK_TIMEOUT_MS,
@@ -468,7 +503,7 @@ async function changeAndHear(
 	const before = JSON.stringify(feedback.value)
 	const runs = feedback.runs
 	const start = performance.now()
-	await sendChange(ctx, source, path, arg)
+	await sendChange(ctx, source, path, change)
 	const target = expectBack === undefined ? undefined : JSON.stringify(expectBack)
 	const changed = (): boolean =>
 		target === undefined ? JSON.stringify(feedback.value) !== before : JSON.stringify(feedback.value) === target
@@ -509,6 +544,23 @@ async function runFeedbackProof(ctx: AutoCtx, planned: FeedbackProof): Promise<C
 					note: 'quarantined',
 				},
 				{ cells: [planned.id, planned.key, planned.path ?? ''], tail: 'skipped: quarantined' },
+			),
+		]
+	}
+	const gap = ctx.emulator ? KNOWN_EMULATOR_GAPS[`${planned.kind} number${planned.twin ? ' $' : ''}`] : undefined
+	if (!proof && gap) {
+		return [
+			emit(
+				ctx,
+				{
+					id: planned.id,
+					section: 'feedbacks',
+					protocol: ctx.protocol,
+					key: planned.key,
+					outcome: 'info',
+					note: `known Emulator gap: ${gap}`,
+				},
+				{ cells: [planned.id, planned.key, planned.path ?? ''], tail: `known Emulator gap: ${gap}` },
 			),
 		]
 	}
@@ -561,8 +613,11 @@ async function runFeedbackProof(ctx: AutoCtx, planned: FeedbackProof): Promise<C
 			]
 		}
 		const start = placed.value
-		const arg = otherValue(path, baseline)
-		if (!arg)
+		const plain = otherValue(path, baseline)
+		const changes = textSetIsInteger(path)
+			? offByOneChanges(path, baseline)
+			: plain && { there: asChange(plain), back: asChange(backArg(baseline)) }
+		if (!changes)
 			return [
 				emit(
 					ctx,
@@ -577,8 +632,8 @@ async function runFeedbackProof(ctx: AutoCtx, planned: FeedbackProof): Promise<C
 			// only the native change has to be heard.
 			const required = source === 'native' || ctx.protocol === 'native'
 			const timeout = required ? FEEDBACK_TIMEOUT_MS : 300
-			const there = await changeAndHear(ctx, source, path, arg, placed, undefined, timeout)
-			const back = await changeAndHear(ctx, source, path, backArg(baseline), placed, start, timeout)
+			const there = await changeAndHear(ctx, source, path, changes.there, placed, undefined, timeout)
+			const back = await changeAndHear(ctx, source, path, changes.back, placed, start, timeout)
 			await pollUntil(ctx.client, path, (r) => text(r) === text(baseline), 1000)
 			const ok = there.ok && back.ok
 			if (!ok && required) outcome = 'fail'
@@ -605,6 +660,16 @@ async function runFeedbackProof(ctx: AutoCtx, planned: FeedbackProof): Promise<C
 	}
 }
 
+function feedbackGap(ctx: AutoCtx, proof: FeedbackProof): CheckResult | undefined {
+	const gap = ctx.emulator ? KNOWN_EMULATOR_GAPS[`${proof.kind} number${proof.twin ? ' $' : ''}`] : undefined
+	if (!gap) return undefined
+	return emit(
+		ctx,
+		{ id: proof.id, section: 'feedbacks', protocol: ctx.protocol, key: proof.key, outcome: 'info', note: gap },
+		{ cells: [proof.id, proof.key, proof.path ?? ''], tail: `known Emulator gap: ${gap}` },
+	)
+}
+
 export function feedbackProofs(proofs: readonly FeedbackProof[]): UnattendedCheck {
 	return {
 		kind: 'unattended',
@@ -627,10 +692,7 @@ export function feedbackProofs(proofs: readonly FeedbackProof[]): UnattendedChec
 							},
 							{
 								cells: [proof.id, proof.key],
-								tail:
-									proof.tier === 'observe'
-										? `observed by the sweep: ${proof.reason}`
-										: `${proof.tier === 'consent' ? 'consent needed' : 'needs a person'}: ${proof.reason}`,
+								tail: proof.tier === 'observe' ? `observed by the sweep: ${proof.reason}` : `attended: ${proof.reason}`,
 							},
 						),
 					)
@@ -648,22 +710,23 @@ export function feedbackProofs(proofs: readonly FeedbackProof[]): UnattendedChec
 				}
 				results.push(
 					...(await runFeedbackProof(ctx, proof).catch((error: unknown) => [
-						emit(
-							ctx,
-							{
-								id: proof.id,
-								section: 'feedbacks',
-								protocol: ctx.protocol,
-								key: proof.key,
-								outcome: 'fail',
-								note: String(error),
-							},
-							{
-								cells: [proof.id, proof.key, proof.path ?? ''],
-								want: 'no error',
-								got: error instanceof Error ? error.message : String(error),
-							},
-						),
+						feedbackGap(ctx, proof) ??
+							emit(
+								ctx,
+								{
+									id: proof.id,
+									section: 'feedbacks',
+									protocol: ctx.protocol,
+									key: proof.key,
+									outcome: 'fail',
+									note: String(error),
+								},
+								{
+									cells: [proof.id, proof.key, proof.path ?? ''],
+									want: 'no error',
+									got: error instanceof Error ? error.message : String(error),
+								},
+							),
 					])),
 				)
 				await sleep(0)

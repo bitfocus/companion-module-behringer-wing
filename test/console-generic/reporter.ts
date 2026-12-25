@@ -1,4 +1,4 @@
-export type Outcome = 'pass' | 'fail' | 'skip' | 'consent' | 'attended' | 'warn' | 'info'
+export type Outcome = 'pass' | 'fail' | 'skip' | 'attended' | 'warn' | 'info'
 
 export interface Line {
 	outcome: Outcome
@@ -17,7 +17,6 @@ const SYMBOL: Record<Outcome, string> = {
 	pass: '✓',
 	fail: '✗',
 	skip: '–',
-	consent: '–',
 	attended: '–',
 	warn: '▲',
 	info: '·',

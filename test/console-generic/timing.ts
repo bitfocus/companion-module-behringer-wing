@@ -84,7 +84,7 @@ export interface Sampled {
 export const FADER = '/ch/40/fdr'
 export const MUTE = '/ch/40/mute'
 
-/** T1, T2/T3, T4 and T5 on the Sandbox representatives; the first sample of each is a warm-up and is dropped. */
+/** T1, T2/T3, T4 and T5 on Ch 40; the first sample of each is a warm-up and is dropped. */
 export function timingSamplers(quick: boolean): UnattendedCheck & { sampled: Sampled[] } {
 	const sampled: Sampled[] = []
 	const n = (full: number): number => (quick ? Math.max(5, Math.round(full / 5)) : full) + 1
