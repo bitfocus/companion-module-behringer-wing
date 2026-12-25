@@ -1,5 +1,3 @@
-import type { CompanionOptionValues } from '@companion-module/base'
-import { normalize, type ConsoleModule } from '../console/console-module.ts'
 import { numeric, text, type OscArg, type Reply, type WingClient } from '../console/wing-client.ts'
 import { definitionOf, kindOf, readsOffByOne, type Kind } from './classify.ts'
 
@@ -128,11 +126,4 @@ export async function until(predicate: () => boolean, timeout: number): Promise<
 		if (performance.now() - start > timeout) return undefined
 		await sleep(POLL_MS)
 	}
-}
-
-/** Places the action and presses it at once; the module's subscribe reads go out before the press, in order. */
-export async function press(module: ConsoleModule, actionId: string, options: CompanionOptionValues): Promise<void> {
-	const placed = module.host.placeAction(actionId, normalize(module.host, actionId, options))
-	await module.host.catchUp()
-	await placed.press()
 }

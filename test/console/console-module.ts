@@ -52,6 +52,13 @@ export function normalize(host: FakeHost, actionId: string, options: CompanionOp
 	return result
 }
 
+/** Places the action and presses it at once; the module's subscribe reads go out before the press, in order. */
+export async function press(module: ConsoleModule, actionId: string, options: CompanionOptionValues): Promise<void> {
+	const placed = module.host.placeAction(actionId, normalize(module.host, actionId, options))
+	await module.host.catchUp()
+	await placed.press()
+}
+
 /**
  * A fresh module instance on the console, as Companion would run it, with every set it sends checked against
  * the Sandbox. Prefetch is off unless asked for, so startup sends only the requests the module needs to run.

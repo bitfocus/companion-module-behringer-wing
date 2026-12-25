@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { startEmulator, type Emulator } from '../../emulator/src/index.ts'
 import { effectOf } from './effects.ts'
+import { press } from '../console/console-module.ts'
 import { startModule } from './module.ts'
 import { buildPlan, type Plan } from './plan.ts'
-import { press } from './readback.ts'
 import { recordInventory } from './record.ts'
 
 let emulator: Emulator

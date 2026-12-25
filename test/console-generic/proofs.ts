@@ -4,6 +4,7 @@ import { getDeskModel } from '../../src/models/index.ts'
 import { WingModel } from '../../src/models/types.ts'
 import { getAllVariables, variablesByPath } from '../../src/variables/index.ts'
 import type { AutoCtx, CheckResult, UnattendedCheck } from './checks.ts'
+import { press } from '../console/console-module.ts'
 import { NativePort } from '../../src/native/native-port.ts'
 import type { NodeMap } from '../../src/native/node-map.ts'
 import {
@@ -18,7 +19,7 @@ import {
 } from './classify.ts'
 import { effectOf } from './effects.ts'
 import type { ClassProof, FeedbackProof } from './plan.ts'
-import { backArg, describe, getOnce, otherValue, pollUntil, press, shows, sleep, until } from './readback.ts'
+import { backArg, describe, getOnce, otherValue, pollUntil, shows, sleep, until } from './readback.ts'
 import { ms, type Line } from './reporter.ts'
 
 const SWEEP_WINDOW = 200

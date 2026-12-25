@@ -1,9 +1,10 @@
 import type { CompanionOptionValues } from '@companion-module/base'
 import type { AutoCtx, CheckResult, UnattendedCheck } from './checks.ts'
 import { isSet } from './module.ts'
+import { press } from '../console/console-module.ts'
 import { parseNodeDump } from '../console/node-dump.ts'
 import { text } from '../console/wing-client.ts'
-import { APPLY_TIMEOUT_MS, describe, getOnce, POLL_MS, pollUntil, press, shows, sleep, until } from './readback.ts'
+import { APPLY_TIMEOUT_MS, describe, getOnce, POLL_MS, pollUntil, shows, sleep, until } from './readback.ts'
 import { ms } from './reporter.ts'
 
 interface LogicStep {
