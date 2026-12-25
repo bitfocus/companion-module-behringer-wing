@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, test } from 'vitest'
 import { WingModel } from '../../src/models/types.ts'
 import { recordInventory, partnerOf, type Inventory } from './record.ts'
 import { effectOf } from './effects.ts'
+import { DRIVEN_CASES, DRIVEN_PATHS } from './driven.ts'
 import { LOGIC_CASES } from './logic.ts'
 import { buildPlan, coverage, manifest, plainActions, type Plan } from './plan.ts'
 import { batches, conflicts, preconditions } from './presses.ts'
@@ -111,6 +112,24 @@ describe('the generic console plan', () => {
 		expect(paths.filter((p) => !taken.has(p))).toEqual([])
 		expect(taken.has('/bus/16/$solo')).toBe(true)
 		expect(taken.has('/ch/40/in/set/$g')).toBe(true)
+	})
+
+	test('the snapshot takes every leaf a feedback the console drives sets', () => {
+		const taken = new Set(setPaths(plan))
+		expect(DRIVEN_PATHS.filter((p) => !taken.has(p))).toEqual([])
+	})
+
+	test('each case the console drives ends where it started and sets only its own leaves', () => {
+		for (const c of DRIVEN_CASES) {
+			for (const start of ['1', '39', '40']) {
+				const steps = c.steps(new Map(c.paths.map((p) => [p, start])))
+				expect(steps.at(-1)?.want, c.name).toBe(false)
+				expect(steps.flatMap((s) => s.sets.map(([path]) => path)).filter((p) => !c.paths.includes(p))).toEqual([])
+			}
+		}
+		const selected = DRIVEN_CASES.find((c) => c.feedbackId === 'strip-selected')
+		const fromCh40 = selected?.steps(new Map([['/$ctl/$stat/selidx', '40']]))
+		expect(fromCh40?.map((s) => s.want)).toEqual([false, true, false])
 	})
 
 	test('a class without a representative says why', () => {

@@ -18,6 +18,7 @@ import { coverage, manifest, type Plan } from './plan.ts'
 import { classProofs, feedbackProofs, sweep } from './proofs.ts'
 import { actionPresses } from './presses.ts'
 import { LOGIC_CASES, moduleLogic } from './logic.ts'
+import { DRIVEN_CASES, DRIVEN_PATHS, drivenFeedbacks } from './driven.ts'
 import { getOnce, pollUntil, sleep, until } from './readback.ts'
 import { createReporter, ms, rule, type Out, type Reporter } from './reporter.ts'
 import { restoreLocal } from './restore.ts'
@@ -87,6 +88,7 @@ export function setPaths(plan: Plan): string[] {
 		...plan.feedbackClasses.flatMap(representatives),
 		...plan.direct.flatMap((d) => d.paths),
 		...LOGIC_CASES.flatMap((c) => [c.path, ...(c.allow ?? []), ...(c.prepares ?? [])]),
+		...DRIVEN_PATHS,
 		FADER,
 		MUTE,
 		SUBSCRIPTION_PROBE,
@@ -95,7 +97,14 @@ export function setPaths(plan: Plan): string[] {
 }
 
 export function unattendedChecks(plan: Plan): UnattendedCheck[] {
-	return [sweep, classProofs(plan.classes), actionPresses, feedbackProofs(plan.feedbackClasses), moduleLogic]
+	return [
+		sweep,
+		classProofs(plan.classes),
+		actionPresses,
+		feedbackProofs(plan.feedbackClasses),
+		moduleLogic,
+		drivenFeedbacks,
+	]
 }
 
 function blockedSets(module: ConsoleModule, reporter: Reporter, protocol: Protocol): CheckResult[] {
@@ -106,7 +115,15 @@ function blockedSets(module: ConsoleModule, reporter: Reporter, protocol: Protoc
 }
 
 function countLines(plan: Plan): number {
-	return 2 + 1 + plan.classes.length + plan.direct.length + plan.feedbackClasses.length + LOGIC_CASES.length
+	return (
+		2 +
+		1 +
+		plan.classes.length +
+		plan.direct.length +
+		plan.feedbackClasses.length +
+		LOGIC_CASES.length +
+		DRIVEN_CASES.length
+	)
 }
 
 async function startModule(
@@ -216,7 +233,8 @@ function timingLines(
 
 /**
  * The unattended run: preflight, one snapshot, then per protocol one module, the sweep, the class proofs, the
- * feedback proofs, the module-logic cases and the timing samplers, each followed by a local restore.
+ * feedback proofs, the module-logic cases, the feedbacks the console drives and the timing samplers, each followed by
+ * a local restore.
  */
 export async function runSession(options: SessionOptions): Promise<RunFile> {
 	const { plan, out } = options
@@ -372,13 +390,14 @@ export async function runSession(options: SessionOptions): Promise<RunFile> {
 				durationMs[protocol] = Date.now() - protocolStart
 				continue
 			}
-			const [sweepCheck, classCheck, pressCheck, feedbackCheck, logicCheck] = unattendedChecks(plan)
+			const [sweepCheck, classCheck, pressCheck, feedbackCheck, logicCheck, drivenCheck] = unattendedChecks(plan)
 			const sections: [string, UnattendedCheck, number][] = [
 				['Sweep (Gets only)', sweepCheck, 1],
 				['Action classes', classCheck, plan.classes.length],
 				['ACTIONS — each pressed once', pressCheck, plan.direct.length],
 				['Feedback classes', feedbackCheck, plan.feedbackClasses.length],
 				['Module logic', logicCheck, LOGIC_CASES.length],
+				['Feedbacks the console drives', drivenCheck, DRIVEN_CASES.length],
 			]
 			for (const [title, check, size] of sections) {
 				reporter.section(`${protocol.toUpperCase()} · ${title}`, size)
