@@ -163,7 +163,7 @@ describe('variable groups', () => {
 				),
 			),
 		)
-		expect(getAllVariables(full)).toHaveLength(8076)
+		expect(getAllVariables(full)).toHaveLength(8078)
 	})
 
 	it('leaves the opt-in meter groups out by default', () => {
@@ -178,7 +178,7 @@ describe('variable groups', () => {
 	})
 
 	it('always defines the strip basics and the status variables', () => {
-		expect(always).toHaveLength(638)
+		expect(always).toHaveLength(640)
 		for (const id of ['ch1_name', 'ch40_color', 'aux8_gain', 'bus16_pan', 'mtx8_level', 'main4_mute', 'dca16_name']) {
 			expect(always).toContain(id)
 		}
@@ -234,5 +234,15 @@ describe('meter variables', () => {
 		['ch40_meter_out_r', 'Channel 40 Meter Output Right'],
 	])('names %s "%s" and requests no OSC path for it', (id, name) => {
 		expect(meters.get(id)).toEqual({ variableId: id, name })
+	})
+})
+
+describe('monitor level variables', () => {
+	it.each(models)('read the reported level on the $label', (model) => {
+		const ids = byId(getAllVariables(model, []))
+		expect(ids.get('mon1_level')).toMatchObject({ name: 'Monitor 1 (Phones) Level', path: '/cfg/mon/1/$lvl' })
+		expect(ids.get('mon2_level')).toMatchObject({ name: 'Monitor 2 (Speakers) Level', path: '/cfg/mon/2/$lvl' })
+		expect(ids.get('mon2_level')?.format?.(-12.34)).toBe(-12.3)
+		expect(ids.get('mon2_level')?.format?.(-144)).toBe('-oo')
 	})
 })

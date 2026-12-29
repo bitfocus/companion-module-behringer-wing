@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { captureLogs } from '../../__tests__/log-capture.js'
 import { OtherActionId as ControlActionId } from '../control.js'
 import { ConfigActions } from '../config.js'
 import { WingModel } from '../../models/types.js'
+import { SETTLE_TIME } from '../../handlers/transitions.js'
 import { instant, setupActions, type ActionHarness } from './helpers.js'
 
 const logs = captureLogs()
@@ -189,5 +190,169 @@ describe('Configuration actions', () => {
 			expect(logs.warn).toHaveBeenCalledTimes(2)
 			expect(logs.warn).toHaveBeenCalledWith(expect.stringContaining(reason))
 		})
+	})
+
+	describe('Adjust Monitor Level', () => {
+		const LEVEL = '/cfg/mon/2/$lvl'
+		let rack: ActionHarness
+
+		beforeEach(() => {
+			vi.useFakeTimers()
+			rack = setupActions(WingModel.Rack)
+		})
+
+		afterEach(() => {
+			rack.fake.desk.transitions.stopAll()
+			vi.useRealTimers()
+		})
+
+		const adjust = async (delta: number, options = {}) =>
+			rack.run(ConfigActions.AdjustMonitorLevel, { mon: '2', delta, ...instant, ...options })
+		const values = () => rack.fake.sent.map((s) => s.value as number)
+
+		it.each([WingModel.Full, WingModel.Compact])('is not offered on the %s', (model) => {
+			expect(setupActions(model).actions[ConfigActions.AdjustMonitorLevel]).toBeUndefined()
+		})
+
+		it.each([
+			['up', -20, 3, -17],
+			['down', -20, -3, -23],
+			['up to the top of the range', 8, 5, 10],
+			['down to -oo', -88, -5, -144],
+			['up from -oo, starting at the fader floor', -144, 6, -84],
+			['not at all below -oo', -144, -6, -144],
+		])('moves the speakers %s', async (_case, start, delta, target) => {
+			rack.fake.setDesk(LEVEL, start)
+			await adjust(delta)
+			expect(rack.fake.sent).toEqual([{ path: '/cfg/mon/2/lvl', value: target }])
+			expect(rack.fake.osc.read).not.toHaveBeenCalled()
+		})
+
+		it('reads -oo as the console writes it', async () => {
+			rack.fake.setDesk(LEVEL, '-oo')
+			await adjust(6)
+			expect(values()).toEqual([-84])
+		})
+
+		it.each(['1', '3', 'Phones'])('warns and sends nothing for monitor %j', async (mon) => {
+			rack.fake.setDesk('/cfg/mon/1/$lvl', -20)
+			rack.fake.setDesk(LEVEL, -20)
+			await adjust(3, { mon })
+			expect(rack.fake.sent).toEqual([])
+			expect(logs.warn).toHaveBeenCalledTimes(1)
+		})
+
+		it('asks the console for a level it does not know yet', async () => {
+			rack.fake.osc.read.mockImplementation(async (path) => {
+				rack.fake.setDesk(path, -30)
+				return true
+			})
+			await adjust(3)
+			expect(rack.fake.osc.read).toHaveBeenCalledWith(LEVEL)
+			expect(values()).toEqual([-27])
+		})
+
+		it('warns and sends nothing when the console does not report the level', async () => {
+			rack.fake.osc.read.mockResolvedValue(false)
+			await adjust(3)
+			expect(rack.fake.sent).toEqual([])
+			expect(logs.warn).toHaveBeenCalledWith(expect.stringContaining(LEVEL))
+		})
+
+		it('adds up quick turns before the console reports the first one', async () => {
+			rack.fake.setDesk(LEVEL, -20)
+			await adjust(1)
+			await adjust(1)
+			// The report of the first turn arrives late
+			rack.fake.setDesk(LEVEL, -19)
+			await adjust(1)
+			expect(values()).toEqual([-19, -18, -17])
+		})
+
+		it('adds up quick turns made while the first one waits for the level', async () => {
+			let answer = () => {}
+			rack.fake.osc.read.mockImplementation(
+				async () =>
+					new Promise((resolve) => {
+						const earlier = answer
+						answer = () => {
+							earlier()
+							resolve(true)
+						}
+					}),
+			)
+			const turns = [adjust(1), adjust(1), adjust(1)]
+			rack.fake.setDesk(LEVEL, -20)
+			answer()
+			await Promise.all(turns)
+			expect(values()).toEqual([-19, -18, -17])
+		})
+
+		it('starts from the console again once its own move has settled', async () => {
+			rack.fake.setDesk(LEVEL, -20)
+			await adjust(1)
+			await vi.advanceTimersByTimeAsync(SETTLE_TIME)
+			rack.fake.setDesk(LEVEL, -40)
+			await adjust(1)
+			expect(values()).toEqual([-19, -39])
+		})
+
+		it('does not keep counting when the console ignores the set', async () => {
+			rack.fake.setDesk(LEVEL, -20)
+			await adjust(1)
+			await vi.advanceTimersByTimeAsync(SETTLE_TIME)
+			await adjust(1)
+			expect(values()).toEqual([-19, -19])
+		})
+
+		it('adds to the end of a running fade and moves on from where the fade is', async () => {
+			rack.fake.setDesk(LEVEL, -20)
+			await rack.run(ConfigActions.SetMonitorLevel, { mon: '2', level: 0, ...instant, fadeDuration: 1000 })
+			await vi.advanceTimersByTimeAsync(500)
+			const middle = values().at(-1)!
+			expect(middle).toBeGreaterThan(-20)
+			expect(middle).toBeLessThan(0)
+			// The console reports the fade behind time
+			rack.fake.setDesk(LEVEL, -18)
+
+			await adjust(-2, { fadeDuration: 1000 })
+			const before = values().length
+			await vi.advanceTimersByTimeAsync(50)
+			expect(values()[before]).toBeCloseTo(middle, 0)
+			await vi.advanceTimersByTimeAsync(2000)
+			expect(values().at(-1)).toBeCloseTo(-2)
+		})
+
+		it('replaces a running fade when it has no fade itself', async () => {
+			rack.fake.setDesk(LEVEL, -20)
+			await rack.run(ConfigActions.SetMonitorLevel, { mon: '2', level: 0, ...instant, fadeDuration: 1000 })
+			await vi.advanceTimersByTimeAsync(500)
+			await adjust(-2)
+			const count = values().length
+			await vi.advanceTimersByTimeAsync(2000)
+			expect(values()).toHaveLength(count)
+			expect(values().at(-1)).toBe(-2)
+		})
+
+		it('Set Monitor Level fades from the level the console reports', async () => {
+			rack.fake.setDesk(LEVEL, -10)
+			await rack.run(ConfigActions.SetMonitorLevel, { mon: '2', level: -30, ...instant })
+			await vi.advanceTimersByTimeAsync(SETTLE_TIME)
+			rack.fake.setDesk(LEVEL, 0)
+			await rack.run(ConfigActions.SetMonitorLevel, { mon: '2', level: -5, ...instant, fadeDuration: 1000 })
+			await vi.advanceTimersByTimeAsync(50)
+			expect(values()[1]).toBeCloseTo(-0.25)
+		})
+
+		it.each([ConfigActions.SetMonitorLevel, ConfigActions.AdjustMonitorLevel])(
+			'%s loads the level when placed, only for the speakers',
+			async (action) => {
+				await rack.subscribe(action, { mon: '1' })
+				expect(rack.fake.osc.read).not.toHaveBeenCalled()
+				await rack.subscribe(action, { mon: '2' })
+				expect(rack.fake.osc.read).toHaveBeenCalledWith(LEVEL)
+				expect(logs.warn).not.toHaveBeenCalled()
+			},
+		)
 	})
 })

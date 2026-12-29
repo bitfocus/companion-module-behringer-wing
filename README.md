@@ -37,6 +37,8 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - "Strip Audible" feedback is true while a strip can be heard on a chosen main (#342)
 - "Variable groups to skip" advanced option skips groups of variables to reduce startup traffic (#204)
 - "OSC Value Matches" and "OSC Value" feedbacks and the "Read OSC Value" action read the value at any console path. See "OSC" in the help
+- "Adjust Monitor Level" action raises or lowers the speaker level on the WING Rack (#411)
+- Variables `mon1_level` and `mon2_level` hold the levels of Monitor 1 (Phones) and Monitor 2 (Speakers) (#411)
 - "Set OSC Value", "Adjust OSC Value", "Undo OSC Adjust", "Store OSC Value" and "Restore OSC Value" actions work on the number at any console path. See "OSC" in the help
 - "Send Tap" feedback shows where a send taps its signal (#337)
 - "Set Send Tap" action sets where a send taps its signal (#371)
@@ -86,6 +88,8 @@ This is the release previously published as 2.4.0-alpha.1 and 2.4.0-alpha.2. It 
 - "Set Name" works for mute groups (#212)
 - The "Set Monitor Level" description says the action is only available on the WING Rack (#324)
 - "Set Monitor Level" offers only Monitor 2 (Speakers). The WING Rack sets the level of Monitor 1 (Phones) with a knob, so existing buttons for it now send nothing and log a warning (#412)
+- "Set Monitor Level" fades from the level the console reports, not from the last level the module set (#411)
+- "Fade Running" feedback is true during a fade of a monitor level (#411)
 - "Fader Level" feedback for Monitor 1 and 2 reads the monitor level the console reports (#408)
 - The "Send Mute" feedback matches the send's mute state (#227)
 - Feedbacks and push/poll updates update reliably

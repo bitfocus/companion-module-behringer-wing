@@ -104,6 +104,12 @@ export namespace ConfigurationCommands {
 		return `${MonitorNode(node)}/$lvl`
 	}
 
+	/** The path that holds the value of `path` after a set. Only the monitor level is read on another path. */
+	export function readBackPath(path: string): string {
+		const monitor = /^\/cfg\/mon\/(\d+)\/lvl$/.exec(path)
+		return monitor ? MonitorReadLevel(Number(monitor[1])) : path
+	}
+
 	export function MonitorPflDim(node: number): string {
 		return `${MonitorNode(node)}/pfldim`
 	}

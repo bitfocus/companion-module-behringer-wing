@@ -218,6 +218,14 @@ describe('ConsoleSession', () => {
 			expect(port.sent[0]).toEqual({ address: '/ch/1/fdr', args: expected })
 		})
 
+		it('asks for the monitor level where the console reports it', () => {
+			session.set('/cfg/mon/2/lvl', -20, { float: true })
+			expect(port.sent).toEqual([
+				{ address: '/cfg/mon/2/lvl', args: { type: 'f', value: -20 } },
+				{ address: '/cfg/mon/2/$lvl', args: [] },
+			])
+		})
+
 		it('sends a query once', () => {
 			session.get('/ch/1/mute')
 			expect(port.sent).toEqual([{ address: '/ch/1/mute', args: [] }])

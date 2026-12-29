@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { WingTransitions } from '../transitions.js'
+import { SETTLE_TIME, type WingTransitions } from '../transitions.js'
 import { createFakeInstance, type FakeInstance } from '../../__tests__/mock/instance.js'
 
 describe('WingTransitions', () => {
@@ -175,6 +175,37 @@ describe('WingTransitions', () => {
 				expect(step).toBeGreaterThanOrEqual(-144)
 				expect(step).toBeLessThanOrEqual(10)
 			}
+		})
+	})
+
+	describe('recentMove', () => {
+		const path = '/cfg/mon/2/lvl'
+
+		it('keeps an instant change until it has settled', async () => {
+			expect(transitions.recentMove(path)).toBeUndefined()
+			transitions.run(path, -30, -5, 0)
+			expect(transitions.recentMove(path)).toEqual({ position: -5, target: -5 })
+			await vi.advanceTimersByTimeAsync(SETTLE_TIME)
+			expect(transitions.recentMove(path)).toBeUndefined()
+		})
+
+		it('follows a fade and settles after its end', async () => {
+			transitions.run(path, -30, 0, 2 * SETTLE_TIME)
+			expect(transitions.recentMove(path)).toEqual({ position: -30, target: 0 })
+			await vi.advanceTimersByTimeAsync(SETTLE_TIME)
+			expect(transitions.recentMove(path)).toEqual({ position: sentTo(path).at(-1), target: 0 })
+			await vi.advanceTimersByTimeAsync(SETTLE_TIME)
+			expect(transitions.recentMove(path)).toEqual({ position: 0, target: 0 })
+			await vi.advanceTimersByTimeAsync(SETTLE_TIME)
+			expect(transitions.recentMove(path)).toBeUndefined()
+		})
+
+		it('ends where a cancelled fade stopped', async () => {
+			transitions.run(path, -30, 0, 1000)
+			await vi.advanceTimersByTimeAsync(300)
+			transitions.stopAll()
+			const last = sentTo(path).at(-1)
+			expect(transitions.recentMove(path)).toEqual({ position: last, target: last })
 		})
 	})
 })

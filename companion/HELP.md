@@ -195,6 +195,7 @@ If you continue to experience issues, you can open an issue on the [GitHub repos
 | Common        | Undo Panorama Adjust               | Undo the previous adjustment on the panorama of a channel, aux, bus, matrix or main.             |
 | Common        | Undo Send Level Adjust             | Undo the previous send level adjustment from a destination channel strip to a source             |
 | Common        | Undo Send Panorama Adjust          | Undo the panorama adjustment of a send from a channel or aux to a bus or matrix.                 |
+| Configuration | Adjust Monitor Level               | Adjust the speaker level on the WING Rack. A knob on the console sets the phones level.          |
 | Configuration | Set Monitor Level                  | Set the speaker level on the WING Rack. A knob on the console sets the phones level.             |
 | Configuration | Set Monitor PFL Dim                | Set the PFL dim amount of a monitor channel.                                                     |
 | Configuration | Set Monitor Source Level           | Set the source level of a monitor channel.                                                       |
@@ -312,5 +313,7 @@ The name variables of channels, auxes, matrices and mains hold the name the cons
 The property names are constructed in a way that they are similar to the action names. For example, the fader level of channel 1 is available in the variable `ch1_level`.
 
 If a variable relates to a property that is specific for one strip to another, the variable name starts with the source and destination identifiers. For example, the send level from channel 1 to bus 1 is available in the variable `ch1_to_bus1_send_level`.
+
+The levels of Monitor 1 (Phones) and Monitor 2 (Speakers) are available in the variables `mon1_level` and `mon2_level`. The values they show are confirmed to exist on a WING Compact only, so the variables may stay empty on other models.
 
 To use a variable in a text field, use the following syntax: `$(<connection_label>:<variable_name>)`. For example, to use the fader level of channel 1 when your connection is labelled `wing`, use `$(wing:ch1_level)`.

@@ -10,6 +10,7 @@ import { FeedbackPaths } from '../state/index.js'
 import { Liveness } from './liveness.js'
 import { StartupRequests, type PrefetchConfig } from './startup-requests.js'
 import { NativePort, type CopiedLeaf } from '../native/native-port.js'
+import { ConfigurationCommands } from '../commands/config.js'
 import { Library } from '../commands/control.js'
 
 const logger = createModuleLogger('Connection')
@@ -239,7 +240,7 @@ export class ConsoleSession {
 				: { type: opts?.float || !Number.isInteger(value) ? 'f' : 'i', value }
 		if (!this.transmit({ address: path, args }, `${path} ${value}`) || this.native) return
 		// the console reports a client's own OSC set on the `$` twin at most, never on the set path, so ask for the value it took
-		this.transmit({ address: path, args: [] })
+		this.transmit({ address: ConfigurationCommands.readBackPath(path), args: [] })
 	}
 
 	/** Sends nothing before `open()` or after `close()`. */

@@ -307,7 +307,10 @@ export function createCommonFeedbacks(desk: DeskContext): CompanionFeedbackDefin
 					return 'warning' in send ? send : { paths: [], target: send.path }
 				}
 				const fader = resolveFaderLevel('Fade Running', event)
-				return 'warning' in fader ? fader : { paths: [], target: fader.target }
+				if ('warning' in fader) return fader
+				// The level is read on another path than the one a fade sets
+				const monitor = /^\/cfg\/mon\/(\d+)$/.exec(ActionUtil.getStringWithVariables(event, 'sel'))
+				return { paths: [], target: monitor ? ConfigurationCommands.MonitorLevel(Number(monitor[1])) : fader.target }
 			},
 			callback: (_event, path) => desk.transitions.isRunning(path),
 		}),

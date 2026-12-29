@@ -3,7 +3,7 @@ import type { CompanionActionDefinitions } from '@companion-module/base'
 import type { ActionSchema } from '../types.js'
 import type { DeskContext } from '../desk-context.js'
 import * as ActionUtil from './utils.js'
-import { num, setter, str } from './factories.js'
+import { faderLevel, num, setter, str } from './factories.js'
 import { ConfigurationCommands, Solo } from '../commands/config.js'
 import { getIdLabelPair } from '../choices/utils.js'
 import {
@@ -19,12 +19,17 @@ import {
 	GetMuteDropdown,
 	GetDropdown,
 	GetFaderInputField,
+	GetFaderDeltaInputField,
 	GetOnOffToggleDropdown,
 	GetNumberField,
 } from '../choices/common.js'
 import type { FadeOptions } from '../choices/fades.js'
+import { getNumberFromState } from '../state/utils.js'
 
 const logger = createModuleLogger('Actions')
+
+/** Adjust starts from at least this level, so a step up from -oo is audible. */
+const FADER_FLOOR = -90
 
 export enum ConfigActions {
 	// Solo
@@ -35,6 +40,7 @@ export enum ConfigActions {
 
 	// Monitor
 	SetMonitorLevel = 'set-monitor-level',
+	AdjustMonitorLevel = 'adjust-monitor-level',
 	SetMonitorSourceLevel = 'set-monitor-source-level',
 	SetMonitorPflDim = 'set-monitor-pfl-dim',
 
@@ -56,6 +62,7 @@ export type ConfigActionSchemas = {
 	[ConfigActions.SetSoloMono]: ActionSchema<{ mono: string }>
 	[ConfigActions.SetSoloLRSwap]: ActionSchema<{ swap: string }>
 	[ConfigActions.SetMonitorLevel]: ActionSchema<MonitorLevel>
+	[ConfigActions.AdjustMonitorLevel]: ActionSchema<{ mon: string; delta: number } & FadeOptions>
 	[ConfigActions.SetMonitorSourceLevel]: ActionSchema<MonitorLevel>
 	[ConfigActions.SetMonitorPflDim]: ActionSchema<{ mon: string; dim: number }>
 	[ConfigActions.TalkbackOn]: ActionSchema<Talkback & { solo: string }>
@@ -71,6 +78,40 @@ export function createConfigurationActions(desk: DeskContext): CompanionActionDe
 	const namedChoices = desk.state.namedChoices
 	const transitions = desk.transitions
 	const model = desk.model
+
+	type MonitorEvent = ActionUtil.WithOptions<Partial<{ mon: string } & FadeOptions>>
+
+	/** Without `action`, an invalid monitor is not logged. */
+	const settableMonitor = (action: string | undefined, event: MonitorEvent): number | undefined => {
+		const selection = ActionUtil.getStringWithVariables(event, 'mon')
+		const monitor = Number(selection)
+		if (monitor === SPEAKER_MONITOR) return monitor
+		if (action) {
+			const reason = monitor === 1 ? 'a knob on the console sets the phones level' : 'no such monitor'
+			logger.warn(`${action} skipped for monitor "${selection}": ${reason}`)
+		}
+		return undefined
+	}
+
+	/** Where the module's last move ends while the console may not have reported it yet, else the reported level. */
+	const monitorLevel = (monitor: number): number | undefined =>
+		transitions.recentMove(ConfigurationCommands.MonitorLevel(monitor))?.target ??
+		getNumberFromState(ConfigurationCommands.MonitorReadLevel(monitor), desk.state)
+
+	const moveMonitor = (monitor: number, event: MonitorEvent, target: number): void => {
+		const path = ConfigurationCommands.MonitorLevel(monitor)
+		const { fadeAlgorithm, fadeType } = event.options
+		const from = transitions.recentMove(path)?.position ?? monitorLevel(monitor)
+		transitions.run(path, from, target, ActionUtil.getNumber(event, 'fadeDuration'), fadeAlgorithm, fadeType)
+	}
+
+	const monitorSubscription = {
+		subscribe: (event: MonitorEvent) => {
+			const monitor = settableMonitor(undefined, event)
+			if (monitor !== undefined) void osc.read(ConfigurationCommands.MonitorReadLevel(monitor))
+		},
+		optionsToMonitorForSubscribe: ['mon' as const],
+	}
 
 	const actions: CompanionActionDefinitions<ConfigActionSchemas> = {
 		////////////////////////////////////////////////////////////////
@@ -118,17 +159,34 @@ export function createConfigurationActions(desk: DeskContext): CompanionActionDe
 						description: 'Set the speaker level on the WING Rack. A knob on the console sets the phones level.',
 						options: [getSettableMonitorDropdown(), ...GetFaderInputField('level')],
 						callback: async (event) => {
-							const selection = ActionUtil.getStringWithVariables(event, 'mon')
-							const monitor = Number(selection)
-							if (monitor !== SPEAKER_MONITOR) {
-								const reason = monitor === 1 ? 'a knob on the console sets the phones level' : 'no such monitor'
-								logger.warn(`Set Monitor Level skipped for monitor "${selection}": ${reason}`)
+							const monitor = settableMonitor('Set Monitor Level', event)
+							if (monitor === undefined) return
+							moveMonitor(monitor, event, ActionUtil.getNumberWithVariables(event, 'level'))
+						},
+						...monitorSubscription,
+					}
+				: undefined,
+		[ConfigActions.AdjustMonitorLevel]:
+			model == WingRack
+				? {
+						name: 'Adjust Monitor Level',
+						description: 'Adjust the speaker level on the WING Rack. A knob on the console sets the phones level.',
+						options: [getSettableMonitorDropdown(), ...GetFaderDeltaInputField('delta', 'Adjust')],
+						callback: async (event) => {
+							const monitor = settableMonitor('Adjust Monitor Level', event)
+							if (monitor === undefined) return
+							const delta = ActionUtil.getNumberWithVariables(event, 'delta')
+							const path = ConfigurationCommands.MonitorReadLevel(monitor)
+							if (monitorLevel(monitor) === undefined) await osc.read(path)
+							// Read again after the wait, so that presses made meanwhile add up
+							const current = monitorLevel(monitor)
+							if (current === undefined) {
+								logger.warn(`Adjust Monitor Level skipped: the console has not reported ${path}`)
 								return
 							}
-							const level = ActionUtil.getNumberWithVariables(event, 'level')
-							const cmd = ConfigurationCommands.MonitorLevel(monitor)
-							ActionUtil.runTransition(cmd, 'level', event, desk.state, transitions, level)
+							moveMonitor(monitor, event, faderLevel(Math.max(current, FADER_FLOOR) + delta))
 						},
+						...monitorSubscription,
 					}
 				: undefined,
 		[ConfigActions.SetMonitorSourceLevel]: {

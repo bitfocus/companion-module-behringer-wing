@@ -22,6 +22,7 @@ An empty cell means not verified. Run names the command that proves the row: `ya
 | Adjust Fader Level | Matrix: fader number, fader fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
 | Adjust Gain | Aux: linear number $, linear fade $ | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
 | Adjust Gain | Channel: linear number $, linear fade $ | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
+| Adjust Monitor Level | Config: unknown number | Rack | attended |  |  |  |  |
 | Adjust OSC Value | Channel: fader number | all | unattended | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf | ◐ 1/3 | ✓ Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
 | Adjust Panorama | Aux: linear number, linear fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
 | Adjust Panorama | Bus: linear number, linear fade | all | unattended | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf | · 1/3 | ✓· Compact 3.1.1 Companion 5.1.3 b1@2920eaf |
