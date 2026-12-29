@@ -7,6 +7,15 @@ const logger = createModuleLogger('Actions')
 
 const FADER_OFF_DB = -144
 
+/** How long after a set the console's report may still lag behind it, in ms. */
+export const SETTLE_TIME = 500
+
+/** The last move of a path: where it is now and where it ends. Both are the same once it is done. */
+export interface Move {
+	position: number
+	target: number
+}
+
 export interface TransitionInfo {
 	steps: number[]
 }
@@ -16,6 +25,7 @@ export interface TransitionInfo {
  */
 export class WingTransitions {
 	private readonly transitions: Map<string, TransitionInfo>
+	private readonly moves = new Map<string, Move & { at: number }>()
 	private fadeUpdateRate: number
 
 	private tickInterval: NodeJS.Timeout | undefined
@@ -39,10 +49,28 @@ export class WingTransitions {
 	}
 
 	/**
+	 * For a path whose value the console reports late or elsewhere, so that quick presses add up.
+	 * @returns the move of `path` that is running or ended less than SETTLE_TIME ago
+	 */
+	public recentMove(path: string): Move | undefined {
+		const move = this.moves.get(path)
+		if (!move) return undefined
+		if (!this.isRunning(path) && Date.now() - move.at >= SETTLE_TIME) {
+			this.moves.delete(path)
+			return undefined
+		}
+		return { position: move.position, target: move.target }
+	}
+
+	/**
 	 * Stop all running transitions and clear timers.
 	 */
 	public stopAll(): void {
 		const hadFades = this.transitions.size > 0
+		for (const path of this.transitions.keys()) {
+			const move = this.moves.get(path)
+			if (move) move.target = move.position
+		}
 		this.transitions.clear()
 		if (hadFades) this.desk.recheck(FeedbackId.FadeRunning)
 
@@ -61,6 +89,8 @@ export class WingTransitions {
 			const newValue = info.steps.shift()
 			if (newValue !== undefined) {
 				this.desk.osc.set(path, newValue, { float: true })
+				const move = this.moves.get(path)
+				if (move) Object.assign(move, { position: newValue, at: Date.now() })
 			}
 			if (info.steps.length === 0) {
 				completedPaths.push(path)
@@ -103,7 +133,9 @@ export class WingTransitions {
 		if (stepCount <= 1 || typeof from !== 'number') {
 			if (this.transitions.delete(path)) this.desk.recheck(FeedbackId.FadeRunning)
 			this.desk.osc.set(path, to, { float: true })
+			this.moves.set(path, { position: to, target: to, at: Date.now() })
 		} else {
+			this.moves.set(path, { position: from, target: to, at: Date.now() })
 			// Map the transition in dB to a linear scale (=linear fader movement)
 			if (mapLinearToDb != false) {
 				from = dbToFloat(from)

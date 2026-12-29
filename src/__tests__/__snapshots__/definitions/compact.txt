@@ -1,6 +1,6 @@
 actions 116 5c55ebceb75c7d44
 feedbacks 35 9e87ea9964b28c30
-variables 8074 4e74616ee46492c2
+variables 8076 befd1e35e95cb491
 presetSections 7 6adafc9fbece14ab
 presets 341 200e386003965a57
 actions/set-main-connection 6dd25c8be376
@@ -194,6 +194,7 @@ variables/dca#_level 04363774991b
 variables/dca#_color c50a81d0ba00
 variables/mgrp#_name 9115235128a0
 variables/mgrp#_mute bef395ac77de
+variables/mon#_level be42a8b6fece
 variables/desk_ip dc54444c2d8c
 variables/desk_name 37eaef1d9013
 variables/main_alt_status fccc33cb0f21

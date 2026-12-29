@@ -1,6 +1,6 @@
-actions 117 88f5bca905ba6ce4
+actions 118 c1f569df359478f6
 feedbacks 35 9e87ea9964b28c30
-variables 8076 c86436f184e2bef3
+variables 8078 17b77dad3061353c
 presetSections 7 6adafc9fbece14ab
 presets 341 200e386003965a57
 actions/set-main-connection 6dd25c8be376
@@ -91,7 +91,8 @@ actions/set-solo-mute 81d3d77cf5a8
 actions/set-solo-dim b12e1ea601e3
 actions/set-solo-mono 3328b58bfe42
 actions/set-solo-swap 469719f09da6
-actions/set-monitor-level e7be9dca3499
+actions/set-monitor-level 44a9e0c5a795
+actions/adjust-monitor-level b419dcc0e1fb
 actions/set-monitor-source-level f56d66130674
 actions/set-monitor-pfl-dim 99b28f104be7
 actions/talkback-on e6dd482aeef9
@@ -195,6 +196,7 @@ variables/dca#_level 04363774991b
 variables/dca#_color c50a81d0ba00
 variables/mgrp#_name 9115235128a0
 variables/mgrp#_mute bef395ac77de
+variables/mon#_level be42a8b6fece
 variables/desk_ip dc54444c2d8c
 variables/desk_name 37eaef1d9013
 variables/main_alt_status fccc33cb0f21

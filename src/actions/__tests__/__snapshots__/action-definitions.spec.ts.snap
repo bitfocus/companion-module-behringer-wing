@@ -119,6 +119,8 @@ exports[`Action hooks (rack) > keep learn, subscribe and unsubscribe where they 
   "matrix_direct_in_recall_fader: subscribe",
   "matrix_direct_in_set_fader: subscribe",
   "matrix_direct_in_store_fader: subscribe",
+  "set-monitor-level: subscribe",
+  "adjust-monitor-level: subscribe",
   "recall-scene-by-name: subscribe, unsubscribe",
   "recall-scene-by-number: learn, subscribe",
   "set-light-intensities: subscribe",

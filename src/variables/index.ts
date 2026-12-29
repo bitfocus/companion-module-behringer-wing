@@ -8,6 +8,7 @@ import { getMainSendVariables, getMainVariables } from './main.js'
 import { getMatrixVariables } from './matrix.js'
 import { meterVariables } from './meters.js'
 import type { MeterKind } from '../meters/plan.js'
+import { getMonitorVariables } from './monitor.js'
 import { getMuteGroupVariables } from './mutegroup.js'
 import { getShowControlVariables } from './showcontrol.js'
 import { getStatusVariables } from './status.js'
@@ -50,7 +51,7 @@ type VariableSource = (model: ModelSpec) => VariableDefinition[]
 /**
  * Groups of variables, in the order the module defines them.
  * Users leave out the groups they don't use; opt-in groups are left out unless users ask for them.
- * Strip basics (name, level, mute, pan, gain, color...) and the status variables belong to no group and are always
+ * Strip basics (name, level, mute, pan, gain, color...), the monitor levels and the status variables belong to no group and are always
  * defined, since most configurations use them.
  */
 export const VariableGroups = [
@@ -94,6 +95,7 @@ const alwaysDefined: VariableSource[] = [
 	getMainVariables,
 	getDcaVariables,
 	getMuteGroupVariables,
+	getMonitorVariables,
 	getStatusVariables,
 ]
 
