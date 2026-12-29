@@ -165,7 +165,7 @@ The feedback console runs update the feedback rows themselves. `WING_HOST=<conso
 | Set Solo Mute              | Toggle       | Not verified |                 |                 |
 | Set Monitor Source Level   |              | Verified     | Compact         | 3.1.1           |
 | Set Monitor PFL Dim        |              | Verified     | Compact         | 3.1.1           |
-| Set Monitor Level          | Rack only    | Not verified |                 |                 |
+| Set Monitor Level          | Speakers     | Not verified |                 |                 |
 | Talkback On                | Toggle       | Verified     | Rack            | unknown         |
 | Talkback On                | On/off       | Verified     | Compact         | 3.1.1           |
 | Talkback Mode              |              | Verified     | Compact         | 3.1.1           |

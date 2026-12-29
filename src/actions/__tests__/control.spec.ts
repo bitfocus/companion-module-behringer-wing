@@ -158,10 +158,36 @@ describe('Configuration actions', () => {
 			},
 		)
 
-		it('sets the monitor level on the Rack', async () => {
+		it('offers only the speakers on the Rack, whose phones level is a knob', () => {
+			const definition = setupActions(WingModel.Rack).actions[ConfigActions.SetMonitorLevel]
+			expect(definition && definition.options.find((o) => o.id === 'mon')).toMatchObject({
+				choices: [{ id: '2', label: 'Monitor 2 (Speakers)' }],
+				default: '2',
+				// Without it Companion rejects a saved Monitor 1 before the action can say why
+				allowInvalidValues: true,
+			})
+		})
+
+		it.each(['2', 2])('sets the speaker level on the Rack for monitor %j', async (mon) => {
 			const rack = setupActions(WingModel.Rack)
-			await rack.run(ConfigActions.SetMonitorLevel, { mon: '1', level: -20, ...instant })
-			expect(rack.fake.sent).toEqual([{ path: '/cfg/mon/1/lvl', value: -20 }])
+			await rack.run(ConfigActions.SetMonitorLevel, { mon, level: -20, ...instant })
+			expect(rack.fake.sent).toEqual([{ path: '/cfg/mon/2/lvl', value: -20 }])
+			expect(logs.warn).not.toHaveBeenCalled()
+		})
+
+		it.each([
+			['1', 'a knob on the console sets the phones level'],
+			[1, 'a knob on the console sets the phones level'],
+			['3', 'no such monitor'],
+			['', 'no such monitor'],
+			['Phones', 'no such monitor'],
+		])('warns and sends nothing for monitor %j from a saved button or expression', async (mon, reason) => {
+			const rack = setupActions(WingModel.Rack)
+			await rack.run(ConfigActions.SetMonitorLevel, { mon, level: -20, ...instant })
+			await rack.run(ConfigActions.SetMonitorLevel, { mon, level: -20, ...instant, fadeDuration: 100 })
+			expect(rack.fake.sent).toEqual([])
+			expect(logs.warn).toHaveBeenCalledTimes(2)
+			expect(logs.warn).toHaveBeenCalledWith(expect.stringContaining(reason))
 		})
 	})
 })

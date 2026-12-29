@@ -11,6 +11,8 @@ import {
 	getTalkbackModeOptions,
 	getTalkbackIndividualOptions,
 	getMonitorOptions,
+	getSettableMonitorDropdown,
+	SPEAKER_MONITOR,
 } from '../choices/config.js'
 import { WingRack } from '../models/rack.js'
 import {
@@ -113,10 +115,16 @@ export function createConfigurationActions(desk: DeskContext): CompanionActionDe
 			model == WingRack
 				? {
 						name: 'Set Monitor Level',
-						description: 'Set the level of a monitor channel. Only available on the WING Rack.',
-						options: [GetDropdown('Monitor', 'mon', getMonitorOptions(), '1'), ...GetFaderInputField('level')],
+						description: 'Set the speaker level on the WING Rack. A knob on the console sets the phones level.',
+						options: [getSettableMonitorDropdown(), ...GetFaderInputField('level')],
 						callback: async (event) => {
-							const monitor = ActionUtil.getNumberWithVariables(event, 'mon')
+							const selection = ActionUtil.getStringWithVariables(event, 'mon')
+							const monitor = Number(selection)
+							if (monitor !== SPEAKER_MONITOR) {
+								const reason = monitor === 1 ? 'a knob on the console sets the phones level' : 'no such monitor'
+								logger.warn(`Set Monitor Level skipped for monitor "${selection}": ${reason}`)
+								return
+							}
 							const level = ActionUtil.getNumberWithVariables(event, 'level')
 							const cmd = ConfigurationCommands.MonitorLevel(monitor)
 							ActionUtil.runTransition(cmd, 'level', event, desk.state, transitions, level)
